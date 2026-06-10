@@ -1,0 +1,13 @@
+export const ROLE_ROUTES: Record<string, string> = {
+  admin: "/admin",
+  hr_personnel: "/hr",
+  property_custodian: "/pc",
+  frontdesk: "/frontdesk",
+  driver: "/driver",
+  rider: "/rider",
+  painter: "/painter",
+  designer: "/designer",
+  carpenter: "/carpenter",
+}
+
+export type Role = keyof typeof ROLE_ROUTES
