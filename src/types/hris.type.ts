@@ -40,10 +40,10 @@ export interface CreateEmployee {
   l_name: string;
   m_name: string;
   sex: string | null,
-  dob: Date | null;
-  civil_status: string;
+  dob: string | null;
+  civil_status: string | null;
   contact_number: string;
   address: string;
-  role: number[];
+  roles: number[];
   permissions: number[];
 }

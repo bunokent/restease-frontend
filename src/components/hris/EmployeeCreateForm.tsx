@@ -23,6 +23,11 @@ import { useLoaderData } from "react-router-dom"
 import { Checkbox } from "@/components/ui/checkbox.tsx"
 import { cn } from "@/lib/utils.ts"
 import * as React from "react"
+import type { AxiosError } from "axios"
+import { createEmployee } from "@/services/hris.service.ts"
+import { Spinner } from "@/components/ui/spinner.tsx"
+import { toast } from "sonner"
+import { ucfirst, ucwords } from "@/lib/string_helpers.ts"
 
 
 const sex_options = [
@@ -63,27 +68,29 @@ const EmployeeCreateForm = () => {
     m_name: "",
     sex: null,
     dob: null,
-    civil_status: "",
+    civil_status: null,
     contact_number: "",
     address: "",
-    role: [],
+    roles: [],
     permissions: [],
   });
 
   const [date, setDate] = useState<Date>();
-
+  const [openDate, setOpenDate] = useState<boolean>(false);
+  const [errors, setErrors] = useState<Record<string, string[]> | null>()
+  const [loading, setLoading] = useState<boolean>(false);
   const rolePermissions = useLoaderData<RolePermission[]>();
   const permissions = useMemo<Permission[]>(() => {
 
-    if (data.role.length === 0) {
+    if (data.roles.length === 0) {
       return [];
     }
 
-    const roles = rolePermissions.filter(role => data.role.includes(role.id));
+    const roles = rolePermissions.filter(role => data.roles.includes(role.id));
     const perms =  roles.flatMap(role => role.permissions)
 
     return [...new Map(perms.map(perm => [perm.id, perm])).values()]
-  }, [data.role, rolePermissions])
+  }, [data.roles, rolePermissions])
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const {name, value} = e.target
@@ -91,64 +98,136 @@ const EmployeeCreateForm = () => {
     setData((prev) => ({...prev, [name]: value}))
   }
 
-  function handleValueChange(value: string | null) {
+  function handleSex(value: string | null) {
     setData((prev) => ({...prev, sex: value}))
   }
 
+  function handleCivilStatus(value: string | null) {
+    setData((prev) => ({...prev, civil_status: value}))
+  }
+
+  async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
+    setLoading(true);
+    e.preventDefault();
+
+    try {
+      const response = await createEmployee(data);
+
+      toast.success(response?.message);
+      setData({
+        email: "",
+        f_name: "",
+        l_name: "",
+        m_name: "",
+        sex: null,
+        dob: null,
+        civil_status: null,
+        contact_number: "",
+        address: "",
+        roles: [],
+        permissions: [],
+      });
+
+      setErrors(null);
+      setDate(undefined);
+    } catch (error) {
+      const axiosError = error as AxiosError;
+
+      if (axiosError.status === 422) {
+        // @ts-ignore
+        setErrors(axiosError.response?.data.errors);
+      } else {
+        setErrors(null);
+      }
+
+    } finally {
+      setLoading(false);
+    }
+  }
+
+
   return (
-    <form className="mx-5 mb-5">
-      {/* Name Section */}
+    <form className="mx-5 mb-5" onSubmit={(e) => handleSubmit(e)}>
       <div className="space-y-4">
         <h3 className="text-lg font-semibold">Personal Information</h3>
 
         <div className="space-y-2">
-          <Label htmlFor="email">Email</Label>
+          <div className="flex gap-2">
+            <Label htmlFor="email">Email</Label>
+            {errors?.email && (
+              <p className="text-sm text-red-400">{errors.email[0]}</p>
+            )}
+          </div>
           <Input
             name="email"
             id="email"
             placeholder="E.g. john@example.com"
             value={data.email}
             onChange={(e) => handleChange(e)}
+            aria-invalid={!!errors?.email}
           />
         </div>
 
         <div className="grid grid-cols-3 gap-4">
           <div className="space-y-2">
-            <Label htmlFor="f_name">First Name</Label>
+            <div className="flex gap-2">
+              <Label htmlFor="f_name">First Name</Label>
+              {errors?.f_name && (
+                <p className="text-sm text-red-400">{errors.f_name[0]}</p>
+              )}
+            </div>
             <Input
               name="f_name"
               id="f_name"
               placeholder="E.g. john"
               value={data.f_name}
               onChange={(e) => handleChange(e)}
+              aria-invalid={!!errors?.f_name}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="m_name">Middle Name</Label>
+            <div className="flex gap-2">
+              <Label htmlFor="m_name">Middle Name</Label>
+              {errors?.m_name && (
+                <p className="text-sm text-red-400">{errors.m_name[0]}</p>
+              )}
+            </div>
             <Input
               name="m_name"
               id="m_name"
               placeholder="E.g. dela"
               value={data.m_name}
               onChange={(e) => handleChange(e)}
+              aria-invalid={!!errors?.m_name}
             />
           </div>
           <div className="space-y-2">
-            <Label htmlFor="l_name">Last Name</Label>
+            <div className="flex gap-2">
+              <Label htmlFor="l_name">Last Name</Label>
+              {errors?.l_name && (
+                <p className="text-sm text-red-400">{errors.l_name[0]}</p>
+              )}
+            </div>
             <Input
               name="l_name"
               id="l_name"
               placeholder="E.g. cruz"
               value={data.l_name}
               onChange={(e) => handleChange(e)}
+              aria-invalid={!!errors?.l_name}
             />
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label htmlFor="dob">Date of Birth</Label>
-            <Popover>
+            <div className="flex gap-2">
+              <Label htmlFor="dob">Date of Birth</Label>
+              {errors?.dob && (
+                <p className="text-sm text-red-400">{errors.dob[0]}</p>
+              )}
+            </div>
+            <Popover open={openDate} onOpenChange={() => setOpenDate(true)}>
               <PopoverTrigger
                 render={
                   <Button
@@ -156,8 +235,10 @@ const EmployeeCreateForm = () => {
                     variant="outline"
                     className={cn(
                       "w-full justify-start text-left font-normal",
-                      !date && "text-muted-foreground"
+                      !date && "text-muted-foreground",
+                      errors?.dob && "border-red-400"
                     )}
+                    aria-invalid={!!errors?.dob}
                   >
                     <CalendarIcon className="mr-2 h-4 w-4" />
                     {date ? (
@@ -172,20 +253,29 @@ const EmployeeCreateForm = () => {
                 <Calendar
                   mode="single"
                   captionLayout="dropdown"
-                  selected={date}
-                  onSelect={setDate}
+                  onSelect={(value) => {
+                    setDate(value)
+                    setOpenDate(false)
+                    setData((prev) => ({...prev, dob: format(value as Date, 'yyyy-MM-dd')}));
+                  }}
                 />
               </PopoverContent>
             </Popover>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="sex">Sex</Label>
+            <div className="flex gap-2">
+              <Label htmlFor="sex">Sex</Label>
+              {errors?.sex && (
+                <p className="text-sm text-red-400">{errors.sex[0]}</p>
+              )}
+            </div>
             <Select
               id="sex"
-              onValueChange={(value: string | null) => handleValueChange(value)}
+              onValueChange={(value: string | null) => handleSex(value)}
+              value={data.sex ? ucfirst(data.sex) : data.sex}
             >
-              <SelectTrigger className="w-full">
+              <SelectTrigger className="w-full" aria-invalid={!!errors?.sex}>
                 <SelectValue placeholder="Select your sex" />
               </SelectTrigger>
               <SelectContent>
@@ -203,10 +293,19 @@ const EmployeeCreateForm = () => {
 
         <div className="grid grid-cols-2 gap-4">
           <div className="space-y-2">
-            <Label htmlFor="civil_status">Civil Status</Label>
-            <Select id="civil_status">
-              <SelectTrigger className="w-full">
-                <SelectValue placeholder="Select your status" />
+            <div className="flex gap-2">
+              <Label htmlFor="civil_status">Civil Status</Label>
+              {errors?.civil_status && (
+                <p className="text-sm text-red-400">{errors.civil_status[0]}</p>
+              )}
+            </div>
+            <Select
+              id="civil_status"
+              value={data.civil_status ? ucwords(data.civil_status) : data.civil_status}
+              onValueChange={(value: string | null) => handleCivilStatus(value)}
+            >
+              <SelectTrigger className="w-full" aria-invalid={!!errors?.sex}>
+                <SelectValue placeholder="Select your status"/>
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
@@ -221,37 +320,73 @@ const EmployeeCreateForm = () => {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="contact_number">Contact Number</Label>
-            <Input id="contact_number" placeholder="09123456789" />
+            <div className="flex gap-2">
+              <Label htmlFor="contact_number">Contact Number</Label>
+              {errors?.contact_number && (
+                <p className="text-sm text-red-400">{errors.contact_number[0]}</p>
+              )}
+            </div>
+            <Input
+              name="contact_number"
+              id="contact_number"
+              placeholder="09123456789"
+              value={data.contact_number}
+              onChange={(e) => handleChange(e)}
+              className={errors?.contact_number ? "border-red-400" : ""}
+              aria-invalid={!!errors?.contact_number}
+            />
           </div>
         </div>
 
         <div className="space-y-2">
-          <Label htmlFor="address">Address</Label>
-          <Input id="address" placeholder="Poblacion, Dalaguete, Cebu" />
+          <div className="flex gap-2">
+            <Label htmlFor="address">Address</Label>
+            {errors?.address && (
+              <p className="text-sm text-red-400">{errors.address[0]}</p>
+            )}
+          </div>
+          <Input
+            name="address"
+            id="address"
+            placeholder="Poblacion, Dalaguete, Cebu"
+            value={data.address}
+            onChange={(e) => handleChange(e)}
+            aria-invalid={!!errors?.address}
+          />
         </div>
       </div>
 
       {/* Roles & Permissions Section */}
       <div className="mt-4 space-y-6 rounded-lg border p-4">
-        <div className="space-y-3">
+        <div className="space-y-2">
           <Label className="text-base font-semibold">Roles</Label>
+          {errors?.roles && (
+            <p className="text-sm text-red-400">{errors.roles[0]}</p>
+          )}
           <div className="grid grid-cols-2 gap-2">
             {rolePermissions.map((rp) => (
               <div key={rp.id} className="flex items-center gap-2">
                 <Checkbox
                   id={rp.name}
-                  onCheckedChange={(checked) =>
-                    checked
-                      ? setData((prev) => ({
-                          ...prev,
-                          role: [...prev.role, rp.id],
-                        }))
-                      : setData((prev) => ({
-                          ...prev,
-                          role: [...prev.role.filter((role) => role !== rp.id)],
-                        }))
-                  }
+                  checked={data.roles.includes(rp.id)}
+                  onCheckedChange={(checked) => {
+                    if (checked)
+                      setData((prev) => ({
+                        ...prev,
+                        roles: [...prev.roles, rp.id],
+                      }))
+                    else {
+                      const remainingRoles = data.roles.filter(
+                        (role) => role !== rp.id
+                      )
+
+                      setData((prev) => ({
+                        ...prev,
+                        roles: remainingRoles,
+                        ...(remainingRoles.length === 0 && { permissions: [] }),
+                      }))
+                    }
+                  }}
                 />
                 <Label htmlFor={rp.name} className="cursor-pointer capitalize">
                   {rp.name}
@@ -261,13 +396,32 @@ const EmployeeCreateForm = () => {
           </div>
         </div>
 
-        <div className="space-y-3 border-t pt-4">
+        <div className="border-t space-y-2 pt-4">
           <Label className="text-base font-semibold">Permissions</Label>
+          {errors?.permissions && (
+            <p className="text-sm text-red-400">{errors.permissions[0]}</p>
+          )}
           {permissions.length !== 0 ? (
             <div className="grid grid-cols-2 gap-2">
               {permissions.map((p) => (
                 <div key={p.id} className="flex items-center gap-2">
-                  <Checkbox id={p.name} />
+                  <Checkbox
+                    checked={data.permissions.includes(p.id)}
+                    id={p.name}
+                    onCheckedChange={(checked) =>
+                      checked
+                        ? setData((prev) => ({
+                            ...prev,
+                            permissions: [...data.permissions, p.id],
+                          }))
+                        : setData((prev) => ({
+                            ...prev,
+                            permissions: [...data.permissions].filter(
+                              (id) => id !== p.id
+                            ),
+                          }))
+                    }
+                  />
                   <Label htmlFor={p.name} className="cursor-pointer capitalize">
                     {p.name.replace(/_/g, " ")}
                   </Label>
@@ -283,8 +437,15 @@ const EmployeeCreateForm = () => {
       </div>
 
       {/* Submit Button */}
-      <Button type="submit" className="mt-4 w-full">
-        Create Employee
+      <Button type="submit" className="mt-4 w-full" disabled={loading}>
+        {
+          loading ?
+            <div className="flex gap-2 items-center">
+              {"Creating Employee"}
+               <Spinner className="spin-in"/>
+            </div>
+            :  "Create Employee"
+        }
       </Button>
     </form>
   )
