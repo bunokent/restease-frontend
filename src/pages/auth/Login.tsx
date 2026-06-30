@@ -19,7 +19,7 @@ import * as React from "react"
 
 interface RoleOptions {
   label: string;
-  value: number | null;
+  value: string;
 }
 
 const Login = () => {
@@ -27,7 +27,7 @@ const Login = () => {
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((option) => ({
       label: option.name,
-      value: option.id,
+      value: option.name.toLowerCase().replace(' ', '_'),
     }));
 
   const [loading, setLoading] = useState<boolean>(false);
@@ -35,7 +35,7 @@ const Login = () => {
   const [data, setData] = useState<LoginUser>({
     email: "",
     password: "",
-    role: null,
+    role: "",
   })
 
   const [errors, setErrors] = useState<Record<string, string[]> |  null>();
@@ -48,7 +48,7 @@ const Login = () => {
     setData((prev) => ({...prev, [name]: value}));
   }
 
-  function handleSelectedRole(value: number | null) {
+  function handleSelectedRole(value: string) {
     setData((prev) => ({ ...prev, role: value }))
   }
 
@@ -151,8 +151,8 @@ const Login = () => {
                   <Select
                     items={roleOptions}
                     id="role"
-                    onValueChange={(value: number | null) =>
-                      handleSelectedRole(value)
+                    onValueChange={(value) =>
+                      handleSelectedRole(value as string)
                     }
                   >
                     <SelectTrigger className="w-full max-w-80">

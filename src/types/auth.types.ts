@@ -4,7 +4,7 @@ import type { Role } from "@/routes/roleroutes.ts"
 export interface LoginUser {
   email: string;
   password: string;
-  role: number | null;
+  role: string;
 }
 
 export interface User {
