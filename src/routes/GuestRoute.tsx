@@ -1,12 +1,13 @@
 import { useAuth } from "@/contexts/AuthContext.tsx"
 import { Navigate, Outlet } from "react-router-dom"
 import { ROLE_ROUTES } from "@/routes/roleroutes.ts"
+import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
 
 const GuestRoute = () => {
   const {loading, user} = useAuth();
 
   if (loading) {
-    return <div>loading...</div>
+    return <LoadingAnimation />;
   }
 
   if (user) {

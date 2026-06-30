@@ -8,7 +8,7 @@ import {
   SelectValue,
 } from "@/components/ui/select.tsx"
 import { Input } from "@/components/ui/input.tsx"
-import { fetchCsrf, fetchRoles, fetchUser, login } from "@/services/auth.service.ts"
+import { fetchCsrf, fetchUser, login } from "@/services/auth.service.ts"
 import type { LoginUser, ApiRole } from "@/types/auth.types.ts"
 import type { AxiosError } from "axios"
 import { useLoaderData } from "react-router-dom"
@@ -22,32 +22,15 @@ interface RoleOptions {
   value: number | null;
 }
 
-// eslint-disable-next-line react-refresh/only-export-components
-export const loginLoader= async ()  => {
-  try {
-    const response = await fetchRoles();
-    return response.data;
-  } catch (error) {
-    const axiosError = error as AxiosError;
-
-    if (axiosError.status === 500) {
-      toast.error("Something went wrong. Please try again later.")
-    }
-  }
-}
-
 const Login = () => {
-  const roleOptions: RoleOptions[] = [
-    {
-      label: "Select Role",
-      value: null,
-    },
-    ...useLoaderData<ApiRole[]>().sort((a, b) => a.name.localeCompare(b.name))
-      .map(role => ({
-    label: role.name,
-    value: role.id
-  }))
-  ];
+  const roleOptions : RoleOptions[] = useLoaderData<ApiRole[]>()
+    .sort((a, b) => a.name.localeCompare(b.name))
+    .map((option) => ({
+      label: option.name,
+      value: option.id,
+    }));
+
+  const [loading, setLoading] = useState<boolean>(false);
 
   const [data, setData] = useState<LoginUser>({
     email: "",
@@ -71,6 +54,7 @@ const Login = () => {
 
 
   async function handleLogin(event: React.SubmitEvent<HTMLFormElement>) {
+    setLoading(true);
     event.preventDefault()
 
     try {
@@ -96,14 +80,17 @@ const Login = () => {
       } else {
         setCredentialError(null)
       }
+    } finally {
+      setLoading(false);
     }
   }
 
   return (
-    <div className="flex  flex-col justify-center md:grid min-h-screen grid-cols-1 md:grid-cols-2">
+    <div className="flex min-h-screen grid-cols-1 flex-col justify-center md:grid md:grid-cols-2">
+
       {/* left side */}
-      <div className="flex items-center justify-center dark:md:bg-black/50 md:bg-stone-200">
-        <p className="sm:mb-10 text-3xl font-extrabold">St. William</p>
+      <div className="flex items-center justify-center md:bg-stone-200 dark:md:bg-black/50">
+        <p className="text-3xl font-extrabold sm:mb-10">St. William</p>
       </div>
 
       {/*  right side */}
@@ -113,9 +100,11 @@ const Login = () => {
             <CardTitle className="text-center text-xl font-extrabold">
               Login to your account
             </CardTitle>
-            { credentialError &&
-              <p className="text-red-400 text-sm text-center">{credentialError}</p>
-            }
+            {credentialError && (
+              <p className="text-center text-sm text-red-400">
+                {credentialError}
+              </p>
+            )}
           </CardHeader>
           <CardContent>
             <form onSubmit={(e) => handleLogin(e)}>
@@ -167,7 +156,7 @@ const Login = () => {
                     }
                   >
                     <SelectTrigger className="w-full max-w-80">
-                      <SelectValue />
+                      <SelectValue placeholder="Select Role" />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
@@ -181,8 +170,10 @@ const Login = () => {
                     </SelectContent>
                   </Select>
                 </div>
-                <Button type="submit" className="cursor-pointer">
-                  Login
+                <Button type="submit" className="cursor-pointer" disabled={loading}>
+                  {
+                    loading ? "Logging in..." : "Login"
+                  }
                 </Button>
               </div>
             </form>

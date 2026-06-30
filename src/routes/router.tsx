@@ -1,9 +1,8 @@
-import { createBrowserRouter} from "react-router-dom"
+import { createBrowserRouter, Navigate } from "react-router-dom"
 import ProtectedRoute from "@/routes/ProtectedRoute.tsx"
-import { Spinner } from "@/components/ui/spinner.tsx"
 import RoleGuard from "@/routes/RoleGuard.tsx"
 import AdminHome from "@/pages/roles/admin/Home.tsx"
-import HRHome from "@/pages/roles/hr/Home.tsx"
+import HRHome from "@/pages/roles/hr/Dashboard.tsx"
 import FrontdeskHome from "@/pages/roles/frontdesk/Home.tsx"
 import PCHome from "@/pages/roles/pc/Home.tsx"
 import DriverHome from "@/pages/roles/driver/Home.tsx"
@@ -12,23 +11,32 @@ import CarpenterHome from "@/pages/roles/carpenter/Home.tsx"
 import PainterHome from "@/pages/roles/painter/Home.tsx"
 import DesignerHome from "@/pages/roles/designer/Home.tsx"
 import Index from "@/pages/Index.tsx"
-import Login, { loginLoader } from "@/pages/auth/Login.tsx"
+import Login from "@/pages/auth/Login.tsx"
 import GuestRoute from "@/routes/GuestRoute.tsx"
 import NotFound from "@/pages/errors/NotFound.tsx"
+import HRLayout from "@/layouts/HRLayout.tsx"
+import RolePermissions from "@/pages/roles/hr/RolePermissions.tsx"
+import Payroll from "@/pages/roles/hr/Payroll.tsx"
+import {
+  employeeLoader,
+  employeesLoader,
+  rolePermissionsLoader,
+} from "@/routes/loader/hris.loader.ts"
+import Employees from "@/pages/roles/hr/Employees.tsx"
+import EmployeeDetails from "@/pages/roles/hr/EmployeeDetails.tsx"
+import EmployeeCreate from "@/pages/roles/hr/EmployeeCreate.tsx"
+import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
+import { loginLoader } from "@/routes/loader/auth.loader.ts"
 
-
-const loadingAnimation = <div className="min-h-screen flex justify-center items-center bg-white dark:bg-black">
-  <Spinner />
-  </div>
 
 export const router = createBrowserRouter([
   {
     element: <ProtectedRoute />,
-    hydrateFallbackElement: loadingAnimation,
+    hydrateFallbackElement: <LoadingAnimation/>,
     children: [
       {
         element: <RoleGuard allowedRole={["admin"]} />,
-        hydrateFallbackElement: loadingAnimation,
+        hydrateFallbackElement: <LoadingAnimation />,
         children: [
           {
             path: "/admin",
@@ -38,17 +46,55 @@ export const router = createBrowserRouter([
       },
       {
         element: <RoleGuard allowedRole={["hr_personnel"]} />,
-        hydrateFallbackElement: loadingAnimation,
+        hydrateFallbackElement: <LoadingAnimation/>,
         children: [
           {
-            path: "/hr",
-            Component: HRHome,
+            element: <HRLayout />,
+            path: "hr",
+            children: [
+              {
+                index: true,
+                element: <Navigate to="dashboard" replace />,
+              },
+              {
+                path: "dashboard",
+                Component: HRHome,
+              },
+              {
+                path: "employees",
+                children: [
+                  {
+                    index: true,
+                    Component: Employees,
+                    loader: employeesLoader,
+                  },
+                  {
+                    path: ":id",
+                    Component: EmployeeDetails,
+                    loader: employeeLoader,
+                  },
+                  {
+                    path: "create",
+                    Component: EmployeeCreate,
+                    loader: rolePermissionsLoader,
+                  }
+                ],
+              },
+              {
+                path: "role-permissions",
+                Component: RolePermissions,
+              },
+              {
+                path: "payroll",
+                Component: Payroll,
+              },
+            ],
           },
         ],
       },
       {
         element: <RoleGuard allowedRole={["frontdesk"]} />,
-        hydrateFallbackElement: loadingAnimation,
+        hydrateFallbackElement: <LoadingAnimation />,
         children: [
           {
             path: "/frontdesk",
@@ -58,7 +104,7 @@ export const router = createBrowserRouter([
       },
       {
         element: <RoleGuard allowedRole={["property_custodian"]} />,
-        hydrateFallbackElement: loadingAnimation,
+        hydrateFallbackElement: <LoadingAnimation />,
         children: [
           {
             path: "/pc",
@@ -68,7 +114,7 @@ export const router = createBrowserRouter([
       },
       {
         element: <RoleGuard allowedRole={["driver"]} />,
-        hydrateFallbackElement: loadingAnimation,
+        hydrateFallbackElement: <LoadingAnimation />,
         children: [
           {
             path: "/driver",
@@ -78,7 +124,7 @@ export const router = createBrowserRouter([
       },
       {
         element: <RoleGuard allowedRole={["rider"]} />,
-        hydrateFallbackElement: loadingAnimation,
+        hydrateFallbackElement: <LoadingAnimation />,
         children: [
           {
             path: "/rider",
@@ -88,7 +134,7 @@ export const router = createBrowserRouter([
       },
       {
         element: <RoleGuard allowedRole={["carpenter"]} />,
-        hydrateFallbackElement: loadingAnimation,
+        hydrateFallbackElement: <LoadingAnimation />,
         children: [
           {
             path: "/carpenter",
@@ -98,7 +144,7 @@ export const router = createBrowserRouter([
       },
       {
         element: <RoleGuard allowedRole={["painter"]} />,
-        hydrateFallbackElement: loadingAnimation,
+        hydrateFallbackElement: <LoadingAnimation />,
         children: [
           {
             path: "/painter",
@@ -108,7 +154,7 @@ export const router = createBrowserRouter([
       },
       {
         element: <RoleGuard allowedRole={["designer"]} />,
-        hydrateFallbackElement: loadingAnimation,
+        hydrateFallbackElement: <LoadingAnimation />,
         children: [
           {
             path: "/designer",
@@ -120,7 +166,7 @@ export const router = createBrowserRouter([
   },
   {
     element: <GuestRoute />,
-    hydrateFallbackElement: loadingAnimation,
+    hydrateFallbackElement: <LoadingAnimation />,
     children: [
       {
         path: "/",
@@ -129,7 +175,7 @@ export const router = createBrowserRouter([
       {
         path: "/auth/login",
         Component: Login,
-        hydrateFallbackElement: loadingAnimation,
+        hydrateFallbackElement: <LoadingAnimation />,
         loader: loginLoader,
       },
     ],
