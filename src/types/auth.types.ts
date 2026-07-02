@@ -23,3 +23,9 @@ export interface ApiRole {
   id: number
   name: string
 }
+
+export interface SetupPassword {
+  token: string;
+  password: string;
+  password_confirmation: string;
+}

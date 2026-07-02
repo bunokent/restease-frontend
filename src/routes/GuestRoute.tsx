@@ -11,7 +11,7 @@ const GuestRoute = () => {
   }
 
   if (user) {
-    return <Navigate to={ROLE_ROUTES[user.active_role]} replace/>
+    return <Navigate to={ROLE_ROUTES[user.active_role]} replace={true}/>
   }
 
   return <Outlet />

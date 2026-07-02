@@ -1,6 +1,6 @@
 import { api } from "@/lib/axios.ts"
-import type { LoginUser} from "@/types/auth.types.ts"
-import type { AxiosError } from "axios"
+import type { LoginUser, SetupPassword } from "@/types/auth.types.ts"
+import { AxiosError } from "axios"
 
 export const fetchCsrf = () => {
   return api.get("/sanctum/csrf-cookie")
@@ -52,6 +52,26 @@ export const fetchRoles = async () => {
     } catch (error) {
       throw error as AxiosError;
     }
+}
+
+export const validateToken = async (token: string) => {
+  try {
+    await api.get(`/api/auth/validate?token=${token}`);
+  } catch (error) {
+    throw error as AxiosError;
+  }
+}
+
+export const submitSetup = async (data: SetupPassword) => {
+  try  {
+    const response = await api.post('/api/auth/setup', data);
+
+    if (response.status === 200) {
+      return response.data;
+    }
+  } catch(error) {
+    throw error as AxiosError;
+  }
 }
 
 

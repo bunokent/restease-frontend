@@ -27,12 +27,14 @@ import EmployeeDetails from "@/pages/roles/hr/EmployeeDetails.tsx"
 import EmployeeCreate from "@/pages/roles/hr/EmployeeCreate.tsx"
 import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
 import { loginLoader } from "@/routes/loader/auth.loader.ts"
+import Setup from "@/pages/auth/Setup.tsx"
+import SetupGuard from "@/routes/SetupGuard.tsx"
 
 
 export const router = createBrowserRouter([
   {
     element: <ProtectedRoute />,
-    hydrateFallbackElement: <LoadingAnimation/>,
+    hydrateFallbackElement: <LoadingAnimation />,
     children: [
       {
         element: <RoleGuard allowedRole={["admin"]} />,
@@ -46,7 +48,7 @@ export const router = createBrowserRouter([
       },
       {
         element: <RoleGuard allowedRole={["hr_personnel"]} />,
-        hydrateFallbackElement: <LoadingAnimation/>,
+        hydrateFallbackElement: <LoadingAnimation />,
         children: [
           {
             element: <HRLayout />,
@@ -77,7 +79,7 @@ export const router = createBrowserRouter([
                     path: "create",
                     Component: EmployeeCreate,
                     loader: rolePermissionsLoader,
-                  }
+                  },
                 ],
               },
               {
@@ -177,6 +179,15 @@ export const router = createBrowserRouter([
         Component: Login,
         hydrateFallbackElement: <LoadingAnimation />,
         loader: loginLoader,
+      },
+    ],
+  },
+  {
+    element: <SetupGuard />,
+    children: [
+      {
+        path: "/auth/setup",
+        Component: Setup,
       },
     ],
   },
