@@ -3,7 +3,7 @@ import { Navigate, Outlet } from "react-router-dom"
 import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
 
 const ProtectedRoute = ()=> {
-  const {loading, user} = useAuth();
+  const { loading, user } = useAuth();
 
   if (loading) return <LoadingAnimation />
 

@@ -27,12 +27,16 @@ import EmployeeDetails from "@/pages/roles/hr/EmployeeDetails.tsx"
 import EmployeeCreate from "@/pages/roles/hr/EmployeeCreate.tsx"
 import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
 import { loginLoader } from "@/routes/loader/auth.loader.ts"
+import Setup from "@/pages/auth/Setup.tsx"
+import TokenGuard from "@/routes/TokenGuard.tsx"
+import ForgotPassword from "@/pages/auth/ForgotPassword.tsx"
+import ResetPassword from "@/pages/auth/ResetPassword.tsx"
 
 
 export const router = createBrowserRouter([
   {
     element: <ProtectedRoute />,
-    hydrateFallbackElement: <LoadingAnimation/>,
+    hydrateFallbackElement: <LoadingAnimation />,
     children: [
       {
         element: <RoleGuard allowedRole={["admin"]} />,
@@ -46,7 +50,7 @@ export const router = createBrowserRouter([
       },
       {
         element: <RoleGuard allowedRole={["hr_personnel"]} />,
-        hydrateFallbackElement: <LoadingAnimation/>,
+        hydrateFallbackElement: <LoadingAnimation />,
         children: [
           {
             element: <HRLayout />,
@@ -77,7 +81,7 @@ export const router = createBrowserRouter([
                     path: "create",
                     Component: EmployeeCreate,
                     loader: rolePermissionsLoader,
-                  }
+                  },
                 ],
               },
               {
@@ -177,6 +181,23 @@ export const router = createBrowserRouter([
         Component: Login,
         hydrateFallbackElement: <LoadingAnimation />,
         loader: loginLoader,
+      },
+      {
+        path: "/auth/forgot-password",
+        Component: ForgotPassword,
+      },
+    ],
+  },
+  {
+    element: <TokenGuard />,
+    children: [
+      {
+        path: "/auth/setup",
+        Component: Setup,
+      },
+      {
+        path: "/auth/reset-password",
+        Component: ResetPassword,
       },
     ],
   },
