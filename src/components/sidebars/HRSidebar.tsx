@@ -1,5 +1,3 @@
-// HRSidebar.tsx
-
 import {
   Sidebar,
   SidebarContent,
@@ -45,7 +43,7 @@ const sidebarNavigations = [
     name: "Roles & Permissions",
     url: "/hr/role-permissions",
     icon: <Shield />,
-    data: "roles"
+    data: "role"
   },
   {
     name: "Task-based Payroll",
