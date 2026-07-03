@@ -28,7 +28,9 @@ import EmployeeCreate from "@/pages/roles/hr/EmployeeCreate.tsx"
 import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
 import { loginLoader } from "@/routes/loader/auth.loader.ts"
 import Setup from "@/pages/auth/Setup.tsx"
-import SetupGuard from "@/routes/SetupGuard.tsx"
+import TokenGuard from "@/routes/TokenGuard.tsx"
+import ForgotPassword from "@/pages/auth/ForgotPassword.tsx"
+import ResetPassword from "@/pages/auth/ResetPassword.tsx"
 
 
 export const router = createBrowserRouter([
@@ -180,14 +182,22 @@ export const router = createBrowserRouter([
         hydrateFallbackElement: <LoadingAnimation />,
         loader: loginLoader,
       },
+      {
+        path: "/auth/forgot-password",
+        Component: ForgotPassword,
+      },
     ],
   },
   {
-    element: <SetupGuard />,
+    element: <TokenGuard />,
     children: [
       {
         path: "/auth/setup",
         Component: Setup,
+      },
+      {
+        path: "/auth/reset-password",
+        Component: ResetPassword,
       },
     ],
   },

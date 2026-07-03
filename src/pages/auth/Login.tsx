@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input.tsx"
 import { fetchCsrf, fetchUser, login } from "@/services/auth.service.ts"
 import type { LoginUser, ApiRole } from "@/types/auth.types.ts"
 import type { AxiosError } from "axios"
-import { useLoaderData } from "react-router-dom"
+import { Link, useLoaderData } from "react-router-dom"
 import { type ChangeEvent, useState } from "react"
 import { useAuth } from "@/contexts/AuthContext.tsx"
 import { toast } from "sonner"
@@ -87,7 +87,6 @@ const Login = () => {
 
   return (
     <div className="flex min-h-screen grid-cols-1 flex-col justify-center md:grid md:grid-cols-2">
-
       {/* left side */}
       <div className="flex items-center justify-center md:bg-stone-200 dark:md:bg-black/50">
         <p className="text-3xl font-extrabold sm:mb-10">St. William</p>
@@ -170,11 +169,21 @@ const Login = () => {
                     </SelectContent>
                   </Select>
                 </div>
-                <Button type="submit" className="cursor-pointer" disabled={loading}>
-                  {
-                    loading ? "Logging in..." : "Login"
-                  }
+                <Button
+                  type="submit"
+                  className="cursor-pointer"
+                  disabled={loading}
+                >
+                  {loading ? "Logging in..." : "Login"}
                 </Button>
+                <div className="w-full text-right">
+                  <Link
+                    to="/auth/forgot-password"
+                    className="w-full text-blue-500 underline"
+                  >
+                    <Button className="bg-muted w-full cursor-pointer">Forgot Password?</Button>
+                  </Link>
+                </div>
               </div>
             </form>
           </CardContent>

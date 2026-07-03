@@ -1,6 +1,8 @@
 import * as React from "react"
 import type { Role } from "@/routes/roleroutes.ts"
 
+export type TokenType = 'forgot_password' | 'setup';
+
 export interface LoginUser {
   email: string;
   password: string;
@@ -24,8 +26,9 @@ export interface ApiRole {
   name: string
 }
 
-export interface SetupPassword {
+export interface UpdatePasswordForm {
   token: string;
+  token_type: TokenType;
   password: string;
   password_confirmation: string;
 }

@@ -1,5 +1,9 @@
 import { api } from "@/lib/axios.ts"
-import type { LoginUser, SetupPassword } from "@/types/auth.types.ts"
+import type {
+  LoginUser,
+  UpdatePasswordForm,
+  User,
+} from "@/types/auth.types.ts"
 import { AxiosError } from "axios"
 
 export const fetchCsrf = () => {
@@ -54,22 +58,34 @@ export const fetchRoles = async () => {
     }
 }
 
-export const validateToken = async (token: string) => {
+export const validateToken = async (token: string, tokenType: string) => {
   try {
-    await api.get(`/api/auth/validate?token=${token}`);
+    await api.get(`/api/auth/validate?token=${token}&token_type=${tokenType}`);
   } catch (error) {
     throw error as AxiosError;
   }
 }
 
-export const submitSetup = async (data: SetupPassword) => {
+export const updatePassword = async (data: UpdatePasswordForm) => {
   try  {
-    const response = await api.post('/api/auth/setup', data);
+    const response = await api.patch('/api/auth/update-password', data);
 
     if (response.status === 200) {
       return response.data;
     }
   } catch(error) {
+    throw error as AxiosError;
+  }
+}
+
+export const requestResetPassword = async (data: {email: User['email']}) => {
+  try {
+    const response = await api.post('api/auth/forgot-password', data);
+
+    if (response.status === 200) {
+      return response.data;
+    }
+  } catch (error) {
     throw error as AxiosError;
   }
 }

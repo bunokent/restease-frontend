@@ -6,19 +6,22 @@ import { useAuth } from "@/contexts/AuthContext.tsx"
 import { ROLE_ROUTES } from "@/routes/roleroutes.ts"
 import BadRequest from "@/pages/errors/BadRequest.tsx"
 
-const SetupGuard = () => {
+const TokenGuard = () => {
+  const { user } = useAuth()
   const [searchParams] = useSearchParams();
-  const token = searchParams.get('token');
-  const {user} = useAuth();
+  const token = searchParams.get('token') ?? "";
+  const tokenType = searchParams.get('token_type') ?? "";
 
   const [badRequest, setIsBadRequest] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
 
   useEffect(() => {
+    if (user) return;
+
     const validate = async () => {
       setLoading(true)
       try {
-        await validateToken(token ?? "")
+        await validateToken(token, tokenType)
       } catch (error) {
           console.error(error)
           setIsBadRequest(true);
@@ -27,16 +30,16 @@ const SetupGuard = () => {
       }
     }
     validate()
-  }, [token])
-
-
-  if (user) return <Navigate to={ROLE_ROUTES[user.active_role]} replace={true} />
+  }, [token, tokenType, user])
 
   if (loading) return <LoadingAnimation />
+
+  if (user)
+    return <Navigate to={ROLE_ROUTES[user.active_role]} replace={true} />
 
   if (badRequest) return <BadRequest />
 
   return <Outlet />;
 }
 
-export default SetupGuard;
+export default TokenGuard;
