@@ -14,7 +14,9 @@ import {
   Mars,
   Venus,
   Phone,
-  User, Send, Loader,
+  User,
+  Send,
+  Loader2,
 } from "lucide-react"
 import type { EmployeeInfo } from "@/types/hris.type.ts"
 import { ucwords } from "@/lib/string_helpers.ts"
@@ -87,7 +89,7 @@ const EmployeeProfile = ({employee}: Props) => {
                     >
                       {loading ? (
                           <div className="flex items-center gap-2">
-                            <Loader className="animate-spin" />
+                            <Loader2 className="animate-spin" />
                             Sending Email
                           </div>
                       ) : (
