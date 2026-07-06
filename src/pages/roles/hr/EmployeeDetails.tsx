@@ -1,4 +1,4 @@
-import type { Employee } from "@/types/hris.type.ts"
+import type { EmployeeInfo  } from "@/types/hris.type.ts"
 import {
   ArchiveX,
   ArrowLeft,
@@ -10,7 +10,7 @@ import EmployeeProfile from "@/components/hris/EmployeeProfile.tsx"
 
 
 const EmployeeDetails = () => {
-  const employee = useLoaderData<Employee>();
+  const employee = useLoaderData<EmployeeInfo>();
 
   return (
     <div>

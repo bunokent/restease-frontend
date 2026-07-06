@@ -15,11 +15,7 @@ export const employeesLoader = async () => {
 }
 
 export const employeeLoader =  async ({params}: LoaderFunctionArgs) => {
-  const id = params.id;
-
-  if (!id) {
-    throw new Response("Employee ID is required", {status: 400});
-  }
+  const id = params.id ?? "";
 
   try {
     const response = await fetchEmployee(id);

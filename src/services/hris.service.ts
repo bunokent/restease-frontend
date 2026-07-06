@@ -1,6 +1,6 @@
 import type { AxiosError } from "axios"
 import { api } from "@/lib/axios.ts"
-import type { CreateEmployee } from "@/types/hris.type.ts"
+import type { CreateEmployee, EditEmployee } from "@/types/hris.type.ts"
 
 export const fetchEmployees = async () => {
   try{
@@ -43,6 +43,18 @@ export const createEmployee = async(data: CreateEmployee) => {
     const response = await api.post('/api/employees/create', data);
 
     if (response.status === 201) {
+      return response.data;
+    }
+  } catch (error) {
+    throw error as AxiosError;
+  }
+}
+
+export const editEmployee = async(id: string, data: EditEmployee) => {
+  try {
+    const response = await api.patch(`/api/employees/${id}/edit`, data);
+
+    if (response.status === 200) {
       return response.data;
     }
   } catch (error) {

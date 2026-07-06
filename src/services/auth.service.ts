@@ -90,4 +90,16 @@ export const requestResetPassword = async (data: {email: User['email']}) => {
   }
 }
 
+export const sendEmailVerification = async (data: {email: User['email']}) => {
+  try {
+    const response = await api.post('/api/auth/verify-email', data);
+
+    if (response.status === 200) {
+      return response.data;
+    }
+  } catch (error) {
+    throw error as AxiosError;
+  }
+}
+
 

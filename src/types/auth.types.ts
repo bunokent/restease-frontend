@@ -13,6 +13,7 @@ export interface User {
   id: string;
   email: string;
   active_role: Role;
+  email_verified_at: string;
 }
 
 export interface AuthContextType {
