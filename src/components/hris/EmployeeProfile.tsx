@@ -4,46 +4,101 @@ import { Separator } from "@/components/ui/separator.tsx"
 import { Card, CardContent } from "@/components/ui/card.tsx"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar.tsx"
 import {
-  Badge, BadgeCheck,
+  Badge,
+  BadgeCheck,
   Briefcase,
   Clock,
   Hash,
   Mail,
   MapPin,
+  Mars,
+  Venus,
   Phone,
-  User,
-} from "lucide-react";
-import type { Employee } from "@/types/hris.type.ts"
+  User, Send, Loader,
+} from "lucide-react"
+import type { EmployeeInfo } from "@/types/hris.type.ts"
+import { ucwords } from "@/lib/string_helpers.ts"
+import { Button } from "@/components/ui/button.tsx"
+import { toast } from "sonner"
+import { sendEmailVerification } from "@/services/auth.service.ts"
+import { useState } from "react"
 
 interface Props {
-  employee: Employee;
+  employee: EmployeeInfo;
 }
 
 const EmployeeProfile = ({employee}: Props) => {
+  const [loading, setLoading] = useState<boolean>(false);
+  async function handleSendEmailVerification() {
+    setLoading(true);
+    try {
+      const response = await sendEmailVerification({email: employee.user.email});
+
+      toast.success(response?.message)
+    } catch (error) {
+      console.error(error)
+      toast.error('Please try again later.');
+    } finally {
+      setLoading(false);
+    }
+  }
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-6">
       {/* Profile Header Card */}
       <Card className="overflow-hidden">
-        <div className="bg-gradient-to-r from-slate-800 to-slate-700 px-8 py-12">
+        <div className="bg-linear-to-r from-slate-800 to-slate-700 px-8 py-12">
           <div className="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
             <Avatar className="h-24 w-24 border-4 border-white/20 text-2xl font-semibold shadow-lg">
               <AvatarFallback className="bg-white/10 text-white">
-                {employee.f_name?.[0]?.toUpperCase() || ""}
+                {employee.sex === "female" ? (
+                  <Venus className="h-10 w-10" />
+                ) : employee.sex === "male" ? (
+                  <Mars className="h-10 w-10" />
+                ) : (
+                  employee.f_name?.[0]?.toUpperCase() || "" // Default fallback
+                )}
               </AvatarFallback>
             </Avatar>
             <div className="text-center sm:text-left">
               <h1 className="text-3xl font-bold text-white">
-                {employee.f_name +
-                  " " +
-                  employee.m_name +
-                  " " +
-                  employee.l_name}
+                {ucwords(
+                  employee.f_name +
+                    " " +
+                    employee.m_name +
+                    " " +
+                    employee.l_name
+                )}
               </h1>
               <div className="mt-3 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-                <Badge>
-                  <BadgeCheck data-icon="inline-start" />
-                </Badge>
-                <p className="font-medium">Verified</p>
+                {employee.user.email_verified_at !== null ? (
+                  <div className="flex max-h-5 items-center gap-2">
+                    <Badge>
+                      <BadgeCheck data-icon="inline-start" />
+                    </Badge>
+                    <p className="text-sm font-medium">Verified</p>
+                  </div>
+                ) : (
+                  <div>
+                    <Button
+                      variant="outline"
+                      className="cursor-pointer"
+                      onClick={handleSendEmailVerification}
+                      disabled={loading}
+                    >
+                      {loading ? (
+                          <div className="flex items-center gap-2">
+                            <Loader className="animate-spin" />
+                            Sending Email
+                          </div>
+                      ) : (
+                        <div className="flex items-center gap-2">
+                          <Send />
+                          Send Verification Email
+                        </div>
+                      )}
+                    </Button>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -75,7 +130,7 @@ const EmployeeProfile = ({employee}: Props) => {
               </div>
             </div>
             <div className="flex items-center gap-3 rounded-lg bg-muted/50 p-3">
-              <MapPin className="h-5 w-5 flex-shrink-0 text-muted-foreground" />
+              <MapPin className="h-5 w-5 shrink-0 text-muted-foreground" />
               <div className="min-w-0">
                 <p className="text-xs font-medium text-muted-foreground">
                   Address

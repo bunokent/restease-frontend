@@ -17,7 +17,10 @@ export interface Employee {
   civil_status: CivilStatus;
   contact_number: string;
   address: string;
-  user?: User;
+}
+
+export interface EmployeeInfo extends Employee {
+  user: User;
 }
 
 export interface Role {
@@ -35,15 +38,30 @@ export interface RolePermission extends Role{
 }
 
 export interface CreateEmployee {
-  email: string;
-  f_name: string;
-  l_name: string;
-  m_name: string;
-  sex: string | null,
-  dob: string | null;
-  civil_status: string | null;
-  contact_number: string;
-  address: string;
-  roles: number[];
-  permissions: number[];
+  email: string
+  f_name: string
+  l_name: string
+  m_name: string
+  sex: string
+  dob: string
+  civil_status: string
+  contact_number: string
+  address: string
+  roles: number[]
+  permissions: number[]
 }
+
+export interface EditEmployee {
+  email: string
+  f_name: string
+  l_name: string
+  m_name: string
+  sex: string
+  dob: string
+  civil_status: string
+  employment_status: string;
+  contact_number: string
+  address: string
+}
+
+

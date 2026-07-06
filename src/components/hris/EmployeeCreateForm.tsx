@@ -66,9 +66,9 @@ const EmployeeCreateForm = () => {
     f_name: "",
     l_name: "",
     m_name: "",
-    sex: null,
-    dob: null,
-    civil_status: null,
+    sex: "",
+    dob: "",
+    civil_status: "",
     contact_number: "",
     address: "",
     roles: [],
@@ -99,11 +99,13 @@ const EmployeeCreateForm = () => {
   }
 
   function handleSex(value: string | null) {
-    setData((prev) => ({...prev, sex: value}))
+    if (value)
+      setData((prev) => ({...prev, sex: value}))
   }
 
   function handleCivilStatus(value: string | null) {
-    setData((prev) => ({...prev, civil_status: value}))
+    if (value)
+      setData((prev) => ({...prev, civil_status: value}))
   }
 
   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
@@ -119,9 +121,9 @@ const EmployeeCreateForm = () => {
         f_name: "",
         l_name: "",
         m_name: "",
-        sex: null,
-        dob: null,
-        civil_status: null,
+        sex: "",
+        dob: "",
+        civil_status: "",
         contact_number: "",
         address: "",
         roles: [],
@@ -147,7 +149,7 @@ const EmployeeCreateForm = () => {
 
 
   return (
-    <form className="mx-5 mb-5" onSubmit={(e) => handleSubmit(e)}>
+    <form className="mx-5 mb-5" onSubmit={handleSubmit}>
       <div className="space-y-4">
         <h3 className="text-lg font-semibold">Personal Information</h3>
 
@@ -163,7 +165,7 @@ const EmployeeCreateForm = () => {
             id="email"
             placeholder="E.g. john@example.com"
             value={data.email}
-            onChange={(e) => handleChange(e)}
+            onChange={handleChange}
             aria-invalid={!!errors?.email}
           />
         </div>
@@ -302,7 +304,7 @@ const EmployeeCreateForm = () => {
             <Select
               id="civil_status"
               value={data.civil_status ? ucwords(data.civil_status) : data.civil_status}
-              onValueChange={(value: string | null) => handleCivilStatus(value)}
+              onValueChange={handleCivilStatus}
             >
               <SelectTrigger className="w-full" aria-invalid={!!errors?.sex}>
                 <SelectValue placeholder="Select your status"/>
@@ -331,7 +333,7 @@ const EmployeeCreateForm = () => {
               id="contact_number"
               placeholder="09123456789"
               value={data.contact_number}
-              onChange={(e) => handleChange(e)}
+              onChange={handleChange}
               className={errors?.contact_number ? "border-red-400" : ""}
               aria-invalid={!!errors?.contact_number}
             />
@@ -350,7 +352,7 @@ const EmployeeCreateForm = () => {
             id="address"
             placeholder="Poblacion, Dalaguete, Cebu"
             value={data.address}
-            onChange={(e) => handleChange(e)}
+            onChange={handleChange}
             aria-invalid={!!errors?.address}
           />
         </div>
