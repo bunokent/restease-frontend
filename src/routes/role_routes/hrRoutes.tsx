@@ -3,17 +3,20 @@ import RoleGuard from "@/routes/RoleGuard.tsx"
 import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
 import HRHome from "@/pages/roles/hr/Dashboard.tsx"
 import HRLayout from "@/layouts/HRLayout.tsx"
-import Employees from "@/pages/roles/hr/Employees.tsx"
-import {
-  employeeLoader,
-  employeesLoader,
+import EmpIndex, { empIndexLoader } from "@/pages/roles/hr/employees/Index.tsx"
+import EmpDetails, {
+  empDetailsLoader,
+} from "@/pages/roles/hr/employees/Details.tsx"
+import EmpEdit, { empEditLoader } from "@/pages/roles/hr/employees/Edit.tsx"
+import EmpCreate, {
   rolePermissionsLoader,
-} from "@/routes/loader/hris.loader.ts"
-import EmployeeDetails from "@/pages/roles/hr/EmployeeDetails.tsx"
-import EmployeeCreate from "@/pages/roles/hr/EmployeeCreate.tsx"
-import RolePermissions from "@/pages/roles/hr/RolePermissions.tsx"
+} from "@/pages/roles/hr/employees/Create.tsx"
+import RolesIndex, {
+  employeesRolesLoader,
+} from "@/pages/roles/hr/roles/Index.tsx"
+import RolesEdit, { empRolesEditLoader } from "@/pages/roles/hr/roles/Edit.tsx"
 import Payroll from "@/pages/roles/hr/Payroll.tsx"
-import EmployeeEdit from "@/pages/roles/hr/EmployeeEdit.tsx"
+import ErrorBoundary from "@/pages/errors/ErrorBoundary.tsx"
 
 export const hrRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["hr_personnel"]} />,
@@ -22,6 +25,7 @@ export const hrRoutes: RouteObject = {
     {
       element: <HRLayout />,
       path: "hr",
+      errorElement: <ErrorBoundary />,
       children: [
         {
           index: true,
@@ -36,29 +40,40 @@ export const hrRoutes: RouteObject = {
           children: [
             {
               index: true,
-              Component: Employees,
-              loader: employeesLoader,
+              Component: EmpIndex,
+              loader: empIndexLoader,
             },
             {
               path: ":id",
-              Component: EmployeeDetails,
-              loader: employeeLoader,
+              Component: EmpDetails,
+              loader: empDetailsLoader,
             },
             {
               path: ":id/edit",
-              Component: EmployeeEdit,
-              loader: employeeLoader,
+              Component: EmpEdit,
+              loader: empEditLoader,
             },
             {
               path: "create",
-              Component: EmployeeCreate,
+              Component: EmpCreate,
               loader: rolePermissionsLoader,
             },
           ],
         },
         {
-          path: "role-permissions",
-          Component: RolePermissions,
+          path: "roles",
+          children: [
+            {
+              index: true,
+              Component: RolesIndex,
+              loader: employeesRolesLoader,
+            },
+            {
+              path: ":id/edit",
+              Component: RolesEdit,
+              loader: empRolesEditLoader,
+            },
+          ],
         },
         {
           path: "payroll",

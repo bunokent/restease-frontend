@@ -1,8 +1,12 @@
-import { useMemo, useState } from "react"
-import type { CreateEmployee, RolePermission, Permission } from "@/types/hris.type.ts"
+import { useCallback, useMemo, useState } from "react"
+import type {
+  CreateEmployeeRequest,
+  RolePermission,
+  Permission,
+} from "@/types/hris.type.ts"
 import { Input } from "@/components/ui/input.tsx"
 import { Label } from "@/components/ui/label.tsx"
-import {Calendar} from "@/components/ui/calendar.tsx"
+import { Calendar } from "@/components/ui/calendar.tsx"
 import {
   Popover,
   PopoverContent,
@@ -19,7 +23,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select.tsx"
-import { useLoaderData } from "react-router-dom"
 import { Checkbox } from "@/components/ui/checkbox.tsx"
 import { cn } from "@/lib/utils.ts"
 import * as React from "react"
@@ -27,41 +30,16 @@ import type { AxiosError } from "axios"
 import { createEmployee } from "@/services/hris.service.ts"
 import { Spinner } from "@/components/ui/spinner.tsx"
 import { toast } from "sonner"
-import { ucfirst, ucwords } from "@/lib/string_helpers.ts"
 
+const sex_options = ["male", "female"]
+const civil_status_options = ["single", "married", "widowed", "separated"]
 
-const sex_options = [
-  {
-    label: "Male",
-    value: "male",
-  },
-  {
-    label: "Female",
-    value: "female",
-  },
-]
+interface Props {
+  rolePermissions: RolePermission[]
+}
 
-const civil_status_options = [
-  {
-    label: "Single",
-    value: "single",
-  },
-  {
-    label: "Married",
-    value: "married",
-  },
-  {
-    label: "Widowed",
-    value: "widowed",
-  },
-  {
-    label: "Separated",
-    value: "separated",
-  },
-]
-
-const EmployeeCreateForm = () => {
-  const [data, setData] = useState<CreateEmployee>({
+const EmployeeCreateForm = ({ rolePermissions }: Props) => {
+  const [data, setData] = useState<CreateEmployeeRequest>({
     email: "",
     f_name: "",
     l_name: "",
@@ -73,49 +51,50 @@ const EmployeeCreateForm = () => {
     address: "",
     roles: [],
     permissions: [],
-  });
+  })
 
-  const [date, setDate] = useState<Date>();
-  const [openDate, setOpenDate] = useState<boolean>(false);
+  const [date, setDate] = useState<Date>()
+  const [openDate, setOpenDate] = useState<boolean>(false)
   const [errors, setErrors] = useState<Record<string, string[]> | null>()
-  const [loading, setLoading] = useState<boolean>(false);
-  const rolePermissions = useLoaderData<RolePermission[]>();
-  const permissions = useMemo<Permission[]>(() => {
+  const [loading, setLoading] = useState<boolean>(false)
 
-    if (data.roles.length === 0) {
-      return [];
-    }
+  const getPermissions = useCallback(
+    (roleIds: number[]) => {
+      if (data.roles.length === 0) return []
+      const roles = rolePermissions.filter((role) => roleIds.includes(role.id))
+      const perms = roles.flatMap((role) => role.permissions)
 
-    const roles = rolePermissions.filter(role => data.roles.includes(role.id));
-    const perms =  roles.flatMap(role => role.permissions)
-
-    return [...new Map(perms.map(perm => [perm.id, perm])).values()]
-  }, [data.roles, rolePermissions])
+      return [...new Map(perms.map((p) => [p.id, p])).values()]
+    },
+    [rolePermissions, data.roles]
+  )
+  const permissions = useMemo<Permission[]>(
+    () => getPermissions(data.roles),
+    [getPermissions, data.roles]
+  )
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const {name, value} = e.target
+    const { name, value } = e.target
 
-    setData((prev) => ({...prev, [name]: value}))
+    setData((prev) => ({ ...prev, [name]: value }))
   }
 
   function handleSex(value: string | null) {
-    if (value)
-      setData((prev) => ({...prev, sex: value}))
+    if (value) setData((prev) => ({ ...prev, sex: value }))
   }
 
   function handleCivilStatus(value: string | null) {
-    if (value)
-      setData((prev) => ({...prev, civil_status: value}))
+    if (value) setData((prev) => ({ ...prev, civil_status: value }))
   }
 
   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
-    setLoading(true);
-    e.preventDefault();
+    setLoading(true)
+    e.preventDefault()
 
     try {
-      const response = await createEmployee(data);
+      const response = await createEmployee(data)
 
-      toast.success(response?.message);
+      toast.success(response?.message)
       setData({
         email: "",
         f_name: "",
@@ -128,25 +107,30 @@ const EmployeeCreateForm = () => {
         address: "",
         roles: [],
         permissions: [],
-      });
+      })
 
-      setErrors(null);
-      setDate(undefined);
+      setErrors(null)
+      setDate(undefined)
     } catch (error) {
-      const axiosError = error as AxiosError;
+      const axiosError = error as AxiosError
 
-      if (axiosError.status === 422) {
-        // @ts-ignore
-        setErrors(axiosError.response?.data.errors);
-      } else {
-        setErrors(null);
+      if (axiosError.status === 400) {
+        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+        // @ts-expect-error
+        toast.error(axiosError.response?.data.message ?? "")
       }
 
+      if (axiosError.status === 422) {
+        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+        // @ts-expect-error
+        setErrors(axiosError.response?.data.errors)
+      } else {
+        setErrors(null)
+      }
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
   }
-
 
   return (
     <form className="mx-5 mb-5" onSubmit={handleSubmit}>
@@ -258,7 +242,10 @@ const EmployeeCreateForm = () => {
                   onSelect={(value) => {
                     setDate(value)
                     setOpenDate(false)
-                    setData((prev) => ({...prev, dob: format(value as Date, 'yyyy-MM-dd')}));
+                    setData((prev) => ({
+                      ...prev,
+                      dob: format(value as Date, "yyyy-MM-dd"),
+                    }))
                   }}
                 />
               </PopoverContent>
@@ -275,7 +262,7 @@ const EmployeeCreateForm = () => {
             <Select
               id="sex"
               onValueChange={(value: string | null) => handleSex(value)}
-              value={data.sex ? ucfirst(data.sex) : data.sex}
+              value={data.sex}
             >
               <SelectTrigger className="w-full" aria-invalid={!!errors?.sex}>
                 <SelectValue placeholder="Select your sex" />
@@ -283,8 +270,8 @@ const EmployeeCreateForm = () => {
               <SelectContent>
                 <SelectGroup>
                   {sex_options.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
+                    <SelectItem key={option} value={option}>
+                      {option}
                     </SelectItem>
                   ))}
                 </SelectGroup>
@@ -303,17 +290,17 @@ const EmployeeCreateForm = () => {
             </div>
             <Select
               id="civil_status"
-              value={data.civil_status ? ucwords(data.civil_status) : data.civil_status}
+              value={data.civil_status}
               onValueChange={handleCivilStatus}
             >
               <SelectTrigger className="w-full" aria-invalid={!!errors?.sex}>
-                <SelectValue placeholder="Select your status"/>
+                <SelectValue placeholder="Select your status" />
               </SelectTrigger>
               <SelectContent>
                 <SelectGroup>
                   {civil_status_options.map((option) => (
-                    <SelectItem key={option.value} value={option.value}>
-                      {option.label}
+                    <SelectItem key={option} value={option}>
+                      {option}
                     </SelectItem>
                   ))}
                 </SelectGroup>
@@ -325,7 +312,9 @@ const EmployeeCreateForm = () => {
             <div className="flex gap-2">
               <Label htmlFor="contact_number">Contact Number</Label>
               {errors?.contact_number && (
-                <p className="text-sm text-red-400">{errors.contact_number[0]}</p>
+                <p className="text-sm text-red-400">
+                  {errors.contact_number[0]}
+                </p>
               )}
             </div>
             <Input
@@ -382,10 +371,21 @@ const EmployeeCreateForm = () => {
                         (role) => role !== rp.id
                       )
 
+                      const remainingPermissions = getPermissions(
+                        remainingRoles
+                      ).flatMap((p) => p.id)
+
                       setData((prev) => ({
                         ...prev,
                         roles: remainingRoles,
-                        ...(remainingRoles.length === 0 && { permissions: [] }),
+                        permissions:
+                          remainingRoles.length === 0
+                            ? []
+                            : [
+                                ...prev.permissions.filter((p) =>
+                                  remainingPermissions.includes(p)
+                                ),
+                              ],
                       }))
                     }
                   }}
@@ -398,7 +398,7 @@ const EmployeeCreateForm = () => {
           </div>
         </div>
 
-        <div className="border-t space-y-2 pt-4">
+        <div className="space-y-2 border-t pt-4">
           <Label className="text-base font-semibold">Permissions</Label>
           {errors?.permissions && (
             <p className="text-sm text-red-400">{errors.permissions[0]}</p>
@@ -440,17 +440,17 @@ const EmployeeCreateForm = () => {
 
       {/* Submit Button */}
       <Button type="submit" className="mt-4 w-full" disabled={loading}>
-        {
-          loading ?
-            <div className="flex gap-2 items-center">
-              {"Creating Employee"}
-               <Spinner className="spin-in"/>
-            </div>
-            :  "Create Employee"
-        }
+        {loading ? (
+          <div className="flex items-center gap-2">
+            {"Creating Employee"}
+            <Spinner className="spin-in" />
+          </div>
+        ) : (
+          "Create Employee"
+        )}
       </Button>
     </form>
   )
 }
 
-export default EmployeeCreateForm;
+export default EmployeeCreateForm

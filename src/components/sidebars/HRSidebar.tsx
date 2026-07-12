@@ -41,9 +41,9 @@ const sidebarNavigations = [
   },
   {
     name: "Roles & Permissions",
-    url: "/hr/role-permissions",
+    url: "/hr/roles",
     icon: <Shield />,
-    data: "role"
+    data: "roles"
   },
   {
     name: "Task-based Payroll",

@@ -18,7 +18,7 @@ import {
   Send,
   Loader2,
 } from "lucide-react"
-import type { EmployeeInfo } from "@/types/hris.type.ts"
+import type { EmployeeUser } from "@/types/hris.type.ts"
 import { ucwords } from "@/lib/string_helpers.ts"
 import { Button } from "@/components/ui/button.tsx"
 import { toast } from "sonner"
@@ -26,22 +26,24 @@ import { sendEmailVerification } from "@/services/auth.service.ts"
 import { useState } from "react"
 
 interface Props {
-  employee: EmployeeInfo;
+  employee: EmployeeUser
 }
 
-const EmployeeProfile = ({employee}: Props) => {
-  const [loading, setLoading] = useState<boolean>(false);
+const EmployeeProfile = ({ employee }: Props) => {
+  const [loading, setLoading] = useState<boolean>(false)
   async function handleSendEmailVerification() {
-    setLoading(true);
+    setLoading(true)
     try {
-      const response = await sendEmailVerification({email: employee.user.email});
+      const response = await sendEmailVerification({
+        email: employee.user.email,
+      })
 
       toast.success(response?.message)
     } catch (error) {
       console.error(error)
-      toast.error('Please try again later.');
+      toast.error("Please try again later.")
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
   }
   return (
@@ -88,10 +90,10 @@ const EmployeeProfile = ({employee}: Props) => {
                       disabled={loading}
                     >
                       {loading ? (
-                          <div className="flex items-center gap-2">
-                            <Loader2 className="animate-spin" />
-                            Sending Email
-                          </div>
+                        <div className="flex items-center gap-2">
+                          <Loader2 className="animate-spin" />
+                          Sending Email
+                        </div>
                       ) : (
                         <div className="flex items-center gap-2">
                           <Send />
@@ -294,5 +296,4 @@ const EmployeeProfile = ({employee}: Props) => {
   )
 }
 
-export default EmployeeProfile;
-  
+export default EmployeeProfile
