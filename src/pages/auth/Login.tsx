@@ -1,14 +1,27 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx"
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Label } from "@/components/ui/label.tsx"
 import {
   Select,
-  SelectContent, SelectGroup, SelectItem, SelectLabel,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select.tsx"
 import { Input } from "@/components/ui/input.tsx"
-import { fetchCsrf, fetchUser, login } from "@/services/auth.service.ts"
+import {
+  fetchCsrf,
+  fetchRoles,
+  fetchUser,
+  login,
+} from "@/services/auth.service.ts"
 import type { LoginUser, ApiRole } from "@/types/auth.types.ts"
 import type { AxiosError } from "axios"
 import { Link, useLoaderData } from "react-router-dom"
@@ -18,19 +31,29 @@ import { toast } from "sonner"
 import * as React from "react"
 
 interface RoleOptions {
-  label: string;
-  value: string;
+  label: string
+  value: string
+}
+
+export const loginLoader = async () => {
+  try {
+    const response = await fetchRoles()
+    return response.data
+  } catch (error) {
+    const axiosError = error as AxiosError
+    console.error(axiosError)
+  }
 }
 
 const Login = () => {
-  const roleOptions : RoleOptions[] = useLoaderData<ApiRole[]>()
+  const roleOptions: RoleOptions[] = useLoaderData<ApiRole[]>()
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((option) => ({
       label: option.name,
-      value: option.name.toLowerCase().replace(' ', '_'),
-    }));
+      value: option.name.toLowerCase().replace(" ", "_"),
+    }))
 
-  const [loading, setLoading] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(false)
 
   const [data, setData] = useState<LoginUser>({
     email: "",
@@ -38,32 +61,31 @@ const Login = () => {
     role: "",
   })
 
-  const [errors, setErrors] = useState<Record<string, string[]> |  null>();
-  const [credentialError, setCredentialError] = useState<string | null>();
+  const [errors, setErrors] = useState<Record<string, string[]> | null>()
+  const [credentialError, setCredentialError] = useState<string | null>()
   const { setUser } = useAuth()
 
   function handleChangeInput(event: ChangeEvent<HTMLInputElement>) {
-    const {value, name} = event.target;
+    const { value, name } = event.target
 
-    setData((prev) => ({...prev, [name]: value}));
+    setData((prev) => ({ ...prev, [name]: value }))
   }
 
   function handleSelectedRole(value: string) {
     setData((prev) => ({ ...prev, role: value }))
   }
 
-
   async function handleLogin(event: React.SubmitEvent<HTMLFormElement>) {
-    setLoading(true);
+    setLoading(true)
     event.preventDefault()
 
     try {
       await fetchCsrf()
-      const messageRes = await login(data);
+      const messageRes = await login(data)
 
       const response = await fetchUser()
       setUser(response?.data)
-      toast.success(messageRes?.message);
+      toast.success(messageRes?.message)
     } catch (error) {
       const axiosError = error as AxiosError
 
@@ -81,7 +103,7 @@ const Login = () => {
         setCredentialError(null)
       }
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
   }
 
@@ -177,11 +199,10 @@ const Login = () => {
                   {loading ? "Logging in..." : "Login"}
                 </Button>
                 <div className="w-full text-right">
-                  <Link
-                    to="/auth/forgot-password"
-                    className="w-full text-blue-500 underline"
-                  >
-                    <Button className="bg-muted w-full cursor-pointer">Forgot Password?</Button>
+                  <Link to="/auth/forgot-password" className="w-full">
+                    <Button className="w-full cursor-pointer" variant="outline">
+                      Forgot Password?
+                    </Button>
                   </Link>
                 </div>
               </div>
@@ -193,4 +214,4 @@ const Login = () => {
   )
 }
 
-export default Login;
+export default Login

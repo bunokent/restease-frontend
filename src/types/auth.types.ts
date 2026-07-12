@@ -1,25 +1,30 @@
 import * as React from "react"
 import type { Role } from "@/routes/roleroutes.ts"
+import type { Permission } from "@/types/hris.type.ts"
 
-export type TokenType = 'forgot_password' | 'setup';
+export type TokenType = "forgot_password" | "setup"
 
 export interface LoginUser {
-  email: string;
-  password: string;
-  role: string;
+  email: string
+  password: string
+  role: string
 }
 
 export interface User {
-  id: string;
-  email: string;
-  active_role: Role;
-  email_verified_at: string;
+  id: string
+  email: string
+  active_role: Role
+  email_verified_at: string
+}
+
+export interface UserPermission extends User {
+  permissions: Permission[]
 }
 
 export interface AuthContextType {
-  user: User | null;
+  user: User | null
   setUser: React.Dispatch<React.SetStateAction<User | null>>
-  loading: boolean;
+  loading: boolean
 }
 
 export interface ApiRole {
@@ -28,8 +33,8 @@ export interface ApiRole {
 }
 
 export interface UpdatePasswordForm {
-  token: string;
-  token_type: TokenType;
-  password: string;
-  password_confirmation: string;
+  token: string
+  token_type: TokenType
+  password: string
+  password_confirmation: string
 }

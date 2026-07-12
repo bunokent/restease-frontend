@@ -11,4 +11,9 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
     },
   },
+  // creed config
+  server: {
+    host: "app.restease.test",
+    allowedHosts: ["app.restease.test"],
+  },
 })

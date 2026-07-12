@@ -1,11 +1,8 @@
 import { useState } from "react"
-import type {
-  EditEmployee,
-  EmployeeInfo,
-} from "@/types/hris.type.ts"
+import type { EditEmployeeRequest, EmployeeUser } from "@/types/hris.type.ts"
 import { Input } from "@/components/ui/input.tsx"
 import { Label } from "@/components/ui/label.tsx"
-import {Calendar} from "@/components/ui/calendar.tsx"
+import { Calendar } from "@/components/ui/calendar.tsx"
 import {
   Popover,
   PopoverContent,
@@ -29,17 +26,22 @@ import { editEmployee } from "@/services/hris.service.ts"
 import { Spinner } from "@/components/ui/spinner.tsx"
 import { toast } from "sonner"
 
-const sex_options: string[] = ['male', 'female'];
-const civil_status_options: string[] = ['single', 'married', 'widowed', 'separated'];
-const emp_status_options: string[] = ['active', 'terminated', 'resigned'];
+const sex_options: string[] = ["male", "female"]
+const civil_status_options: string[] = [
+  "single",
+  "married",
+  "widowed",
+  "separated",
+]
+const emp_status_options: string[] = ["active", "terminated", "resigned"]
 
 interface Props {
   id: string
-  empData: EmployeeInfo
+  empData: EmployeeUser
 }
 
-const EmployeeEditForm = ({id, empData}: Props) => {
-  const [oldData, setOldData] = useState<EditEmployee>({
+const EmployeeEditForm = ({ id, empData }: Props) => {
+  const [oldData, setOldData] = useState<EditEmployeeRequest>({
     email: empData.user.email,
     f_name: empData.f_name,
     l_name: empData.l_name,
@@ -50,52 +52,54 @@ const EmployeeEditForm = ({id, empData}: Props) => {
     civil_status: empData.civil_status,
     contact_number: empData.contact_number,
     address: empData.address,
-  });
+  })
 
-  const [data, setData] = useState<EditEmployee>(oldData);
+  const [data, setData] = useState<EditEmployeeRequest>(oldData)
 
-  const [date, setDate] = useState<Date>(parse(empData.dob, 'yyyy-MM-dd', new Date()));
-  const [openDate, setOpenDate] = useState<boolean>(false);
+  const [date, setDate] = useState<Date>(
+    parse(empData.dob, "yyyy-MM-dd", new Date())
+  )
+  const [openDate, setOpenDate] = useState<boolean>(false)
   const [errors, setErrors] = useState<Record<string, string[]> | null>()
-  const [loading, setLoading] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(false)
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const {name, value} = e.target
+    const { name, value } = e.target
 
-    setData((prev) => ({...prev, [name]: value}))
+    setData((prev) => ({ ...prev, [name]: value }))
   }
 
   function handleSex(value: string | null) {
-    if (value)
-      setData((prev) => ({...prev, sex: value}))
+    if (value) setData((prev) => ({ ...prev, sex: value }))
   }
 
   function handleCivilStatus(value: string | null) {
-    if (value)
-      setData((prev) => ({...prev, civil_status: value}))
+    if (value) setData((prev) => ({ ...prev, civil_status: value }))
   }
 
   function handleEmploymentStatus(value: string | null) {
-    if (value)
-      setData((prev) => ({...prev, employment_status: value}));
+    if (value) setData((prev) => ({ ...prev, employment_status: value }))
   }
 
-  function hasChanged( currentData: EditEmployee, oldData: EditEmployee): boolean {
-    return (Object.keys(currentData) as Array<keyof EditEmployee>).some(
+  function hasChanged(
+    currentData: EditEmployeeRequest,
+    oldData: EditEmployeeRequest
+  ): boolean {
+    return (Object.keys(currentData) as Array<keyof EditEmployeeRequest>).some(
       (key) => currentData[key] !== oldData[key]
     )
   }
 
   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
-    setLoading(true);
-    e.preventDefault();
+    setLoading(true)
+    e.preventDefault()
 
     try {
-      const response = await editEmployee(id, data);
+      const response = await editEmployee(id, data)
 
-      toast.success(response?.message);
+      toast.success(response?.message)
 
-      const apiData: EditEmployee = {
+      const apiData: EditEmployeeRequest = {
         email: response.data?.user.email,
         f_name: response.data?.f_name,
         l_name: response.data?.l_name,
@@ -108,23 +112,23 @@ const EmployeeEditForm = ({id, empData}: Props) => {
         address: response.data?.address,
       }
 
-      setOldData(apiData);
-      setData(apiData);
+      setOldData(apiData)
+      setData(apiData)
 
-      setErrors(null);
-      setDate(parse(response.data?.dob, 'yyyy-MM-dd', new Date()));
+      setErrors(null)
+      setDate(parse(response.data?.dob, "yyyy-MM-dd", new Date()))
     } catch (error) {
-      const axiosError = error as AxiosError;
+      const axiosError = error as AxiosError
 
       if (axiosError.status === 422) {
-        // @ts-ignore
-        setErrors(axiosError.response?.data.errors);
+        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+        // @ts-expect-error
+        setErrors(axiosError.response?.data.errors)
       } else {
-        setErrors(null);
+        setErrors(null)
       }
-
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
   }
 
@@ -399,4 +403,4 @@ const EmployeeEditForm = ({id, empData}: Props) => {
   )
 }
 
-export default EmployeeEditForm;
+export default EmployeeEditForm

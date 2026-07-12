@@ -1,11 +1,10 @@
 import { createBrowserRouter } from "react-router-dom"
 import ProtectedRoute from "@/routes/ProtectedRoute.tsx"
 import Index from "@/pages/Index.tsx"
-import Login from "@/pages/auth/Login.tsx"
+import Login, { loginLoader } from "@/pages/auth/Login.tsx"
 import GuestRoute from "@/routes/GuestRoute.tsx"
 import NotFound from "@/pages/errors/NotFound.tsx"
 import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
-import { loginLoader } from "@/routes/loader/auth.loader.ts"
 import Setup from "@/pages/auth/Setup.tsx"
 import TokenGuard from "@/routes/TokenGuard.tsx"
 import ForgotPassword from "@/pages/auth/ForgotPassword.tsx"
@@ -19,7 +18,6 @@ import { riderRoutes } from "@/routes/role_routes/riderRoutes.tsx"
 import { carpenterRoutes } from "@/routes/role_routes/carpenterRoutes.tsx"
 import { painterRoutes } from "@/routes/role_routes/painterRoutes.tsx"
 import { designerRoutes } from "@/routes/role_routes/designerRoutes.tsx"
-
 
 export const router = createBrowserRouter([
   {
