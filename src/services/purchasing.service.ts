@@ -1,6 +1,10 @@
 import type { AxiosError } from "axios"
 import { api } from "@/lib/axios.ts"
-import type { SupplierRequest, Supplier } from "@/types/purchasing.type.ts"
+import type {
+  SupplierRequest,
+  Supplier,
+  CreateSupplierItemRequest,
+} from "@/types/purchasing.type.ts"
 
 export const fetchSuppliers = async () => {
   try {
@@ -47,6 +51,45 @@ export const updateSupplier = async (
       return response.data
     }
     return null
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchRemainingItems = async (id: string) => {
+  try {
+    const response = await api.get(`api/suppliers/${id}/get-remaining-items`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchSupplierItem = async (id: string) => {
+  try {
+    const response = await api.get(`api/suppliers/${id}/items`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const createSupplierItem = async (
+  id: string,
+  data: CreateSupplierItemRequest
+) => {
+  try {
+    const response = await api.post(`api/suppliers/${id}/items/create`, data)
+
+    if (response.status === 201) {
+      return response.data
+    }
   } catch (error) {
     throw error as AxiosError
   }

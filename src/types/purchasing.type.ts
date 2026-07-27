@@ -11,6 +11,13 @@ export interface SupplierRequest {
   since: number | undefined
 }
 
+export interface CreateSupplierItemRequest {
+  items: {
+    item_detail_id: ItemDetail["id"]
+    price: number | undefined
+  }[]
+}
+
 /**
  *  =============== BASE TYPE =======================
  */
@@ -22,4 +29,24 @@ export interface Supplier {
   contact_number: string
   address: string
   since: number
+}
+
+export interface Item {
+  id: string
+  name: string
+  type: "consumable" | "fixed"
+  unit: string
+  created_at: string
+}
+
+export interface ItemDetail {
+  id: string
+  item_id: string
+  description: string
+}
+
+export interface SupplierItem {
+  supplier_id: Supplier["id"]
+  item_detail_id: ItemDetail["id"]
+  price: number
 }
