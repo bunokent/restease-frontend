@@ -4,6 +4,7 @@ import type {
   SupplierRequest,
   Supplier,
   CreateSupplierItemRequest,
+  SupplierItem,
 } from "@/types/purchasing.type.ts"
 
 export const fetchSuppliers = async () => {
@@ -88,6 +89,23 @@ export const createSupplierItem = async (
     const response = await api.post(`api/suppliers/${id}/items/create`, data)
 
     if (response.status === 201) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const destroySupplierItem = async (
+  id: Supplier["id"],
+  supplierItemId: SupplierItem["id"]
+) => {
+  try {
+    const response = await api.delete(
+      `api/suppliers/${id}/items/${supplierItemId}`
+    )
+
+    if (response.status === 200) {
       return response.data
     }
   } catch (error) {

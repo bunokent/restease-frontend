@@ -37,7 +37,7 @@ const Index = () => {
         </Link>
       </div>
       <div>
-        <SupplierItemCardList items={data} />
+        <SupplierItemCardList apiItems={data} />
       </div>
     </div>
   )

@@ -40,7 +40,7 @@ const SuppliersCardList = ({
         suppliers.map((supplier) => (
           <Card
             key={supplier.id}
-            className="flex flex-col transition-shadow duration-200 hover:shadow-lg"
+            className="flex flex-col overflow-hidden border bg-card text-card-foreground transition-all duration-200 hover:-translate-y-1 hover:border-primary/50 hover:shadow-lg"
           >
             <CardHeader className="pb-2">
               <div className="flex items-start gap-4">
