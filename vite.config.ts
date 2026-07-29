@@ -12,8 +12,8 @@ export default defineConfig({
     },
   },
   // creed config
-  server: {
-    host: "app.restease.test",
-    allowedHosts: ["app.restease.test"],
-  },
+  // server: {
+  //   host: "app.restease.test",
+  //   allowedHosts: ["app.restease.test"],
+  // },
 })
