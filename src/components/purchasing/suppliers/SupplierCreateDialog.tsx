@@ -28,7 +28,6 @@ const CreateSupplierDialog = ({ setSuppliers, open, setOpen }: Props) => {
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent className="flex max-h-[90vh] max-w-3xl flex-col overflow-hidden p-0 sm:p-0">
-        {/* Header - Fixed */}
         <div className="shrink-0 border-b px-4 pt-6 pb-2 sm:px-6">
           <DialogHeader>
             <DialogTitle className="flex items-center gap-3 text-xl font-semibold tracking-tight sm:text-2xl">
@@ -40,7 +39,6 @@ const CreateSupplierDialog = ({ setSuppliers, open, setOpen }: Props) => {
           </DialogHeader>
         </div>
 
-        {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto px-4 py-2 sm:px-6">
           <SupplierForm
             id={null}

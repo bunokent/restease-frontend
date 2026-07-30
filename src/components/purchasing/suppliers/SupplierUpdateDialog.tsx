@@ -46,7 +46,6 @@ const SupplierUpdateDialog = ({
           </DialogHeader>
         </div>
 
-        {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto px-4 py-2 sm:px-6">
           <SupplierForm
             id={supplier?.id ?? null}

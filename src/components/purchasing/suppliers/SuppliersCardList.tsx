@@ -36,7 +36,7 @@ const SuppliersCardList = ({
   }
   return (
     <>
-      {suppliers?.length ? (
+      {suppliers?.length > 0 ? (
         suppliers.map((supplier) => (
           <Card
             key={supplier.id}
@@ -165,7 +165,7 @@ const SuppliersCardList = ({
         ))
       ) : (
         <div className="col-span-full py-12 text-center text-muted-foreground">
-          No suppliers found
+          No suppliers found....
         </div>
       )}
     </>

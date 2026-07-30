@@ -36,9 +36,9 @@ const Index = () => {
           <Button className="cursor-pointer">Add Items</Button>
         </Link>
       </div>
-      <div>
-        <SupplierItemCardList apiItems={data} />
-      </div>
+        <div>
+          <SupplierItemCardList apiItems={data} />
+        </div>
     </div>
   )
 }

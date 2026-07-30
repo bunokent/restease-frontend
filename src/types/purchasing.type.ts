@@ -18,6 +18,11 @@ export interface CreateSupplierItemRequest {
   }[]
 }
 
+export interface UpdateSupplierItemRequest {
+  supplier_item_id: SupplierItem["id"]
+  price: number | undefined
+}
+
 /**
  *  =============== BASE TYPE =======================
  */

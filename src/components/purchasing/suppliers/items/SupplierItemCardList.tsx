@@ -12,14 +12,18 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
-import { Edit, Trash2 } from "lucide-react"
+import { Edit, Inbox, Plus, Trash2 } from "lucide-react"
 import type { SupplierItems } from "@/pages/roles/pc/supplier/items/Index.tsx"
-import type { SupplierItem } from "@/types/purchasing.type.ts"
-import type { AxiosError } from "axios"
-import { destroySupplierItem } from "@/services/purchasing.service.ts"
-import { useParams } from "react-router-dom"
+import type {
+  SupplierItem,
+  UpdateSupplierItemRequest,
+} from "@/types/purchasing.type.ts"
+import { type AxiosError } from "axios"
+import { destroySupplierItem, updateSupplierItemPrice } from "@/services/purchasing.service.ts"
+import { Link, useParams } from "react-router-dom"
 import { toast } from "sonner"
 import { useState } from "react"
+import * as React from "react"
 
 export function SupplierItemCardList({
   apiItems,
@@ -29,10 +33,12 @@ export function SupplierItemCardList({
   const params = useParams()
   const [items, setItems] = useState<SupplierItems[]>(apiItems)
 
-  // Dialog state
+  const [data, setData] = useState<UpdateSupplierItemRequest>({
+    supplier_item_id: '',
+    price: undefined
+  });
   const [isEditDialogOpen, setIsEditDialogOpen] = useState(false)
-  const [editingId, setEditingId] = useState<string | null>(null)
-  const [editingPrice, setEditingPrice] = useState<number>(0)
+  const [errors, setErrors] = useState<Record<string, string[]> | null>()
 
   async function handleDelete(supplierItemId: SupplierItem["id"]) {
     try {
@@ -56,31 +62,80 @@ export function SupplierItemCardList({
   }
 
   const handleEditClick = (id: string, currentPrice: number) => {
-    setEditingId(id)
-    setEditingPrice(currentPrice)
+    setData({supplier_item_id: id, price: currentPrice})
     setIsEditDialogOpen(true)
+    setErrors(null)
   }
 
-  const handleSave = () => {
-    setIsEditDialogOpen(false)
+  function handlePriceInput(e: React.ChangeEvent<HTMLInputElement>) {
+    const {name, value} = e.target
+
+    setData((prev) => ({...prev, [name]: value}))
   }
 
-  const currentItem = items.find((item) => item.id === editingId)
+  async function handleSave() {
+    try {
+      const response = await updateSupplierItemPrice(params.id ?? "", data)
 
-  if (items.length === 0) {
-    return (
-      <div className="flex h-48 items-center justify-center rounded-lg border border-dashed border-muted-foreground/20 bg-muted/10">
-        <p className="text-sm text-muted-foreground">
-          No supplier items found.
-        </p>
+      toast.success(response.message ?? "Success.")
+      setItems(response.data)
+      setErrors(null)
+      setIsEditDialogOpen(false)
+    } catch (error) {
+      const axiosError = error as AxiosError
+
+      if (axiosError.response) {
+        if (axiosError.response.status === 404) {
+          toast.error(
+            // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+            // @ts-expect-error
+            axiosError.response?.data.messsage ?? "Something went wrong."
+          )
+        }
+
+        if (axiosError.response.status === 422) {
+          // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+          // @ts-expect-error
+          setErrors(axiosError.response?.data.errors);
+        }
+      }
+    }
+  }
+
+  const currentItem = items.find((item) => item.pivot.id === data.supplier_item_id)
+
+
+  if (items.length <= 0)  return (
+    <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-gray-50/50 px-6 py-16 text-center dark:border-gray-700 dark:bg-gray-800/30">
+      <div className="mb-5 rounded-full bg-blue-50 p-4 dark:bg-blue-900/20">
+        <Inbox
+          className="h-12 w-12 text-blue-500 dark:text-blue-400"
+          strokeWidth={1.5}
+        />
       </div>
-    )
-  }
+      <h3 className="mb-2 text-lg font-semibold text-gray-900 dark:text-white">
+        No items found
+      </h3>
 
+      <p className="mb-6 text-sm text-gray-500 dark:text-gray-400">
+        Get started by adding your first item
+      </p>
+
+      <Link to="create">
+        <Button className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition-all hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none dark:focus:ring-offset-gray-900">
+          <Plus className="h-4 w-4" />
+          Add New Item
+        </Button>
+      </Link>
+    </div>
+  );
+
+  console.log('price' + data.price)
+  console.log('pivot price' + currentItem?.pivot.price)
   return (
     <>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {items.map((itemData, index) => {
+        {items && items.map((itemData, index) => {
           const { item, pivot, description, id } = itemData
 
           return (
@@ -131,7 +186,7 @@ export function SupplierItemCardList({
                   variant="ghost"
                   size="sm"
                   className="cursor-pointer text-muted-foreground hover:text-orange-500"
-                  onClick={() => handleEditClick(id, pivot.price)}
+                  onClick={() => handleEditClick(pivot.id, pivot.price)}
                 >
                   <Edit className="mr-1 h-3.5 w-3.5" />
                   Edit Price
@@ -155,7 +210,7 @@ export function SupplierItemCardList({
       </div>
 
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
-        <DialogContent className="sm:max-w-[425px]">
+        <DialogContent className="sm:max-w-106.25">
           <DialogHeader>
             <DialogTitle>Edit Price</DialogTitle>
             <DialogDescription>
@@ -180,19 +235,21 @@ export function SupplierItemCardList({
           <Separator className="my-2" />
 
           <div className="grid gap-4 py-2">
-            <div className="grid grid-cols-4 items-center gap-4">
+            <div className="flex flex-col justify-start gap-2">
               <Label htmlFor="edit-price" className="text-right">
                 New Price
               </Label>
+              {
+                errors?.price && <p className="text-red-400 text-sm">{errors.price}</p>
+              }
               <Input
                 id="edit-price"
+                name="price"
                 type="number"
                 step="0.01"
                 min="0"
-                value={editingPrice}
-                onChange={(e) =>
-                  setEditingPrice(parseFloat(e.target.value) || 0)
-                }
+                value={data.price}
+                onChange={handlePriceInput}
                 className="col-span-3"
               />
             </div>
@@ -205,10 +262,11 @@ export function SupplierItemCardList({
             >
               Cancel
             </Button>
-            <Button onClick={handleSave}>Save changes</Button>
+            <Button onClick={handleSave} disabled={currentItem?.pivot.price == data.price}>Save changes</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
     </>
   )
 }
+
