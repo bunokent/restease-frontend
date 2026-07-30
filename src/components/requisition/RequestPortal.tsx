@@ -1,4 +1,4 @@
-import RequestForm from "./RequestForm";
+import ItemRequestForm from "./ItemRequestForm";
 import MyRequests from "./MyRequests";
 
 import {
@@ -7,14 +7,19 @@ import {
     TabsList,
     TabsTrigger,
 } from "../ui/tabs";
+import JobRequestForm from "./JobRequestForm";
 
 const RequestPortal = () => {
     return (
         <div className="h-full w-full p-4">
-            <Tabs defaultValue="new" className="space-y-4">
-                <TabsList className="grid w-full grid-cols-2">
-                    <TabsTrigger value="new">
-                        New Request
+            <Tabs defaultValue="item" className="space-y-4">
+                <TabsList className="grid w-full grid-cols-3">
+                    <TabsTrigger value="item">
+                        Item Request
+                    </TabsTrigger>
+
+                    <TabsTrigger value="job">
+                        Job Request
                     </TabsTrigger>
 
                     <TabsTrigger value="requests">
@@ -22,8 +27,12 @@ const RequestPortal = () => {
                     </TabsTrigger>
                 </TabsList>
 
-                <TabsContent value="new">
-                    <RequestForm />
+                <TabsContent value="item">
+                    <ItemRequestForm />
+                </TabsContent>
+
+                <TabsContent value="job">
+                    <JobRequestForm />
                 </TabsContent>
 
                 <TabsContent value="requests">

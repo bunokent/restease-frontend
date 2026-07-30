@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CalendarIcon } from "lucide-react";
+import { CalendarIcon, Loader2 } from "lucide-react";
 
 import {
     createRequest,
@@ -16,6 +16,7 @@ import type { AxiosError } from "axios";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Textarea } from "@/components/ui/textarea";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -143,11 +144,21 @@ export default function RequestForm() {
         );
     };
 
+    const availableItems = (currentIndex: number) => {
+        const selectedItemIds = requestItems
+            .filter((_, index) => index !== currentIndex)
+            .map((item) => item.item_id);
+
+        return items.filter(
+            (item) => !selectedItemIds.includes(item.id)
+        );
+    };
+
     return (
         <div className="mx-auto max-w-md p-4 pb-24">
             <div className="mb-6">
                 <h1 className="text-2xl font-bold">
-                    New Request
+                    Item Request
                 </h1>
                 <p className="text-sm text-muted-foreground">
                     Fill in the details below to submit your request.
@@ -185,12 +196,21 @@ export default function RequestForm() {
                                         updateItem(index, "item_id", value ?? "")
                                     }
                                 >
-                                    <SelectTrigger>
-                                        <SelectValue placeholder="Select an item" />
+                                    <SelectTrigger className="w-full">
+                                        <SelectValue>
+                                            {requestItem.item_id
+                                                ? items.find(
+                                                    (item) => item.id === requestItem.item_id
+                                                )?.name ??
+                                                (requestItem.item_id === "others"
+                                                    ? "Others"
+                                                    : "")
+                                                : "Select an item"}
+                                        </SelectValue>
                                     </SelectTrigger>
 
                                     <SelectContent>
-                                        {items.map((item) => (
+                                        {availableItems(index).map((item) => (
                                             <SelectItem
                                                 key={item.id}
                                                 value={item.id}
@@ -199,6 +219,10 @@ export default function RequestForm() {
                                                 {item.name}
                                             </SelectItem>
                                         ))}
+
+                                        <SelectItem value="others">
+                                            Others
+                                        </SelectItem>
                                     </SelectContent>
                                 </Select>
                                 {errors?.[`items.${index}.item_id`] && (
@@ -208,7 +232,7 @@ export default function RequestForm() {
                                 )}
                             </div>
 
-                            {requestItem.item_id === "Others" && (
+                            {requestItem.item_id === "others" && (
                                 <div className="space-y-2">
                                     <Label>Specify Item</Label>
 
@@ -244,6 +268,34 @@ export default function RequestForm() {
                                         )
                                     }
                                 />
+                                {errors?.[`items.${index}.quantity`] && (
+                                    <p className="text-sm text-destructive">
+                                        {errors[`items.${index}.quantity`][0]}
+                                    </p>
+                                )}
+                            </div>
+
+                            {/* Reason */}
+                            <div className="space-y-2">
+                                <Label>Reason</Label>
+
+                                <Textarea
+                                    placeholder="Why do you need this item?"
+                                    value={requestItem.reason}
+                                    onChange={(e) =>
+                                        updateItem(
+                                            index,
+                                            "reason",
+                                            e.target.value
+                                        )
+                                    }
+                                />
+
+                                {errors?.[`items.${index}.reason`] && (
+                                    <p className="text-sm text-destructive">
+                                        {errors[`items.${index}.reason`][0]}
+                                    </p>
+                                )}
                             </div>
 
                             {/* Needed Date */}
@@ -289,7 +341,10 @@ export default function RequestForm() {
                             className="w-full"
                             disabled={loading}
                         >
-                            Submit Request
+                            {loading && (
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            )}
+                            Submit Item Request
                         </Button>
                     </div>
                 </div>
