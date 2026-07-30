@@ -43,3 +43,15 @@ export const fetchUserRequests = async (userId: string) => {
         throw error as AxiosError;
     }
 }
+
+export const cancelRequest = async (requestId: string) => {
+    try {
+        const response = await api.post(`/api/requisition/request/${requestId}/cancel`);
+
+        if (response.status === 200) {
+            return response.data;
+        }
+    } catch (error) {
+        throw error as AxiosError;
+    }
+}

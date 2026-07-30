@@ -59,13 +59,13 @@ export default function Settings() {
 
   return (
     <Sheet>
-        <SheetTrigger>
-            <Button variant="ghost" size="icon">
-                <SettingsIcon className="size-5" />
-            </Button>
+        <SheetTrigger
+          className="inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-accent"
+        >
+          <SettingsIcon className="size-5" />
         </SheetTrigger>
 
-      <SheetContent side="bottom" className="rounded-t-3xl">
+      <SheetContent side="bottom" className="mx-4 mb-4 max-h-[90vh] rounded-3xl overflow-y-auto px-2 py-2">
         <SheetHeader>
           <SheetTitle>Settings</SheetTitle>
         </SheetHeader>
