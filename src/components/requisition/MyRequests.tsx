@@ -14,6 +14,9 @@ import { fetchUserRequests } from "@/services/requisition.service";
 import type { Request } from "@/types/requisition.type";
 import type { AxiosError } from "axios";
 import { toast } from "sonner";
+import { Skeleton } from "@/components/ui/skeleton";
+
+import RequestDetailsSheet from "./RequestDetailsSheet";
 
 const filters = [
     "all",
@@ -28,6 +31,10 @@ export default function MyRequests() {
     const [requests, setRequests] = useState<Request[]>([]);
     const [loading, setLoading] = useState(true);
 
+    const [selectedRequest, setSelectedRequest] = useState<Request | null>(null);
+
+    const [sheetOpen, setSheetOpen] = useState(false);
+
     useEffect(() => {
         if (!user) return;
 
@@ -35,6 +42,8 @@ export default function MyRequests() {
     }, [user]);
 
     async function getRequests() {
+        setLoading(true);
+
         try {
             const response = await fetchUserRequests(user!.id);
 
@@ -44,15 +53,22 @@ export default function MyRequests() {
 
             toast.error(
                 // @ts-expect-error
-                axiosError.response?.data.message ?? "Failed to load requests."
+                axiosError.response?.data.message ??
+                    "Failed to load requests."
             );
         } finally {
             setLoading(false);
         }
     }
+    
     const [filter, setFilter] = useState<
         (typeof filters)[number]
     >("all");
+
+    function openRequest(request: Request) {
+        setSelectedRequest(request);
+        setSheetOpen(true);
+    }
 
     const filteredRequests =
         filter === "all"
@@ -109,7 +125,41 @@ export default function MyRequests() {
                 ))}
             </div>
 
-            {filteredRequests.length === 0 ? (
+            {loading ? (
+                <div className="space-y-3">
+                    {Array.from({ length: 4 }).map((_, index) => (
+                        <div
+                            key={index}
+                            className="rounded-xl border p-4"
+                        >
+                            <div className="space-y-4">
+                                {/* Header */}
+                                <div className="flex items-start justify-between">
+                                    <div className="space-y-2">
+                                        <Skeleton className="h-3 w-20" />
+                                        <Skeleton className="h-5 w-36" />
+                                    </div>
+
+                                    <Skeleton className="h-6 w-20 rounded-full" />
+                                </div>
+
+                                {/* Date */}
+                                <div className="flex items-center gap-2">
+                                    <Skeleton className="h-4 w-4 rounded-full" />
+                                    <Skeleton className="h-4 w-32" />
+                                </div>
+
+                                {/* Items */}
+                                <div className="space-y-2">
+                                    <Skeleton className="h-4 w-full" />
+                                    <Skeleton className="h-4 w-3/4" />
+                                    <Skeleton className="h-4 w-1/2" />
+                                </div>
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            ) : filteredRequests.length === 0 ? (
                 <div className="flex flex-col items-center justify-center rounded-xl border border-dashed py-16 text-center">
                     <div className="mb-4 rounded-full bg-muted p-4">
                         <Icon className="h-8 w-8 text-muted-foreground" />
@@ -133,11 +183,18 @@ export default function MyRequests() {
                             <RequestCard
                                 key={request.id}
                                 request={request}
+                                onClick={() => openRequest(request)}
                             />
                         </div>
                     ))}
                 </div>
             )}
+            <RequestDetailsSheet
+                request={selectedRequest}
+                open={sheetOpen}
+                onOpenChange={setSheetOpen}
+                onCancelled={getRequests}
+            />
         </div>
     );
 }

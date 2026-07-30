@@ -11,6 +11,7 @@ import type { Request } from "@/types/requisition.type";
 
 interface Props {
     request: Request;
+    onClick?: () => void;
 }
 
 const statusVariant = {
@@ -22,11 +23,15 @@ const statusVariant = {
 
 export default function RequestCard({
     request,
+    onClick,
 }: Props) {
     const items = request.request_items ?? [];
 
     return (
-        <Card className="cursor-pointer transition-colors hover:bg-muted/40">
+        <Card
+            onClick={onClick}
+            className="cursor-pointer transition-colors hover:bg-muted/40 active:scale-[0.99]"
+        >
             <CardContent className="space-y-4 p-4">
 
                 {/* Header */}
@@ -66,7 +71,7 @@ export default function RequestCard({
                     <div className="flex-1 space-y-1">
                         {items.slice(0, 2).map((item) => (
                             <p
-                                key={item.id}
+                                key={item.item_id}
                                 className="text-sm"
                             >
                                 • {item.item?.name} × {item.quantity}
