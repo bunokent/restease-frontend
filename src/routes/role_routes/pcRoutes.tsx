@@ -9,6 +9,7 @@ import SupplierIndex, {
 import SupplierItemIndex, {
   supplierItemsLoader,
 } from "@/pages/roles/pc/supplier/items/Index.tsx"
+import SupplierItemUpdate from "@/pages/roles/pc/supplier/items/Update.tsx"
 import SupplierItemCreate, {
   itemsLoader,
 } from "@/pages/roles/pc/supplier/items/Create.tsx"
@@ -47,6 +48,11 @@ export const pcRoutes: RouteObject = {
               Component: SupplierItemCreate,
               loader: itemsLoader,
             },
+            {
+              path: ":id/items/update",
+              Component: SupplierItemUpdate,
+              loader: supplierItemsLoader,
+            }
           ],
         },
       ],

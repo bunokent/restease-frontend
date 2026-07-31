@@ -102,8 +102,8 @@ export function SupplierItemCardList({
     }
   }
 
-  const currentItem = items.find((item) => item.pivot.id === data.supplier_item_id)
-
+  const currentItem = items.find((item) => item.supplier_item.id === data.supplier_item_id)
+  console.log(currentItem)
 
   if (items.length <= 0)  return (
     <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-gray-50/50 px-6 py-16 text-center dark:border-gray-700 dark:bg-gray-800/30">
@@ -130,13 +130,11 @@ export function SupplierItemCardList({
     </div>
   );
 
-  console.log('price' + data.price)
-  console.log('pivot price' + currentItem?.pivot.price)
   return (
     <>
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {items && items.map((itemData, index) => {
-          const { item, pivot, description, id } = itemData
+          const { item, supplier_item, description, id } = itemData
 
           return (
             <Card
@@ -152,7 +150,7 @@ export function SupplierItemCardList({
                   </div>
                   <div className="text-right">
                     <span className="text-lg font-bold text-primary">
-                      ₱{pivot.price}
+                      ₱{supplier_item.price}
                     </span>
                     <span className="ml-1 text-xs text-muted-foreground">
                       / {item.unit}
@@ -186,7 +184,7 @@ export function SupplierItemCardList({
                   variant="ghost"
                   size="sm"
                   className="cursor-pointer text-muted-foreground hover:text-orange-500"
-                  onClick={() => handleEditClick(pivot.id, pivot.price)}
+                  onClick={() => handleEditClick(supplier_item.id, parseFloat(supplier_item.price))}
                 >
                   <Edit className="mr-1 h-3.5 w-3.5" />
                   Edit Price
@@ -196,7 +194,7 @@ export function SupplierItemCardList({
                   size="sm"
                   className="cursor-pointer text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                   onClick={() => {
-                    handleDelete(pivot.id)
+                    handleDelete(supplier_item.id)
                     setItems((item) => item.filter((_, i) => i !== index))
                   }}
                 >
@@ -223,7 +221,7 @@ export function SupplierItemCardList({
               <div className="flex items-center justify-between">
                 <span className="font-medium">{currentItem.item.name}</span>
                 <span className="text-sm text-muted-foreground">
-                  ₱{currentItem.pivot.price}
+                  ₱{currentItem.supplier_item.price}
                 </span>
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -262,11 +260,10 @@ export function SupplierItemCardList({
             >
               Cancel
             </Button>
-            <Button onClick={handleSave} disabled={currentItem?.pivot.price == data.price}>Save changes</Button>
+            <Button onClick={handleSave} disabled={currentItem?.supplier_item.price == data.price}>Save changes</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
     </>
   )
 }
-

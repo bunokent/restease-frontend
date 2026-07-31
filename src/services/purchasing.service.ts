@@ -128,3 +128,21 @@ export const updateSupplierItemPrice = async (
     throw error as AxiosError
   }
 }
+
+export const bulkUpdateSupplierItemPrice = async (
+  id: string,
+  data: CreateSupplierItemRequest
+) => {
+  try {
+    const response = await api.patch(
+      `api/suppliers/${id}/items/update`,
+      data
+    )
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}

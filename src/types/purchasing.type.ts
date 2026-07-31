@@ -54,5 +54,5 @@ export interface SupplierItem {
   id: string
   supplier_id: Supplier["id"]
   item_detail_id: ItemDetail["id"]
-  price: number
+  price: string
 }

@@ -1,13 +1,13 @@
 import { Button } from "@/components/ui/button.tsx"
 import { Link, type LoaderFunctionArgs, useLoaderData } from "react-router-dom"
-import { ArrowLeft } from "lucide-react"
+import { ArrowLeft, Edit3, Plus } from "lucide-react"
 import { fetchSupplierItem } from "@/services/purchasing.service.ts"
 import type { Item, ItemDetail, SupplierItem } from "@/types/purchasing.type.ts"
 import { SupplierItemCardList } from "@/components/purchasing/suppliers/items/SupplierItemCardList.tsx"
 
 export interface SupplierItems extends ItemDetail {
   item: Item
-  pivot: SupplierItem
+  supplier_item: SupplierItem
 }
 // eslint-disable-next-line react-refresh/only-export-components
 export const supplierItemsLoader = async ({ params }: LoaderFunctionArgs) => {
@@ -22,8 +22,9 @@ export const supplierItemsLoader = async ({ params }: LoaderFunctionArgs) => {
 }
 
 const Index = () => {
-  const data = useLoaderData<SupplierItems[]>()
+  const data = useLoaderData()
 
+  console.log(data)
   return (
     <div className="p-5">
       <div className="mb-3 flex justify-between">
@@ -32,13 +33,22 @@ const Index = () => {
             <ArrowLeft />
           </Button>
         </Link>
-        <Link to="create">
-          <Button className="cursor-pointer">Add Items</Button>
-        </Link>
-      </div>
-        <div>
-          <SupplierItemCardList apiItems={data} />
+        <div className="flex gap-4">
+          <Link to="create">
+            <Button className="cursor-pointer">
+              <Plus className="w-4 h-4"/>
+              Add Items</Button>
+          </Link>
+          <Link to="update">
+            <Button className="cursor-pointer bg-orange-800">
+              <Edit3 className='w-4 h-4' />
+              Update Items</Button>
+          </Link>
         </div>
+      </div>
+      <div>
+        <SupplierItemCardList apiItems={data} />
+      </div>
     </div>
   )
 }
