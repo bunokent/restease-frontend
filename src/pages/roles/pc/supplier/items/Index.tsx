@@ -1,0 +1,56 @@
+import { Button } from "@/components/ui/button.tsx"
+import { Link, type LoaderFunctionArgs, useLoaderData } from "react-router-dom"
+import { ArrowLeft, Edit3, Plus } from "lucide-react"
+import { fetchSupplierItem } from "@/services/purchasing.service.ts"
+import type { Item, ItemDetail, SupplierItem } from "@/types/purchasing.type.ts"
+import { SupplierItemCardList } from "@/components/purchasing/suppliers/items/SupplierItemCardList.tsx"
+
+export interface SupplierItems extends ItemDetail {
+  item: Item
+  supplier_item: SupplierItem
+}
+// eslint-disable-next-line react-refresh/only-export-components
+export const supplierItemsLoader = async ({ params }: LoaderFunctionArgs) => {
+  const id = params.id ?? ""
+  try {
+    const response = await fetchSupplierItem(id)
+
+    return response.data
+  } catch (error) {
+    console.error(error)
+  }
+}
+
+const Index = () => {
+  const data = useLoaderData()
+
+  console.log(data)
+  return (
+    <div className="p-5">
+      <div className="mb-3 flex justify-between">
+        <Link to="../.." relative="path">
+          <Button className="cursor-pointer">
+            <ArrowLeft />
+          </Button>
+        </Link>
+        <div className="flex gap-4">
+          <Link to="create">
+            <Button className="cursor-pointer">
+              <Plus className="w-4 h-4"/>
+              Add Items</Button>
+          </Link>
+          <Link to="update">
+            <Button className="cursor-pointer bg-orange-800">
+              <Edit3 className='w-4 h-4' />
+              Update Items</Button>
+          </Link>
+        </div>
+      </div>
+      <div>
+        <SupplierItemCardList apiItems={data} />
+      </div>
+    </div>
+  )
+}
+
+export default Index

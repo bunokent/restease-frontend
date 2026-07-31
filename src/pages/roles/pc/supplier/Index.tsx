@@ -1,10 +1,9 @@
 import { fetchSuppliers } from "@/services/purchasing.service.ts"
 import { useLoaderData } from "react-router-dom"
 import type { Supplier } from "@/types/purchasing.type.ts"
-import SuppliersTable from "@/components/purchasing/suppliers/SuppliersTable.tsx"
+import SuppliersCardList from "@/components/purchasing/suppliers/SuppliersCardList.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { useState } from "react"
-import SupplierProfile from "@/components/purchasing/suppliers/SupplierProfile.tsx"
 import SupplierCreateDialog from "@/components/purchasing/suppliers/SupplierCreateDialog.tsx"
 import SupplierUpdateDialog from "@/components/purchasing/suppliers/SupplierUpdateDialog.tsx"
 
@@ -20,7 +19,6 @@ export const SuppliersLoader = async () => {
 const Index = () => {
   const loaderData = useLoaderData<Supplier[]>()
   const [suppliers, setSuppliers] = useState<Supplier[]>(loaderData)
-  const [openView, setOpenView] = useState<boolean>(false)
   const [openCreate, setOpenCreate] = useState<boolean>(false)
   const [openUpdate, setOpenUpdate] = useState<boolean>(false)
   const [currentSupplier, setCurrentSupplier] = useState<Supplier | null>(null)
@@ -32,20 +30,14 @@ const Index = () => {
           Add Supplier
         </Button>
       </div>
-      <SuppliersTable
-        suppliers={suppliers}
-        setOpenView={setOpenView}
-        setOpenUpdate={setOpenUpdate}
-        setCurrentSupplier={setCurrentSupplier}
-      />
 
-      {currentSupplier && (
-        <SupplierProfile
-          open={openView}
-          setOpen={setOpenView}
-          supplier={currentSupplier}
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+        <SuppliersCardList
+          suppliers={suppliers}
+          setOpenUpdate={setOpenUpdate}
+          setCurrentSupplier={setCurrentSupplier}
         />
-      )}
+      </div>
 
       <SupplierCreateDialog
         open={openCreate}

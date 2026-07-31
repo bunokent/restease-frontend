@@ -1,6 +1,11 @@
 import type { AxiosError } from "axios"
 import { api } from "@/lib/axios.ts"
-import type { SupplierRequest, Supplier } from "@/types/purchasing.type.ts"
+import type {
+  SupplierRequest,
+  Supplier,
+  CreateSupplierItemRequest,
+  SupplierItem, UpdateSupplierItemRequest,
+} from "@/types/purchasing.type.ts"
 
 export const fetchSuppliers = async () => {
   try {
@@ -47,6 +52,96 @@ export const updateSupplier = async (
       return response.data
     }
     return null
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchRemainingItems = async (id: string) => {
+  try {
+    const response = await api.get(`api/suppliers/${id}/get-remaining-items`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchSupplierItem = async (id: string) => {
+  try {
+    const response = await api.get(`api/suppliers/${id}/items`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const createSupplierItem = async (
+  id: string,
+  data: CreateSupplierItemRequest
+) => {
+  try {
+    const response = await api.post(`api/suppliers/${id}/items/create`, data)
+
+    if (response.status === 201) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const destroySupplierItem = async (
+  id: Supplier["id"],
+  supplierItemId: SupplierItem["id"]
+) => {
+  try {
+    const response = await api.delete(
+      `api/suppliers/${id}/items/${supplierItemId}`
+    )
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const updateSupplierItemPrice = async (
+  id: string,
+  data: UpdateSupplierItemRequest
+) => {
+  try {
+    console.log(data.supplier_item_id)
+    const response = await api.patch(`api/suppliers/${id}/items/${data.supplier_item_id}`, data)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const bulkUpdateSupplierItemPrice = async (
+  id: string,
+  data: CreateSupplierItemRequest
+) => {
+  try {
+    const response = await api.patch(
+      `api/suppliers/${id}/items/update`,
+      data
+    )
+
+    if (response.status === 200) {
+      return response.data
+    }
   } catch (error) {
     throw error as AxiosError
   }

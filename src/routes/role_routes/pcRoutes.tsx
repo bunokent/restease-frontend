@@ -6,6 +6,13 @@ import Dashboard from "@/pages/roles/pc/Dashboard.tsx"
 import SupplierIndex, {
   SuppliersLoader,
 } from "@/pages/roles/pc/supplier/Index.tsx"
+import SupplierItemIndex, {
+  supplierItemsLoader,
+} from "@/pages/roles/pc/supplier/items/Index.tsx"
+import SupplierItemUpdate from "@/pages/roles/pc/supplier/items/Update.tsx"
+import SupplierItemCreate, {
+  itemsLoader,
+} from "@/pages/roles/pc/supplier/items/Create.tsx"
 
 export const pcRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["property_custodian"]} />,
@@ -25,8 +32,28 @@ export const pcRoutes: RouteObject = {
         },
         {
           path: "suppliers",
-          Component: SupplierIndex,
-          loader: SuppliersLoader,
+          children: [
+            {
+              index: true,
+              Component: SupplierIndex,
+              loader: SuppliersLoader,
+            },
+            {
+              path: ":id/items",
+              Component: SupplierItemIndex,
+              loader: supplierItemsLoader,
+            },
+            {
+              path: ":id/items/create",
+              Component: SupplierItemCreate,
+              loader: itemsLoader,
+            },
+            {
+              path: ":id/items/update",
+              Component: SupplierItemUpdate,
+              loader: supplierItemsLoader,
+            }
+          ],
         },
       ],
     },
