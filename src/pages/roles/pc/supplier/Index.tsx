@@ -31,10 +31,11 @@ const Index = () => {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <div>
         <SuppliersCardList
           suppliers={suppliers}
           setOpenUpdate={setOpenUpdate}
+          setOpenCreate={setOpenCreate}
           setCurrentSupplier={setCurrentSupplier}
         />
       </div>

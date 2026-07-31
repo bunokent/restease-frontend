@@ -10,6 +10,8 @@ import {
   Calendar,
   Pencil,
   Package,
+  Inbox,
+  Plus,
 } from "lucide-react"
 import type { Supplier } from "@/types/purchasing.type.ts"
 import * as React from "react"
@@ -17,12 +19,14 @@ import { Link } from "react-router-dom"
 
 interface Props {
   suppliers: Supplier[]
+  setOpenCreate: React.Dispatch<React.SetStateAction<boolean>>
   setOpenUpdate: React.Dispatch<React.SetStateAction<boolean>>
   setCurrentSupplier: React.Dispatch<React.SetStateAction<Supplier | null>>
 }
 
 const SuppliersCardList = ({
   suppliers,
+  setOpenCreate,
   setOpenUpdate,
   setCurrentSupplier,
 }: Props) => {
@@ -34,9 +38,37 @@ const SuppliersCardList = ({
       .toUpperCase()
       .slice(0, 2)
   }
+
+  if (suppliers.length <= 0)
+    return (
+      <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-gray-50/50 px-6 py-16 text-center dark:border-gray-700 dark:bg-gray-800/30">
+        <div className="mb-5 rounded-full bg-blue-50 p-4 dark:bg-blue-900/20">
+          <Inbox
+            className="h-12 w-12 text-blue-500 dark:text-blue-400"
+            strokeWidth={1.5}
+          />
+        </div>
+        <h3 className="mb-2 text-lg font-semibold text-gray-900 dark:text-white">
+          No Suppliers found
+        </h3>
+
+        <p className="mb-6 text-sm text-gray-500 dark:text-gray-400">
+          Get started by adding first supplier.
+        </p>
+
+        <Button
+          className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition-all hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none dark:focus:ring-offset-gray-900"
+          onClick={() => setOpenCreate(true)}
+        >
+          <Plus className="h-4 w-4" />
+          Add New Supplier
+        </Button>
+      </div>
+    )
+
   return (
-    <>
-      {suppliers?.length > 0 ? (
+    <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+      {suppliers &&
         suppliers.map((supplier) => (
           <Card
             key={supplier.id}
@@ -162,13 +194,8 @@ const SuppliersCardList = ({
               </div>
             </CardContent>
           </Card>
-        ))
-      ) : (
-        <div className="col-span-full py-12 text-center text-muted-foreground">
-          No suppliers found....
-        </div>
-      )}
-    </>
+        ))}
+    </div>
   )
 }
 
