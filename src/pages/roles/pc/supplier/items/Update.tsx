@@ -5,9 +5,7 @@ import { Button } from "@/components/ui/button.tsx"
 import { ArrowLeft } from "lucide-react"
 
 const Update = () => {
-  const data = useLoaderData<SupplierItems[]>();
-
-  console.log(data)
+  const data = useLoaderData<SupplierItems[]>()
 
   return (
     <div className="p-5">
@@ -23,7 +21,6 @@ const Update = () => {
       </div>
     </div>
   )
-
 }
 
-export default Update;
+export default Update

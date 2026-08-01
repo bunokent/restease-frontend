@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button.tsx"
 import { useState } from "react"
 import SupplierCreateDialog from "@/components/purchasing/suppliers/SupplierCreateDialog.tsx"
 import SupplierUpdateDialog from "@/components/purchasing/suppliers/SupplierUpdateDialog.tsx"
+import SupplierDetailsDialog from "@/components/purchasing/suppliers/SupplierDetailsDialog.tsx"
 
 export const SuppliersLoader = async () => {
   try {
@@ -21,8 +22,10 @@ const Index = () => {
   const [suppliers, setSuppliers] = useState<Supplier[]>(loaderData)
   const [openCreate, setOpenCreate] = useState<boolean>(false)
   const [openUpdate, setOpenUpdate] = useState<boolean>(false)
+  const [openView, setOpenView] = useState<boolean>(false)
   const [currentSupplier, setCurrentSupplier] = useState<Supplier | null>(null)
 
+  console.log(suppliers)
   return (
     <div className="p-5">
       <div className="mb-3 flex justify-end">
@@ -31,11 +34,14 @@ const Index = () => {
         </Button>
       </div>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <div>
         <SuppliersCardList
           suppliers={suppliers}
           setOpenUpdate={setOpenUpdate}
+          setOpenView={setOpenView}
+          setOpenCreate={setOpenCreate}
           setCurrentSupplier={setCurrentSupplier}
+          setSuppliers={setSuppliers}
         />
       </div>
 
@@ -49,6 +55,12 @@ const Index = () => {
         open={openUpdate}
         setOpen={setOpenUpdate}
         setSuppliers={setSuppliers}
+        supplier={currentSupplier}
+      />
+
+      <SupplierDetailsDialog
+        open={openView}
+        setOpen={setOpenView}
         supplier={currentSupplier}
       />
     </div>
