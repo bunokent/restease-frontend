@@ -24,7 +24,6 @@ export const supplierItemsLoader = async ({ params }: LoaderFunctionArgs) => {
 const Index = () => {
   const data = useLoaderData()
 
-  console.log(data)
   return (
     <div className="p-5">
       <div className="mb-3 flex justify-between">
@@ -36,13 +35,15 @@ const Index = () => {
         <div className="flex gap-4">
           <Link to="create">
             <Button className="cursor-pointer">
-              <Plus className="w-4 h-4"/>
-              Add Items</Button>
+              <Plus className="h-4 w-4" />
+              Add Items
+            </Button>
           </Link>
           <Link to="update">
             <Button className="cursor-pointer bg-orange-800">
-              <Edit3 className='w-4 h-4' />
-              Update Items</Button>
+              <Edit3 className="h-4 w-4" />
+              Update Items
+            </Button>
           </Link>
         </div>
       </div>

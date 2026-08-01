@@ -28,6 +28,7 @@ const SupplierUpdateDialog = ({
     contact_person: supplier?.contact_person ?? "",
     contact_number: supplier?.contact_number ?? "",
     address: supplier?.address ?? "",
+    status: supplier?.status ?? "",
     since: supplier?.since ?? new Date().getFullYear(),
   }
 

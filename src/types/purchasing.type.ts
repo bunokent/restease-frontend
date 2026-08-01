@@ -9,6 +9,7 @@ export interface SupplierRequest {
   contact_number: string
   address: string
   since: number | undefined
+  status?: string
 }
 
 export interface CreateSupplierItemRequest {
@@ -33,7 +34,9 @@ export interface Supplier {
   contact_person: string
   contact_number: string
   address: string
+  status: string
   since: number
+  total_items: number
 }
 
 export interface Item {

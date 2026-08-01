@@ -10,6 +10,7 @@ import {
   MapPin,
   Calendar,
   Loader2,
+  Shield,
 } from "lucide-react"
 
 import type { AxiosError } from "axios"
@@ -21,6 +22,14 @@ import { toast } from "sonner"
 import * as React from "react"
 import { useState } from "react"
 import type { SupplierRequest, Supplier } from "@/types/purchasing.type.ts"
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select.tsx"
 
 interface Props {
   initData: SupplierRequest
@@ -29,10 +38,16 @@ interface Props {
   setOpen: React.Dispatch<React.SetStateAction<boolean>>
   type: "update" | "create"
 }
+
+const statusOptions = ["active", "inactive"]
+
 const SupplierForm = ({ id, initData, setSuppliers, setOpen, type }: Props) => {
   const [data, setData] = useState<SupplierRequest>(initData)
   const [errors, setErrors] = useState<Record<string, string[]> | null>(null)
   const [loading, setLoading] = useState<boolean>(false)
+  const [selectedStatus, setSelectedStatus] = useState<string>(
+    initData?.status ?? ""
+  )
 
   function handleInput(e: React.ChangeEvent<HTMLInputElement>) {
     const { name, value } = e.target
@@ -53,6 +68,13 @@ const SupplierForm = ({ id, initData, setSuppliers, setOpen, type }: Props) => {
     return (Object.keys(currentData) as Array<keyof SupplierRequest>).some(
       (key) => currentData[key] !== oldData[key]
     )
+  }
+
+  function handleStatus(value: string | null) {
+    if (value) {
+      setSelectedStatus(value)
+      setData((prev) => ({ ...prev, status: value }))
+    }
   }
 
   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
@@ -100,6 +122,7 @@ const SupplierForm = ({ id, initData, setSuppliers, setOpen, type }: Props) => {
       setLoading(false)
     }
   }
+
   return (
     <form
       className="flex h-full flex-col space-y-5 sm:space-y-6"
@@ -267,6 +290,33 @@ const SupplierForm = ({ id, initData, setSuppliers, setOpen, type }: Props) => {
           <p className="mt-1 text-sm text-red-500">{errors.address}</p>
         )}
       </div>
+
+      {type === "update" && (
+        <div>
+          <Label htmlFor="status" className="mb-2">
+            <Shield className="h-4 w-4 text-muted-foreground" />
+            Status
+          </Label>
+          <Select
+            id="status"
+            value={selectedStatus}
+            onValueChange={handleStatus}
+          >
+            <SelectTrigger className="w-full">
+              <SelectValue placeholder="Select Status" />
+            </SelectTrigger>
+            <SelectContent className="w-85">
+              <SelectGroup>
+                {statusOptions?.map((option, index) => (
+                  <SelectItem key={index} value={option}>
+                    {option}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+        </div>
+      )}
 
       {/* Since Year - Full width */}
       <div className="w-full space-y-1.5">

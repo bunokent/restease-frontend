@@ -4,7 +4,8 @@ import type {
   SupplierRequest,
   Supplier,
   CreateSupplierItemRequest,
-  SupplierItem, UpdateSupplierItemRequest,
+  SupplierItem,
+  UpdateSupplierItemRequest,
 } from "@/types/purchasing.type.ts"
 
 export const fetchSuppliers = async () => {
@@ -52,6 +53,18 @@ export const updateSupplier = async (
       return response.data
     }
     return null
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const destroySupplier = async (id: Supplier["id"]) => {
+  try {
+    const response = await api.delete(`api/suppliers/${id}/`)
+
+    if (response.status === 200) {
+      return response.data
+    }
   } catch (error) {
     throw error as AxiosError
   }
@@ -119,7 +132,10 @@ export const updateSupplierItemPrice = async (
 ) => {
   try {
     console.log(data.supplier_item_id)
-    const response = await api.patch(`api/suppliers/${id}/items/${data.supplier_item_id}`, data)
+    const response = await api.patch(
+      `api/suppliers/${id}/items/${data.supplier_item_id}`,
+      data
+    )
 
     if (response.status === 200) {
       return response.data
@@ -134,10 +150,7 @@ export const bulkUpdateSupplierItemPrice = async (
   data: CreateSupplierItemRequest
 ) => {
   try {
-    const response = await api.patch(
-      `api/suppliers/${id}/items/update`,
-      data
-    )
+    const response = await api.patch(`api/suppliers/${id}/items/update`, data)
 
     if (response.status === 200) {
       return response.data
