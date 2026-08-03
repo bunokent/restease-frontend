@@ -16,6 +16,11 @@ export const fetchItems = async () => {
     }
 };
 
+// In requisition.service.ts
+export const fetchItemDetails = (itemId: string) => {
+    return api.get(`/api/requisition/request/items/${itemId}/details`);
+};
+
 export const createRequest = async (
     data: CreateRequest
 ) => {
