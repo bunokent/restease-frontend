@@ -159,3 +159,27 @@ export const bulkUpdateSupplierItemPrice = async (
     throw error as AxiosError
   }
 }
+
+export const fetchPurchaseRequests = async () => {
+  try {
+    const response = await api.get(`api/purchase-requests/`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchPurchaseRequest = async (id: string) => {
+  try {
+    const response = await api.get(`api/purchase-requests/${id}`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}

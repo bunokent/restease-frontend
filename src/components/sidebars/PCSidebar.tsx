@@ -11,7 +11,14 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
 
-import { LayoutDashboard, Users, LogOut, Loader2 } from "lucide-react"
+import {
+  LayoutDashboard,
+  Users,
+  LogOut,
+  Loader2,
+  ShoppingCart,
+  ScrollText,
+} from "lucide-react"
 
 import { Link, Navigate, useLocation } from "react-router-dom"
 import { useAuth } from "@/contexts/AuthContext.tsx"
@@ -31,6 +38,18 @@ const sidebarNavigations = [
     url: "/pc/suppliers",
     icon: <Users />,
     data: "suppliers",
+  },
+  {
+    name: "Purchase Requests",
+    url: "/pc/purchase-requests",
+    icon: <ScrollText />,
+    data: "purchase-requests",
+  },
+  {
+    name: "Purchase Orders",
+    url: "/pc/purchase-orders",
+    icon: <ShoppingCart />,
+    data: "purchase-orders",
   },
 ]
 
@@ -69,9 +88,9 @@ const HRSidebar = () => {
     <Sidebar>
       <SidebarHeader>
         <div className="flex flex-col px-2 py-3">
-          <span className="text-lg font-bold">Human Resources Portal</span>
+          <span className="text-lg font-bold">Prop. Custodian Portal</span>
           <span className="text-xs text-muted-foreground">
-            Employee Management
+            Purchasing & Inventory Management
           </span>
         </div>
       </SidebarHeader>

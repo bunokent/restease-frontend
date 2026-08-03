@@ -51,6 +51,7 @@ export interface ItemDetail {
   id: string
   item_id: string
   description: string
+  item?: Item
 }
 
 export interface SupplierItem {
@@ -58,4 +59,25 @@ export interface SupplierItem {
   supplier_id: Supplier["id"]
   item_detail_id: ItemDetail["id"]
   price: string
+}
+
+export interface Request {
+  id: string
+  employee_id: string
+  request_number: string
+  emp_role: string
+  status: string
+  created_at: string
+}
+
+export interface RequestItem {
+  id: number
+  request_id: string
+  item_detail_id: number
+  quantity: string
+  status: string
+  reason: string
+  needed_at: string
+  created_at: string
+  item_detail: ItemDetail
 }

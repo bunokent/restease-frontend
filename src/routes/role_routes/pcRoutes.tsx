@@ -13,6 +13,13 @@ import SupplierItemUpdate from "@/pages/roles/pc/supplier/items/Update.tsx"
 import SupplierItemCreate, {
   itemsLoader,
 } from "@/pages/roles/pc/supplier/items/Create.tsx"
+import PurchaseRequestIndex, {
+  purchaseRequestsLoader,
+} from "@/pages/roles/pc/purchase_requests/Index.tsx"
+import PurchaseRequestDetail, {
+  purchaseRequestLoader,
+} from "@/pages/roles/pc/purchase_requests/Details.tsx"
+import PurchaseOrderIndex from "@/pages/roles/pc/purchase_orders/Index.tsx"
 
 export const pcRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["property_custodian"]} />,
@@ -52,7 +59,31 @@ export const pcRoutes: RouteObject = {
               path: ":id/items/update",
               Component: SupplierItemUpdate,
               loader: supplierItemsLoader,
-            }
+            },
+          ],
+        },
+        {
+          path: "purchase-requests",
+          children: [
+            {
+              index: true,
+              Component: PurchaseRequestIndex,
+              loader: purchaseRequestsLoader,
+            },
+            {
+              path: ":id",
+              Component: PurchaseRequestDetail,
+              loader: purchaseRequestLoader,
+            },
+          ],
+        },
+        {
+          path: "purchase-orders",
+          children: [
+            {
+              index: true,
+              Component: PurchaseOrderIndex,
+            },
           ],
         },
       ],
