@@ -4,10 +4,13 @@ export interface Item {
 }
 
 export interface CreateRequestItem {
-    item_id: string;
+    item_detail_id?: string | null;
+    item_name?: string;
+    item_type?: string;
+    item_unit?: string;
+    item_detail_description?: string;
     quantity: number;
-    status?: string;
-    reason?: string;
+    reason?: string | null;
     needed_at?: string | null;
 }
 
@@ -24,8 +27,15 @@ export interface RequestItem {
 
 export interface CreateRequest {
     user_id: string;
+    emp_role: string;
     status?: string;
     items: CreateRequestItem[];
+}
+
+export interface ItemDetail {
+    id: string;
+    description: string;
+    // ... other fields
 }
 
 export interface Request {
