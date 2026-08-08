@@ -18,15 +18,15 @@ import {
   Send,
   Loader2,
 } from "lucide-react"
-import type { EmployeeUser } from "@/types/hris.type.ts"
 import { ucwords } from "@/lib/string_helpers.ts"
 import { Button } from "@/components/ui/button.tsx"
 import { toast } from "sonner"
 import { sendEmailVerification } from "@/services/auth.service.ts"
 import { useState } from "react"
+import type { Employee } from "@/types/hris.type.ts"
 
 interface Props {
-  employee: EmployeeUser
+  employee: Employee
 }
 
 const EmployeeProfile = ({ employee }: Props) => {
@@ -35,7 +35,7 @@ const EmployeeProfile = ({ employee }: Props) => {
     setLoading(true)
     try {
       const response = await sendEmailVerification({
-        email: employee.user.email,
+        email: employee.user?.email ?? "",
       })
 
       toast.success(response?.message)
@@ -46,6 +46,7 @@ const EmployeeProfile = ({ employee }: Props) => {
       setLoading(false)
     }
   }
+
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-6">
       {/* Profile Header Card */}
@@ -74,7 +75,7 @@ const EmployeeProfile = ({ employee }: Props) => {
                 )}
               </h1>
               <div className="mt-3 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-                {employee.user.email_verified_at !== null ? (
+                {employee.user?.email_verified_at !== undefined ? (
                   <div className="flex max-h-5 items-center gap-2">
                     <Badge>
                       <BadgeCheck data-icon="inline-start" />

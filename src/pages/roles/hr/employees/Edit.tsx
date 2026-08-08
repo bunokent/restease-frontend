@@ -6,10 +6,10 @@ import {
 } from "react-router-dom"
 import { Button } from "@/components/ui/button.tsx"
 import { ArrowLeft } from "lucide-react"
-import type { EmployeeUser } from "@/types/hris.type.ts"
 import EmployeeEditForm from "@/components/hris/EmployeeEditForm.tsx"
 import { fetchEmployee } from "@/services/hris.service.ts"
 import type { AxiosError } from "axios"
+import type { Employee } from "@/types/hris.type.ts"
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const empEditLoader = async ({ params }: LoaderFunctionArgs) => {
@@ -35,7 +35,7 @@ export const empEditLoader = async ({ params }: LoaderFunctionArgs) => {
   }
 }
 const Edit = () => {
-  const data = useLoaderData<EmployeeUser>()
+  const data = useLoaderData<Employee>()
   const params = useParams()
 
   return (

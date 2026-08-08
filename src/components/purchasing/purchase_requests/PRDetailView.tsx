@@ -250,13 +250,13 @@ export function PRDetailView({
                 {request.request_items.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell className="font-medium">
-                      {item.item_detail.item?.name}
+                      {item.item_detail?.item?.name}
                       <span className="ml-1 text-xs text-muted-foreground">
-                        ({item.item_detail.item?.unit})
+                        ({item.item_detail?.item?.unit})
                       </span>
                     </TableCell>
                     <TableCell className="max-w-xs truncate text-muted-foreground">
-                      {item.item_detail.description}
+                      {item.item_detail?.description}
                     </TableCell>
                     <TableCell className="text-right">
                       {item.quantity}

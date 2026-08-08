@@ -1,10 +1,10 @@
 import { useLoaderData } from "react-router-dom"
-import type { EmployeeRolePermission } from "@/types/hris.type.ts"
 import RolesTable from "@/components/hris/RolesTable.tsx"
 import { useState } from "react"
 import RoleDialog from "@/components/hris/RoleDialog.tsx"
 import { fetchEmployeesRoles } from "@/services/hris.service.ts"
 import type { AxiosError } from "axios"
+import type { Employee } from "@/types/hris.type.ts"
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const employeesRolesLoader = async () => {
@@ -20,9 +20,8 @@ export const employeesRolesLoader = async () => {
 }
 
 const Index = () => {
-  const data = useLoaderData<EmployeeRolePermission[]>()
-  const [selectedData, setSelectedData] =
-    useState<EmployeeRolePermission | null>(null)
+  const data = useLoaderData<Employee[]>()
+  const [selectedData, setSelectedData] = useState<Employee | null>(null)
   const [open, setOpen] = useState<boolean>(false)
 
   return (

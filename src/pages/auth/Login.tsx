@@ -35,6 +35,7 @@ interface RoleOptions {
   value: string
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const loginLoader = async () => {
   try {
     const response = await fetchRoles()
@@ -46,7 +47,9 @@ export const loginLoader = async () => {
 }
 
 const Login = () => {
-  const roleOptions: RoleOptions[] = useLoaderData<ApiRole[]>()
+  const apiData: ApiRole[] = useLoaderData<ApiRole[]>()
+
+  const roleOptions: RoleOptions[] = apiData
     .sort((a, b) => a.name.localeCompare(b.name))
     .map((option) => ({
       label: option.name,
@@ -90,14 +93,16 @@ const Login = () => {
       const axiosError = error as AxiosError
 
       if (axiosError.status === 422) {
-        // @ts-ignore
+        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+        // @ts-expect-error
         setErrors(axiosError.response?.data.errors)
       } else {
         setErrors(null)
       }
 
       if (axiosError.status === 401) {
-        // @ts-ignore
+        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+        // @ts-expect-error
         setCredentialError(axiosError.response?.data.message)
       } else {
         setCredentialError(null)
@@ -172,12 +177,19 @@ const Login = () => {
                   <Select
                     items={roleOptions}
                     id="role"
+                    disabled={roleOptions.length <= 0}
                     onValueChange={(value) =>
                       handleSelectedRole(value as string)
                     }
                   >
                     <SelectTrigger className="w-full max-w-80">
-                      <SelectValue placeholder="Select Role" />
+                      <SelectValue
+                        placeholder={
+                          roleOptions.length > 0
+                            ? "Select Role"
+                            : "No roles available"
+                        }
+                      />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>

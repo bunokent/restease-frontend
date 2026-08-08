@@ -1,4 +1,4 @@
-import type { EmployeeUser } from "@/types/hris.type.ts"
+import type { Employee } from "@/types/hris.type.ts"
 import { ArchiveX, ArrowLeft } from "lucide-react"
 import { Button } from "@/components/ui/button.tsx"
 import { Link, type LoaderFunctionArgs, useLoaderData } from "react-router-dom"
@@ -22,7 +22,7 @@ export const empDetailsLoader = async ({ params }: LoaderFunctionArgs) => {
 }
 
 const Details = () => {
-  const employee = useLoaderData<EmployeeUser>()
+  const employee = useLoaderData<Employee>()
 
   return (
     <div>

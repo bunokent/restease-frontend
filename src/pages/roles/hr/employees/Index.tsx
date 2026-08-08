@@ -1,9 +1,9 @@
 import { Button } from "@/components/ui/button.tsx"
 import { Link, useLoaderData } from "react-router-dom"
-import type { EmployeeUser } from "@/types/hris.type.ts"
 import EmployeesTable from "@/components/hris/EmployeesTable.tsx"
 import { fetchEmployees } from "@/services/hris.service.ts"
 import type { AxiosError } from "axios"
+import type { Employee } from "@/types/hris.type.ts"
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const empIndexLoader = async () => {
@@ -19,7 +19,7 @@ export const empIndexLoader = async () => {
 }
 
 const Index = () => {
-  const employees = useLoaderData<EmployeeUser[]>()
+  const employees = useLoaderData<Employee[]>()
 
   return (
     <div className="p-5">

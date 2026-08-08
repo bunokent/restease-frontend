@@ -1,0 +1,47 @@
+import { Link, type LoaderFunctionArgs, useLoaderData } from "react-router-dom"
+import { fetchConvertPrToPo } from "@/services/purchasing.service.ts"
+import { ConvertToPOForm } from "@/components/purchasing/purchase_requests/ConvertToPoForm.tsx"
+import { Button } from "@/components/ui/button.tsx"
+import { ArrowLeftIcon } from "lucide-react"
+import type { Request, Supplier } from "@/types/purchasing.type.ts"
+
+// eslint-disable-next-line react-refresh/only-export-components
+export const convertToPoLoader = async ({ request }: LoaderFunctionArgs) => {
+  try {
+    const url = new URL(request.url)
+    const idsParam = url.searchParams.get("ids")
+
+    if (!idsParam) return null
+
+    const response = await fetchConvertPrToPo(idsParam)
+    return {
+      requests: response.data.requests,
+      suppliers: response.data.suppliers,
+    }
+  } catch (error) {
+    console.error(error)
+  }
+}
+
+const ConvertToPo = () => {
+  const { requests, suppliers } = useLoaderData<{
+    requests: Request[]
+    suppliers: Supplier[]
+  }>()
+  console.log(requests)
+
+  return (
+    <div className="p-5">
+      <Link to=".." relative="path" className="w-full cursor-pointer">
+        <Button variant="ghost" size="icon" className="h-9 w-9 cursor-pointer">
+          <ArrowLeftIcon className="h-5 w-5" />
+        </Button>
+      </Link>
+      <div>
+        <ConvertToPOForm requests={requests} suppliers={suppliers} />
+      </div>
+    </div>
+  )
+}
+
+export default ConvertToPo

@@ -1,4 +1,4 @@
-import type { User, UserPermission } from "@/types/auth.types.ts"
+import type { User } from "@/types/auth.types.ts"
 
 /**
  *  =============== REQUESTS =======================
@@ -54,30 +54,21 @@ export interface Employee {
   civil_status: string
   contact_number: string
   address: string
+
+  // relationships
+  user?: User
+  roles?: Role[]
 }
 
 export interface Role {
   id: number
   name: string
+
+  //relationships
+  permissions?: Permission[]
 }
 
 export interface Permission {
   id: number
   name: string
-}
-
-/**
- *  =============== EXTENDED TYPE =======================
- */
-export interface EmployeeUser extends Employee {
-  user: User
-}
-
-export interface RolePermission extends Role {
-  permissions: Permission[]
-}
-
-export interface EmployeeRolePermission extends Employee {
-  user: UserPermission
-  roles: Role[]
 }
