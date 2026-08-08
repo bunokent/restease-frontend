@@ -6,17 +6,15 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table.tsx"
-import type { EmployeeRolePermission } from "@/types/hris.type.ts"
 import { Edit, EyeIcon } from "lucide-react"
 import { Link } from "react-router-dom"
 import { Button } from "../ui/button.tsx"
 import * as React from "react"
+import type { Employee } from "@/types/hris.type.ts"
 
 interface Props {
-  employees: EmployeeRolePermission[]
-  setSelectedEmployee: React.Dispatch<
-    React.SetStateAction<EmployeeRolePermission | null>
-  >
+  employees: Employee[]
+  setSelectedEmployee: React.Dispatch<React.SetStateAction<Employee | null>>
   setOpen: React.Dispatch<React.SetStateAction<boolean>>
 }
 
@@ -69,28 +67,30 @@ const RolesTable = ({ employees, setSelectedEmployee, setOpen }: Props) => {
             {/* Roles – pill-style, using shadcn primary colors */}
             <TableCell className="px-4 py-3.5">
               <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-                {employee.roles.map((role, idx) => (
-                  <li
-                    key={idx}
-                    className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary ring-1 ring-primary/20 ring-inset"
-                  >
-                    {role.name}
-                  </li>
-                ))}
+                {employee?.roles &&
+                  employee.roles.map((role, idx) => (
+                    <li
+                      key={idx}
+                      className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary ring-1 ring-primary/20 ring-inset"
+                    >
+                      {role.name}
+                    </li>
+                  ))}
               </ul>
             </TableCell>
 
             {/* Permissions – pill-style, using shadcn muted colors */}
             <TableCell className="px-4 py-3.5">
               <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-                {employee.user.permissions.map((permission, idx) => (
-                  <li
-                    key={idx}
-                    className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground ring-1 ring-border ring-inset"
-                  >
-                    {permission.name}
-                  </li>
-                ))}
+                {employee?.user &&
+                  employee.user.permissions.map((permission, idx) => (
+                    <li
+                      key={idx}
+                      className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground ring-1 ring-border ring-inset"
+                    >
+                      {permission.name}
+                    </li>
+                  ))}
               </ul>
             </TableCell>
 

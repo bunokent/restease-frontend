@@ -15,9 +15,8 @@ export interface User {
   email: string
   active_role: Role
   email_verified_at: string
-}
 
-export interface UserPermission extends User {
+  // relationships
   permissions: Permission[]
 }
 

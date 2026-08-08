@@ -2,7 +2,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Separator } from "@/components/ui/separator"
 import { User, Users, Key, CheckCircle2 } from "lucide-react"
-import type { EmployeeRolePermission } from "@/types/hris.type.ts"
 import { Badge } from "@/components/ui/badge.tsx"
 import * as React from "react"
 import {
@@ -12,9 +11,10 @@ import {
   DialogTitle,
   DialogDescription,
 } from "@/components/ui/dialog.tsx"
+import type { Employee } from "@/types/hris.type.ts"
 
 interface Props {
-  employee: EmployeeRolePermission
+  employee: Employee
   setOpen: React.Dispatch<React.SetStateAction<boolean>>
   open: boolean
 }
@@ -91,7 +91,7 @@ const RoleDialog = ({ employee, setOpen, open }: Props) => {
                 Permissions
               </h3>
               <div className="flex flex-wrap gap-2">
-                {employee.user.permissions &&
+                {employee.user?.permissions &&
                 employee.user.permissions.length > 0 ? (
                   employee.user.permissions.map((permission, index) => (
                     <Badge
@@ -122,7 +122,7 @@ const RoleDialog = ({ employee, setOpen, open }: Props) => {
                 </div>
                 <div className="text-center">
                   <div className="text-xl font-bold text-primary">
-                    {employee.user.permissions?.length || 0}
+                    {employee.user?.permissions.length || 0}
                   </div>
                   <div className="text-xs text-muted-foreground">
                     Permissions

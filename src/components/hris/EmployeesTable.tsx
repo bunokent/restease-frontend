@@ -6,13 +6,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table.tsx"
-import type { EmployeeUser } from "@/types/hris.type.ts"
 import { Edit, EyeIcon } from "lucide-react"
 import { Link } from "react-router-dom"
 import { Button } from "../ui/button.tsx"
+import type { Employee } from "@/types/hris.type.ts"
 
 interface Props {
-  employees: EmployeeUser[]
+  employees: Employee[]
 }
 
 const EmployeesTable = ({ employees }: Props) => {

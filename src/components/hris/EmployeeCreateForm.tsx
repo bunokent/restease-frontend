@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from "react"
 import type {
   CreateEmployeeRequest,
-  RolePermission,
+  Role,
   Permission,
 } from "@/types/hris.type.ts"
 import { Input } from "@/components/ui/input.tsx"
@@ -35,7 +35,7 @@ const sex_options = ["male", "female"]
 const civil_status_options = ["single", "married", "widowed", "separated"]
 
 interface Props {
-  rolePermissions: RolePermission[]
+  rolePermissions: Role[]
 }
 
 const EmployeeCreateForm = ({ rolePermissions }: Props) => {

@@ -1,5 +1,5 @@
 import { useState } from "react"
-import type { EditEmployeeRequest, EmployeeUser } from "@/types/hris.type.ts"
+import type { EditEmployeeRequest, Employee } from "@/types/hris.type.ts"
 import { Input } from "@/components/ui/input.tsx"
 import { Label } from "@/components/ui/label.tsx"
 import { Calendar } from "@/components/ui/calendar.tsx"
@@ -37,12 +37,12 @@ const emp_status_options: string[] = ["active", "terminated", "resigned"]
 
 interface Props {
   id: string
-  empData: EmployeeUser
+  empData: Employee
 }
 
 const EmployeeEditForm = ({ id, empData }: Props) => {
   const [oldData, setOldData] = useState<EditEmployeeRequest>({
-    email: empData.user.email,
+    email: empData.user?.email ?? "",
     f_name: empData.f_name,
     l_name: empData.l_name,
     m_name: empData.m_name,
