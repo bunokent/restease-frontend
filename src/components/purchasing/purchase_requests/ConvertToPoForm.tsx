@@ -849,8 +849,8 @@ export function ConvertToPOForm({ requests, suppliers }: ConvertToPOFormProps) {
                   </TableCell>
                   <TableCell className="text-xs">
                     <div className="flex flex-col space-y-0.5">
-                      {item.requestNumbers.map((reqNum) => (
-                        <span key={reqNum} className="whitespace-nowrap">
+                      {item.requestNumbers.map((reqNum, index) => (
+                        <span key={index} className="whitespace-nowrap">
                           {reqNum}
                         </span>
                       ))}
