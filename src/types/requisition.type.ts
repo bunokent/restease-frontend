@@ -3,8 +3,9 @@ export interface Item {
     name: string;
 }
 
-export interface CreateRequestItem {
+export type CreateRequestItem = {
     item_detail_id?: string | null;
+    item_id?: string;
     item_name?: string;
     item_type?: string;
     item_unit?: string;
@@ -12,29 +13,30 @@ export interface CreateRequestItem {
     quantity: number;
     reason?: string | null;
     needed_at?: string | null;
-}
+};
 
 export interface RequestItem {
     id: number;
-    item_id: string;
+    item_detail_id: string;
     quantity: number;
     status: "pending" | "approved" | "completed" | "cancelled";
     reason?: string;
     needed_at?: string | null;
 
-    item: Item;
+    item: ItemDetail;
 }
 
 export interface CreateRequest {
     user_id: string;
     emp_role: string;
-    status?: string;
+    // status?: string;
     items: CreateRequestItem[];
 }
 
 export interface ItemDetail {
     id: string;
     description: string;
+    item_id: string;
     // ... other fields
 }
 
