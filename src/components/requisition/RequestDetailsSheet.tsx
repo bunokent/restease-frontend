@@ -1,13 +1,17 @@
+import { useState, useEffect } from "react";
+import type { AxiosError } from "axios";
+import { toast } from "sonner";
 import {
     CalendarDays,
-    Package,
     ClipboardList,
-    Clock,
     Loader2,
+    Pencil,
+    X,
+    Check,
 } from "lucide-react";
 
-import type { Request } from "@/types/requisition.type";
-
+import type { ItemDetail, Request } from "@/types/requisition.type";
+import { cancelRequest, updateRequest } from "@/services/requisition.service";
 import {
     Sheet,
     SheetContent,
@@ -15,21 +19,18 @@ import {
     SheetTitle,
 } from "@/components/ui/sheet";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent } from "@/components/ui/card";
 import { Separator } from "@/components/ui/separator";
 import { Button } from "@/components/ui/button";
 
-import { useState } from "react";
-import type { AxiosError } from "axios";
-import { toast } from "sonner";
-
-import { cancelRequest } from "@/services/requisition.service";
+import RequestItemsView from "./RequestItemsView";
+import RequestItemsEdit from "./RequestItemsEdit";
 
 interface Props {
     request: Request | null;
     open: boolean;
     onOpenChange: (open: boolean) => void;
     onCancelled: () => Promise<void>;
+    onUpdated?: (updatedRequest: Request) => Promise<void>;
 }
 
 const statusVariant = {
@@ -44,29 +45,28 @@ export default function RequestDetailsSheet({
     open,
     onOpenChange,
     onCancelled,
+    onUpdated,
 }: Props) {
     if (!request) return null;
 
     const items = request.request_items ?? [];
 
     const [cancelling, setCancelling] = useState(false);
+    const [isEditing, setIsEditing] = useState(false);
+    const [updating, setUpdating] = useState(false);
+    const [editedItems, setEditedItems] = useState<any[]>([]);
 
     async function handleCancelRequest() {
         if (!request) return;
 
         try {
             setCancelling(true);
-
             const response = await cancelRequest(request.id);
-
             toast.success(response.message);
-
             await onCancelled();
-
             onOpenChange(false);
         } catch (error) {
             const axiosError = error as AxiosError;
-
             toast.error(
                 // @ts-expect-error
                 axiosError.response?.data?.message ??
@@ -77,128 +77,221 @@ export default function RequestDetailsSheet({
         }
     }
 
+    const handleStartEdit = () => {
+        setIsEditing(true);
+    };
+
+    const handleCancelEdit = () => {
+        setIsEditing(false);
+        setEditedItems([]);
+    };
+
+    const handleSaveUpdates = async (items: any[]) => {
+        if (!request) return;
+
+        // Validate items
+        const invalidItems = items.some((item) => {
+            if (item.isOtherItem) {
+                return !item.item_name || !item.item_type || !item.item_unit || 
+                       !item.item_detail_description || item.quantity <= 0;
+            } else if (item.isOtherDetail) {
+                return !item.item_id || !item.item_detail_description || item.quantity <= 0;
+            } else {
+                return !item.item_detail_id || item.quantity <= 0;
+            }
+        });
+
+        if (invalidItems) {
+            toast.error("Please fill in all required fields and ensure quantity is greater than 0");
+            return;
+        }
+
+        try {
+            setUpdating(true);
+
+            const payload = {
+                request_id: request.id,
+                items: items.map((item) => {
+                    if (item.isOtherItem) {
+                        return {
+                            item_name: item.item_name,
+                            item_type: item.item_type,
+                            item_unit: item.item_unit,
+                            item_detail_description: item.item_detail_description,
+                            quantity: item.quantity,
+                            reason: item.reason || null,
+                            needed_at: item.needed_at || null,
+                        };
+                    } else if (item.isOtherDetail) {
+                        return {
+                            item_id: item.item_id,
+                            item_detail_description: item.item_detail_description,
+                            quantity: item.quantity,
+                            reason: item.reason || null,
+                            needed_at: item.needed_at || null,
+                        };
+                    } else {
+                        return {
+                            item_detail_id: item.item_detail_id,
+                            quantity: item.quantity,
+                            reason: item.reason || null,
+                            needed_at: item.needed_at || null,
+                        };
+                    }
+                }),
+            };
+
+            const response = await updateRequest(payload);
+            toast.success(response.message || "Request updated successfully");
+
+            setIsEditing(false);
+            setEditedItems([]);
+
+            if (onUpdated && response.data) {
+                await onUpdated(response.data);
+            }
+
+            onOpenChange(false);
+        } catch (error) {
+            const axiosError = error as AxiosError;
+            toast.error(
+                // @ts-expect-error
+                axiosError.response?.data?.message ??
+                    "Failed to update request."
+            );
+        } finally {
+            setUpdating(false);
+        }
+    };
+
     return (
-        <div>
-            <Sheet
-                open={open}
-                onOpenChange={onOpenChange}
+        <Sheet open={open} onOpenChange={onOpenChange}>
+            <SheetContent
+                side="bottom"
+                className="mx-4 mb-4 max-h-[90vh] rounded-3xl overflow-y-auto px-6 py-4"
             >
-                <SheetContent
-                    side="bottom"
-                    className="mx-4 mb-4 max-h-[90vh] rounded-3xl overflow-y-auto px-6 py-4"
-                >
-                    <SheetHeader>
+                <SheetHeader>
+                    <div className="flex items-center justify-between">
                         <SheetTitle className="text-lg">
                             {request.request_number}
                         </SheetTitle>
-                    </SheetHeader>
-
-                    <div className="mt-6 space-y-6">
-                        {/* Status */}
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-sm text-muted-foreground">
-                                    Status
-                                </p>
-
-                                <Badge
-                                    className={
-                                        statusVariant[
-                                            request.status as keyof typeof statusVariant
-                                        ]
-                                    }
+                        
+                        {request.status === "pending" && !isEditing && (
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={handleStartEdit}
+                            >
+                                <Pencil className="mr-2 h-4 w-4" />
+                                Edit
+                            </Button>
+                        )}
+                        
+                        {isEditing && (
+                            <div className="flex gap-2">
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={handleCancelEdit}
+                                    disabled={updating}
                                 >
-                                    {request.status}
-                                </Badge>
-                            </div>
-
-                            <div className="text-right">
-                                <p className="text-sm text-muted-foreground">
-                                    Submitted
-                                </p>
-
-                                <div className="mt-1 flex items-center justify-end gap-1 text-sm">
-                                    <CalendarDays className="h-4 w-4" />
-                                    {request.created_at}
-                                </div>
-                            </div>
-                        </div>
-
-                        <Separator />
-
-                        {/* Items */}
-                        <div className="space-y-3">
-                            <div className="flex items-center gap-2">
-                                <ClipboardList className="h-5 w-5" />
-
-                                <h3 className="font-semibold">
-                                    Requested Items
-                                </h3>
-                            </div>
-
-                            {items.map((item) => (
-                                <Card key={item.item_id}>
-                                    <CardContent className="space-y-3 p-4">
-                                        <div className="flex items-start justify-between">
-                                            <div className="flex items-center gap-2">
-                                                <Package className="h-4 w-4 text-muted-foreground" />
-
-                                                <span className="font-medium">
-                                                    {item.item?.name}
-                                                </span>
-                                            </div>
-
-                                            <Badge variant="secondary">
-                                                Qty {item.quantity}
-                                            </Badge>
-                                        </div>
-
-                                        {item.reason && (
-                                            <div>
-                                                <p className="text-xs font-medium text-muted-foreground">
-                                                    Reason
-                                                </p>
-
-                                                <p className="text-sm">
-                                                    {item.reason}
-                                                </p>
-                                            </div>
-                                        )}
-
-                                        {item.needed_at && (
-                                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                                <Clock className="h-4 w-4" />
-
-                                                Needed by {item.needed_at}
-                                            </div>
-                                        )}
-                                    </CardContent>
-                                </Card>
-                            ))}
-                        </div>
-
-                        {/* Footer */}
-                        {request.status === "pending" && (
-                            <>
-                                <Separator />
-
-                               <Button
-                                    variant="destructive"
-                                    className="w-full"
-                                    onClick={handleCancelRequest}
-                                    disabled={cancelling}
-                                >
-                                    {cancelling && (
-                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                    )}
-
-                                    {cancelling ? "Cancelling..." : "Cancel Request"}
+                                    <X className="mr-2 h-4 w-4" />
+                                    Cancel
                                 </Button>
-                            </>
+                                <Button
+                                    size="sm"
+                                    onClick={() => handleSaveUpdates(editedItems)}
+                                    disabled={updating}
+                                >
+                                    {updating ? (
+                                        <>
+                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                            Saving...
+                                        </>
+                                    ) : (
+                                        <>
+                                            <Check className="mr-2 h-4 w-4" />
+                                            Save
+                                        </>
+                                    )}
+                                </Button>
+                            </div>
                         )}
                     </div>
-                </SheetContent>
-            </Sheet>
-        </div>
+                </SheetHeader>
+
+                <div className="mt-6 space-y-6">
+                    {/* Status */}
+                    <div className="flex items-center justify-between">
+                        <div>
+                            <p className="text-sm text-muted-foreground">
+                                Status
+                            </p>
+                            <Badge
+                                className={
+                                    statusVariant[
+                                        request.status as keyof typeof statusVariant
+                                    ]
+                                }
+                            >
+                                <p className="capitalize">{request.status}</p>
+                            </Badge>
+                        </div>
+
+                        <div className="text-right">
+                            <p className="text-sm text-muted-foreground">
+                                Submitted
+                            </p>
+                            <div className="mt-1 flex items-center justify-end gap-1 text-sm">
+                                <CalendarDays className="h-4 w-4" />
+                                {request.created_at}
+                            </div>
+                        </div>
+                    </div>
+
+                    <Separator />
+
+                    {/* Items */}
+                    <div className="space-y-3">
+                        <div className="flex items-center gap-2">
+                            <ClipboardList className="h-5 w-5" />
+                            <h3 className="font-semibold">
+                                Requested Items
+                            </h3>
+                        </div>
+
+                        {isEditing ? (
+                            <RequestItemsEdit
+                                items={items}
+                                editedItems={editedItems}
+                                setEditedItems={setEditedItems}
+                            />
+                        ) : (
+                            <RequestItemsView
+                                items={items}
+                            />
+                        )}
+                    </div>
+
+                    {/* Footer Actions */}
+                    {request.status === "pending" && !isEditing && (
+                        <>
+                            <Separator />
+                            <Button
+                                variant="destructive"
+                                className="w-full"
+                                onClick={handleCancelRequest}
+                                disabled={cancelling}
+                            >
+                                {cancelling && (
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                )}
+                                {cancelling ? "Cancelling..." : "Cancel Request"}
+                            </Button>
+                        </>
+                    )}
+                </div>
+            </SheetContent>
+        </Sheet>
     );
 }

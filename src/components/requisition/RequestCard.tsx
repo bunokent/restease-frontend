@@ -37,10 +37,6 @@ export default function RequestCard({
                 {/* Header */}
                 <div className="flex items-start justify-between">
                     <div>
-                        <p className="text-xs text-muted-foreground">
-                            Request #
-                        </p>
-
                         <h3 className="font-semibold">
                             {request.request_number}
                         </h3>
@@ -51,9 +47,10 @@ export default function RequestCard({
                             statusVariant[
                                 request.status as keyof typeof statusVariant
                             ]
+                            
                         }
                     >
-                        {request.status}
+                        <p className="capitalize">{request.status}</p>
                     </Badge>
                 </div>
 
@@ -71,10 +68,10 @@ export default function RequestCard({
                     <div className="flex-1 space-y-1">
                         {items.slice(0, 2).map((item) => (
                             <p
-                                key={item.item_id}
+                                key={item.item_detail_id}
                                 className="text-sm"
                             >
-                                • {item.item?.name} × {item.quantity}
+                                • {item.item?.description} × {item.quantity}
                             </p>
                         ))}
 

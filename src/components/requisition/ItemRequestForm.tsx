@@ -35,7 +35,8 @@ type RequestItem = {
     item_id: string;
     item_detail_id: string;
     // For "others" case
-    isOther: boolean;
+    isOtherItem: boolean; // This is for "Others" in item selection
+    isOtherDetail: boolean; // This is for "Others" in item detail selection
     item_name: string;
     item_type: string;
     item_unit: string;
@@ -58,7 +59,8 @@ export default function RequestForm() {
     const emptyItem: RequestItem = {
         item_id: "",
         item_detail_id: "",
-        isOther: false,
+        isOtherItem: false,
+        isOtherDetail: false,
         item_name: "",
         item_type: "",
         item_unit: "",
@@ -77,7 +79,6 @@ export default function RequestForm() {
     async function getItems() {
         try {
             const response = await fetchItems();
-            // Make sure we're setting the items array correctly
             setItems(response.data || []);
         } catch (error) {
             console.error(error);
@@ -85,8 +86,9 @@ export default function RequestForm() {
     }
 
     async function getItemDetails(itemId: string) {
-        if (!itemId || itemDetails[itemId]) return;
+        if (!itemId) return;
 
+        // Always fetch fresh data, don't check cache
         setLoadingDetails(prev => ({
             ...prev,
             [itemId]: true,
@@ -109,17 +111,38 @@ export default function RequestForm() {
         }
     }
 
+    // New function to refresh item details for a specific item
+    async function refreshItemDetails(itemId: string) {
+        if (!itemId) return;
+        
+        try {
+            const response = await fetchItemDetails(itemId);
+            setItemDetails(prev => ({
+                ...prev,
+                [itemId]: response.data.data ?? [],
+            }));
+        } catch (error) {
+            console.error(error);
+        }
+    }
+
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
         setLoading(true);
 
+        // Track which items had "Others" selected (created new items)
+        const createdItemIds: string[] = [];
+        const createdDetailIds: Record<string, string[]> = {};
+
         const payload: CreateRequest = {
             user_id: user!.id,
             emp_role: user!.active_role,
-            items: requestItems.map((item) => {
-                if (item.isOther) {
+            items: requestItems.map((item, index) => {
+                // Case 1: Both item and detail are "Others" (create new item + detail)
+                if (item.isOtherItem) {
+                    // Store that we created a new item for this index
+                    // We'll use the index to track which items need refreshing
                     return {
-                        item_detail_id: null,
                         item_name: item.item_name,
                         item_type: item.item_type,
                         item_unit: item.item_unit,
@@ -128,7 +151,25 @@ export default function RequestForm() {
                         reason: item.reason,
                         needed_at: item.neededAt || null,
                     };
-                } else {
+                } 
+                // Case 2: Item exists but detail is "Others" (create new detail for existing item)
+                else if (item.isOtherDetail) {
+                    // Store that we created a new detail for this item
+                    if (!createdDetailIds[item.item_id]) {
+                        createdDetailIds[item.item_id] = [];
+                    }
+                    createdDetailIds[item.item_id].push(item.item_detail_description);
+                    
+                    return {
+                        item_id: item.item_id,
+                        item_detail_description: item.item_detail_description,
+                        quantity: Number(item.quantity),
+                        reason: item.reason,
+                        needed_at: item.neededAt || null,
+                    };
+                }
+                // Case 3: Both item and detail exist
+                else {
                     return {
                         item_detail_id: item.item_detail_id || null,
                         quantity: Number(item.quantity),
@@ -143,18 +184,43 @@ export default function RequestForm() {
             const response = await createRequest(payload);
             toast.success(response.message);
             setErrors(null);
+            
+            // Refresh items and details after successful submission
+            await refreshData(createdDetailIds);
+            
             setRequestItems([{ ...emptyItem }]);
         } catch (error) {
             const axiosError = error as AxiosError;
+            
             if (axiosError.status === 422) {
-                // @ts-expect-error
-                setErrors(axiosError.response?.data.errors);
+                const responseData = axiosError.response?.data as { 
+                    errors?: Record<string, string[]> 
+                };
+                
+                if (responseData?.errors) {
+                    console.log('Validation errors:', responseData.errors);
+                    setErrors(responseData.errors);
+                }
+                
+                const errorMessage = (axiosError.response?.data as { message?: string })?.message || 'Validation failed';
+                toast.error(errorMessage);
             } else {
-                // @ts-expect-error
-                toast.error(axiosError.response?.data.message);
+                const errorMessage = (axiosError.response?.data as { message?: string })?.message || 'An error occurred';
+                toast.error(errorMessage);
             }
         } finally {
             setLoading(false);
+        }
+    }
+
+    // New function to refresh data after submission
+    async function refreshData(createdDetailIds: Record<string, string[]>) {
+        // Refresh the items list first
+        await getItems();
+        
+        // Refresh details for items that had new details added
+        for (const itemId of Object.keys(createdDetailIds)) {
+            await refreshItemDetails(itemId);
         }
     }
 
@@ -171,15 +237,21 @@ export default function RequestForm() {
                     
                     if (field === "item_id") {
                         updated.item_detail_id = "";
-                        updated.isOther = value === "others";
+                        updated.isOtherItem = value === "others";
+                        updated.isOtherDetail = false;
                         
                         if (value !== "others" && value !== "") {
+                            // Always fetch fresh details when selecting an item
                             getItemDetails(value as string);
                         }
                     }
                     
-                    if (field === "isOther" && value === true) {
-                        updated.item_detail_id = "";
+                    if (field === "item_detail_id") {
+                        updated.isOtherDetail = value === "others";
+                        // Reset other detail fields when changing selection
+                        if (value !== "others") {
+                            updated.item_detail_description = "";
+                        }
                     }
                     
                     return updated;
@@ -198,12 +270,21 @@ export default function RequestForm() {
     };
 
     const availableItems = (currentIndex: number) => {
-        const selectedItemIds = requestItems
-            .filter((_, index) => index !== currentIndex)
-            .map((item) => item.item_id)
-            .filter(id => id !== "others" && id !== "");
+        return items.filter((item) => item.id !== "others" && item.id !== "");
+    };
 
-        return items.filter((item) => !selectedItemIds.includes(item.id));
+    const getUsedItemDetailIds = (currentIndex: number, currentItemId: string) => {
+        const usedDetailIds = new Set<string>();
+        
+        requestItems.forEach((item, index) => {
+            if (index !== currentIndex && item.item_id === currentItemId && !item.isOtherItem && !item.isOtherDetail) {
+                if (item.item_detail_id) {
+                    usedDetailIds.add(item.item_detail_id);
+                }
+            }
+        });
+        
+        return usedDetailIds;
     };
 
     return (
@@ -244,7 +325,7 @@ export default function RequestForm() {
                                 >
                                     <SelectTrigger className="w-full">
                                         <SelectValue placeholder="Select an item">
-                                            {requestItem.item_id === "others" 
+                                            {requestItem.isOtherItem 
                                                 ? "Others" 
                                                 : requestItem.item_id 
                                                     ? items.find((item) => item.id === requestItem.item_id)?.name 
@@ -258,7 +339,7 @@ export default function RequestForm() {
                                             </SelectItem>
                                         ))}
                                         <SelectItem key="others" value="others">
-                                            Others
+                                            Others (Create New Item)
                                         </SelectItem>
                                     </SelectContent>
                                 </Select>
@@ -270,7 +351,7 @@ export default function RequestForm() {
                             </div>
 
                             {/* Item Detail Selection */}
-                            {requestItem.item_id && requestItem.item_id !== "others" && (
+                            {requestItem.item_id && !requestItem.isOtherItem && (
                                 <div className="space-y-2">
                                     <Label>Item Detail</Label>
 
@@ -280,16 +361,17 @@ export default function RequestForm() {
                                             Loading item details...
                                         </div>
                                     ) : (
-                                        itemDetails[requestItem.item_id]?.length > 0 && (
-                                            <Select
-                                                value={requestItem.item_detail_id}
-                                                onValueChange={(value) =>
-                                                    updateItem(index, "item_detail_id", value)
-                                                }
-                                            >
-                                                <SelectTrigger className="w-full">
-                                                    <SelectValue placeholder="Select item detail">
-                                                        {requestItem.item_detail_id
+                                        <Select
+                                            value={requestItem.isOtherDetail ? "others" : requestItem.item_detail_id}
+                                            onValueChange={(value) =>
+                                                updateItem(index, "item_detail_id", value)
+                                            }
+                                        >
+                                            <SelectTrigger className="w-full">
+                                                <SelectValue placeholder="Select item detail">
+                                                    {requestItem.isOtherDetail 
+                                                        ? "Others (Create New Detail)"
+                                                        : requestItem.item_detail_id
                                                             ? itemDetails[requestItem.item_id]
                                                                 ?.find(
                                                                     detail =>
@@ -297,21 +379,36 @@ export default function RequestForm() {
                                                                 )
                                                                 ?.description
                                                             : "Select item detail"}
-                                                    </SelectValue>
-                                                </SelectTrigger>
+                                                </SelectValue>
+                                            </SelectTrigger>
 
-                                                <SelectContent>
-                                                    {itemDetails[requestItem.item_id].map((detail) => (
-                                                        <SelectItem
-                                                            key={detail.id}
-                                                            value={String(detail.id)}
-                                                        >
-                                                            {detail.description}
+                                            <SelectContent>
+                                                {itemDetails[requestItem.item_id] && (
+                                                    <>
+                                                        {itemDetails[requestItem.item_id]
+                                                            .filter((detail) => {
+                                                                const usedDetailIds = getUsedItemDetailIds(index, requestItem.item_id);
+                                                                if (String(detail.id) === requestItem.item_detail_id) {
+                                                                    return true;
+                                                                }
+                                                                return !usedDetailIds.has(String(detail.id));
+                                                            })
+                                                            .map((detail) => (
+                                                                <SelectItem
+                                                                    key={detail.id}
+                                                                    value={String(detail.id)}
+                                                                >
+                                                                    {detail.description}
+                                                                </SelectItem>
+                                                            ))
+                                                        }
+                                                        <SelectItem key="detail-others" value="others">
+                                                            Others (Create New Detail)
                                                         </SelectItem>
-                                                    ))}
-                                                </SelectContent>
-                                            </Select>
-                                        )
+                                                    </>
+                                                )}
+                                            </SelectContent>
+                                        </Select>
                                     )}
 
                                     {errors?.[`items.${index}.item_detail_id`] && (
@@ -322,63 +419,73 @@ export default function RequestForm() {
                                 </div>
                             )}
 
-                            {/* "Others" Fields */}
-                            {requestItem.isOther && (
+                            {/* New Item Detail Fields (when "Others" is selected in detail) */}
+                            {(requestItem.isOtherItem || requestItem.isOtherDetail) && (
                                 <div className="space-y-4 border-l-2 border-muted pl-4">
-                                    <h4 className="text-sm font-medium">New Item Details</h4>
+                                    <h4 className="text-sm font-medium">
+                                        {requestItem.isOtherItem 
+                                            ? "New Item Details" 
+                                            : "New Item Detail Description"}
+                                    </h4>
                                     
-                                    <div className="space-y-2">
-                                        <Label>Item Name *</Label>
-                                        <Input
-                                            placeholder="Enter item name"
-                                            value={requestItem.item_name}
-                                            onChange={(e) =>
-                                                updateItem(index, "item_name", e.target.value)
-                                            }
-                                        />
-                                        {errors?.[`items.${index}.item_name`] && (
-                                            <p className="text-sm text-destructive">
-                                                {errors[`items.${index}.item_name`][0]}
-                                            </p>
-                                        )}
-                                    </div>
+                                    {requestItem.isOtherItem && (
+                                        <>
+                                            <div className="space-y-2">
+                                                <Label>Item Name *</Label>
+                                                <Input
+                                                    placeholder="Enter item name"
+                                                    value={requestItem.item_name}
+                                                    onChange={(e) =>
+                                                        updateItem(index, "item_name", e.target.value)
+                                                    }
+                                                />
+                                                {errors?.[`items.${index}.item_name`] && (
+                                                    <p className="text-sm text-destructive">
+                                                        {errors[`items.${index}.item_name`][0]}
+                                                    </p>
+                                                )}
+                                            </div>
 
-                                    <div className="space-y-2">
-                                        <Label>Item Type *</Label>
-                                        <Input
-                                            placeholder="Enter item type"
-                                            value={requestItem.item_type}
-                                            onChange={(e) =>
-                                                updateItem(index, "item_type", e.target.value)
-                                            }
-                                        />
-                                        {errors?.[`items.${index}.item_type`] && (
-                                            <p className="text-sm text-destructive">
-                                                {errors[`items.${index}.item_type`][0]}
-                                            </p>
-                                        )}
-                                    </div>
+                                            <div className="space-y-2">
+                                                <Label>Item Type *</Label>
+                                                <Input
+                                                    placeholder="Enter item type"
+                                                    value={requestItem.item_type}
+                                                    onChange={(e) =>
+                                                        updateItem(index, "item_type", e.target.value)
+                                                    }
+                                                />
+                                                {errors?.[`items.${index}.item_type`] && (
+                                                    <p className="text-sm text-destructive">
+                                                        {errors[`items.${index}.item_type`][0]}
+                                                    </p>
+                                                )}
+                                            </div>
 
-                                    <div className="space-y-2">
-                                        <Label>Unit *</Label>
-                                        <Input
-                                            placeholder="Enter unit (e.g., pcs, kg, box)"
-                                            value={requestItem.item_unit}
-                                            onChange={(e) =>
-                                                updateItem(index, "item_unit", e.target.value)
-                                            }
-                                        />
-                                        {errors?.[`items.${index}.item_unit`] && (
-                                            <p className="text-sm text-destructive">
-                                                {errors[`items.${index}.item_unit`][0]}
-                                            </p>
-                                        )}
-                                    </div>
+                                            <div className="space-y-2">
+                                                <Label>Unit *</Label>
+                                                <Input
+                                                    placeholder="Enter unit (e.g., pcs, kg, box)"
+                                                    value={requestItem.item_unit}
+                                                    onChange={(e) =>
+                                                        updateItem(index, "item_unit", e.target.value)
+                                                    }
+                                                />
+                                                {errors?.[`items.${index}.item_unit`] && (
+                                                    <p className="text-sm text-destructive">
+                                                        {errors[`items.${index}.item_unit`][0]}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        </>
+                                    )}
 
                                     <div className="space-y-2">
                                         <Label>Description *</Label>
                                         <Textarea
-                                            placeholder="Enter item description"
+                                            placeholder={requestItem.isOtherItem 
+                                                ? "Enter item description" 
+                                                : "Enter new detail description for this item"}
                                             value={requestItem.item_detail_description}
                                             onChange={(e) =>
                                                 updateItem(

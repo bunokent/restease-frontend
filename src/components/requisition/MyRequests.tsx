@@ -105,6 +105,18 @@ export default function MyRequests() {
     const state = emptyStates[filter];
     const Icon = state.icon;
 
+    const handleRequestUpdated = async (updatedRequest: Request) => {
+        // Update the request in the list without refreshing
+        setRequests(prevRequests => 
+            prevRequests.map(req => 
+                req.id === updatedRequest.id ? updatedRequest : req
+            )
+        );
+        
+        // Optionally, you can also refresh the list from the API
+        await getRequests();
+    };
+
     return (
         <div className="space-y-4">
             <div className="flex gap-2 overflow-x-auto pb-1">
@@ -194,6 +206,7 @@ export default function MyRequests() {
                 open={sheetOpen}
                 onOpenChange={setSheetOpen}
                 onCancelled={getRequests}
+                onUpdated={handleRequestUpdated}
             />
         </div>
     );

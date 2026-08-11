@@ -38,6 +38,24 @@ export const createRequest = async (
     }
 };
 
+export async function updateRequest(payload: {
+    request_id: string;
+    items: Array<{
+        item_detail_id?: string;
+        item_id?: string;
+        item_name?: string;
+        item_type?: string;
+        item_unit?: string;
+        item_detail_description?: string;
+        quantity: number;
+        reason?: string | null;
+        needed_at?: string | null;
+    }>;
+}) {
+    const response = await api.put(`/api/requisition/request/update/${payload.request_id}`, payload);
+    return response.data;
+}
+
 export const fetchUserRequests = async (userId: string) => {
     try {
         const response = await api.get(`/api/requisition/request/get/${userId}`);
