@@ -55,6 +55,12 @@ export default function RequestItemsEdit({
     const [loadingDetails, setLoadingDetails] = useState<Record<string, boolean>>({});
     const [isInitializing, setIsInitializing] = useState(false);
 
+    // Get today date for validation
+    const getTodayDate = () => {
+        const today = new Date();
+        return today.toISOString().split('T')[0];
+    };
+
     // Fetch items when component mounts
     useEffect(() => {
         fetchAllItems();
@@ -98,7 +104,7 @@ export default function RequestItemsEdit({
                     item_detail_id: item.item_detail_id ? String(item.item_detail_id) : "",
                     quantity: Number(item.quantity),
                     reason: item.reason || "",
-                    needed_at: item.needed_at || null,
+                    needed_at: item.needed_at ? item.needed_at.split(' ')[0] : null, // Fix date format
                     isOtherItem: false,
                     isOtherDetail: false,
                 };
@@ -238,6 +244,41 @@ export default function RequestItemsEdit({
         return detail?.description || detailId;
     };
 
+    // Handle quantity input - improved for mobile
+    const handleQuantityChange = (index: number, value: string) => {
+        // Allow empty string for mobile users to type new number
+        if (value === '') {
+            handleUpdateItem(index, "quantity", 0);
+            return;
+        }
+        
+        const numValue = parseInt(value);
+        if (!isNaN(numValue) && numValue >= 0) {
+            handleUpdateItem(index, "quantity", numValue);
+        }
+    };
+
+    // Handle blur to ensure quantity is at least 1
+    const handleQuantityBlur = (index: number, currentValue: number) => {
+        if (currentValue < 1) {
+            handleUpdateItem(index, "quantity", 1);
+        }
+    };
+
+    // Validate needed_at date (must be today or future)
+    const validateNeededDate = (date: string) => {
+        if (!date) return true;
+        
+        const selectedDate = new Date(date);
+        const today = new Date();
+        
+        // Reset time to midnight for comparison
+        selectedDate.setHours(0, 0, 0, 0);
+        today.setHours(0, 0, 0, 0);
+        
+        return selectedDate >= today;
+    };
+
     const renderEditableItem = (item: EditableItem, index: number) => {
         const description = getItemDetailDescription(item.item_id, item.item_detail_id);
         const hasDetails = itemDetails[item.item_id] && itemDetails[item.item_id].length > 0;
@@ -288,14 +329,14 @@ export default function RequestItemsEdit({
                             <Label>Qty</Label>
                             <Input
                                 type="number"
-                                min={1}
-                                value={item.quantity}
+                                min={0}
+                                value={item.quantity === 0 ? '' : item.quantity}
+                                placeholder="0"
                                 onChange={(e) =>
-                                    handleUpdateItem(
-                                        index,
-                                        "quantity",
-                                        parseInt(e.target.value) || 0
-                                    )
+                                    handleQuantityChange(index, e.target.value)
+                                }
+                                onBlur={() =>
+                                    handleQuantityBlur(index, item.quantity)
                                 }
                             />
                         </div>
@@ -451,11 +492,20 @@ export default function RequestItemsEdit({
                         <Label>Needed By</Label>
                         <Input
                             type="date"
+                            min={getTodayDate()}
                             value={item.needed_at || ""}
-                            onChange={(e) =>
-                                handleUpdateItem(index, "needed_at", e.target.value || null)
-                            }
+                            onChange={(e) => {
+                                const selectedDate = e.target.value;
+                                if (selectedDate && !validateNeededDate(selectedDate)) {
+                                    toast.error("Please select today or a future date");
+                                    return;
+                                }
+                                handleUpdateItem(index, "needed_at", selectedDate || null);
+                            }}
                         />
+                        <p className="text-xs text-muted-foreground">
+                            Must be today or a future date
+                        </p>
                     </div>
                 </CardContent>
             </Card>

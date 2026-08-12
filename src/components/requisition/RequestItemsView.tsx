@@ -8,21 +8,45 @@ interface Props {
 
 export default function RequestItemsView({ items }: Props) {
     const renderItemView = (item: any) => {
-        let displayName = "Unknown Item";
+        // Get the item name from the nested structure
+        const itemName = item.item?.item?.name || "Unknown Item";
+        const itemDescription = item.item?.description || "";
+        const itemType = item.item?.item?.type || "";
+        const itemUnit = item.item?.item?.unit || "";
         
-        if (item.item?.description) {
-            displayName = item.item.description;
-        }
-
         return (
             <Card key={item.item_detail_id || item.id}>
                 <CardContent className="space-y-3 p-4">
                     <div className="flex items-start justify-between">
                         <div className="flex items-center gap-2">
                             <Package className="h-4 w-4 text-muted-foreground" />
-                            <span className="font-medium">
-                                {displayName}
-                            </span>
+                            <div>
+                                {/* Primary display - Item Name */}
+                                <span className="font-medium">
+                                    {itemName}
+                                </span>
+                                {/* Secondary display - Description */}
+                                {itemDescription && (
+                                    <p className="text-xs text-muted-foreground">
+                                        {itemDescription}
+                                    </p>
+                                )}
+                                {/* Optional: Show type and unit as badges or small text */}
+                                {(itemType || itemUnit) && (
+                                    <div className="flex gap-2 mt-1">
+                                        {itemType && (
+                                            <span className="text-xs bg-muted px-2 py-0.5 rounded">
+                                                {itemType}
+                                            </span>
+                                        )}
+                                        {itemUnit && (
+                                            <span className="text-xs bg-muted px-2 py-0.5 rounded">
+                                                {itemUnit}
+                                            </span>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
                         </div>
                         <Badge variant="secondary">Qty {item.quantity}</Badge>
                     </div>
