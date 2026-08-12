@@ -37,7 +37,7 @@ export interface ItemDetail {
     id: string;
     description: string;
     item_id: string;
-    // ... other fields
+    item: Item;
 }
 
 export interface Request {

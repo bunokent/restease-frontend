@@ -27,6 +27,8 @@ export default function RequestCard({
 }: Props) {
     const items = request.request_items ?? [];
 
+    console.log("RequestDetailsSheet items:", items); // Debugging log
+
     return (
         <Card
             onClick={onClick}
@@ -66,15 +68,23 @@ export default function RequestCard({
                     <Package className="mt-0.5 h-4 w-4 text-muted-foreground" />
 
                     <div className="flex-1 space-y-1">
-                        {items.slice(0, 2).map((item) => (
-                            <p
-                                key={item.item_detail_id}
-                                className="text-sm"
-                            >
-                                • {item.item?.description} × {item.quantity}
-                            </p>
-                        ))}
-
+                        {items.slice(0, 2).map((item) => {
+                            const itemName = item.item?.item?.name || "Unknown Item";
+                            const itemDescription = item.item?.description || "";
+                            
+                            return (
+                                <div key={item.item_detail_id} className="text-sm">
+                                    <p>
+                                        • {itemName} × {item.quantity}
+                                    </p>
+                                    {itemDescription && (
+                                        <p className="text-xs text-muted-foreground ml-4">
+                                            {itemDescription}
+                                        </p>
+                                    )}
+                                </div>
+                            );
+                        })}
                         {items.length > 2 && (
                             <p className="text-xs text-muted-foreground">
                                 +{items.length - 2} more item
