@@ -446,15 +446,25 @@ export default function RequestForm() {
                                                 )}
                                             </div>
 
+                                            {/* Item Type - Changed to dropdown */}
                                             <div className="space-y-2">
                                                 <Label>Item Type *</Label>
-                                                <Input
-                                                    placeholder="Enter item type"
+                                                <Select
                                                     value={requestItem.item_type}
-                                                    onChange={(e) =>
-                                                        updateItem(index, "item_type", e.target.value)
+                                                    onValueChange={(value) =>
+                                                        updateItem(index, "item_type", value)
                                                     }
-                                                />
+                                                >
+                                                    <SelectTrigger className="w-full">
+                                                        <SelectValue placeholder="Select item type">
+                                                            {requestItem.item_type || "Select item type"}
+                                                        </SelectValue>
+                                                    </SelectTrigger>
+                                                    <SelectContent>
+                                                        <SelectItem value="fixed">Fixed</SelectItem>
+                                                        <SelectItem value="consumable">Consumable</SelectItem>
+                                                    </SelectContent>
+                                                </Select>
                                                 {errors?.[`items.${index}.item_type`] && (
                                                     <p className="text-sm text-destructive">
                                                         {errors[`items.${index}.item_type`][0]}
@@ -548,6 +558,7 @@ export default function RequestForm() {
                                     <CalendarIcon className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                                     <Input
                                         type="date"
+                                        min={new Date().toISOString().split('T')[0]}
                                         className="pl-10"
                                         value={requestItem.neededAt}
                                         onChange={(e) =>

@@ -1,7 +1,6 @@
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import {
-    Package,
     Loader2,
     Trash2,
     Plus,
@@ -23,6 +22,7 @@ import {
 } from "@/components/ui/select";
 
 type EditableItem = {
+    id?: string | number;
     item_id: string;
     item_detail_id: string;
     quantity: number;
@@ -90,6 +90,8 @@ export default function RequestItemsEdit({
             setIsInitializing(true);
             const initialItems = items.map((item) => {
                 let itemId = "";
+                
+                // Get the item_id from the nested structure
                 if (item.item && item.item.id) {
                     // @ts-ignore
                     if (item.item.item_id) {
@@ -98,13 +100,24 @@ export default function RequestItemsEdit({
                     }
                 }
 
+                // IMPORTANT: Get the request_item_id from the item
+                // The ID is directly on the item object as 'id'
+                const requestItemId = item.id; // This is the request_item_id
+
+                console.log('Initializing item:', {
+                    requestItemId,
+                    itemId,
+                    item_detail_id: item.item_detail_id,
+                    quantity: item.quantity
+                });
+
                 return {
+                    id: requestItemId, // Store the request_item_id
                     item_id: itemId,
-                    // ✅ Convert to string to match Select values
                     item_detail_id: item.item_detail_id ? String(item.item_detail_id) : "",
                     quantity: Number(item.quantity),
                     reason: item.reason || "",
-                    needed_at: item.needed_at ? item.needed_at.split(' ')[0] : null, // Fix date format
+                    needed_at: item.needed_at ? item.needed_at.split(' ')[0] : null,
                     isOtherItem: false,
                     isOtherDetail: false,
                 };
@@ -117,6 +130,8 @@ export default function RequestItemsEdit({
                     fetchItemDetailsForItem(editedItem.item_id);
                 }
             });
+            
+            setIsInitializing(false);
         }
     }, [items]);
 
@@ -202,6 +217,7 @@ export default function RequestItemsEdit({
         setEditedItems((prev) => [
             ...prev,
             {
+                id: undefined,
                 item_id: "",
                 item_detail_id: "",
                 quantity: 1,
@@ -285,7 +301,7 @@ export default function RequestItemsEdit({
         const isLoading = loadingDetails[item.item_id];
 
         return (
-            <Card key={item.tempId || item.item_detail_id || index}>
+            <Card key={item.id || item.item_detail_id || index}>
                 <CardContent className="space-y-4 p-4">
                     <div className="flex items-start justify-between gap-4">
                         <div className="flex-1 space-y-2">
@@ -434,15 +450,25 @@ export default function RequestItemsEdit({
                                         />
                                     </div>
 
+                                    {/* Updated: Item Type as Dropdown */}
                                     <div className="space-y-2">
                                         <Label>Item Type *</Label>
-                                        <Input
-                                            placeholder="Enter item type"
+                                        <Select
                                             value={item.item_type || ""}
-                                            onChange={(e) =>
-                                                handleUpdateItem(index, "item_type", e.target.value)
+                                            onValueChange={(value) =>
+                                                handleUpdateItem(index, "item_type", value)
                                             }
-                                        />
+                                        >
+                                            <SelectTrigger className="w-full">
+                                                <SelectValue placeholder="Select item type">
+                                                    {item.item_type || "Select item type"}
+                                                </SelectValue>
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="fixed">Fixed</SelectItem>
+                                                <SelectItem value="consumable">Consumable</SelectItem>
+                                            </SelectContent>
+                                        </Select>
                                     </div>
 
                                     <div className="space-y-2">
