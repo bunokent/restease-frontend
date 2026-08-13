@@ -1,0 +1,636 @@
+import { useState, useEffect, useMemo } from "react"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Checkbox } from "@/components/ui/checkbox"
+import { Separator } from "@/components/ui/separator"
+import {
+  Trash2,
+  Save,
+  RefreshCw,
+  XCircle,
+  X,
+  ChevronDown,
+  ChevronUp,
+} from "lucide-react"
+import { cn } from "@/lib/utils"
+import { toast } from "sonner"
+import type {
+  PurchaseOrder,
+  UpdatePurchaseOrderRequest,
+} from "@/types/purchasing.type"
+
+interface EditPurchaseOrderProps {
+  purchaseOrder: PurchaseOrder
+  onSave?: (payload: UpdatePurchaseOrderRequest) => Promise<void>
+  className?: string
+}
+
+export function PurchaseOrderUpdateForm({
+  purchaseOrder,
+  onSave,
+  className,
+}: EditPurchaseOrderProps) {
+  const originalForm = useMemo<UpdatePurchaseOrderRequest>(() => {
+    const items = (purchaseOrder?.purchase_items ?? []).map((item) => ({
+      id: item.id,
+      request_item_ids: (item?.request_items ?? []).map((ri) => ri.id),
+      item_detail_id: item.item_detail_id,
+      quantity: Number(item?.quantity) || 0,
+      unit_price: Number(item?.unit_price) || 0,
+      total: Number(item?.total) || 0,
+      rejected: false,
+      rejected_reason: "",
+    }))
+
+    return {
+      supplier_id: purchaseOrder.supplier_id,
+      sub_total: Number(purchaseOrder.sub_total) || 0,
+      total: Number(purchaseOrder.total) || 0,
+      tax_percentage: parseFloat(purchaseOrder.tax_percentage) || 0,
+      tax_amount: Number(purchaseOrder.tax_amount) || 0,
+      mode_of_payment: purchaseOrder.mode_of_payment || "",
+      due_date: purchaseOrder.due_date
+        ? purchaseOrder.due_date.split("T")[0]
+        : "",
+      purchase_items: items,
+    }
+  }, [purchaseOrder])
+
+  const [formData, setFormData] = useState<UpdatePurchaseOrderRequest>(
+    () => originalForm
+  )
+
+  const [showAllRequestors, setShowAllRequestors] = useState(false)
+
+  const hasChanges = useMemo(() => {
+    try {
+      return JSON.stringify(formData) !== JSON.stringify(originalForm)
+    } catch {
+      return false
+    }
+  }, [formData, originalForm])
+
+  useEffect(() => {
+    const items = formData.purchase_items || []
+    const subTotal = items.reduce(
+      (sum, it) => sum + (it.rejected ? 0 : it.unit_price * it.quantity),
+      0
+    )
+    const taxAmount = subTotal * (formData.tax_percentage / 100)
+    const total = subTotal + taxAmount
+    setFormData((prev) => ({
+      ...prev,
+      sub_total: subTotal,
+      tax_amount: taxAmount,
+      total,
+    }))
+  }, [formData.purchase_items, formData.tax_percentage])
+
+  const updateHeader = (field: keyof UpdatePurchaseOrderRequest, value: any) =>
+    setFormData((prev) => ({ ...prev, [field]: value }))
+
+  const updateItem = (
+    index: number,
+    field: keyof UpdatePurchaseOrderRequest["purchase_items"][0],
+    value: any
+  ) => {
+    setFormData((prev) => {
+      const newItems = [...prev.purchase_items]
+      newItems[index] = { ...newItems[index], [field]: value }
+      return { ...prev, purchase_items: newItems }
+    })
+  }
+
+  const removeItem = (index: number) => {
+    if (formData.purchase_items.length === 1) {
+      toast.error(
+        "Cannot remove the only remaining item. The purchase order must have at least one item."
+      )
+      return
+    }
+    setFormData((prev) => ({
+      ...prev,
+      purchase_items: prev.purchase_items.filter((_, i) => i !== index),
+    }))
+    toast.info("Item removed from purchase order.")
+  }
+
+  const toggleReject = (index: number) => {
+    const currentItem = formData.purchase_items[index]
+    const isCurrentlyRejected = currentItem.rejected ?? false
+
+    // If it's the only item and not yet rejected, prevent rejection
+    if (!isCurrentlyRejected && formData.purchase_items.length === 1) {
+      toast.error(
+        "Cannot reject the only remaining item. The purchase order must have at least one active item."
+      )
+      return
+    }
+
+    setFormData((prev) => {
+      const newItems = [...prev.purchase_items]
+      const current = newItems[index]
+      const nowRejected = !current.rejected
+      newItems[index] = {
+        ...current,
+        rejected: nowRejected,
+        rejected_reason: nowRejected ? current.rejected_reason : "",
+      }
+      return { ...prev, purchase_items: newItems }
+    })
+  }
+
+  const handleSubmit = async () => {
+    try {
+      await onSave?.(formData)
+      toast.success("Purchase Order updated")
+    } catch {
+      toast.error("Update failed")
+    }
+  }
+
+  const handleReset = () => {
+    setFormData(originalForm)
+    toast("Form reset to original values")
+  }
+
+  const formatCurrency = (v: number) =>
+    new Intl.NumberFormat("en-PH", {
+      style: "currency",
+      currency: "PHP",
+    }).format(v)
+
+  const getInitials = (name: string) =>
+    name
+      .split(" ")
+      .map((s) => s[0] || "")
+      .slice(0, 2)
+      .join("")
+      .toUpperCase()
+
+  const getAllRequestors = () => {
+    const map = new Map<string, string>()
+    purchaseOrder?.purchase_items?.forEach((pi) => {
+      ;(pi.request_items || []).forEach((ri) => {
+        const emp = ri.request?.employee
+        if (emp && emp.id) {
+          // Only first and last name
+          const name = [emp.f_name, emp.l_name].filter(Boolean).join(" ")
+          map.set(emp.id, name)
+        }
+      })
+    })
+    return Array.from(map.values())
+  }
+
+  const requestors = getAllRequestors()
+  const visibleRequestors = showAllRequestors
+    ? requestors
+    : requestors.slice(0, 3)
+  const hasMoreRequestors = requestors.length > 3
+
+  // ── Check if we're at the last item ──
+  const isLastItem = formData.purchase_items.length === 1
+
+  return (
+    <div className={cn("space-y-6", className)}>
+      <Card>
+        <CardHeader>
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <CardTitle className="flex items-center gap-3 text-2xl">
+                {purchaseOrder.po_number}
+                <Badge variant="outline" className="capitalize">
+                  {purchaseOrder.status}
+                </Badge>
+              </CardTitle>
+            </div>
+            <div className="flex items-center gap-2">
+              <Button
+                variant="outline"
+                onClick={handleReset}
+                disabled={!hasChanges}
+              >
+                <RefreshCw className="mr-2 h-4 w-4" />
+                Reset
+              </Button>
+              <Button
+                variant="default"
+                onClick={handleSubmit}
+                disabled={!hasChanges}
+              >
+                <Save className="mr-2 h-4 w-4" />
+                Save
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {/* Supplier */}
+            <div className="space-y-2">
+              <Label className="text-xs font-medium text-muted-foreground">
+                Supplier
+              </Label>
+              <div className="rounded-md border bg-muted/10 px-3 py-2">
+                <div className="font-medium">
+                  {purchaseOrder?.supplier?.name || "—"}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {purchaseOrder?.supplier?.contact_person || "—"} •{" "}
+                  {purchaseOrder?.supplier?.contact_number || "—"}
+                </div>
+                <div className="mt-1 text-xs text-muted-foreground">
+                  Created:{" "}
+                  {purchaseOrder?.created_at
+                    ? new Date(purchaseOrder.created_at).toLocaleDateString(
+                        "en-US",
+                        { year: "numeric", month: "short", day: "numeric" }
+                      )
+                    : "—"}
+                </div>
+              </div>
+            </div>
+
+            {/* Requestor */}
+            <div className="space-y-2">
+              <Label className="text-xs font-medium text-muted-foreground">
+                Requestor
+              </Label>
+              <div className="rounded-md border bg-muted/10 px-3 py-2">
+                {requestors.length === 0 ? (
+                  <div className="text-sm text-muted-foreground">—</div>
+                ) : (
+                  <>
+                    <div className="flex flex-wrap items-center gap-2">
+                      {visibleRequestors.map((r) => (
+                        <span
+                          key={r}
+                          className="inline-flex items-center gap-2 rounded-full bg-muted/20 px-2 py-0.5 text-xs text-muted-foreground"
+                        >
+                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted/50 text-[10px]">
+                            {getInitials(r)}
+                          </span>
+                          <span className="break-words">{r}</span>
+                        </span>
+                      ))}
+                      {!showAllRequestors && hasMoreRequestors && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-2 text-xs font-medium"
+                          onClick={() => setShowAllRequestors(true)}
+                        >
+                          +{requestors.length - 3} more
+                          <ChevronDown className="ml-1 h-3 w-3" />
+                        </Button>
+                      )}
+                      {showAllRequestors && hasMoreRequestors && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 px-2 text-xs font-medium"
+                          onClick={() => setShowAllRequestors(false)}
+                        >
+                          Show less
+                          <ChevronUp className="ml-1 h-3 w-3" />
+                        </Button>
+                      )}
+                    </div>
+                    {showAllRequestors && requestors.length > 10 && (
+                      <div className="mt-2 text-xs text-muted-foreground">
+                        {requestors.length} total requestors
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Tax & Payment */}
+            <div className="space-y-2">
+              <Label className="text-xs font-medium text-muted-foreground">
+                Tax %
+              </Label>
+              <Input
+                id="tax_percentage"
+                type="number"
+                step="0.01"
+                min={0}
+                max={100}
+                value={formData.tax_percentage}
+                onChange={(e) =>
+                  updateHeader(
+                    "tax_percentage",
+                    parseFloat(e.target.value) || 0
+                  )
+                }
+              />
+              <Label className="text-xs font-medium text-muted-foreground">
+                Payment Mode
+              </Label>
+              <Select
+                value={formData.mode_of_payment}
+                onValueChange={(val) => updateHeader("mode_of_payment", val)}
+              >
+                <SelectTrigger id="mode_of_payment" className="w-full">
+                  <SelectValue placeholder="Select payment" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="cash">Cash</SelectItem>
+                  <SelectItem value="credit">Credit</SelectItem>
+                  <SelectItem value="cod">COD</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Due Date */}
+            <div className="space-y-2">
+              <Label className="text-xs font-medium text-muted-foreground">
+                Due Date
+              </Label>
+              <Input
+                id="due_date"
+                type="date"
+                value={formData.due_date}
+                onChange={(e) => updateHeader("due_date", e.target.value)}
+              />
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Items Table */}
+      <Card>
+        <CardHeader className="flex flex-row items-center justify-between">
+          <div>
+            <CardTitle>Purchase Items</CardTitle>
+            <CardDescription>
+              {formData.purchase_items.length} item
+              {formData.purchase_items.length !== 1 ? "s" : ""} in this order
+            </CardDescription>
+          </div>
+          <Badge variant="outline" className="text-sm">
+            Total: {formatCurrency(formData.total)}
+          </Badge>
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto">
+            <Table>
+              <TableHeader className="bg-muted/50">
+                <TableRow>
+                  <TableHead className="w-[50px]">#</TableHead>
+                  <TableHead>Item</TableHead>
+                  <TableHead>Description</TableHead>
+                  <TableHead className="w-[100px] text-right">Qty</TableHead>
+                  <TableHead className="w-[120px] text-right">
+                    Unit Price
+                  </TableHead>
+                  <TableHead className="w-[120px] text-right">
+                    Subtotal
+                  </TableHead>
+                  <TableHead className="w-[120px] text-center">
+                    Reject
+                  </TableHead>
+                  <TableHead className="w-[50px]">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {formData.purchase_items.map((item, index) => {
+                  const original = purchaseOrder?.purchase_items[index]
+                  const itemDetail = original?.item_detail
+                  const isRejected = item.rejected ?? false
+                  const subtotal = item.unit_price * item.quantity
+
+                  // Disable reject checkbox if it's the last item and not yet rejected
+                  const canReject = !isRejected && !(isLastItem && !isRejected)
+                  const canDelete = !isLastItem
+
+                  return (
+                    <TableRow
+                      key={item.id}
+                      className={cn(
+                        "transition-colors duration-150",
+                        isRejected && "bg-red-50/60 dark:bg-red-950/20"
+                      )}
+                    >
+                      <TableCell className="font-medium">{index + 1}</TableCell>
+
+                      <TableCell>
+                        <div className="font-medium">
+                          {itemDetail?.item?.name || "—"}
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {itemDetail?.item?.unit || ""}
+                        </div>
+                      </TableCell>
+
+                      <TableCell className="max-w-xs break-words">
+                        {itemDetail?.description || "—"}
+                      </TableCell>
+
+                      <TableCell className="text-right">
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min={0}
+                          value={item.quantity}
+                          onChange={(e) =>
+                            updateItem(
+                              index,
+                              "quantity",
+                              parseFloat(e.target.value) || 0
+                            )
+                          }
+                          disabled={isRejected}
+                          className="w-full text-right"
+                        />
+                      </TableCell>
+
+                      <TableCell className="text-right">
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min={0}
+                          value={item.unit_price}
+                          onChange={(e) =>
+                            updateItem(
+                              index,
+                              "unit_price",
+                              parseFloat(e.target.value) || 0
+                            )
+                          }
+                          disabled={isRejected}
+                          className="w-full text-right"
+                        />
+                      </TableCell>
+
+                      <TableCell className="text-right font-medium">
+                        {isRejected ? (
+                          <span className="text-muted-foreground line-through">
+                            {formatCurrency(subtotal)}
+                          </span>
+                        ) : (
+                          formatCurrency(subtotal)
+                        )}
+                      </TableCell>
+
+                      <TableCell className="text-center">
+                        <div className="flex flex-col items-center gap-1">
+                          {!isRejected ? (
+                            <Checkbox
+                              disabled={!canReject}
+                              onCheckedChange={() => toggleReject(index)}
+                            />
+                          ) : (
+                            <Badge
+                              variant="destructive"
+                              className="text-[10px]"
+                            >
+                              Rejected
+                            </Badge>
+                          )}
+                        </div>
+                      </TableCell>
+
+                      <TableCell>
+                        {!isRejected ? (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className={cn(
+                              "h-8 w-8",
+                              canDelete
+                                ? "text-muted-foreground hover:text-red-500"
+                                : "cursor-not-allowed text-muted-foreground/30"
+                            )}
+                            onClick={() => canDelete && removeItem(index)}
+                            disabled={!canDelete}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </Button>
+                        ) : (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 text-red-600"
+                            onClick={() => toggleReject(index)}
+                            title="Undo reject"
+                          >
+                            <X className="h-4 w-4" />
+                          </Button>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+                {formData.purchase_items.length === 0 && (
+                  <TableRow>
+                    <TableCell
+                      colSpan={8}
+                      className="py-8 text-center text-muted-foreground"
+                    >
+                      No items in this purchase order.
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </div>
+        </CardContent>
+        <CardFooter className="flex flex-col items-end space-y-2 border-t pt-4">
+          <div className="flex w-full max-w-xs flex-col space-y-1 text-sm">
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Subtotal</span>
+              <span className="font-medium">
+                {formatCurrency(formData.sub_total)}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">
+                Tax ({formData.tax_percentage}%)
+              </span>
+              <span className="font-medium">
+                {formatCurrency(formData.tax_amount)}
+              </span>
+            </div>
+            <Separator className="my-1" />
+            <div className="flex justify-between text-base font-bold">
+              <span>Total</span>
+              <span>{formatCurrency(formData.total)}</span>
+            </div>
+          </div>
+        </CardFooter>
+      </Card>
+
+      {formData.purchase_items.some((item) => item.rejected) && (
+        <Card className="border-red-200 bg-red-50/50 dark:border-red-800 dark:bg-red-950/20">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex items-center gap-2 text-sm text-red-600 dark:text-red-400">
+              <XCircle className="h-4 w-4" />
+              Rejected Items
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {formData.purchase_items
+              .filter((item) => item.rejected)
+              .map((it) => {
+                const idx = formData.purchase_items.findIndex(
+                  (f) => f.id === it.id
+                )
+                const original = purchaseOrder?.purchase_items?.[idx]
+                return (
+                  <div
+                    key={it.id}
+                    className="flex flex-col gap-2 rounded-md border p-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="font-medium">
+                        {original?.item_detail?.item?.name || `Item #${it.id}`}
+                      </div>
+                      <Badge variant="destructive" className="text-xs">
+                        Rejected
+                      </Badge>
+                    </div>
+                    <Input
+                      placeholder="Reason for rejection"
+                      value={it.rejected_reason || ""}
+                      onChange={(e) =>
+                        updateItem(idx, "rejected_reason", e.target.value)
+                      }
+                      className="w-full"
+                    />
+                  </div>
+                )
+              })}
+          </CardContent>
+        </Card>
+      )}
+    </div>
+  )
+}

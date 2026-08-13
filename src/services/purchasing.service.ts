@@ -210,3 +210,27 @@ export const convertPrToPo = async (data: CreatePurchaseOrderRequest) => {
     throw error as AxiosError
   }
 }
+
+export const fetchPO = async (id: string) => {
+  try {
+    const response = await api.get(`api/purchase-orders/${id}`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchAllPO = async () => {
+  try {
+    const response = await api.get(`api/purchase-orders`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
