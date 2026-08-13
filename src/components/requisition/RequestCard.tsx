@@ -27,8 +27,6 @@ export default function RequestCard({
 }: Props) {
     const items = request.request_items ?? [];
 
-    console.log("RequestDetailsSheet items:", items); // Debugging log
-
     return (
         <Card
             onClick={onClick}

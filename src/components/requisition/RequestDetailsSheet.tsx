@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import type { AxiosError } from "axios";
 import { toast } from "sonner";
 import {
@@ -10,7 +10,7 @@ import {
     Check,
 } from "lucide-react";
 
-import type { ItemDetail, Request } from "@/types/requisition.type";
+import type {  Request } from "@/types/requisition.type";
 import { cancelRequest, updateRequest } from "@/services/requisition.service";
 import {
     Sheet,
@@ -112,30 +112,32 @@ export default function RequestDetailsSheet({
             const payload = {
                 request_id: request.id,
                 items: items.map((item) => {
+                    // Include request_item_id for existing items
+                    const baseItem = {
+                        request_item_id: item.id || null, // Add this line
+                        quantity: item.quantity,
+                        reason: item.reason || null,
+                        needed_at: item.needed_at || null,
+                    };
+
                     if (item.isOtherItem) {
                         return {
+                            ...baseItem,
                             item_name: item.item_name,
                             item_type: item.item_type,
                             item_unit: item.item_unit,
                             item_detail_description: item.item_detail_description,
-                            quantity: item.quantity,
-                            reason: item.reason || null,
-                            needed_at: item.needed_at || null,
                         };
                     } else if (item.isOtherDetail) {
                         return {
+                            ...baseItem,
                             item_id: item.item_id,
                             item_detail_description: item.item_detail_description,
-                            quantity: item.quantity,
-                            reason: item.reason || null,
-                            needed_at: item.needed_at || null,
                         };
                     } else {
                         return {
+                            ...baseItem,
                             item_detail_id: item.item_detail_id,
-                            quantity: item.quantity,
-                            reason: item.reason || null,
-                            needed_at: item.needed_at || null,
                         };
                     }
                 }),
