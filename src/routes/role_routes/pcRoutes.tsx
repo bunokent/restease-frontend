@@ -28,6 +28,7 @@ import ConvertToPo, {
 import PurchaseOrderUpdate, {
   updatePurchaseOrderLoader,
 } from "@/pages/roles/pc/purchase_orders/Update.tsx"
+import PurchaseOrderDetail from "@/pages/roles/pc/purchase_orders/Details.tsx"
 
 export const pcRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["property_custodian"]} />,
@@ -97,6 +98,11 @@ export const pcRoutes: RouteObject = {
               index: true,
               Component: PurchaseOrderIndex,
               loader: poIndexLoader,
+            },
+            {
+              path: ":id",
+              Component: PurchaseOrderDetail,
+              loader: updatePurchaseOrderLoader,
             },
             {
               path: ":id/update",

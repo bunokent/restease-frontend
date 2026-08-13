@@ -8,17 +8,15 @@ import {
 } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
-import { Eye, Pencil, Trash2 } from "lucide-react"
+import { Eye, Inbox, Pencil, Trash2 } from "lucide-react"
 import { Link } from "react-router-dom"
+import type { AxiosError } from "axios"
+import { toast } from "sonner"
+import { destroyPO } from "@/services/purchasing.service"
+import { useState } from "react"
 
 interface PurchaseOrderCardListProps {
   purchaseOrders: PurchaseOrder[]
-  onView?: (order: PurchaseOrder) => void
-  onEdit?: (order: PurchaseOrder) => void
-  onDelete?: (order: PurchaseOrder) => void
-  onCreate?: () => void
-  className?: string
 }
 
 const statusVariant: Record<
@@ -34,35 +32,31 @@ const statusVariant: Record<
 
 export function PurchaseOrderCardList({
   purchaseOrders,
-  onView,
-  onEdit,
-  onDelete,
-  onCreate,
-  className,
 }: PurchaseOrderCardListProps) {
-  // Empty state
-  if (!purchaseOrders || purchaseOrders.length === 0) {
+  const [PO, setPO] = useState<PurchaseOrder[]>(purchaseOrders)
+
+  if (!PO || PO.length === 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-xl border border-dashed bg-muted/30 px-6 py-20 text-center">
-        <p className="text-muted-foreground">No purchase orders found.</p>
-        {onCreate && (
-          <Button onClick={onCreate} className="mt-4">
-            Create your first order
-          </Button>
-        )}
+      <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-gray-50/50 px-6 py-16 text-center dark:border-gray-700 dark:bg-gray-800/30">
+        <div className="mb-5 rounded-full bg-blue-50 p-4 dark:bg-blue-900/20">
+          <Inbox
+            className="h-12 w-12 text-blue-500 dark:text-blue-400"
+            strokeWidth={1.5}
+          />
+        </div>
+        <h3 className="mb-2 text-lg font-semibold text-gray-900 dark:text-white">
+          No Purchase Requests Found
+        </h3>
+
+        <p className="mb-6 text-sm text-gray-500 dark:text-gray-400">
+          Purchase Order is empty.
+        </p>
       </div>
     )
   }
-
   return (
-    <div
-      className={cn(
-        "grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3",
-        className
-      )}
-    >
-      {purchaseOrders.map((order) => {
-        // ── Safe data parsing ──
+    <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+      {PO.map((order) => {
         const total = parseFloat(order.total) || 0
 
         const supplierDisplay =
@@ -100,6 +94,25 @@ export function PurchaseOrderCardList({
             }
           })
           return Array.from(uniqueRequests.values())
+        }
+
+        async function handleDelete(id: string) {
+          try {
+            const response = await destroyPO(id)
+
+            toast.success(response.message)
+            setPO((prev) => [...prev.filter((p) => p.id !== id)])
+          } catch (error) {
+            const axiosError = error as AxiosError
+
+            if (axiosError.response) {
+              if (axiosError.response.status >= 400) {
+                // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+                // @ts-expect-error
+                toast.error(axiosError.response.data.message)
+              }
+            }
+          }
         }
 
         return (
@@ -181,20 +194,14 @@ export function PurchaseOrderCardList({
 
             <CardFooter className="border-t bg-muted/20 px-5 py-3">
               <div className="flex w-full items-center justify-end gap-2">
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => onView?.(order)}
-                >
-                  <Eye className="mr-1 h-4 w-4" />
-                  View
-                </Button>
+                <Link to={order.id}>
+                  <Button variant="ghost" size="sm">
+                    <Eye className="mr-1 h-4 w-4" />
+                    View
+                  </Button>
+                </Link>
                 <Link to={order.id + "/update"}>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => onEdit?.(order)}
-                  >
+                  <Button variant="ghost" size="sm">
                     <Pencil className="mr-1 h-4 w-4" />
                     Edit
                   </Button>
@@ -203,7 +210,7 @@ export function PurchaseOrderCardList({
                   variant="ghost"
                   size="sm"
                   className="text-destructive hover:bg-destructive/10 hover:text-destructive/80"
-                  onClick={() => onDelete?.(order)}
+                  onClick={() => handleDelete(order.id)}
                 >
                   <Trash2 className="mr-1 h-4 w-4" />
                   Delete

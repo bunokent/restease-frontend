@@ -7,7 +7,9 @@ import type {
   SupplierItem,
   UpdateSupplierItemRequest,
   CreatePurchaseOrderRequest,
+  UpdatePurchaseOrderRequest,
 } from "@/types/purchasing.type.ts"
+import { ca } from "date-fns/locale"
 
 export const fetchSuppliers = async () => {
   try {
@@ -226,6 +228,33 @@ export const fetchPO = async (id: string) => {
 export const fetchAllPO = async () => {
   try {
     const response = await api.get(`api/purchase-orders`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const destroyPO = async (id: string) => {
+  try {
+    const response = await api.delete(`api/purchase-orders/${id}`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const updatePO = async (
+  id: string,
+  data: UpdatePurchaseOrderRequest
+) => {
+  try {
+    const response = await api.patch(`api/purchase-orders/${id}`, data)
 
     if (response.status === 200) {
       return response.data

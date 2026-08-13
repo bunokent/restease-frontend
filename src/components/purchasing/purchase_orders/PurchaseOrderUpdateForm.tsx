@@ -43,20 +43,22 @@ import type {
   PurchaseOrder,
   UpdatePurchaseOrderRequest,
 } from "@/types/purchasing.type"
+import { updatePO } from "@/services/purchasing.service"
+import { useParams } from "react-router-dom"
 
 interface EditPurchaseOrderProps {
   purchaseOrder: PurchaseOrder
-  onSave?: (payload: UpdatePurchaseOrderRequest) => Promise<void>
   className?: string
 }
 
 export function PurchaseOrderUpdateForm({
   purchaseOrder,
-  onSave,
   className,
 }: EditPurchaseOrderProps) {
+  const [PO, setPO] = useState<PurchaseOrder>(purchaseOrder)
+
   const originalForm = useMemo<UpdatePurchaseOrderRequest>(() => {
-    const items = (purchaseOrder?.purchase_items ?? []).map((item) => ({
+    const items = (PO?.purchase_items ?? []).map((item) => ({
       id: item.id,
       request_item_ids: (item?.request_items ?? []).map((ri) => ri.id),
       item_detail_id: item.item_detail_id,
@@ -68,18 +70,16 @@ export function PurchaseOrderUpdateForm({
     }))
 
     return {
-      supplier_id: purchaseOrder.supplier_id,
-      sub_total: Number(purchaseOrder.sub_total) || 0,
-      total: Number(purchaseOrder.total) || 0,
-      tax_percentage: parseFloat(purchaseOrder.tax_percentage) || 0,
-      tax_amount: Number(purchaseOrder.tax_amount) || 0,
-      mode_of_payment: purchaseOrder.mode_of_payment || "",
-      due_date: purchaseOrder.due_date
-        ? purchaseOrder.due_date.split("T")[0]
-        : "",
+      supplier_id: PO.supplier_id,
+      sub_total: Number(PO.sub_total) || 0,
+      total: Number(PO.total) || 0,
+      tax_percentage: PO.tax_percentage || 0,
+      tax_amount: Number(PO.tax_amount) || 0,
+      mode_of_payment: PO.mode_of_payment || "",
+      due_date: PO.due_date ? PO.due_date.split("T")[0] : "",
       purchase_items: items,
     }
-  }, [purchaseOrder])
+  }, [PO])
 
   const [formData, setFormData] = useState<UpdatePurchaseOrderRequest>(
     () => originalForm
@@ -87,12 +87,47 @@ export function PurchaseOrderUpdateForm({
 
   const [showAllRequestors, setShowAllRequestors] = useState(false)
 
+  // ── Fixed: Use epsilon for numeric comparisons ──
   const hasChanges = useMemo(() => {
-    try {
-      return JSON.stringify(formData) !== JSON.stringify(originalForm)
-    } catch {
-      return false
+    const eps = 0.001 // tolerance for monetary values
+
+    const approxEqual = (a: number, b: number) => Math.abs(a - b) < eps
+
+    // Compare header fields (numbers with epsilon)
+    if (!approxEqual(formData.sub_total, originalForm.sub_total)) return true
+    if (!approxEqual(formData.total, originalForm.total)) return true
+    if (!approxEqual(formData.tax_amount, originalForm.tax_amount)) return true
+    if (!approxEqual(formData.tax_percentage, originalForm.tax_percentage))
+      return true
+
+    // Compare string fields
+    if (formData.supplier_id !== originalForm.supplier_id) return true
+    if (formData.mode_of_payment !== originalForm.mode_of_payment) return true
+    if (formData.due_date !== originalForm.due_date) return true
+
+    // Compare purchase_items
+    if (formData.purchase_items.length !== originalForm.purchase_items.length)
+      return true
+
+    for (let i = 0; i < formData.purchase_items.length; i++) {
+      const fItem = formData.purchase_items[i]
+      const oItem = originalForm.purchase_items[i]
+
+      if (fItem.id !== oItem.id) return true
+      if (fItem.quantity !== oItem.quantity) return true
+      if (fItem.item_detail_id !== oItem.item_detail_id) return true
+      if (!approxEqual(fItem.unit_price, oItem.unit_price)) return true
+      if (!approxEqual(fItem.total, oItem.total)) return true
+      if (fItem.rejected !== oItem.rejected) return true
+      if (fItem.rejected_reason !== oItem.rejected_reason) return true
+      if (
+        JSON.stringify(fItem.request_item_ids) !==
+        JSON.stringify(oItem.request_item_ids)
+      )
+        return true
     }
+
+    return false
   }, [formData, originalForm])
 
   useEffect(() => {
@@ -126,7 +161,7 @@ export function PurchaseOrderUpdateForm({
     })
   }
 
-  const removeItem = (index: number) => {
+  const removeItem = (id: number) => {
     if (formData.purchase_items.length === 1) {
       toast.error(
         "Cannot remove the only remaining item. The purchase order must have at least one item."
@@ -135,7 +170,7 @@ export function PurchaseOrderUpdateForm({
     }
     setFormData((prev) => ({
       ...prev,
-      purchase_items: prev.purchase_items.filter((_, i) => i !== index),
+      purchase_items: prev.purchase_items.filter((item) => item.id !== id),
     }))
     toast.info("Item removed from purchase order.")
   }
@@ -144,7 +179,6 @@ export function PurchaseOrderUpdateForm({
     const currentItem = formData.purchase_items[index]
     const isCurrentlyRejected = currentItem.rejected ?? false
 
-    // If it's the only item and not yet rejected, prevent rejection
     if (!isCurrentlyRejected && formData.purchase_items.length === 1) {
       toast.error(
         "Cannot reject the only remaining item. The purchase order must have at least one active item."
@@ -163,15 +197,6 @@ export function PurchaseOrderUpdateForm({
       }
       return { ...prev, purchase_items: newItems }
     })
-  }
-
-  const handleSubmit = async () => {
-    try {
-      await onSave?.(formData)
-      toast.success("Purchase Order updated")
-    } catch {
-      toast.error("Update failed")
-    }
   }
 
   const handleReset = () => {
@@ -199,7 +224,6 @@ export function PurchaseOrderUpdateForm({
       ;(pi.request_items || []).forEach((ri) => {
         const emp = ri.request?.employee
         if (emp && emp.id) {
-          // Only first and last name
           const name = [emp.f_name, emp.l_name].filter(Boolean).join(" ")
           map.set(emp.id, name)
         }
@@ -214,8 +238,53 @@ export function PurchaseOrderUpdateForm({
     : requestors.slice(0, 3)
   const hasMoreRequestors = requestors.length > 3
 
-  // ── Check if we're at the last item ──
   const isLastItem = formData.purchase_items.length === 1
+
+  const params = useParams()
+
+  async function handleSubmit() {
+    const invalidRejected = formData.purchase_items.some(
+      (item) =>
+        item.rejected &&
+        (!item.rejected_reason || item.rejected_reason.trim() === "")
+    )
+    if (invalidRejected) {
+      toast.error("Please provide a reason for all rejected items.")
+      return
+    }
+
+    try {
+      const response = await updatePO(params.id ?? "", formData)
+      const apiPO: PurchaseOrder = response.data
+
+      setPO(response.data)
+
+      const newOriginalForm: UpdatePurchaseOrderRequest = {
+        supplier_id: apiPO.supplier_id,
+        sub_total: Number(apiPO.sub_total) || 0,
+        total: Number(apiPO.total) || 0,
+        tax_percentage: apiPO.tax_percentage || 0,
+        tax_amount: Number(apiPO.tax_amount) || 0,
+        mode_of_payment: apiPO.mode_of_payment || "",
+        due_date: apiPO.due_date ? apiPO.due_date.split("T")[0] : "",
+        purchase_items: (apiPO.purchase_items ?? []).map((item) => ({
+          id: item.id,
+          request_item_ids: (item?.request_items ?? []).map((ri) => ri.id),
+          item_detail_id: item.item_detail_id,
+          quantity: Number(item?.quantity) || 0,
+          unit_price: Number(item?.unit_price) || 0,
+          total: Number(item?.total) || 0,
+          rejected: false,
+          rejected_reason: "",
+        })),
+      }
+      setFormData(newOriginalForm)
+
+      toast.success(response.message)
+    } catch {
+      toast.error("Update failed")
+    }
+  }
 
   return (
     <div className={cn("space-y-6", className)}>
@@ -296,7 +365,7 @@ export function PurchaseOrderUpdateForm({
                           <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted/50 text-[10px]">
                             {getInitials(r)}
                           </span>
-                          <span className="break-words">{r}</span>
+                          <span className="wrap-break-word">{r}</span>
                         </span>
                       ))}
                       {!showAllRequestors && hasMoreRequestors && (
@@ -355,7 +424,12 @@ export function PurchaseOrderUpdateForm({
                 Payment Mode
               </Label>
               <Select
-                value={formData.mode_of_payment}
+                value={
+                  formData.mode_of_payment === "cod"
+                    ? "COD"
+                    : formData.mode_of_payment.charAt(0).toUpperCase() +
+                      formData.mode_of_payment.slice(1).toLocaleLowerCase()
+                }
                 onValueChange={(val) => updateHeader("mode_of_payment", val)}
               >
                 <SelectTrigger id="mode_of_payment" className="w-full">
@@ -404,30 +478,31 @@ export function PurchaseOrderUpdateForm({
             <Table>
               <TableHeader className="bg-muted/50">
                 <TableRow>
-                  <TableHead className="w-[50px]">#</TableHead>
+                  <TableHead className="w-12.5">#</TableHead>
                   <TableHead>Item</TableHead>
                   <TableHead>Description</TableHead>
-                  <TableHead className="w-[100px] text-right">Qty</TableHead>
-                  <TableHead className="w-[120px] text-right">
+                  <TableHead className="w-25 text-right">Qty</TableHead>
+                  <TableHead className="w-30 text-right">
                     Unit Price
                   </TableHead>
-                  <TableHead className="w-[120px] text-right">
+                  <TableHead className="w-30 text-right">
                     Subtotal
                   </TableHead>
-                  <TableHead className="w-[120px] text-center">
+                  <TableHead className="w-30 text-center">
                     Reject
                   </TableHead>
-                  <TableHead className="w-[50px]">Action</TableHead>
+                  <TableHead className="w-12.5">Action</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {formData.purchase_items.map((item, index) => {
-                  const original = purchaseOrder?.purchase_items[index]
+                  const original = purchaseOrder?.purchase_items?.find(
+                    (i) => i.id === item.id
+                  )
                   const itemDetail = original?.item_detail
                   const isRejected = item.rejected ?? false
                   const subtotal = item.unit_price * item.quantity
 
-                  // Disable reject checkbox if it's the last item and not yet rejected
                   const canReject = !isRejected && !(isLastItem && !isRejected)
                   const canDelete = !isLastItem
 
@@ -450,7 +525,7 @@ export function PurchaseOrderUpdateForm({
                         </div>
                       </TableCell>
 
-                      <TableCell className="max-w-xs break-words">
+                      <TableCell className="max-w-xs wrap-break-word">
                         {itemDetail?.description || "—"}
                       </TableCell>
 
@@ -529,7 +604,7 @@ export function PurchaseOrderUpdateForm({
                                 ? "text-muted-foreground hover:text-red-500"
                                 : "cursor-not-allowed text-muted-foreground/30"
                             )}
-                            onClick={() => canDelete && removeItem(index)}
+                            onClick={() => canDelete && removeItem(item.id)}
                             disabled={!canDelete}
                           >
                             <Trash2 className="h-4 w-4" />
