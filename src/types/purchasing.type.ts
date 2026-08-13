@@ -48,6 +48,26 @@ export interface CreatePurchaseOrderRequest {
   }[]
 }
 
+export interface UpdatePurchaseOrderRequest {
+  supplier_id: string
+  sub_total: number
+  total: number
+  tax_percentage: number
+  tax_amount: number
+  mode_of_payment: string
+  due_date: string
+  purchase_items: Array<{
+    id: number
+    request_item_ids: number[]
+    item_detail_id: number
+    quantity: number
+    unit_price: number
+    total: number
+    rejected?: boolean
+    rejected_reason?: string
+  }>
+}
+
 /**
  *  =============== BASE TYPE =======================
  */
@@ -135,10 +155,10 @@ export interface PurchaseOrder {
   supplier_id: Supplier["id"]
   approved_by: Employee["id"]
   po_number: string
-  sub_total: number
-  total: number
+  sub_total: string
+  total: string
   tax_percentage: number
-  tax_amount: number
+  tax_amount: string
   mode_of_payment: string
   status: string
   remarks: string
@@ -146,14 +166,19 @@ export interface PurchaseOrder {
   due_date: string
   po_date: string
   created_at: string
+
+  supplier?: Supplier
+  purchase_items?: PurchaseItem[]
 }
 
 export interface PurchaseItem {
   id: number
-  purchase_order_id: PurchaseOrder["id"]
-  request_item_id: RequestItem["id"]
-  quantity: number
-  unit_price: number
-  total: number
+  item_detail_id: ItemDetail["id"]
+  quantity: string
+  unit_price: string
+  total: string
   created_at: string
+
+  item_detail?: ItemDetail
+  request_items?: RequestItem[]
 }

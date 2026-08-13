@@ -19,10 +19,16 @@ import PurchaseRequestIndex, {
 import PurchaseRequestDetail, {
   purchaseRequestLoader,
 } from "@/pages/roles/pc/purchase_requests/Details.tsx"
-import PurchaseOrderIndex from "@/pages/roles/pc/purchase_orders/Index.tsx"
+import PurchaseOrderIndex, {
+  poIndexLoader,
+} from "@/pages/roles/pc/purchase_orders/Index.tsx"
 import ConvertToPo, {
   convertToPoLoader,
 } from "@/pages/roles/pc/purchase_requests/ConvertToPo.tsx"
+import PurchaseOrderUpdate, {
+  updatePurchaseOrderLoader,
+} from "@/pages/roles/pc/purchase_orders/Update.tsx"
+import PurchaseOrderDetail from "@/pages/roles/pc/purchase_orders/Details.tsx"
 
 export const pcRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["property_custodian"]} />,
@@ -91,6 +97,17 @@ export const pcRoutes: RouteObject = {
             {
               index: true,
               Component: PurchaseOrderIndex,
+              loader: poIndexLoader,
+            },
+            {
+              path: ":id",
+              Component: PurchaseOrderDetail,
+              loader: updatePurchaseOrderLoader,
+            },
+            {
+              path: ":id/update",
+              Component: PurchaseOrderUpdate,
+              loader: updatePurchaseOrderLoader,
             },
           ],
         },
