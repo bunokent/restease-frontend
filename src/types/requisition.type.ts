@@ -48,3 +48,35 @@ export interface Request {
 
     request_items: RequestItem[];
 }
+
+// Job Request Types
+export interface JobType {
+    id: number;
+    name: string;
+    created_at?: string;
+}
+
+export interface CreateJobRequest {
+    user_id: string;
+    job_type_id: number;
+    description: string;
+    urgency?: string;
+}
+
+export interface JobRequest {
+    id: string;
+    employee_id: string;
+    employee?: {
+        id: string;
+        name: string;
+    };
+    job_type_id: number;
+    job_type?: {
+        id: number;
+        name: string;
+    };
+    description: string;
+    status: 'pending' | 'approved' | 'disapproved' | 'cancelled' | 'completed';
+    urgency: string | null;
+    created_at: string;
+}
