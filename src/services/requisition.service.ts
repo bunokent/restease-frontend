@@ -2,6 +2,7 @@ import type { AxiosError } from "axios";
 import { api } from "@/lib/axios";
 import type {
     CreateRequest,
+    CreateJobRequest,
 } from "@/types/requisition.type";
 
 export const fetchItems = async () => {
@@ -78,3 +79,34 @@ export const cancelRequest = async (requestId: string) => {
         throw error as AxiosError;
     }
 }
+
+
+// Job Request Services
+// Fetch all job types
+export const fetchJobTypes = async () => {
+    try {
+        const response = await api.get("/api/request/job/types");
+
+        if (response.status === 200) {
+            return response.data.data; // Extract the data array
+        }
+    } catch (error) {
+        throw error as AxiosError;
+    }
+};
+
+// Create a new job request
+export const createJobRequest = async (data: CreateJobRequest) => {
+    try {
+        const response = await api.post(
+            "/api/request/job/create",
+            data
+        );
+
+        if (response.status === 201) {
+            return response.data.data; // Extract the created job request
+        }
+    } catch (error) {
+        throw error as AxiosError;
+    }
+};
