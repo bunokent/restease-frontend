@@ -9,7 +9,6 @@ import type {
   CreatePurchaseOrderRequest,
   UpdatePurchaseOrderRequest,
 } from "@/types/purchasing.type.ts"
-import { ca } from "date-fns/locale"
 
 export const fetchSuppliers = async () => {
   try {
@@ -255,6 +254,33 @@ export const updatePO = async (
 ) => {
   try {
     const response = await api.patch(`api/purchase-orders/${id}`, data)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const approvePO = async (
+  id: string,
+  data: { remarks: string | null }
+) => {
+  try {
+    const response = await api.post(`api/purchase-orders/${id}/approve`, data)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const declinePO = async (id: string, data: { reason: string }) => {
+  try {
+    const response = await api.post(`api/purchase-orders/${id}/decline`, data)
 
     if (response.status === 200) {
       return response.data

@@ -23,10 +23,8 @@ import {
   Building2,
   Calendar,
   Package,
-  Truck,
   User,
   CreditCard,
-  DollarSign,
   FileText,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
