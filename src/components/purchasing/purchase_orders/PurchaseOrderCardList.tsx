@@ -8,12 +8,13 @@ import {
 } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Eye, Inbox, Pencil, Trash2 } from "lucide-react"
+import { ClipboardPen, Eye, Inbox, Pencil, Trash2 } from "lucide-react"
 import { Link } from "react-router-dom"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
 import { destroyPO } from "@/services/purchasing.service"
 import { useState } from "react"
+import { useAuth } from "@/contexts/AuthContext.tsx"
 
 interface PurchaseOrderCardListProps {
   purchaseOrders: PurchaseOrder[]
@@ -34,6 +35,7 @@ export function PurchaseOrderCardList({
   purchaseOrders,
 }: PurchaseOrderCardListProps) {
   const [PO, setPO] = useState<PurchaseOrder[]>(purchaseOrders)
+  const { user } = useAuth()
 
   if (!PO || PO.length === 0) {
     return (
@@ -193,29 +195,40 @@ export function PurchaseOrderCardList({
             </CardContent>
 
             <CardFooter className="border-t bg-muted/20 px-5 py-3">
-              <div className="flex w-full items-center justify-end gap-2">
-                <Link to={order.id}>
-                  <Button variant="ghost" size="sm">
-                    <Eye className="mr-1 h-4 w-4" />
-                    View
+              {user?.active_role === "admin" ? (
+                <div>
+                  <Link to={order.id + "/review"}>
+                    <Button className="cursor-pointer">
+                      <ClipboardPen />
+                      Review
+                    </Button>
+                  </Link>
+                </div>
+              ) : (
+                <div className="flex w-full items-center justify-end gap-2">
+                  <Link to={order.id}>
+                    <Button variant="ghost" size="sm">
+                      <Eye className="mr-1 h-4 w-4" />
+                      View
+                    </Button>
+                  </Link>
+                  <Link to={order.id + "/update"}>
+                    <Button variant="ghost" size="sm">
+                      <Pencil className="mr-1 h-4 w-4" />
+                      Edit
+                    </Button>
+                  </Link>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-destructive hover:bg-destructive/10 hover:text-destructive/80"
+                    onClick={() => handleDelete(order.id)}
+                  >
+                    <Trash2 className="mr-1 h-4 w-4" />
+                    Delete
                   </Button>
-                </Link>
-                <Link to={order.id + "/update"}>
-                  <Button variant="ghost" size="sm">
-                    <Pencil className="mr-1 h-4 w-4" />
-                    Edit
-                  </Button>
-                </Link>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  className="text-destructive hover:bg-destructive/10 hover:text-destructive/80"
-                  onClick={() => handleDelete(order.id)}
-                >
-                  <Trash2 className="mr-1 h-4 w-4" />
-                  Delete
-                </Button>
-              </div>
+                </div>
+              )}
             </CardFooter>
           </Card>
         )
