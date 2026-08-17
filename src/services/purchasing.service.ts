@@ -289,3 +289,44 @@ export const declinePO = async (id: string, data: { reason: string }) => {
     throw error as AxiosError
   }
 }
+
+export const markAsCompleted = async (id: string, data: { receipt: File }) => {
+  try {
+    const response = await api.post(
+      `api/purchase-orders/${id}/mark-complete`,
+      data,
+      {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      }
+    )
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const getReceipt = async (id: string) => {
+  try {
+    const response = await api.get(`api/purchase-orders/${id}/receipt`, {
+      responseType: "blob",
+    })
+
+    const rawContentType = response.headers["content-type"]
+    const contentType =
+      typeof rawContentType === "string"
+        ? rawContentType
+        : "application/octet-stream"
+
+    const blob = new Blob([response.data], { type: contentType })
+    const url = URL.createObjectURL(blob)
+
+    return { url, contentType }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}

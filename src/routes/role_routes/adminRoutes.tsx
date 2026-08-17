@@ -8,6 +8,13 @@ import { poIndexLoader } from "@/pages/roles/pc/purchase_orders/Index.tsx"
 import { updatePurchaseOrderLoader } from "@/pages/roles/pc/purchase_orders/Update.tsx"
 import ReviewPO from "@/pages/roles/admin/purchase_orders/Review.tsx"
 import PurchaseOrderDetail from "@/pages/roles/admin/purchase_orders/Details.tsx"
+import SupplierIndex from "@/pages/roles/admin/supplier/Index.tsx"
+import SupplierItemIndex from "@/pages/roles/admin/supplier/items/Index.tsx"
+import SupplierItemCreate from "@/pages/roles/admin/supplier/items/Create.tsx"
+import { suppliersLoader } from "@/pages/roles/pc/supplier/Index.tsx"
+import { supplierItemsLoader } from "@/pages/roles/pc/supplier/items/Index.tsx"
+import { itemsLoader } from "@/pages/roles/pc/supplier/items/Create.tsx"
+import SupplierItemUpdate from "@/pages/roles/admin/supplier/items/Update.tsx"
 
 export const adminRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["admin"]} />,
@@ -24,6 +31,31 @@ export const adminRoutes: RouteObject = {
         {
           path: "dashboard",
           Component: Home,
+        },
+        {
+          path: "suppliers",
+          children: [
+            {
+              index: true,
+              Component: SupplierIndex,
+              loader: suppliersLoader,
+            },
+            {
+              path: ":id/items",
+              Component: SupplierItemIndex,
+              loader: supplierItemsLoader,
+            },
+            {
+              path: ":id/items/create",
+              Component: SupplierItemCreate,
+              loader: itemsLoader,
+            },
+            {
+              path: ":id/items/update",
+              Component: SupplierItemUpdate,
+              loader: supplierItemsLoader,
+            },
+          ],
         },
         {
           path: "purchase-orders",

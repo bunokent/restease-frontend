@@ -8,7 +8,8 @@ import SupplierCreateDialog from "@/components/purchasing/suppliers/SupplierCrea
 import SupplierUpdateDialog from "@/components/purchasing/suppliers/SupplierUpdateDialog.tsx"
 import SupplierDetailsDialog from "@/components/purchasing/suppliers/SupplierDetailsDialog.tsx"
 
-export const SuppliersLoader = async () => {
+// eslint-disable-next-line react-refresh/only-export-components
+export const suppliersLoader = async () => {
   try {
     const response = await fetchSuppliers()
 
@@ -25,7 +26,6 @@ const Index = () => {
   const [openView, setOpenView] = useState<boolean>(false)
   const [currentSupplier, setCurrentSupplier] = useState<Supplier | null>(null)
 
-  console.log(suppliers)
   return (
     <div className="p-5">
       <div className="mb-3 flex justify-end">
