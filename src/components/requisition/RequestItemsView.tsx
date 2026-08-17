@@ -53,7 +53,7 @@ export default function RequestItemsView({ items }: Props) {
         const itemType = item.item?.item?.type || "";
         const itemUnit = item.item?.item?.unit || "";
         
-        // ✅ CURRENT DATA is on the item itself
+        // CURRENT DATA is on the item itself
         const currentData = {
             quantity: item.quantity,
             reason: item.reason,
@@ -105,11 +105,11 @@ export default function RequestItemsView({ items }: Props) {
             return (
                 <Card key={itemId} className="border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/30">
                     <CardContent className="space-y-3 p-4">
-                        <div className="flex items-start justify-between">
-                            <div className="flex items-center gap-2 flex-1">
-                                <Package className="h-4 w-4 text-red-500 dark:text-red-400 flex-shrink-0" />
+                        <div className="flex items-start gap-2">
+                            <div className="flex items-start gap-2 flex-1 min-w-0">
+                                <Package className="h-4 w-4 text-red-500 dark:text-red-400 shrink-0 mt-0.5" />
                                 <div className="min-w-0 flex-1">
-                                    <span className="font-medium text-red-700 dark:text-red-300 line-through block">
+                                    <span className="font-medium text-red-700 dark:text-red-300 line-through block truncate">
                                         {itemName}
                                     </span>
                                     {itemDescription && (
@@ -119,7 +119,7 @@ export default function RequestItemsView({ items }: Props) {
                                     )}
                                 </div>
                             </div>
-                            <Badge variant="destructive" className="flex-shrink-0">
+                            <Badge variant="destructive" className="shrink-0">
                                 Removed
                             </Badge>
                         </div>
@@ -135,7 +135,7 @@ export default function RequestItemsView({ items }: Props) {
 
                         {formattedNeededAt && (
                             <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                                <Clock className="h-4 w-4 flex-shrink-0" />
+                                <Clock className="h-4 w-4 shrink-0" />
                                 <span>Originally needed by {formattedNeededAt}</span>
                             </div>
                         )}
@@ -190,6 +190,12 @@ export default function RequestItemsView({ items }: Props) {
                                                                 <p className="font-medium text-foreground truncate">
                                                                     {itemName}
                                                                 </p>
+                                                                {/* ✅ ADDED: Display item_detail_description */}
+                                                                {update.item_detail_description && (
+                                                                    <p className="text-muted-foreground text-[10px] truncate">
+                                                                        Item: {update.item_detail_description}
+                                                                    </p>
+                                                                )}
                                                                 <p className="text-muted-foreground">
                                                                     Qty: {update.quantity || 'N/A'}
                                                                 </p>
@@ -204,7 +210,7 @@ export default function RequestItemsView({ items }: Props) {
                                                                 <p className="text-[10px] font-medium text-muted-foreground">
                                                                     {update.status === 'cancelled' ? 'Removal Reason' : 'Reason'}
                                                                 </p>
-                                                                <p className="text-xs break-words">
+                                                                <p className="text-xs wrap-break-words">
                                                                     {update.reason}
                                                                 </p>
                                                             </div>
@@ -236,7 +242,7 @@ export default function RequestItemsView({ items }: Props) {
                 <CardContent className="space-y-3 p-4">
                     <div className="flex items-start justify-between">
                         <div className="flex items-center gap-2 flex-1 min-w-0">
-                            <Package className="h-4 w-4 text-muted-foreground flex-shrink-0" />
+                            <Package className="h-4 w-4 text-muted-foreground shrink-0" />
                             <div className="min-w-0 flex-1">
                                 <span className="font-medium block truncate">
                                     {itemName}
@@ -262,7 +268,7 @@ export default function RequestItemsView({ items }: Props) {
                                 )}
                             </div>
                         </div>
-                        <div className="flex flex-col items-end gap-1 flex-shrink-0 ml-2">
+                        <div className="flex flex-col items-end gap-1 shrink-0 ml-2">
                             <Badge variant="secondary" className="whitespace-nowrap">
                                 Qty {currentData.quantity}
                             </Badge>
@@ -279,13 +285,13 @@ export default function RequestItemsView({ items }: Props) {
                             <p className="text-xs font-medium text-muted-foreground">
                                 Reason
                             </p>
-                            <p className="text-sm break-words">{currentData.reason}</p>
+                            <p className="text-sm wrap-break-words">{currentData.reason}</p>
                         </div>
                     )}
 
                     {formattedNeededAt && (
                         <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                            <Clock className="h-4 w-4 flex-shrink-0" />
+                            <Clock className="h-4 w-4 shrink-0" />
                             <span>Needed by {formattedNeededAt}</span>
                         </div>
                     )}
@@ -335,6 +341,12 @@ export default function RequestItemsView({ items }: Props) {
                                                             <p className="font-medium text-foreground truncate">
                                                                 {itemName}
                                                             </p>
+                                                            {/* ✅ ADDED: Display item_detail_description */}
+                                                            {update.item_detail_description && (
+                                                                <p className="text-muted-foreground text-[10px] truncate">
+                                                                    Item: {update.item_detail_description}
+                                                                </p>
+                                                            )}
                                                             <p className="text-muted-foreground">
                                                                 Qty: {update.quantity || 'N/A'}
                                                             </p>
@@ -349,7 +361,7 @@ export default function RequestItemsView({ items }: Props) {
                                                             <p className="text-[10px] font-medium text-muted-foreground">
                                                                 Reason
                                                             </p>
-                                                            <p className="text-xs break-words">
+                                                            <p className="text-xs wrap-break-words">
                                                                 {update.reason}
                                                             </p>
                                                         </div>
