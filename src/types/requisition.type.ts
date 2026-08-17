@@ -59,6 +59,7 @@ export interface JobType {
 export interface CreateJobRequest {
     user_id: string;
     job_type_id: number;
+    emp_role: string;
     description: string;
     urgency?: string;
 }
@@ -66,6 +67,7 @@ export interface CreateJobRequest {
 export interface JobRequest {
     id: string;
     employee_id: string;
+    emp_role: string;
     employee?: {
         id: string;
         name: string;

@@ -281,6 +281,7 @@ export default function RequestDetailsSheet({
                             <Separator />
                             <Button
                                 variant="destructive"
+                                size="lg"
                                 className="w-full"
                                 onClick={handleCancelRequest}
                                 disabled={cancelling}

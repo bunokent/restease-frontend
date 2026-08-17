@@ -33,6 +33,16 @@ export default function RequestItemsView({ items }: Props) {
         }));
     };
 
+    // Check if two updates are different
+    const areUpdatesDifferent = (update1: any, update2: any) => {
+        return (
+            Number(update1.quantity) !== Number(update2.quantity) ||
+            update1.reason !== update2.reason ||
+            update1.needed_at !== update2.needed_at ||
+            update1.item_detail_id !== update2.item_detail_id
+        );
+    };
+
     const renderItemView = (item: any) => {
         const itemId = item.id || item.item_detail_id || Math.random();
         const isHistoryExpanded = expandedHistory[itemId] || false;
@@ -62,28 +72,33 @@ export default function RequestItemsView({ items }: Props) {
             return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
         }) : [];
 
-        // ✅ Get unique changes for display (filter out duplicate updates)
-        const getUniqueUpdates = () => {
-            const uniqueUpdates = [];
+        // ✅ Filter out duplicate updates and skip the first one (initial creation)
+        const getFilteredUpdates = () => {
+            const filteredUpdates = [];
             let lastUpdate = null;
             
-            for (const update of sortedUpdates) {
-                const isDifferent = !lastUpdate || 
-                    update.quantity != lastUpdate.quantity ||
-                    update.reason !== lastUpdate.reason ||
-                    update.needed_at !== lastUpdate.needed_at ||
-                    update.item_detail_id != lastUpdate.item_detail_id;
+            // Skip the first update (index 0) - it's the initial creation
+            // Start from index 1
+            for (let i = 1; i < sortedUpdates.length; i++) {
+                const update = sortedUpdates[i];
+                // Skip if this update is the same as the last one we kept
+                const isDifferent = !lastUpdate || areUpdatesDifferent(update, lastUpdate);
                 
                 if (isDifferent) {
-                    uniqueUpdates.push(update);
+                    filteredUpdates.push(update);
                     lastUpdate = update;
                 }
             }
             
-            return uniqueUpdates;
+            return filteredUpdates;
         };
 
-        const uniqueUpdates = getUniqueUpdates();
+        const filteredUpdates = getFilteredUpdates();
+
+        console.log(items)
+
+        // ✅ Only show history if there are changes after the initial creation
+        const hasHistory = filteredUpdates.length > 0;
 
         // Check if the item has been removed (status is 'cancelled')
         if (currentData.status === 'cancelled') {
@@ -126,7 +141,7 @@ export default function RequestItemsView({ items }: Props) {
                         )}
                         
                         {/* Show update history for removed items */}
-                        {hasUpdates && uniqueUpdates.length > 0 && (
+                        {hasHistory && (
                             <div className="mt-2 pt-2 border-t border-red-200 dark:border-red-800">
                                 <Button
                                     variant="ghost"
@@ -136,7 +151,7 @@ export default function RequestItemsView({ items }: Props) {
                                 >
                                     <span className="flex items-center gap-1">
                                         <History className="h-3 w-3" />
-                                        Update History ({uniqueUpdates.length} changes)
+                                        Update History ({filteredUpdates.length} changes)
                                     </span>
                                     {isHistoryExpanded ? (
                                         <ChevronDown className="h-4 w-4" />
@@ -147,8 +162,8 @@ export default function RequestItemsView({ items }: Props) {
                                 
                                 {isHistoryExpanded && (
                                     <div className="mt-2 space-y-2">
-                                        {uniqueUpdates.map((update: any, index: number) => {
-                                            const isLatest = index === uniqueUpdates.length - 1;
+                                        {filteredUpdates.map((update: any, index: number) => {
+                                            const isLatest = index === filteredUpdates.length - 1;
                                             
                                             return (
                                                 <div 
@@ -214,11 +229,7 @@ export default function RequestItemsView({ items }: Props) {
         }
 
         // Check if this item has been updated
-        const hasBeenUpdated = hasUpdates && sortedUpdates.length > 0 && (
-            Number(sortedUpdates[sortedUpdates.length - 1].quantity) !== Number(currentData.quantity) ||
-            sortedUpdates[sortedUpdates.length - 1].reason !== currentData.reason ||
-            sortedUpdates[sortedUpdates.length - 1].needed_at !== currentData.needed_at
-        );
+        const hasBeenUpdated = hasHistory;
 
         return (
             <Card key={itemId} className={hasBeenUpdated ? "border-blue-200 dark:border-blue-800" : ""}>
@@ -280,7 +291,7 @@ export default function RequestItemsView({ items }: Props) {
                     )}
 
                     {/* Update History - Collapsible */}
-                    {hasUpdates && uniqueUpdates.length > 0 && (
+                    {hasHistory && (
                         <div className="mt-2 pt-2 border-t border-gray-200 dark:border-gray-700">
                             <Button
                                 variant="ghost"
@@ -290,7 +301,7 @@ export default function RequestItemsView({ items }: Props) {
                             >
                                 <span className="flex items-center gap-1">
                                     <History className="h-3 w-3" />
-                                    Update History ({uniqueUpdates.length} changes)
+                                    Update History ({filteredUpdates.length} changes)
                                 </span>
                                 {isHistoryExpanded ? (
                                     <ChevronDown className="h-4 w-4" />
@@ -301,8 +312,8 @@ export default function RequestItemsView({ items }: Props) {
                             
                             {isHistoryExpanded && (
                                 <div className="mt-2 space-y-2">
-                                    {uniqueUpdates.map((update: any, index: number) => {
-                                        const isLatest = index === uniqueUpdates.length - 1;
+                                    {filteredUpdates.map((update: any, index: number) => {
+                                        const isLatest = index === filteredUpdates.length - 1;
                                         
                                         return (
                                             <div 
@@ -363,9 +374,9 @@ export default function RequestItemsView({ items }: Props) {
                                         );
                                     })}
                                     
-                                    {item.updates.length > uniqueUpdates.length && (
+                                    {item.updates && item.updates.length > (filteredUpdates.length + 1) && (
                                         <p className="text-[10px] text-muted-foreground text-center">
-                                            + {item.updates.length - uniqueUpdates.length} duplicate/unchanged updates
+                                            + {item.updates.length - filteredUpdates.length - 1} duplicate/unchanged updates
                                         </p>
                                     )}
                                 </div>
