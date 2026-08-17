@@ -1,4 +1,3 @@
-// JobRequestForm.tsx
 import { useState, useEffect } from "react";
 import { CalendarIcon, Loader2 } from "lucide-react";
 
@@ -71,6 +70,7 @@ export default function JobRequestForm() {
             const requestData: CreateJobRequest = {
                 user_id: user!.id,
                 job_type_id: parseInt(form.job_type_id),
+                emp_role: user!.active_role,
                 description: form.description,
             };
 
@@ -132,16 +132,20 @@ export default function JobRequestForm() {
             <form onSubmit={handleSubmit}>
                 <Card>
                     <CardContent className="space-y-5 pt-6">
-                        {/* Category */}
+                        {/* Job Type */}
                         <div className="space-y-2">
-                            <Label>Category *</Label>
+                            <Label>Job Type *</Label>
                             <Select
                                 value={form.job_type_id}
-                                onValueChange={(value) => updateField("job_type_id", value ?? "")}
+                                onValueChange={(value) => updateField("job_type_id", value ? value : "")}
                                 disabled={loadingTypes || loading}
                             >
                                 <SelectTrigger className="w-full">
-                                    <SelectValue placeholder={loadingTypes ? "Loading..." : "Select category"} />
+                                    <SelectValue>
+                                        {loadingTypes ? "Loading..." : 
+                                         jobTypes.find(type => String(type.id) === form.job_type_id)?.name || 
+                                         "Select job type"}
+                                    </SelectValue>
                                 </SelectTrigger>
                                 <SelectContent>
                                     {jobTypes.length > 0 ? (
@@ -152,7 +156,7 @@ export default function JobRequestForm() {
                                         ))
                                     ) : (
                                         <SelectItem value="no-types" disabled>
-                                            {loadingTypes ? "Loading..." : "No categories available"}
+                                            {loadingTypes ? "Loading..." : "No job types available"}
                                         </SelectItem>
                                     )}
                                 </SelectContent>
@@ -171,7 +175,7 @@ export default function JobRequestForm() {
                                 <CalendarIcon className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                                 <Input
                                     type="date"
-                                    min={new Date().toISOString().slice(0, 16)}
+                                    min={new Date().toISOString().split('T')[0]}
                                     className="pl-10"
                                     value={form.urgency}
                                     onChange={(e) => updateField("urgency", e.target.value)}

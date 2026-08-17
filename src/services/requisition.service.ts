@@ -3,6 +3,7 @@ import { api } from "@/lib/axios";
 import type {
     CreateRequest,
     CreateJobRequest,
+    JobRequest,
 } from "@/types/requisition.type";
 
 export const fetchItems = async () => {
@@ -110,3 +111,16 @@ export const createJobRequest = async (data: CreateJobRequest) => {
         throw error as AxiosError;
     }
 };
+
+export async function fetchUserJobRequests(userId: string) {
+    const response = await api.get(`/api/request/job/show/${userId}`);
+    return response; 
+}
+
+export async function cancelJobRequest(id: string) {
+    return api.patch(`/api/request/job/cancel/${id}`);
+}
+
+export async function updateJobRequest(id: string, data: Partial<JobRequest>) {
+    return api.put(`/api/request/job/update/${id}`, data);
+}
