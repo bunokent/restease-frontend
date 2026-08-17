@@ -272,16 +272,17 @@ export default function JobRequests() {
                 // Request List
                 <div className="space-y-3">
                     {filteredRequests.map((request) => (
-                        <JobRequestCard
+                        <div
                             key={request.id}
-                            request={request}
-                            onClick={() => {
-                                // Handle click - navigate or show details
-                                console.log("Request clicked:", request.id);
-                            }}
-                            onUpdate={handleRequestUpdated}
-                            onEdit={handleEditClick}
-                        />
+                            className="rounded-xl border p-4"
+                        >
+                            <JobRequestCard
+                                key={request.id}
+                                request={request}
+                                onUpdate={handleRequestUpdated}
+                                onEdit={handleEditClick}
+                            />
+                        </div>
                     ))}
                 </div>
             )}

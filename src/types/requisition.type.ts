@@ -79,6 +79,6 @@ export interface JobRequest {
     };
     description: string;
     status: 'pending' | 'approved' | 'disapproved' | 'cancelled' | 'completed';
-    urgency: string | null;
+    urgency: string | "";
     created_at: string;
 }
