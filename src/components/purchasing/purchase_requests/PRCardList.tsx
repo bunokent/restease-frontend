@@ -97,33 +97,24 @@ export function PRCardList({ requests }: RequestCardListProps) {
   return (
     <div className="space-y-6">
       {/* Header with selection info and select-all */}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div>
-          <p className="text-muted-foreground">
-            {requests.length} request{requests.length !== 1 ? "s" : ""} found
-            {selectedIds.size > 0 && (
-              <span className="ml-2 text-primary">
-                • {selectedIds.size} selected
-              </span>
-            )}
-          </p>
-        </div>
-        {requests.length > 0 && (
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="select-all"
-              checked={isAllSelected}
-              onCheckedChange={toggleSelectAll}
-              className="h-4 w-4"
-            />
-            <label
-              htmlFor="select-all"
-              className="text-sm leading-none font-medium text-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-            >
-              Select All
-            </label>
-          </div>
-        )}
+      <div className="flex justify-end gap-5">
+        {requests.length > 0 &&
+          requests.every((req) => req.status === "pending") && (
+            <div className="flex items-center gap-2">
+              <Checkbox
+                id="select-all"
+                checked={isAllSelected}
+                onCheckedChange={toggleSelectAll}
+                className="h-4 w-4"
+              />
+              <label
+                htmlFor="select-all"
+                className="text-sm leading-none font-medium text-foreground peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
+              >
+                Select All
+              </label>
+            </div>
+          )}
       </div>
 
       {selectedIds.size > 0 && (
@@ -136,9 +127,6 @@ export function PRCardList({ requests }: RequestCardListProps) {
               Create PO(s)
             </Button>
           </Link>
-          <Button size="sm" variant="destructive">
-            Reject
-          </Button>
           <Button
             size="sm"
             variant="ghost"
@@ -163,14 +151,16 @@ export function PRCardList({ requests }: RequestCardListProps) {
               )}
             >
               {/* Checkbox in top-right corner */}
-              <div className="absolute top-3 right-3 z-10">
-                <Checkbox
-                  checked={isSelected}
-                  onCheckedChange={() => toggleSelect(request.id)}
-                  className="h-4 w-4"
-                  onClick={(e) => e.stopPropagation()}
-                />
-              </div>
+              {request.status === "pending" && (
+                <div className="absolute top-3 right-3 z-10">
+                  <Checkbox
+                    checked={isSelected}
+                    onCheckedChange={() => toggleSelect(request.id)}
+                    className="h-4 w-4"
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                </div>
+              )}
 
               <CardHeader className="flex flex-row items-start justify-between space-y-0 pr-10 pb-2">
                 <CardTitle className="text-base leading-none font-semibold text-foreground">

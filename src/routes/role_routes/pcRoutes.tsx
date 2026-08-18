@@ -4,7 +4,7 @@ import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
 import PCLayout from "@/layouts/PCLayout.tsx"
 import Dashboard from "@/pages/roles/pc/Dashboard.tsx"
 import SupplierIndex, {
-  SuppliersLoader,
+  suppliersLoader,
 } from "@/pages/roles/pc/supplier/Index.tsx"
 import SupplierItemIndex, {
   supplierItemsLoader,
@@ -52,7 +52,7 @@ export const pcRoutes: RouteObject = {
             {
               index: true,
               Component: SupplierIndex,
-              loader: SuppliersLoader,
+              loader: suppliersLoader,
             },
             {
               path: ":id/items",

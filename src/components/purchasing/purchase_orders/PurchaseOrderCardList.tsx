@@ -1,4 +1,4 @@
-import type { PurchaseOrder, PurchaseItem } from "@/types/purchasing.type"
+import type { PurchaseOrder } from "@/types/purchasing.type"
 import {
   Card,
   CardContent,
@@ -49,13 +49,14 @@ export function PurchaseOrderCardList({
         <h3 className="mb-2 text-lg font-semibold text-gray-900 dark:text-white">
           No Purchase Requests Found
         </h3>
-
         <p className="mb-6 text-sm text-gray-500 dark:text-gray-400">
           Purchase Order is empty.
         </p>
       </div>
     )
   }
+
+  console.log(PO)
   return (
     <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
       {PO.map((order) => {
@@ -78,35 +79,27 @@ export function PurchaseOrderCardList({
 
         const totalItems = order.purchase_items?.length ?? 0
 
-        const previewItems = order.purchase_items?.slice(0, 3) ?? []
-        const remainingCount =
-          (order.purchase_items?.length ?? 0) - previewItems.length
-
-        const getRequestNumbers = (purchaseItem: PurchaseItem) => {
-          if (
-            !purchaseItem.request_items ||
-            purchaseItem.request_items.length === 0
-          ) {
-            return null
-          }
-          const uniqueRequests = new Map<string | number, string>()
-          purchaseItem.request_items.forEach((ri) => {
+        // ── Deduplicate request numbers using a Set ──
+        const requestNumberSet = new Set<string>()
+        order.purchase_items?.forEach((purchaseItem) => {
+          purchaseItem.request_items?.forEach((ri) => {
             if (ri.request?.request_number) {
-              uniqueRequests.set(ri.request.id, ri.request.request_number)
+              requestNumberSet.add(ri.request.request_number)
             }
           })
-          return Array.from(uniqueRequests.values())
-        }
+        })
+        const uniqueRequestNumbers = Array.from(requestNumberSet)
+        const previewRequestNumbers = uniqueRequestNumbers.slice(0, 3)
+        const remainingRequestCount =
+          uniqueRequestNumbers.length - previewRequestNumbers.length
 
         async function handleDelete(id: string) {
           try {
             const response = await destroyPO(id)
-
             toast.success(response.message)
             setPO((prev) => [...prev.filter((p) => p.id !== id)])
           } catch (error) {
             const axiosError = error as AxiosError
-
             if (axiosError.response) {
               if (axiosError.response.status >= 400) {
                 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -160,50 +153,55 @@ export function PurchaseOrderCardList({
                 </div>
               </div>
 
-              {previewItems.length > 0 && (
+              {/* ─── Unique request numbers – no duplicates ─── */}
+              {uniqueRequestNumbers.length > 0 ? (
                 <div className="mt-2 border-t pt-2">
                   <div className="flex flex-wrap gap-1">
-                    {previewItems.map((purchaseItem) => {
-                      const requestNumbers = getRequestNumbers(purchaseItem)
-                      if (requestNumbers && requestNumbers.length > 0) {
-                        return requestNumbers.map((reqNum) => (
-                          <span
-                            key={reqNum}
-                            className="inline-block rounded border bg-muted/50 px-2 py-0.5 text-xs text-muted-foreground"
-                          >
-                            {reqNum}
-                          </span>
-                        ))
-                      }
-                      return (
-                        <span
-                          key={purchaseItem.id}
-                          className="inline-block rounded border bg-muted/50 px-2 py-0.5 text-xs text-muted-foreground"
-                        >
-                          No request
-                        </span>
-                      )
-                    })}
-                    {remainingCount > 0 && (
+                    {previewRequestNumbers.map((reqNum) => (
+                      <span
+                        key={reqNum}
+                        className="inline-block rounded border bg-muted/50 px-2 py-0.5 text-xs text-muted-foreground"
+                      >
+                        {reqNum}
+                      </span>
+                    ))}
+                    {remainingRequestCount > 0 && (
                       <span className="inline-block px-2 py-0.5 text-xs text-muted-foreground">
-                        +{remainingCount} more
+                        +{remainingRequestCount} more
                       </span>
                     )}
                   </div>
+                </div>
+              ) : (
+                <div className="mt-2 border-t pt-2">
+                  <span className="inline-block rounded border bg-muted/50 px-2 py-0.5 text-xs text-muted-foreground">
+                    No requests
+                  </span>
                 </div>
               )}
             </CardContent>
 
             <CardFooter className="border-t bg-muted/20 px-5 py-3">
               {user?.active_role === "admin" ? (
-                <div>
-                  <Link to={order.id + "/review"}>
-                    <Button className="cursor-pointer">
-                      <ClipboardPen />
-                      Review
-                    </Button>
-                  </Link>
-                </div>
+                order.status === "pending" ? (
+                  <div className="flex w-full justify-end">
+                    <Link to={order.id + "/review"}>
+                      <Button className="cursor-pointer">
+                        <ClipboardPen className="mr-2 h-4 w-4" />
+                        Review
+                      </Button>
+                    </Link>
+                  </div>
+                ) : (
+                  <div className="flex w-full justify-end">
+                    <Link to={order.id}>
+                      <Button variant="ghost" size="sm">
+                        <Eye className="mr-1 h-4 w-4" />
+                        View
+                      </Button>
+                    </Link>
+                  </div>
+                )
               ) : (
                 <div className="flex w-full items-center justify-end gap-2">
                   <Link to={order.id}>
@@ -212,21 +210,25 @@ export function PurchaseOrderCardList({
                       View
                     </Button>
                   </Link>
-                  <Link to={order.id + "/update"}>
-                    <Button variant="ghost" size="sm">
-                      <Pencil className="mr-1 h-4 w-4" />
-                      Edit
-                    </Button>
-                  </Link>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="text-destructive hover:bg-destructive/10 hover:text-destructive/80"
-                    onClick={() => handleDelete(order.id)}
-                  >
-                    <Trash2 className="mr-1 h-4 w-4" />
-                    Delete
-                  </Button>
+                  {order.status === "pending" && (
+                    <div>
+                      <Link to={order.id + "/update"}>
+                        <Button variant="ghost" size="sm">
+                          <Pencil className="mr-1 h-4 w-4" />
+                          Edit
+                        </Button>
+                      </Link>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-destructive hover:bg-destructive/10 hover:text-destructive/80"
+                        onClick={() => handleDelete(order.id)}
+                      >
+                        <Trash2 className="mr-1 h-4 w-4" />
+                        Delete
+                      </Button>
+                    </div>
+                  )}
                 </div>
               )}
             </CardFooter>
