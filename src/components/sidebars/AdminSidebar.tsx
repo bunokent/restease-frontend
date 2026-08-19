@@ -44,6 +44,12 @@ const sidebarNavigations = [
     icon: <ShoppingCart />,
     data: "purchase-orders",
   },
+  {
+    name: "Clients",
+    url: "/admin/clients",
+    icon: <Users />,
+    data: "clients",
+  },
 ]
 
 const AdminSidebar = () => {
@@ -81,9 +87,9 @@ const AdminSidebar = () => {
     <Sidebar>
       <SidebarHeader>
         <div className="flex flex-col px-2 py-3">
-          <span className="text-lg font-bold">Prop. Custodian Portal</span>
+          <span className="text-lg font-bold">Admin Portal</span>
           <span className="text-xs text-muted-foreground">
-            Purchasing & Inventory Management
+            Administer your business.
           </span>
         </div>
       </SidebarHeader>

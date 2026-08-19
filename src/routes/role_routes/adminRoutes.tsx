@@ -15,6 +15,7 @@ import { suppliersLoader } from "@/pages/roles/pc/supplier/Index.tsx"
 import { supplierItemsLoader } from "@/pages/roles/pc/supplier/items/Index.tsx"
 import { itemsLoader } from "@/pages/roles/pc/supplier/items/Create.tsx"
 import SupplierItemUpdate from "@/pages/roles/admin/supplier/items/Update.tsx"
+import ClientIndex from "@/pages/roles/admin/plan/client/Index"
 
 export const adminRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["admin"]} />,
@@ -75,6 +76,15 @@ export const adminRoutes: RouteObject = {
               Component: ReviewPO,
               loader: updatePurchaseOrderLoader,
             },
+          ],
+        },
+        {
+          path: "clients",
+          children: [
+            {
+              index: true,
+              Component: ClientIndex,
+            }
           ],
         },
       ],
