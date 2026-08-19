@@ -29,6 +29,9 @@ import PurchaseOrderUpdate, {
   updatePurchaseOrderLoader,
 } from "@/pages/roles/pc/purchase_orders/Update.tsx"
 import PurchaseOrderDetail from "@/pages/roles/pc/purchase_orders/Details.tsx"
+import InventoryIndex, {
+  inventoryLoader,
+} from "@/pages/roles/pc/inventory/Index.tsx"
 
 export const pcRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["property_custodian"]} />,
@@ -108,6 +111,16 @@ export const pcRoutes: RouteObject = {
               path: ":id/update",
               Component: PurchaseOrderUpdate,
               loader: updatePurchaseOrderLoader,
+            },
+          ],
+        },
+        {
+          path: "inventory",
+          children: [
+            {
+              index: true,
+              Component: InventoryIndex,
+              loader: inventoryLoader,
             },
           ],
         },
