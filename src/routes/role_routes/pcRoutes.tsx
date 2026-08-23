@@ -29,8 +29,8 @@ import PurchaseOrderUpdate, {
   updatePurchaseOrderLoader,
 } from "@/pages/roles/pc/purchase_orders/Update.tsx"
 import PurchaseOrderDetail from "@/pages/roles/pc/purchase_orders/Details.tsx"
-import InventoryIndex, {
-  inventoryLoader,
+import ItemsInventoryIndex, {
+  itemsInventoryLoader,
 } from "@/pages/roles/pc/inventory/Index.tsx"
 
 export const pcRoutes: RouteObject = {
@@ -119,8 +119,13 @@ export const pcRoutes: RouteObject = {
           children: [
             {
               index: true,
-              Component: InventoryIndex,
-              loader: inventoryLoader,
+              element: <Navigate to={"items"} replace={true} />,
+              loader: itemsInventoryLoader,
+            },
+            {
+              path: "items",
+              Component: ItemsInventoryIndex,
+              loader: itemsInventoryLoader,
             },
           ],
         },

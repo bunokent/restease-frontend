@@ -2,7 +2,7 @@
  *  =============== REQUESTS =======================
  */
 import type { Employee } from "@/types/hris.type.ts"
-import type { ItemInventoryLogs } from "@/types/inventory.type.ts"
+import type { ItemInventoryLog } from "@/types/inventory.type.ts"
 
 export interface SupplierRequest {
   name: string
@@ -112,7 +112,7 @@ export interface ItemDetail {
   item?: Item
   suppliers?: Supplier[]
   supplier_item?: SupplierItem
-  item_inventory_logs?: ItemInventoryLogs[]
+  item_inventory_logs?: ItemInventoryLog[]
 }
 
 export interface SupplierItem {

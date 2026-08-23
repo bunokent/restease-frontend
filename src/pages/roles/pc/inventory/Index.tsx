@@ -1,12 +1,13 @@
-import { useLoaderData } from "react-router-dom"
-import type { Item } from "@/types/purchasing.type.ts"
 import { fetchItems } from "@/services/inventory.service.ts"
-import { InventoryCardList } from "@/components/purchasing/inventory/InventoryCard.tsx"
+import { InventoryTable } from "@/components/purchasing/inventory/InventoryTable.tsx"
+import { Button } from "@/components/ui/button.tsx"
+import type { ItemDetailPagination } from "@/types/inventory.type.ts"
+import { useLoaderData } from "react-router-dom"
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const inventoryLoader = async () => {
+export const itemsInventoryLoader = async () => {
   try {
-    const response = await fetchItems()
+    const response = await fetchItems("")
 
     return response.data
   } catch (error) {
@@ -14,13 +15,16 @@ export const inventoryLoader = async () => {
   }
 }
 const Index = () => {
-  const data = useLoaderData<Item[]>()
-
-  console.log(data)
+  const data = useLoaderData<ItemDetailPagination>()
 
   return (
-    <div>
-      <InventoryCardList items={data} />
+    <div className="p-5">
+      <div className="flex justify-end">
+        <Button className="cursor-pointer">Create Item</Button>
+      </div>
+      <div>
+        <InventoryTable apiItems={data} />
+      </div>
     </div>
   )
 }

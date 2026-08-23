@@ -10,15 +10,41 @@ export interface CreateItemRequest {
 
 export interface UpdateItemRequest {
   item_detail_id: ItemDetail["id"]
-  quantity_change: ItemInventoryLogs["quantity_change"]
-  type: string
+  quantity_change: ItemInventoryLog["quantity_change"] | null
+  type: string | null
   note: string | null
 }
 
-export interface ItemInventoryLogs {
+export interface ItemInventoryLog {
   id: number
   item_detail_id: ItemDetail["id"]
   type: string
   quantity_change: number
   note?: string
+}
+
+export interface ItemDetailPagination extends Pagination {
+  data: ItemDetail[]
+}
+
+export interface Pagination {
+  current_page: number
+  first_page_url: string
+  from: number
+  last_page: number
+  last_page_url: string
+  links: PaginationLink[]
+  next_page_url: string
+  path: string
+  per_page: number
+  prev_page_url: never
+  to: number
+  total: number
+}
+
+export interface PaginationLink {
+  url?: string
+  label: string
+  page?: number
+  active: boolean
 }
