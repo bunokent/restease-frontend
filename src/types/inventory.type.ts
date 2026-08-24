@@ -1,4 +1,9 @@
-import type { Item, ItemDetail } from "@/types/purchasing.type.ts"
+import type {
+  Item,
+  ItemDetail,
+  PurchaseOrder,
+  Request,
+} from "@/types/purchasing.type.ts"
 
 export interface CreateItemRequest {
   item_id: Item["id"] | null
@@ -21,6 +26,11 @@ export interface ItemInventoryLog {
   quantity_change: number
   note?: string
   created_at: string
+  purchase_order_id?: string
+  request_id: string
+
+  purchase_order: PurchaseOrder
+  request: Request
 }
 
 export interface ItemDetailPagination extends Pagination {

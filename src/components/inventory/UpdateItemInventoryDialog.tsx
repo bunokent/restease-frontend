@@ -26,8 +26,8 @@ import { updateItem } from "@/services/inventory.service"
 interface UpdateItemDialogProps {
   open: boolean
   setOpen: React.Dispatch<React.SetStateAction<boolean>>
-  currentItem: ItemDetail
-  setItems: React.Dispatch<React.SetStateAction<ItemDetailPagination>>
+  currentItem: ItemDetail | null
+  setItems: React.Dispatch<React.SetStateAction<ItemDetailPagination>> | null
   setCurrentItem: React.Dispatch<React.SetStateAction<ItemDetail | null>>
 }
 
@@ -39,7 +39,7 @@ export function UpdateItemInventoryDialog({
   setCurrentItem,
 }: UpdateItemDialogProps) {
   const [data, setData] = useState<UpdateItemInventoryRequest>({
-    item_detail_id: currentItem.id,
+    item_detail_id: currentItem?.id ?? null,
     quantity_change: null,
     note: null,
   })
@@ -64,20 +64,24 @@ export function UpdateItemInventoryDialog({
     try {
       const response = await updateItem(data)
 
-      setItems((prev) => ({
-        ...prev,
-        data: prev.data.map((itemDetail) =>
-          itemDetail.id === response.data.id
-            ? { ...itemDetail, stock: response.data.stock }
-            : itemDetail
-        ),
-      }))
-      toast.success(response.message)
+      if (setItems !== null) {
+        setItems((prev) => ({
+          ...prev,
+          data: prev.data.map((itemDetail) =>
+            itemDetail.id === response.data.id
+              ? { ...itemDetail, stock: response.data.stock }
+              : itemDetail
+          ),
+        }))
+        setData({ item_detail_id: null, note: null, quantity_change: null })
+        setCurrentItem(null)
+      } else {
+        setData((prev) => ({ ...prev, note: null, quantity_change: null }))
+        setCurrentItem(response.data)
+      }
       setErrors(null)
       setOpen(false)
-
-      setData({ item_detail_id: null, note: null, quantity_change: null })
-      setCurrentItem(null)
+      toast.success(response.message)
     } catch (error) {
       const axiosError = error as AxiosError
 

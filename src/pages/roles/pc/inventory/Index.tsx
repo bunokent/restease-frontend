@@ -8,7 +8,7 @@ import type { ItemDetail } from "@/types/purchasing.type"
 import { UpdateItemInventoryDialog } from "@/components/inventory/UpdateItemInventoryDialog"
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const itemsInventoryLoader = async ({ request }: LoaderFunctionArgs) => {
+export const inventoryItemsLoader = async ({ request }: LoaderFunctionArgs) => {
   try {
     const url = new URL(request.url)
     const page = url.searchParams.get("page") ?? 0

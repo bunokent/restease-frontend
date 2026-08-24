@@ -25,7 +25,7 @@ import { AxiosError } from "axios"
 import { toast } from "sonner"
 import { fetchItems } from "@/services/inventory.service.ts"
 import React, { useEffect, useState, type SetStateAction } from "react"
-import { useSearchParams } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 import type { ItemDetail } from "@/types/purchasing.type"
 
 export function InventoryTable({
@@ -77,7 +77,6 @@ export function InventoryTable({
     return "text-green-600"
   }
 
-  // ✅ Build query string
   const buildQueryString = (
     pageNum: number,
     sort: string | null,
@@ -101,7 +100,6 @@ export function InventoryTable({
     return query ? `?${query}` : ""
   }
 
-  // ✅ Fetch items with filters
   async function fetchItemsWithFilters(
     pageNum: number,
     sort: string | null,
@@ -291,22 +289,26 @@ export function InventoryTable({
                   </TableCell>
                   <TableCell className="text-center">
                     <div className="flex items-center justify-center gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setCurrentItem(detail)
-                        }}
-                      >
-                        <Eye className="mr-1 h-3.5 w-3.5" />
-                        View
-                      </Button>
+                      <Link to={detail.id}>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setCurrentItem(detail)
+                          }}
+                          className="cursor-pointer"
+                        >
+                          <Eye className="mr-1 h-3.5 w-3.5" />
+                          View
+                        </Button>
+                      </Link>
                       <Button
                         size="sm"
                         onClick={() => {
                           setCurrentItem(detail)
                           setOpenUpdate(true)
                         }}
+                        className="cursor-pointer"
                       >
                         <Pencil className="mr-1 h-3.5 w-3.5" />
                         Adjust

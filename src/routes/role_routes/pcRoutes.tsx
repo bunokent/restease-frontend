@@ -30,8 +30,11 @@ import PurchaseOrderUpdate, {
 } from "@/pages/roles/pc/purchase_orders/Update.tsx"
 import PurchaseOrderDetail from "@/pages/roles/pc/purchase_orders/Details.tsx"
 import ItemsInventoryIndex, {
-  itemsInventoryLoader,
+  inventoryItemsLoader,
 } from "@/pages/roles/pc/inventory/Index.tsx"
+import ItemsInventoryDetails, {
+  inventoryItemLoader,
+} from "@/pages/roles/pc/inventory/Details"
 
 export const pcRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["property_custodian"]} />,
@@ -120,12 +123,21 @@ export const pcRoutes: RouteObject = {
             {
               index: true,
               element: <Navigate to={"items"} replace={true} />,
-              loader: itemsInventoryLoader,
             },
             {
               path: "items",
-              Component: ItemsInventoryIndex,
-              loader: itemsInventoryLoader,
+              children: [
+                {
+                  index: true,
+                  Component: ItemsInventoryIndex,
+                  loader: inventoryItemsLoader,
+                },
+                {
+                  path: ":id",
+                  Component: ItemsInventoryDetails,
+                  loader: inventoryItemLoader,
+                },
+              ],
             },
           ],
         },

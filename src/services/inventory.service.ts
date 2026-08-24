@@ -30,7 +30,7 @@ export const createItem = async (data: CreateItemRequest) => {
   }
 }
 
-export const showItem = async (id: ItemDetail["id"]) => {
+export const fetchItem = async (id: ItemDetail["id"]) => {
   try {
     const response = await api.get(`api/inventory/items/${id}`)
 
