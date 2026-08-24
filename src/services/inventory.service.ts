@@ -2,8 +2,9 @@ import type { AxiosError } from "axios"
 import { api } from "@/lib/axios.ts"
 import type {
   CreateItemRequest,
-  UpdateItemRequest,
+  UpdateItemInventoryRequest,
 } from "@/types/inventory.type.ts"
+import type { ItemDetail } from "@/types/purchasing.type"
 
 export const fetchItems = async (params: string) => {
   try {
@@ -29,9 +30,21 @@ export const createItem = async (data: CreateItemRequest) => {
   }
 }
 
-export const updateItem = async (data: UpdateItemRequest) => {
+export const showItem = async (id: ItemDetail["id"]) => {
   try {
-    const response = await api.post("api/inventory/create", data)
+    const response = await api.get(`api/inventory/items/${id}`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const updateItem = async (data: UpdateItemInventoryRequest) => {
+  try {
+    const response = await api.patch("api/inventory/items/update", data)
 
     if (response.status === 200) {
       return response.data

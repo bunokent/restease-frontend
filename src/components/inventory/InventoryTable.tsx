@@ -7,9 +7,9 @@ import {
   TableHead,
   TableHeader,
   TableRow,
-} from "@/components/ui/table"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+} from "@/components/ui/table.tsx"
+import { Badge } from "@/components/ui/badge.tsx"
+import { Button } from "@/components/ui/button.tsx"
 import {
   Pagination,
   PaginationContent,
@@ -18,36 +18,46 @@ import {
   PaginationLink,
   PaginationNext,
   PaginationPrevious,
-} from "@/components/ui/pagination"
-import { Package, Eye, Pencil } from "lucide-react"
+} from "@/components/ui/pagination.tsx"
+import { Package, Eye, Pencil, ArrowDownAZ, ArrowUpZA } from "lucide-react"
 import type { ItemDetailPagination } from "@/types/inventory.type.ts"
 import { AxiosError } from "axios"
 import { toast } from "sonner"
 import { fetchItems } from "@/services/inventory.service.ts"
-import { useState } from "react"
+import React, { useEffect, useState, type SetStateAction } from "react"
 import { useSearchParams } from "react-router-dom"
+import type { ItemDetail } from "@/types/purchasing.type"
 
 export function InventoryTable({
-  apiItems,
+  items,
+  setItems,
+  setCurrentItem,
+  setOpenUpdate,
 }: {
-  apiItems: ItemDetailPagination
+  items: ItemDetailPagination
+  setItems: React.Dispatch<SetStateAction<ItemDetailPagination>>
+  setCurrentItem: React.Dispatch<SetStateAction<ItemDetail | null>>
+  setOpenUpdate: React.Dispatch<SetStateAction<boolean>>
 }) {
-  const [items, setItems] = useState<ItemDetailPagination>(apiItems)
-  const [param] = useSearchParams()
-  const nameDir =
-    param.get("sort-name") === "asc" || param.get("sort-name") === "desc"
-      ? param.get("sort-name")
-      : "asc"
-  const descriptionDir =
-    param.get("sort-description") === "asc" ||
-    param.get("sort-description") === "desc"
-      ? param.get("sort-description")
-      : "asc"
-
+  const [searchParams] = useSearchParams()
   const { data, total, links } = items
-  const [nameDirection, setNameDirection] = useState<string>(nameDir ?? "asc")
-  const [descriptionDirection, setDescriptionDirection] = useState<string>(
-    descriptionDir ?? "asc"
+
+  const getValidSort = (param: string | null): "asc" | "desc" | null => {
+    if (param === "asc" || param === "desc") {
+      return param
+    }
+    return null
+  }
+
+  const [sortBy, setSortBy] = useState<"name" | "description" | "stock" | null>(
+    (searchParams.get("sort-by") as "name" | "description" | "stock" | null) ||
+      null
+  )
+  const [direction, setDirection] = useState<"asc" | "desc" | null>(
+    getValidSort(searchParams.get("direction"))
+  )
+  const [page, setPage] = useState<number>(
+    Number(searchParams.get("page") || 1)
   )
 
   const getTypeBadgeVariant = (type: string) => {
@@ -67,35 +77,99 @@ export function InventoryTable({
     return "text-green-600"
   }
 
-  const totalStock = data.reduce(
-    (sum, detail) => sum + Number(detail.stock || 0),
-    0
-  )
+  // ✅ Build query string
+  const buildQueryString = (
+    pageNum: number,
+    sort: string | null,
+    dir: string | null
+  ): string => {
+    const params = new URLSearchParams()
+
+    if (pageNum > 1) {
+      params.set("page", String(pageNum))
+    }
+
+    if (sort) {
+      params.set("sort-by", sort)
+    }
+
+    if (dir) {
+      params.set("direction", dir)
+    }
+
+    const query = params.toString()
+    return query ? `?${query}` : ""
+  }
+
+  // ✅ Fetch items with filters
+  async function fetchItemsWithFilters(
+    pageNum: number,
+    sort: string | null,
+    dir: string | null
+  ) {
+    try {
+      const queryString = buildQueryString(pageNum, sort, dir)
+      const response = await fetchItems(queryString)
+      setItems(response.data)
+    } catch (error) {
+      const axiosError = error as AxiosError
+      if (axiosError.response?.status >= 400) {
+        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+        // @ts-expect-error
+        toast.error(axiosError.response?.data?.message)
+      }
+    }
+  }
+
+  function handleSortChange(field: "name" | "description" | "stock") {
+    let newSortBy = field
+    let newDirection: "asc" | "desc" = "desc"
+
+    if (sortBy === field && direction === "asc") {
+      newDirection = "desc"
+    } else if (sortBy === field && direction === "desc") {
+      newDirection = "asc"
+    }
+
+    setSortBy(newSortBy)
+    setDirection(newDirection)
+
+    const queryString = buildQueryString(page, newSortBy, newDirection)
+    const newPath = window.location.pathname + queryString
+    window.history.replaceState(null, "", newPath)
+
+    fetchItemsWithFilters(page, newSortBy, newDirection)
+  }
 
   async function handlePageChange(url: string | null) {
     if (!url) return
 
     const urlObject = new URL(url)
-    const pathName = urlObject.pathname
-    const page = Number(urlObject.searchParams.get("page") ?? 1)
-    const params = `?page=${page ?? 1}&sort-name=${nameDirection}&sort-description=${descriptionDirection}`
+    const newPage = Number(urlObject.searchParams.get("page") || 1)
 
-    window.history.replaceState(null, "", pathName + params)
+    const queryString = buildQueryString(newPage, sortBy, direction)
+    const newPath = urlObject.pathname + queryString
+    window.history.replaceState(null, "", newPath)
 
-    try {
-      const response = await fetchItems(params)
-      setItems(response.data)
-    } catch (error) {
-      const axiosError = error as AxiosError
-      if (axiosError.response) {
-        if (axiosError.response.status >= 400) {
-          // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-          // @ts-expect-error
-          toast.error(axiosError.response?.data?.message)
-        }
-      }
-    }
+    setPage(newPage)
+    await fetchItemsWithFilters(newPage, sortBy, direction)
   }
+
+  useEffect(() => {
+    const newSortBy = searchParams.get("sort-by") as
+      | "name"
+      | "description"
+      | "stock"
+      | null
+    const newDirection = getValidSort(searchParams.get("direction"))
+    const newPage = Number(searchParams.get("page") || 1)
+
+    if (newSortBy !== sortBy) setSortBy(newSortBy)
+    if (newDirection !== direction) setDirection(newDirection)
+    if (newPage !== page) setPage(newPage)
+
+    fetchItemsWithFilters(newPage, newSortBy, newDirection)
+  }, [searchParams])
 
   return (
     <div className="space-y-4">
@@ -115,12 +189,6 @@ export function InventoryTable({
             <span className="font-medium text-foreground">{total}</span>
             <span className="hidden sm:inline">total items</span>
           </div>
-          <div className="flex items-center gap-1.5">
-            <span className="font-medium text-foreground">
-              {totalStock.toFixed(2)}
-            </span>
-            <span className="hidden sm:inline">total stock</span>
-          </div>
         </div>
       </div>
 
@@ -129,11 +197,53 @@ export function InventoryTable({
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/50 hover:bg-muted/50">
-              <TableHead>Item Name</TableHead>
+              <TableHead>
+                <Button
+                  variant="ghost"
+                  onClick={() => handleSortChange("name")}
+                  className="flex items-center gap-1"
+                >
+                  {sortBy === "name" && direction === "asc" && (
+                    <ArrowDownAZ className="h-4 w-4" />
+                  )}
+                  {sortBy === "name" && direction === "desc" && (
+                    <ArrowUpZA className="h-4 w-4" />
+                  )}
+                  Item Name
+                </Button>
+              </TableHead>
               <TableHead>Type</TableHead>
               <TableHead>Unit</TableHead>
-              <TableHead>Description</TableHead>
-              <TableHead className="text-center">Stock</TableHead>
+              <TableHead>
+                <Button
+                  variant="ghost"
+                  onClick={() => handleSortChange("description")}
+                  className="flex items-center gap-1"
+                >
+                  {sortBy === "description" && direction === "asc" && (
+                    <ArrowDownAZ className="h-4 w-4" />
+                  )}
+                  {sortBy === "description" && direction === "desc" && (
+                    <ArrowUpZA className="h-4 w-4" />
+                  )}
+                  Description
+                </Button>
+              </TableHead>
+              <TableHead className="text-center">
+                <Button
+                  variant="ghost"
+                  onClick={() => handleSortChange("stock")}
+                  className="flex items-center gap-1"
+                >
+                  {sortBy === "stock" && direction === "asc" && (
+                    <ArrowDownAZ className="h-4 w-4" />
+                  )}
+                  {sortBy === "stock" && direction === "desc" && (
+                    <ArrowUpZA className="h-4 w-4" />
+                  )}
+                  Stock
+                </Button>
+              </TableHead>
               <TableHead className="text-center">Actions</TableHead>
             </TableRow>
           </TableHeader>
@@ -181,13 +291,25 @@ export function InventoryTable({
                   </TableCell>
                   <TableCell className="text-center">
                     <div className="flex items-center justify-center gap-2">
-                      <Button variant="outline" size="sm">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setCurrentItem(detail)
+                        }}
+                      >
                         <Eye className="mr-1 h-3.5 w-3.5" />
                         View
                       </Button>
-                      <Button size="sm">
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setCurrentItem(detail)
+                          setOpenUpdate(true)
+                        }}
+                      >
                         <Pencil className="mr-1 h-3.5 w-3.5" />
-                        Update
+                        Adjust
                       </Button>
                     </div>
                   </TableCell>

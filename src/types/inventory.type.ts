@@ -8,10 +8,9 @@ export interface CreateItemRequest {
   item_unit: Item["unit"]
 }
 
-export interface UpdateItemRequest {
-  item_detail_id: ItemDetail["id"]
+export interface UpdateItemInventoryRequest {
+  item_detail_id: ItemDetail["id"] | null
   quantity_change: ItemInventoryLog["quantity_change"] | null
-  type: string | null
   note: string | null
 }
 
@@ -21,6 +20,7 @@ export interface ItemInventoryLog {
   type: string
   quantity_change: number
   note?: string
+  created_at: string
 }
 
 export interface ItemDetailPagination extends Pagination {

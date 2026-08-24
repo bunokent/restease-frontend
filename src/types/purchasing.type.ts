@@ -60,7 +60,7 @@ export interface UpdatePurchaseOrderRequest {
   purchase_items: Array<{
     id: number
     request_item_ids: number[]
-    item_detail_id: number
+    item_detail_id: ItemDetail["id"]
     quantity: number
     unit_price: number
     total: number
@@ -104,7 +104,7 @@ export interface Item {
 }
 
 export interface ItemDetail {
-  id: number
+  id: string
   item_id: string
   description: string
   stock: number
@@ -141,7 +141,7 @@ export interface Request {
 export interface RequestItem {
   id: number
   request_id: string
-  item_detail_id: number
+  item_detail_id: ItemDetail["id"]
   quantity: string
   status: string
   reason: string
@@ -181,6 +181,7 @@ export interface PurchaseItem {
   quantity: string
   unit_price: string
   total: string
+  status: string
   created_at: string
 
   item_detail?: ItemDetail
