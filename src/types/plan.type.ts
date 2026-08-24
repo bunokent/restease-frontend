@@ -1,26 +1,26 @@
-
+// ============ SERVICE PACKAGES ============
 export interface ServicePackage {
     id: number;
     casket_id: number;
     name: string;
     description: string;
     status: 'active' | 'inactive';
-    terms: string | null;
-    payment_frequency: 'monthly' | 'quarterly' | 'annually' | 'one_time';
+    available_payment_frequencies: ('monthly' | 'annually' | 'quarterly' | 'one_time_payment')[];
     price: number;
     base_price: number;
-    inclusions?: ServiceInclusion[];
+    inclusions?: Inclusion[];
     created_at?: string;
 }
 
-export interface ServiceInclusion {
+// ============ INCLUSIONS ============
+export interface Inclusion {
     id: number;
-    service_package_id: number;
     name: string;
     description: string;
     created_at?: string;
 }
 
+// ============ CLIENTS ============
 export interface Client {
     id: number;
     f_name: string;
@@ -30,42 +30,71 @@ export interface Client {
     dob: string;
     address: string;
     contact_number: string;
-    civil_status: 'single' | 'Married' | 'Widowed';
-    status: 'Active' | 'Inactive';
+    email: string | null;
+    civil_status: 'single' | 'married' | 'widowed';
+    status: 'active' | 'inactive' | 'deceased';
     created_at?: string;
-    packages?: ClientPackageDetail[];
+    packages?: ClientPackage[];
 }
 
+// ============ CLIENT PACKAGES ============
 export interface ClientPackage {
     id: number;
+    client_id: number;
     service_package_id: number;
     quantity: number;
     status: 'active' | 'suspended' | 'transferred';
     service_package?: ServicePackage;
+    details?: ClientPackageDetail[];
     created_at?: string;
 }
 
+// ============ CLIENT PACKAGE DETAILS ============
 export interface ClientPackageDetail {
     id: number;
     client_package_id: number;
-    client_id: number;
+    installment_term: number | null;
+    total_amount: number;
+    amount_per_installment: number | null;
     mode_of_payment: 'monthly' | 'annually' | 'quarterly' | 'one_time_payment';
-    start_date: string;
-    end_date: string;
+    payment_status: 'pending' | 'partial' | 'fully_paid' | 'overdue';
+    service_status: 'pending' | 'ready_for_use' | 'in_use' | 'completed' | 'cancelled';
+    service_start_date: string | null;
+    service_end_date: string | null;
+    payment_start_date: string;
+    payment_end_date: string;
     created_at?: string;
     client_package?: ClientPackage;
     beneficiaries?: Beneficiary[];
+    invoices?: PaymentInvoice[];
 }
 
+// ============ BENEFICIARIES ============
 export interface Beneficiary {
     id: number;
     client_package_detail_id: number;
     name: string;
-    birthdate: string;
-    relationship: string;
+    beneficiary_birthdate: string;
+    beneficiary_relationship: string;
     created_at?: string;
 }
 
+// ============ PAYMENT INVOICES ============
+export interface PaymentInvoice {
+    id: number;
+    client_package_detail_id: number;
+    inv_number: string;
+    installment_number: number;
+    amount_due: number;
+    amount_paid: number;
+    status: 'pending' | 'paid' | 'overdue' | 'cancelled';
+    payment_method: 'gcash' | 'credit_card' | 'cash' | 'bank_transfer';
+    reference_number: string | null;
+    notes: string | null;
+    created_at?: string;
+}
+
+// ============ REQUEST TYPES ============
 export interface CreateClientRequest {
     // Client
     f_name: string;
@@ -75,15 +104,15 @@ export interface CreateClientRequest {
     dob: string;
     address: string;
     contact_number: string;
+    email: string | null;
     civil_status: 'single' | 'married' | 'widowed';
-    status: 'active' | 'inactive';
 
     // Package
     service_package_id: number;
     quantity: number;
+    installment_term: number | null;
     mode_of_payment: 'monthly' | 'annually' | 'quarterly' | 'one_time_payment';
-    start_date: string;
-    end_date?: string | null;
+    payment_start_date: string;
 
     // Beneficiaries
     beneficiaries: {
@@ -94,29 +123,57 @@ export interface CreateClientRequest {
 }
 
 export interface UpdateClientRequest {
-  // Client fields
-  f_name: string
-  l_name: string
-  m_name?: string | null
-  sex: 'male' | 'female'
-  dob: string
-  address: string
-  contact_number: string
-  civil_status: 'single' | 'married' | 'widowed'
-  status: 'active' | 'inactive'
-  // Package fields
-  service_package_id?: number
-  quantity?: number
-  mode_of_payment?: 'monthly' | 'annually' | 'quarterly' | 'one_time_payment'
-  start_date?: string
-  end_date?: string | null
-  // Beneficiaries
-  beneficiaries?: {
-    id?: number
-    name: string
-    beneficiary_birthdate: string
-    beneficiary_relationship: string
-  }[]
+    // Client fields
+    f_name: string;
+    l_name: string;
+    m_name?: string | null;
+    sex: 'male' | 'female';
+    dob: string;
+    address: string;
+    contact_number: string;
+    email: string | null;
+    civil_status: 'single' | 'married' | 'widowed';
+
+    // Package fields
+    service_package_id: number;
+    quantity: number;
+    installment_term?: number | null;
+    mode_of_payment: 'monthly' | 'annually' | 'quarterly' | 'one_time_payment';
+    payment_start_date: string;
+
+    // Beneficiaries
+    beneficiaries?: {
+        id?: number
+        name: string
+        beneficiary_birthdate: string
+        beneficiary_relationship: string
+    }[]
+}
+
+// ============ PAYMENT INVOICE REQUEST TYPES ============
+export interface CreatePaymentInvoiceRequest {
+    client_package_detail_id: number;
+    payment_method: 'gcash' | 'credit_card' | 'cash' | 'bank_transfer';
+    reference_number: string;
+    notes?: string | null;
+}
+
+export interface ProcessPaymentRequest {
+    amount_paid: number;
+    payment_method: 'gcash' | 'credit_card' | 'cash' | 'bank_transfer';
+    reference_number?: string | null;
+    notes?: string | null;
+}
+
+export interface InvoiceSummary {
+    total_invoices: number;
+    total_due: string;
+    total_paid: string;
+    remaining_balance: string;
+    pending_count: number;
+    paid_count: number;
+    overdue_count: number;
+    cancelled_count: number;
 }
 
 // API Response wrapper

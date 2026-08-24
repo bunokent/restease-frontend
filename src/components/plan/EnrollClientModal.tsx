@@ -37,30 +37,54 @@ const EnrollClientModal = ({ open, onClose, onSuccess }: Props) => {
   const [loading, setLoading] = useState(false)
   const [servicePackages, setServicePackages] = useState<ServicePackage[]>([])
   const [loadingPackages, setLoadingPackages] = useState(false)
+  const [selectedPackage, setSelectedPackage] = useState<ServicePackage | null>(null)
 
   const [formData, setFormData] = useState<CreateClientRequest>({
     f_name: "",
     l_name: "",
-    m_name: "",
+    m_name: null,
     sex: "male",
     dob: "",
     address: "",
     contact_number: "",
+    email: null, // ✅ Added email field
     civil_status: "single",
-    status: "active",
     service_package_id: 0,
     quantity: 1,
+    installment_term: null, // ✅ Added installment_term
     mode_of_payment: "monthly",
-    start_date: "",
-    end_date: "",
+    payment_start_date: "", // ✅ Changed from start_date
     beneficiaries: [{ name: "", beneficiary_birthdate: "", beneficiary_relationship: "" }],
   })
 
   useEffect(() => {
     if (open) {
       fetchServicePackagesData()
+      // Reset form when modal opens
+      resetForm()
     }
   }, [open])
+
+  const resetForm = () => {
+    setFormData({
+      f_name: "",
+      l_name: "",
+      m_name: null,
+      sex: "male",
+      dob: "",
+      address: "",
+      contact_number: "",
+      email: null,
+      civil_status: "single",
+      service_package_id: 0,
+      quantity: 1,
+      installment_term: null,
+      mode_of_payment: "monthly",
+      payment_start_date: "",
+      beneficiaries: [{ name: "", beneficiary_birthdate: "", beneficiary_relationship: "" }],
+    })
+    setSelectedPackage(null)
+  }
 
   const fetchServicePackagesData = async () => {
     try {
@@ -75,15 +99,84 @@ const EnrollClientModal = ({ open, onClose, onSuccess }: Props) => {
   }
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target
-    setFormData(prev => ({ ...prev, [name]: value }))
+    const { name, value, type } = e.target
+    
+    setFormData(prev => {
+      // Handle number inputs
+      if (type === "number") {
+        return { ...prev, [name]: value ? Number(value) : null }
+      }
+      // Handle empty strings as null for optional fields
+      if (name === "email" || name === "m_name") {
+        return { ...prev, [name]: value.trim() === "" ? null : value }
+      }
+      return { ...prev, [name]: value }
+    })
   }
 
   const handleSelectChange = (name: string, value: string) => {
     setFormData(prev => {
+      // Handle service package selection
       if (name === "service_package_id") {
-        return { ...prev, [name]: value ? parseInt(value) : 0 }
+        const packageId = value ? parseInt(value) : 0
+        const selectedPkg = servicePackages.find(p => p.id === packageId) || null
+        setSelectedPackage(selectedPkg)
+        
+        // If a package is selected and has available frequencies
+        if (selectedPkg && selectedPkg.available_payment_frequencies.length > 0) {
+          // Get the first available frequency as default
+          const defaultFrequency = selectedPkg.available_payment_frequencies[0]
+          
+          // Reset installment_term based on mode
+          const installmentTerm = defaultFrequency === 'one_time_payment' ? null : prev.installment_term
+          
+          return { 
+            ...prev, 
+            service_package_id: packageId,
+            mode_of_payment: defaultFrequency,
+            installment_term: installmentTerm
+          }
+        }
+        
+        // If no package selected or no frequencies available
+        return { 
+          ...prev, 
+          service_package_id: packageId
+        }
       }
+      
+      // Handle mode of payment change
+      if (name === "mode_of_payment") {
+        // Cast value to the correct type
+        const mode = value as CreateClientRequest['mode_of_payment']
+        
+        // If mode is one_time_payment, installment_term should be null
+        if (mode === "one_time_payment") {
+          return { 
+            ...prev, 
+            mode_of_payment: mode, 
+            installment_term: null 
+          }
+        }
+        
+        // Keep existing installment_term or default to null
+        return { 
+          ...prev, 
+          mode_of_payment: mode
+        }
+      }
+      
+      // Handle other select changes (sex, civil_status, etc.)
+      // Cast to the appropriate type based on the field
+      if (name === "sex") {
+        return { ...prev, sex: value as 'male' | 'female' }
+      }
+      
+      if (name === "civil_status") {
+        return { ...prev, civil_status: value as 'single' | 'married' | 'widowed' }
+      }
+      
+      // For any other fields, return as is
       return { ...prev, [name]: value }
     })
   }
@@ -119,8 +212,9 @@ const EnrollClientModal = ({ open, onClose, onSuccess }: Props) => {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
+    // Client validation
     if (!formData.f_name || !formData.l_name || !formData.dob || !formData.address || !formData.contact_number) {
-      toast.error("Please fill in all required fields")
+      toast.error("Please fill in all required client fields")
       return
     }
 
@@ -129,6 +223,18 @@ const EnrollClientModal = ({ open, onClose, onSuccess }: Props) => {
       return
     }
 
+    if (!formData.payment_start_date) {
+      toast.error("Please select payment start date")
+      return
+    }
+
+    // Validate installment_term if not one_time_payment
+    if (formData.mode_of_payment !== "one_time_payment" && !formData.installment_term) {
+      toast.error("Please enter installment term in years")
+      return
+    }
+
+    // Beneficiary validation
     for (const beneficiary of formData.beneficiaries) {
       if (!beneficiary.name || !beneficiary.beneficiary_birthdate || !beneficiary.beneficiary_relationship) {
         toast.error("Please fill in all beneficiary fields")
@@ -141,28 +247,19 @@ const EnrollClientModal = ({ open, onClose, onSuccess }: Props) => {
       await createClient(formData)
       toast.success("Client enrolled successfully")
       onSuccess()
-      setFormData({
-        f_name: "",
-        l_name: "",
-        m_name: "",
-        sex: "male",
-        dob: "",
-        address: "",
-        contact_number: "",
-        civil_status: "single",
-        status: "active",
-        service_package_id: 0,
-        quantity: 1,
-        mode_of_payment: "monthly",
-        start_date: "",
-        end_date: "",
-        beneficiaries: [{ name: "", beneficiary_birthdate: "", beneficiary_relationship: "" }],
-      })
-    } catch (error) {
-      toast.error("Failed to enroll client")
+      resetForm()
+    } catch (error: any) {
+      const errorMessage = error?.response?.data?.message || "Failed to enroll client"
+      toast.error(errorMessage)
     } finally {
       setLoading(false)
     }
+  }
+
+  // Get available payment frequencies for selected package
+  const getAvailableFrequencies = () => {
+    if (!selectedPackage) return []
+    return selectedPackage.available_payment_frequencies || []
   }
 
   return (
@@ -290,19 +387,16 @@ const EnrollClientModal = ({ open, onClose, onSuccess }: Props) => {
                   />
                 </div>
                 <div className="space-y-2">
-                  <Label htmlFor="status" className="text-xs">Status *</Label>
-                  <Select
-                    value={formData.status}
-                    onValueChange={(value) => handleSelectChange("status", value || "")}
-                  >
-                    <SelectTrigger className="h-10">
-                      <SelectValue placeholder="Select status" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="active">Active</SelectItem>
-                      <SelectItem value="inactive">Inactive</SelectItem>
-                    </SelectContent>
-                  </Select>
+                  <Label htmlFor="email" className="text-xs">Email</Label>
+                  <Input
+                    id="email"
+                    name="email"
+                    type="email"
+                    value={formData.email || ""}
+                    onChange={handleInputChange}
+                    placeholder="Enter email address (optional)"
+                    className="h-10"
+                  />
                 </div>
               </div>
             </div>
@@ -314,7 +408,7 @@ const EnrollClientModal = ({ open, onClose, onSuccess }: Props) => {
                 Package Information
               </h4>
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                <div className="space-y-2">
+                <div className="space-y-2 sm:col-span-2">
                   <Label htmlFor="service_package_id" className="text-xs">Service Package *</Label>
                   <Select
                     value={formData.service_package_id ? formData.service_package_id.toString() : ""}
@@ -353,40 +447,55 @@ const EnrollClientModal = ({ open, onClose, onSuccess }: Props) => {
                   <Label htmlFor="mode_of_payment" className="text-xs">Mode of Payment *</Label>
                   <Select
                     value={formData.mode_of_payment}
-                    onValueChange={(value) => handleSelectChange("mode_of_payment", value || "monthly")}
+                    onValueChange={(value) => handleSelectChange("mode_of_payment", value || "")}
                   >
                     <SelectTrigger className="h-10 w-full">
                       <SelectValue placeholder="Select payment mode" />
                     </SelectTrigger>
                     <SelectContent>
-                      <SelectItem value="monthly">Monthly</SelectItem>
-                      <SelectItem value="quarterly">Quarterly</SelectItem>
-                      <SelectItem value="annually">Annually</SelectItem>
-                      <SelectItem value="one_time_payment">One Time Payment</SelectItem>
+                      {getAvailableFrequencies().length > 0 ? (
+                        getAvailableFrequencies().map((freq) => (
+                          <SelectItem key={freq} value={freq}>
+                            {freq.replace('_', ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                          </SelectItem>
+                        ))
+                      ) : (
+                        <>
+                          <SelectItem value="monthly">Monthly</SelectItem>
+                          <SelectItem value="quarterly">Quarterly</SelectItem>
+                          <SelectItem value="annually">Annually</SelectItem>
+                          <SelectItem value="one_time_payment">One Time Payment</SelectItem>
+                        </>
+                      )}
                     </SelectContent>
                   </Select>
                 </div>
+                {formData.mode_of_payment !== "one_time_payment" && (
+                  <div className="space-y-2">
+                    <Label htmlFor="installment_term" className="text-xs">Installment Term (Years) *</Label>
+                    <Input
+                      id="installment_term"
+                      name="installment_term"
+                      type="number"
+                      min="1"
+                      max="10"
+                      value={formData.installment_term || ""}
+                      onChange={handleInputChange}
+                      placeholder="e.g., 1, 2, 3"
+                      className="h-10"
+                    />
+                  </div>
+                )}
                 <div className="space-y-2">
-                  <Label htmlFor="start_date" className="text-xs">Start Date *</Label>
+                  <Label htmlFor="payment_start_date" className="text-xs">Payment Start Date *</Label>
                   <Input
-                    id="start_date"
-                    name="start_date"
+                    id="payment_start_date"
+                    name="payment_start_date"
                     type="date"
-                    value={formData.start_date}
+                    value={formData.payment_start_date}
                     onChange={handleInputChange}
                     className="h-10"
                     required
-                  />
-                </div>
-                <div className="space-y-2 sm:col-span-2">
-                  <Label htmlFor="end_date" className="text-xs">End Date</Label>
-                  <Input
-                    id="end_date"
-                    name="end_date"
-                    type="date"
-                    value={formData.end_date || ""}
-                    onChange={handleInputChange}
-                    className="h-10"
                   />
                 </div>
               </div>
