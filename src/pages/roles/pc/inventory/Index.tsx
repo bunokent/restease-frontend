@@ -6,6 +6,7 @@ import { type LoaderFunctionArgs, useLoaderData } from "react-router-dom"
 import { useState } from "react"
 import type { ItemDetail } from "@/types/purchasing.type"
 import { UpdateItemInventoryDialog } from "@/components/inventory/UpdateItemInventoryDialog"
+import { CreateItemInventory } from "@/components/inventory/CreateItemInventory.tsx"
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const inventoryItemsLoader = async ({ request }: LoaderFunctionArgs) => {
@@ -28,11 +29,14 @@ const Index = () => {
   const [items, setItems] = useState<ItemDetailPagination>(data)
   const [currentItem, setCurrentItem] = useState<ItemDetail | null>(null)
   const [openUpdate, setOpenUpdate] = useState<boolean>(false)
+  const [openCreate, setOpenCreate] = useState<boolean>(false)
 
   return (
     <div className="p-5">
       <div className="flex justify-end">
-        <Button className="cursor-pointer">Create Item</Button>
+        <Button className="cursor-pointer" onClick={() => setOpenCreate(true)}>
+          Create Item
+        </Button>
       </div>
       <div>
         <InventoryTable
@@ -52,6 +56,10 @@ const Index = () => {
           setItems={setItems}
         />
       )}
+
+      <div>
+        <CreateItemInventory open={openCreate} setOpen={setOpenCreate} />
+      </div>
     </div>
   )
 }

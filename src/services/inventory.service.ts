@@ -53,3 +53,15 @@ export const updateItem = async (data: UpdateItemInventoryRequest) => {
     throw error as AxiosError
   }
 }
+
+export const fetchItemsName = async () => {
+  try {
+    const response = await api.get("api/inventory/items/names")
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}

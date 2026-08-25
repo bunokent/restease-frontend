@@ -302,9 +302,9 @@ export function ItemDetailsInventory({
                 <Table>
                   <TableHeader>
                     <TableRow className="bg-muted/30">
-                      <TableHead className="w-[160px]">Date</TableHead>
-                      <TableHead>Type</TableHead>
-                      <TableHead className="text-center">
+                      <TableHead className="w-[200px]">Date</TableHead>
+                      <TableHead className="w-[150px]">Type</TableHead>
+                      <TableHead className="w-[200px]">
                         Quantity Change
                       </TableHead>
                       <TableHead>Reference</TableHead>
@@ -333,14 +333,14 @@ export function ItemDetailsInventory({
                               </Badge>
                             </div>
                           </TableCell>
-                          <TableCell className="text-center">
-                            <div className="flex items-center justify-center gap-1.5">
+                          <TableCell>
+                            <div className="gap-1.5">
                               <span
-                                className={`flex items-center gap-1 font-medium ${getChangeColor(change)}`}
+                                className={`flex gap-1 font-medium ${getChangeColor(change)}`}
                               >
                                 {getChangeIcon(change)}
                                 {isPositive ? "+" : ""}
-                                {change.toFixed(2)}
+                                {change}
                               </span>
                             </div>
                           </TableCell>

@@ -20,7 +20,7 @@ export const inventoryItemLoader = async ({ params }: LoaderFunctionArgs) => {
 const Details = () => {
   const data = useLoaderData<ItemDetail>()
   const [openUpdate, setOpenUpdate] = useState<boolean>(false)
-  const [item, setItem] = useState<ItemDetail>(data)
+  const [item, setItem] = useState<ItemDetail | null>(data)
 
   return (
     <div className="p-5">

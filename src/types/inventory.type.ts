@@ -4,19 +4,22 @@ import type {
   PurchaseOrder,
   Request,
 } from "@/types/purchasing.type.ts"
+import type { Pagination } from "./shared.types"
 
 export interface CreateItemRequest {
-  item_id: Item["id"] | null
-  item_name: Item["name"] | null
-  description: ItemDetail["description"]
-  item_type: Item["type"]
-  item_unit: Item["unit"]
+  items: {
+    item_id: Item["id"] | null
+    item_name: Item["name"]
+    description: ItemDetail["description"]
+    item_type: Item["type"] | null
+    item_unit: Item["unit"]
+  }[]
 }
 
 export interface UpdateItemInventoryRequest {
   item_detail_id: ItemDetail["id"] | null
   quantity_change: ItemInventoryLog["quantity_change"] | null
-  note: string | null
+  note: ItemInventoryLog["note"] | null
 }
 
 export interface ItemInventoryLog {
@@ -35,26 +38,4 @@ export interface ItemInventoryLog {
 
 export interface ItemDetailPagination extends Pagination {
   data: ItemDetail[]
-}
-
-export interface Pagination {
-  current_page: number
-  first_page_url: string
-  from: number
-  last_page: number
-  last_page_url: string
-  links: PaginationLink[]
-  next_page_url: string
-  path: string
-  per_page: number
-  prev_page_url: never
-  to: number
-  total: number
-}
-
-export interface PaginationLink {
-  url?: string
-  label: string
-  page?: number
-  active: boolean
 }
