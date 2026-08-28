@@ -20,7 +20,7 @@ export const fetchItems = async (params: string) => {
 
 export const createItem = async (data: CreateItemRequest) => {
   try {
-    const response = await api.post("api/inventory/update", data)
+    const response = await api.post("api/inventory/items/create", data)
 
     if (response.status === 201) {
       return response.data

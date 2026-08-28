@@ -2,7 +2,6 @@ import * as React from "react"
 import { useEffect, useMemo, useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import {
   Dialog,
   DialogContent,
@@ -29,10 +28,13 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
-import { Layers, Package, Plus, Trash2 } from "lucide-react"
+import { Layers, Package, Plus, SpaceIcon, Trash2 } from "lucide-react"
 import type { Item } from "@/types/purchasing.type"
 import type { CreateItemRequest } from "@/types/inventory.type"
-import { fetchItemsName } from "@/services/inventory.service"
+import { createItem, fetchItemsName } from "@/services/inventory.service"
+import type { AxiosError } from "axios"
+import { toast } from "sonner"
+import { useRevalidator } from "react-router-dom"
 
 const UNITS = [
   ["piece", "Piece (pc)"],
@@ -81,19 +83,28 @@ export function CreateItemInventory({
   open,
   setOpen,
 }: CreateItemInventoryProps) {
+  const revalidator = useRevalidator()
   const [availableItems, setAvailableItems] = useState<Item[]>([])
-  const [data, setData] = useState<CreateItemRequest>({ items: [] })
+  const [data, setData] = useState<CreateItemRequest>({
+    items: [],
+  })
+
   const [current, setCurrent] = useState<NewItem>(emptyItem)
+
   const [isLoading, setIsLoading] = useState(false)
+  const [isSubmitting, setIsSubmitting] = useState(false)
 
   useEffect(() => {
     if (!open) return
 
     async function loadItems() {
       setIsLoading(true)
+
       try {
         const response = await fetchItemsName()
         setAvailableItems(response.data || [])
+      } catch (error) {
+        toast.error("Failed to load items")
       } finally {
         setIsLoading(false)
       }
@@ -102,6 +113,9 @@ export function CreateItemInventory({
     loadItems()
   }, [open])
 
+  /*
+   * Find the selected existing item.
+   */
   const selectedItem = useMemo(
     function () {
       return availableItems.find(function (item) {
@@ -113,31 +127,48 @@ export function CreateItemInventory({
 
   const isExistingItem = Boolean(selectedItem)
 
+  const isNewItem = current.item_id === null
+
   const canAddItem = useMemo(
     function () {
-      return Boolean(
-        current.item_name &&
-        current.item_type &&
-        current.item_unit &&
-        current.description
+      const hasRequiredFields = Boolean(
+        current.item_type && current.item_unit && current.description?.trim()
       )
-    },
-    [current]
-  )
 
-  const currentItemLabel = isExistingItem
-    ? selectedItem?.name || ""
-    : current.item_name
+      if (isExistingItem) {
+        return hasRequiredFields
+      }
+
+      if (isNewItem) {
+        return Boolean(current.item_name?.trim() && hasRequiredFields)
+      }
+
+      return false
+    },
+    [current, isExistingItem, isNewItem]
+  )
 
   function updateCurrent(field: keyof NewItem, value: string | null) {
     setCurrent(function (prev) {
-      return { ...prev, [field]: value }
+      return {
+        ...prev,
+        [field]: value,
+      }
     })
   }
 
+  /*
+   * Handle item selection.
+   */
   function handleItemChange(value: string | null) {
     if (!value) return
 
+    /*
+     * CREATE NEW ITEM
+     *
+     * item_id = null
+     * item_name will be entered manually.
+     */
     if (value === "new") {
       setCurrent(function (prev) {
         return {
@@ -148,6 +179,7 @@ export function CreateItemInventory({
           item_unit: "",
         }
       })
+
       return
     }
 
@@ -160,7 +192,7 @@ export function CreateItemInventory({
         return {
           ...prev,
           item_id: item.id,
-          item_name: item.name,
+          item_name: "",
           item_type: item.type,
           item_unit: item.unit,
         }
@@ -188,11 +220,22 @@ export function CreateItemInventory({
 
   function handleAddItem(event: React.MouseEvent<HTMLButtonElement>) {
     event.preventDefault()
-    if (!canAddItem) return
+
+    if (!canAddItem) {
+      return
+    }
+
+    const itemToAdd: NewItem = {
+      ...current,
+      item_name: isExistingItem ? "" : current.item_name.trim(),
+    }
 
     setData(function (prev) {
-      return { items: [...prev.items, current] }
+      return {
+        items: [...prev.items, itemToAdd],
+      }
     })
+
     setCurrent(emptyItem())
   }
 
@@ -215,9 +258,49 @@ export function CreateItemInventory({
   function handleOpenChange(nextOpen: boolean) {
     if (!nextOpen) {
       setCurrent(emptyItem())
-      setData({ items: [] })
+
+      setData({
+        items: [],
+      })
     }
+
     setOpen(nextOpen)
+  }
+
+  async function handleSubmit() {
+    if (data.items.length === 0) {
+      toast.error("Please add at least one item")
+      return
+    }
+
+    setIsSubmitting(true)
+
+    try {
+      console.log(data)
+
+      const response = await createItem(data)
+
+      toast.success(response.message || "Items created successfully")
+
+      revalidator.revalidate()
+      setCurrent(emptyItem())
+
+      setData({
+        items: [],
+      })
+
+      setOpen(false)
+    } catch (error) {
+      const axiosError = error as AxiosError<{
+        message?: string
+      }>
+
+      toast.error(
+        axiosError.response?.data?.message || "Failed to create inventory items"
+      )
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
   return (
@@ -228,34 +311,38 @@ export function CreateItemInventory({
             <Package className="h-5 w-5 text-primary" />
             Create Inventory Items
           </DialogTitle>
+
           <DialogDescription>
             Add items and review everything in a compact table.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
-          <div className="grid max-h-[70vh] grid-cols-1 gap-4 overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
-            <Card>
-              <CardHeader>
-                <CardTitle className="text-base">Item Details</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
+        <div className="space-y-5">
+          <div className="grid max-h-[70vh] grid-cols-1 gap-6 overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+            <div className="rounded-lg border border-border/60 p-5">
+              <h3 className="mb-5 text-base font-semibold">Item Details</h3>
+
+              <div className="space-y-4">
                 <div className="space-y-2">
                   <Label>Item</Label>
+
                   <Select
-                    value={current.item_id ?? ""}
+                    value={current.item_id === null ? "new" : current.item_id}
                     onValueChange={handleItemChange}
                     disabled={isLoading}
                   >
                     <SelectTrigger className="w-full">
-                      {selectedItem ? (
-                        <span>{selectedItem.name}</span>
-                      ) : isLoading ? (
-                        "Loading items..."
+                      {isLoading ? (
+                        <span>Loading items...</span>
+                      ) : current.item_id ? (
+                        availableItems.find(
+                          (item) => item.id === current.item_id
+                        )?.name
                       ) : (
-                        "Select an item"
+                        "New Item"
                       )}
                     </SelectTrigger>
+
                     <SelectContent>
                       {availableItems.map(function (item) {
                         return (
@@ -264,6 +351,7 @@ export function CreateItemInventory({
                           </SelectItem>
                         )
                       })}
+
                       <SelectItem value="new" className="text-primary">
                         <span className="flex items-center gap-2">
                           <Plus className="h-4 w-4" />
@@ -274,22 +362,25 @@ export function CreateItemInventory({
                   </Select>
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="item-name">Item Name</Label>
-                  <Input
-                    id="item-name"
-                    value={currentItemLabel}
-                    onChange={handleItemNameChange}
-                    disabled={isExistingItem}
-                    placeholder="Enter item name"
-                  />
-                </div>
+                {isNewItem && (
+                  <div className="space-y-2">
+                    <Label htmlFor="item-name">Item Name</Label>
+
+                    <Input
+                      id="item-name"
+                      value={current.item_name}
+                      onChange={handleItemNameChange}
+                      placeholder="Enter item name"
+                    />
+                  </div>
+                )}
 
                 <div className="space-y-2">
                   <Label className="flex items-center gap-1.5">
                     <Layers className="h-3.5 w-3.5 text-muted-foreground" />
                     Item Type
                   </Label>
+
                   <Select
                     value={current.item_type ?? ""}
                     onValueChange={handleTypeChange}
@@ -298,6 +389,7 @@ export function CreateItemInventory({
                     <SelectTrigger className="w-full">
                       <SelectValue placeholder="Select item type" />
                     </SelectTrigger>
+
                     <SelectContent>
                       {ITEM_TYPES.map(function (type) {
                         return (
@@ -312,6 +404,7 @@ export function CreateItemInventory({
 
                 <div className="space-y-2">
                   <Label>Unit</Label>
+
                   <Select
                     value={current.item_unit ?? ""}
                     onValueChange={handleUnitChange}
@@ -320,6 +413,7 @@ export function CreateItemInventory({
                     <SelectTrigger className="w-full">
                       <SelectValue placeholder="Select unit" />
                     </SelectTrigger>
+
                     <SelectContent className="max-h-50">
                       {UNITS.map(function (unit) {
                         return (
@@ -334,6 +428,7 @@ export function CreateItemInventory({
 
                 <div className="space-y-2">
                   <Label htmlFor="description">Description</Label>
+
                   <Textarea
                     id="description"
                     value={current.description}
@@ -353,73 +448,80 @@ export function CreateItemInventory({
                   <Plus className="h-4 w-4" />
                   Add Item
                 </Button>
-              </CardContent>
-            </Card>
+              </div>
+            </div>
 
-            <Card className="overflow-hidden">
-              <CardHeader className="pb-3">
-                <CardTitle className="flex items-center gap-2 text-base">
-                  Added Items
-                  <Badge variant="secondary">{data.items.length}</Badge>
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="h-full overflow-hidden">
-                {data.items.length > 0 ? (
-                  <div className="h-105 overflow-auto rounded-md border">
-                    <Table>
-                      <TableHeader className="bg-muted/40">
-                        <TableRow>
-                          <TableHead className="min-w-40">Item Name</TableHead>
-                          <TableHead className="min-w-44">
-                            Description
-                          </TableHead>
-                          <TableHead className="min-w-28">Type</TableHead>
-                          <TableHead className="min-w-24">Unit</TableHead>
-                          <TableHead className="w-14 text-right">
-                            Action
-                          </TableHead>
-                        </TableRow>
-                      </TableHeader>
-                      <TableBody>
-                        {data.items.map(function (item, index) {
-                          return (
-                            <TableRow key={`${item.item_id ?? "new"}-${index}`}>
-                              <TableCell className="font-medium">
-                                {item.item_name}
-                              </TableCell>
-                              <TableCell className="max-w-md wrap-break-word whitespace-normal">
-                                {item.description}
-                              </TableCell>
-                              <TableCell>
-                                <Badge variant="outline">
-                                  {item.item_type}
-                                </Badge>
-                              </TableCell>
-                              <TableCell>{item.item_unit}</TableCell>
-                              <TableCell className="text-right">
-                                <Button
-                                  type="button"
-                                  variant="ghost"
-                                  size="icon"
-                                  onClick={handleRemoveByIndex(index)}
-                                  className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                                >
-                                  <Trash2 className="h-4 w-4" />
-                                </Button>
-                              </TableCell>
-                            </TableRow>
-                          )
-                        })}
-                      </TableBody>
-                    </Table>
-                  </div>
-                ) : (
-                  <div className="flex h-105 items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">
-                    No items added yet.
-                  </div>
-                )}
-              </CardContent>
-            </Card>
+            <div className="min-w-0 rounded-lg border border-border/60 p-5">
+              <div className="mb-4 flex items-center gap-2">
+                <h3 className="text-base font-semibold">Added Items</h3>
+
+                <Badge variant="secondary">{data.items.length}</Badge>
+              </div>
+
+              {data.items.length > 0 ? (
+                <div className="h-105 overflow-auto rounded-md border">
+                  <Table>
+                    <TableHeader className="bg-muted/40">
+                      <TableRow>
+                        <TableHead className="min-w-40">Item Name</TableHead>
+
+                        <TableHead className="min-w-44">Description</TableHead>
+
+                        <TableHead className="min-w-28">Type</TableHead>
+
+                        <TableHead className="min-w-24">Unit</TableHead>
+
+                        <TableHead className="w-14 text-right">
+                          Action
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+
+                    <TableBody>
+                      {data.items.map(function (item, index) {
+                        return (
+                          <TableRow key={`${item.item_id ?? "new"}-${index}`}>
+                            <TableCell className="font-medium">
+                              {item.item_id
+                                ? availableItems.find(
+                                    (i) => i.id === item.item_id
+                                  )?.name
+                                : item.item_name}
+                            </TableCell>
+
+                            <TableCell className="max-w-md wrap-break-word whitespace-normal">
+                              {item.description}
+                            </TableCell>
+
+                            <TableCell>
+                              <Badge variant="outline">{item.item_type}</Badge>
+                            </TableCell>
+
+                            <TableCell>{item.item_unit}</TableCell>
+
+                            <TableCell className="text-right">
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                onClick={handleRemoveByIndex(index)}
+                                className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                              >
+                                <Trash2 className="h-4 w-4" />
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+                    </TableBody>
+                  </Table>
+                </div>
+              ) : (
+                <div className="flex h-105 items-center justify-center rounded-md border border-dashed text-sm text-muted-foreground">
+                  No items added yet.
+                </div>
+              )}
+            </div>
           </div>
 
           <DialogFooter>
@@ -429,8 +531,17 @@ export function CreateItemInventory({
               onClick={function () {
                 handleOpenChange(false)
               }}
+              disabled={isSubmitting}
             >
               Close
+            </Button>
+
+            <Button
+              type="button"
+              onClick={handleSubmit}
+              disabled={data.items.length === 0 || isSubmitting}
+            >
+              {isSubmitting ? "Submitting..." : "Submit"}
             </Button>
           </DialogFooter>
         </div>
