@@ -18,12 +18,11 @@ export const itemsLoader = async ({ params }: LoaderFunctionArgs) => {
 }
 
 export interface ApiItems extends Item {
-  details: ItemDetail[]
+  item_details: ItemDetail[]
 }
 
 const Create = () => {
   const items = useLoaderData<ApiItems[]>()
-
 
   return (
     <div>

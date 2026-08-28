@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button.tsx"
 import { ArrowLeft } from "lucide-react"
 
 export interface ApiItems extends Item {
-  details: ItemDetail[]
+  item_details: ItemDetail[]
 }
 
 const Create = () => {

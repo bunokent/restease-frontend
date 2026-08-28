@@ -297,8 +297,12 @@ export function PurchaseOrderReviewForm({
       setFormData(newOriginalForm)
 
       toast.success(response.message)
-    } catch {
-      toast.error("Update failed")
+    } catch (error) {
+      const axiosError = error as AxiosError
+
+      if (axiosError.response && axiosError.response.status >= 400) {
+        toast.error(axiosError.response?.data?.message)
+      }
     }
   }
 
