@@ -26,23 +26,14 @@ import {
   PhoneIcon,
 } from "lucide-react"
 import { format } from "date-fns"
-import { cn } from "@/lib/utils"
 import type { PurchaseRequestDetail } from "@/pages/roles/pc/purchase_requests/Details.tsx"
 import { Link } from "react-router-dom"
 
 interface PRDetailViewProps {
   request: PurchaseRequestDetail
-  onBack?: () => void
-  onConvertToPO?: () => void
-  className?: string
 }
 
-export function PRDetailView({
-  request,
-  onBack,
-  onConvertToPO,
-  className,
-}: PRDetailViewProps) {
+export function PRDetailView({ request }: PRDetailViewProps) {
   const formatDate = (dateString: string) => {
     try {
       return format(new Date(dateString), "MMM d, yyyy")
@@ -67,7 +58,7 @@ export function PRDetailView({
       pending: "secondary",
       approved: "default",
       rejected: "destructive",
-      completed: "default", // previously "success"
+      completed: "default",
     }
     return map[status.toLowerCase()] || "outline"
   }
@@ -80,7 +71,7 @@ export function PRDetailView({
       pending: "secondary",
       approved: "default",
       rejected: "destructive",
-      received: "default", // previously "success"
+      received: "default",
     }
     return map[status.toLowerCase()] || "outline"
   }
@@ -92,9 +83,7 @@ export function PRDetailView({
   )
 
   return (
-    <div
-      className={cn("container mx-auto max-w-6xl space-y-8 py-8", className)}
-    >
+    <div className="container mx-auto max-w-6xl space-y-8 py-8">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex items-center gap-3">
@@ -102,7 +91,6 @@ export function PRDetailView({
             <Button
               variant="ghost"
               size="icon"
-              onClick={onBack}
               className="h-9 w-9 cursor-pointer"
             >
               <ArrowLeftIcon className="h-5 w-5" />
@@ -124,11 +112,13 @@ export function PRDetailView({
           >
             {request.status}
           </Badge>
-          {request.status.toLowerCase() === "approved" && (
-            <Button variant="default" size="sm" onClick={onConvertToPO}>
-              <ShoppingCartIcon className="mr-2 h-4 w-4" />
-              Convert to PO
-            </Button>
+          {request.status.toLowerCase() === "pending" && (
+            <Link to={`../convert-to-po?ids=${request.id}`} relative="path">
+              <Button className="cursor-pointer">
+                <ShoppingCartIcon className="mr-2 h-4 w-4" />
+                Convert to PO
+              </Button>
+            </Link>
           )}
         </div>
       </div>

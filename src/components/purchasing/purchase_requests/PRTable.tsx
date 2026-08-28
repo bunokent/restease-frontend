@@ -52,75 +52,82 @@ export function PRTable({ requests }: RequestCardListProps) {
     })
   }
 
+  const pendingRequests = requests.filter(
+    (request) => request.status === "pending"
+  )
+
   const toggleSelectAll = () => {
     setSelectedIds((prev) => {
-      const allIds = requests.map((r) => r.id)
-      const allSelected = allIds.every((id) => prev.has(id))
+      const pendingIds = pendingRequests.map((request) => request.id)
+
+      const allSelected = pendingIds.every((id) => prev.has(id))
 
       if (allSelected) {
         const next = new Set(prev)
-        allIds.forEach((id) => next.delete(id))
+        pendingIds.forEach((id) => next.delete(id))
         return next
       }
 
       const next = new Set(prev)
-      allIds.forEach((id) => next.add(id))
+      pendingIds.forEach((id) => next.add(id))
       return next
     })
   }
 
   const isAllSelected =
-    requests.length > 0 &&
-    requests.every((request) => selectedIds.has(request.id))
+    pendingRequests.length > 0 &&
+    pendingRequests.every((request) => selectedIds.has(request.id))
 
   if (requests.length <= 0) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-16 text-center">
-        <div className="mb-5 rounded-full bg-muted p-4">
+      <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-gray-50/50 px-6 py-16 text-center dark:border-gray-700 dark:bg-gray-800/30">
+        <div className="mb-5 rounded-full bg-blue-50 p-4 dark:bg-blue-900/20">
           <Inbox
-            className="h-12 w-12 text-muted-foreground"
+            className="h-12 w-12 text-blue-500 dark:text-blue-400"
             strokeWidth={1.5}
           />
         </div>
 
-        <h3 className="mb-2 text-lg font-semibold">
+        <h3 className="mb-2 text-lg font-semibold text-gray-900 dark:text-white">
           No Purchase Requests Found
         </h3>
 
-        <p className="text-sm text-muted-foreground">Requests are empty.</p>
+        <p className="mb-6 text-sm text-gray-500 dark:text-gray-400">
+          Requests are empty.
+        </p>
       </div>
     )
   }
 
   return (
     <div className="py-2">
-      <div className="flex items-center justify-between">
-        {requests.every((request) => request.status === "pending") && (
-          <div className="flex items-center gap-2">
-            <Checkbox
-              id="select-all"
-              checked={isAllSelected}
-              onCheckedChange={toggleSelectAll}
-            />
-
-            <label
-              htmlFor="select-all"
-              className="cursor-pointer text-sm font-medium"
-            >
-              Select all
-            </label>
-          </div>
-        )}
-      </div>
-
       {selectedIds.size > 0 && (
-        <div className="flex items-center justify-between rounded-lg border bg-muted/50 px-4 py-3">
+        <div className="mb-2 flex items-center justify-between rounded-lg border bg-muted/50 px-4 py-3">
           <span className="text-sm font-medium">
             {selectedIds.size} request
             {selectedIds.size > 1 ? "s" : ""} selected
           </span>
 
           <div className="flex items-center gap-2">
+            {/* Select All */}
+            {pendingRequests.length > 0 && (
+              <div className="flex items-center gap-2 pr-2">
+                <Checkbox
+                  id="select-all"
+                  checked={isAllSelected}
+                  onCheckedChange={toggleSelectAll}
+                />
+
+                <label
+                  htmlFor="select-all"
+                  className="cursor-pointer text-sm font-medium"
+                >
+                  Select All
+                </label>
+              </div>
+            )}
+
+            {/* Create PO */}
             <Link to={`convert-to-po?ids=${Array.from(selectedIds).join(",")}`}>
               <Button size="sm" variant="outline">
                 Create PO
@@ -128,6 +135,7 @@ export function PRTable({ requests }: RequestCardListProps) {
               </Button>
             </Link>
 
+            {/* Clear */}
             <Button
               size="sm"
               variant="ghost"
@@ -144,6 +152,7 @@ export function PRTable({ requests }: RequestCardListProps) {
           <CardTitle className="text-base font-semibold">
             Purchase Requests
           </CardTitle>
+
           <CardDescription>
             Review purchase requests and select pending requests using the
             checkbox in the Actions column to create a purchase order.
@@ -216,6 +225,7 @@ export function PRTable({ requests }: RequestCardListProps) {
                             View
                           </Button>
                         </Link>
+
                         {request.status === "pending" && (
                           <Checkbox
                             checked={isSelected}
