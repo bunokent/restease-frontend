@@ -1,7 +1,7 @@
 import { fetchAllPO } from "@/services/purchasing.service.ts"
 import { useLoaderData } from "react-router-dom"
 import type { PurchaseOrder } from "@/types/purchasing.type.ts"
-import { PurchaseOrderCardList } from "@/components/purchasing/purchase_orders/PurchaseOrderCardList.tsx"
+import { PurchaseOrderTable } from "@/components/purchasing/purchase_orders/PurchaseOrderTable.tsx"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge.tsx"
 
@@ -45,7 +45,7 @@ const Index = () => {
         </TabsList>
         {tabs.map((tab) => (
           <TabsContent value={tab} key={tab}>
-            <PurchaseOrderCardList purchaseOrders={getPObyStatus(tab)} />
+            <PurchaseOrderTable purchaseOrders={getPObyStatus(tab)} />
           </TabsContent>
         ))}
       </Tabs>

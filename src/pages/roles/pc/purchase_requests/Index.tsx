@@ -1,9 +1,9 @@
 import { fetchPurchaseRequests } from "@/services/purchasing.service.ts"
 import type { Request } from "@/types/purchasing.type.ts"
 import { useLoaderData } from "react-router-dom"
-import { PRCardList } from "@/components/purchasing/purchase_requests/PRCardList.tsx"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
+import { PRTable } from "@/components/purchasing/purchase_requests/PRTable"
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const purchaseRequestsLoader = async () => {
@@ -57,7 +57,7 @@ const Index = () => {
 
         {tabs.map((tab) => (
           <TabsContent key={tab} value={tab}>
-            <PRCardList requests={getFilteredData(tab)} />
+            <PRTable requests={getFilteredData(tab)} />
           </TabsContent>
         ))}
       </Tabs>
