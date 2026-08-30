@@ -9,8 +9,12 @@ const Review = () => {
   return (
     <div className="p-5">
       <Link to="../.." relative="path" className="w-full cursor-pointer">
-        <Button variant="ghost" size="icon" className="h-9 w-9 cursor-pointer">
+        <Button
+          size="icon"
+          className="flex w-fit cursor-pointer gap-2 p-2 hover:border hover:border-border hover:bg-background hover:text-accent-foreground"
+        >
           <ArrowLeftIcon className="h-5 w-5" />
+          Return
         </Button>
       </Link>
       <PurchaseOrderReviewForm purchaseOrder={data} />

@@ -16,6 +16,10 @@ import { supplierItemsLoader } from "@/pages/roles/pc/supplier/items/Index.tsx"
 import { itemsLoader } from "@/pages/roles/pc/supplier/items/Create.tsx"
 import SupplierItemUpdate from "@/pages/roles/admin/supplier/items/Update.tsx"
 import ClientIndex from "@/pages/roles/admin/plan/client/Index"
+import ItemsInventoryIndex from "@/pages/roles/admin/inventory/Index.tsx"
+import ItemsInventoryDetails from "@/pages/roles/admin/inventory/Details.tsx"
+import { inventoryItemsLoader } from "@/pages/roles/pc/inventory/Index"
+import { inventoryItemLoader } from "@/pages/roles/pc/inventory/Details"
 
 export const adminRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["admin"]} />,
@@ -79,12 +83,36 @@ export const adminRoutes: RouteObject = {
           ],
         },
         {
+          path: "inventory",
+          children: [
+            {
+              index: true,
+              element: <Navigate to={"items"} replace={true} />,
+            },
+            {
+              path: "items",
+              children: [
+                {
+                  index: true,
+                  Component: ItemsInventoryIndex,
+                  loader: inventoryItemsLoader,
+                },
+                {
+                  path: ":id",
+                  Component: ItemsInventoryDetails,
+                  loader: inventoryItemLoader,
+                },
+              ],
+            },
+          ],
+        },
+        {
           path: "clients",
           children: [
             {
               index: true,
               Component: ClientIndex,
-            }
+            },
           ],
         },
       ],

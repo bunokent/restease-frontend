@@ -1,10 +1,11 @@
 import { ItemDetailsInventory } from "@/components/inventory/ItemDetailsInventory"
 import { Button } from "@/components/ui/button"
+import { useGoBack } from "@/hooks/useGoBack"
 import { fetchItem } from "@/services/inventory.service"
 import type { ItemDetail } from "@/types/purchasing.type"
 import { ArrowLeftIcon } from "lucide-react"
-import { useState } from "react"
-import { Link, useLoaderData, type LoaderFunctionArgs } from "react-router-dom"
+import { useEffect, useState } from "react"
+import { useLoaderData, type LoaderFunctionArgs } from "react-router-dom"
 
 export const inventoryItemLoader = async ({ params }: LoaderFunctionArgs) => {
   try {
@@ -21,15 +22,23 @@ const Details = () => {
   const data = useLoaderData<ItemDetail>()
   const [openUpdate, setOpenUpdate] = useState<boolean>(false)
   const [item, setItem] = useState<ItemDetail | null>(data)
+  const back = useGoBack()
+
+  useEffect(() => {
+    if (data) setItem(data)
+  }, [data])
 
   return (
     <div className="p-5">
       <div>
-        <Link to=".." relative="path" className="w-full cursor-pointer">
-          <Button size="icon" className="h-9 w-9 cursor-pointer">
-            <ArrowLeftIcon className="h-5 w-5" />
-          </Button>
-        </Link>
+        <Button
+          size="icon"
+          className="w- mb-2 flex w-fit cursor-pointer gap-2 p-2 hover:border hover:border-border hover:bg-background hover:text-accent-foreground"
+          onClick={back}
+        >
+          <ArrowLeftIcon className="h-5 w-5" />
+          Return
+        </Button>
         <div>
           <ItemDetailsInventory
             openUpdate={openUpdate}

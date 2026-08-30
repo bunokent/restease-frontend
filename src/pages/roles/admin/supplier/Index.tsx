@@ -1,3 +1,4 @@
+import { fetchSuppliers } from "@/services/purchasing.service.ts"
 import { useLoaderData } from "react-router-dom"
 import type { Supplier } from "@/types/purchasing.type.ts"
 import SuppliersCardList from "@/components/purchasing/suppliers/SuppliersCardList.tsx"
@@ -7,6 +8,16 @@ import SupplierCreateDialog from "@/components/purchasing/suppliers/SupplierCrea
 import SupplierUpdateDialog from "@/components/purchasing/suppliers/SupplierUpdateDialog.tsx"
 import SupplierDetailsDialog from "@/components/purchasing/suppliers/SupplierDetailsDialog.tsx"
 
+// eslint-disable-next-line react-refresh/only-export-components
+export const suppliersLoader = async () => {
+  try {
+    const response = await fetchSuppliers()
+
+    return response.data
+  } catch (error) {
+    console.error(error)
+  }
+}
 const Index = () => {
   const loaderData = useLoaderData<Supplier[]>()
   const [suppliers, setSuppliers] = useState<Supplier[]>(loaderData)
