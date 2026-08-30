@@ -16,18 +16,18 @@ import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import type { ItemDetail } from "@/types/purchasing.type.ts"
 import type {
-  ItemDetailPagination,
   UpdateItemInventoryRequest,
 } from "@/types/inventory.type"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
 import { updateItem } from "@/services/inventory.service"
+import { useRevalidator } from "react-router-dom"
 
 interface UpdateItemDialogProps {
   open: boolean
   setOpen: React.Dispatch<React.SetStateAction<boolean>>
   currentItem: ItemDetail | null
-  setItems: React.Dispatch<React.SetStateAction<ItemDetailPagination>> | null
+  page: "details" | "index"
   setCurrentItem: React.Dispatch<React.SetStateAction<ItemDetail | null>>
 }
 
@@ -35,7 +35,7 @@ export function UpdateItemInventoryDialog({
   open,
   setOpen,
   currentItem,
-  setItems,
+  page,
   setCurrentItem,
 }: UpdateItemDialogProps) {
   const [data, setData] = useState<UpdateItemInventoryRequest>({
@@ -44,6 +44,7 @@ export function UpdateItemInventoryDialog({
     note: null,
   })
   const [errors, setErrors] = useState<Record<string, string[]> | null>(null)
+  const revalidator = useRevalidator()
 
   function handleChange(
     e:
@@ -64,21 +65,16 @@ export function UpdateItemInventoryDialog({
     try {
       const response = await updateItem(data)
 
-      if (setItems !== null) {
-        setItems((prev) => ({
-          ...prev,
-          data: prev.data.map((itemDetail) =>
-            itemDetail.id === response.data.id
-              ? { ...itemDetail, stock: response.data.stock }
-              : itemDetail
-          ),
-        }))
-        setData({ item_detail_id: null, note: null, quantity_change: null })
+      if (page === "index") {
         setCurrentItem(null)
-      } else {
+        setData({ item_detail_id: null, note: null, quantity_change: null })
+      }       
+
+      if (page === "details")  {
         setData((prev) => ({ ...prev, note: null, quantity_change: null }))
-        setCurrentItem(response.data)
-      }
+      }       
+
+      revalidator.revalidate()
       setErrors(null)
       setOpen(false)
       toast.success(response.message)

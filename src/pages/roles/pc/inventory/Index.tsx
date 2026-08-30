@@ -32,7 +32,7 @@ const Index = () => {
   const [openCreate, setOpenCreate] = useState<boolean>(false)
 
   useEffect(() => {
-    setItems(data)
+    if (data) setItems(data)
   }, [data])
 
   return (
@@ -57,7 +57,7 @@ const Index = () => {
           setOpen={setOpenUpdate}
           setCurrentItem={setCurrentItem}
           open={openUpdate}
-          setItems={setItems}
+          page="index"
         />
       )}
 
