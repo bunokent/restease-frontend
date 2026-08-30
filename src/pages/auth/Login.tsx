@@ -112,41 +112,22 @@ const Login = () => {
 
   return (
     <div className="relative min-h-screen overflow-hidden bg-background">
-      {/* =====================================================
-        LEFT SIDE BACKGROUND
-        ALWAYS DARK — DO NOT CHANGE WITH THEME
-        ===================================================== */}
       <div className="pointer-events-none absolute inset-y-0 left-0 w-full lg:w-1/2">
-        {/* Dark background */}
         <div className="absolute inset-0 bg-[#030712]" />
 
-        {/* Grid */}
         <div className="absolute inset-0 [background-image:linear-gradient(to_right,rgba(255,255,255,0.06)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.06)_1px,transparent_1px)] [background-size:50px_50px] opacity-60" />
 
-        {/* Side Rays — keep blue exactly like dark mode */}
         <div className="absolute inset-0">
           <SideRays rayColor1="#1447e6" rayColor2="#8ec5ff" />
         </div>
 
-        {/* Fade toward center */}
         <div className="absolute inset-0 bg-gradient-to-r from-transparent via-transparent to-[#030712]" />
       </div>
 
-      {/* =====================================================
-        VERTICAL DIVIDER
-        ===================================================== */}
       <div className="pointer-events-none absolute inset-y-0 left-1/2 z-[5] hidden w-px bg-white/10 lg:block" />
 
-      {/* =====================================================
-        MAIN CONTENT
-        ===================================================== */}
       <div className="relative z-10 grid min-h-screen grid-cols-1 lg:grid-cols-2">
-        {/* ===================================================
-          LEFT CONTENT
-          ALWAYS DARK
-          =================================================== */}
         <div className="relative hidden min-h-screen flex-col justify-between px-12 py-12 lg:flex">
-          {/* BRAND */}
           <div className="flex items-center gap-4">
             <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-lg">
               <span className="text-lg font-bold">SW</span>
@@ -157,7 +138,6 @@ const Login = () => {
             </span>
           </div>
 
-          {/* HERO CONTENT */}
           <div className="max-w-lg pb-16">
             <p className="mb-6 text-xs font-semibold tracking-[0.25em] text-blue-500 uppercase">
               Funeral Services Portal
@@ -178,7 +158,6 @@ const Login = () => {
             </p>
           </div>
 
-          {/* FOOTER */}
           <div className="flex items-center gap-3 text-xs text-white/30">
             <span>{`© ${year} St. William Funeral Home`}</span>
 
@@ -191,11 +170,11 @@ const Login = () => {
         <div className="relative flex min-h-screen items-center justify-center bg-background px-6 py-12 sm:px-10 lg:px-16">
           <div className="w-full max-w-[475px]">
             <div className="mb-10">
-              <div className="font-serif text-3xl font-medium tracking-tight text-foreground sm:text-4xl">
+              <div className="text-center font-serif text-3xl font-medium tracking-tight text-foreground sm:text-4xl">
                 Sign in to your account
               </div>
 
-              <p className="mt-2 text-base text-muted-foreground">
+              <p className="mt-2 text-center text-base text-muted-foreground">
                 Enter your credentials to access the portal
               </p>
             </div>
