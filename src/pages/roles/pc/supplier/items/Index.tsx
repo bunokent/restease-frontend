@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button.tsx"
 import { Link, type LoaderFunctionArgs, useLoaderData } from "react-router-dom"
-import { ArrowLeft, ArrowLeftIcon, Edit3, Plus } from "lucide-react"
+import { ArrowLeftIcon, Edit3, Plus } from "lucide-react"
 import { fetchSupplierItem } from "@/services/purchasing.service.ts"
 import type { Item, ItemDetail, SupplierItem } from "@/types/purchasing.type.ts"
 import { SupplierItemCardList } from "@/components/purchasing/suppliers/items/SupplierItemCardList.tsx"

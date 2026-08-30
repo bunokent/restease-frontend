@@ -3,7 +3,7 @@ import { fetchRemainingItems } from "@/services/purchasing.service.ts"
 import { Link, type LoaderFunctionArgs, useLoaderData } from "react-router-dom"
 import type { Item, ItemDetail } from "@/types/purchasing.type.ts"
 import { Button } from "@/components/ui/button.tsx"
-import { ArrowLeft, ArrowLeftIcon } from "lucide-react"
+import { ArrowLeftIcon } from "lucide-react"
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const itemsLoader = async ({ params }: LoaderFunctionArgs) => {

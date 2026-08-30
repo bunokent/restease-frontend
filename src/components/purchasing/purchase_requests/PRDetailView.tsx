@@ -21,7 +21,6 @@ import {
   CalendarIcon,
   PackageIcon,
   ClockIcon,
-  ArrowLeftIcon,
   ShoppingCartIcon,
   PhoneIcon,
 } from "lucide-react"
