@@ -1,7 +1,7 @@
 "use client"
 
 import React, { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -33,6 +33,7 @@ import {
 import type { ItemDetail } from "@/types/purchasing.type.ts"
 import { format } from "date-fns"
 import { UpdateItemInventoryDialog } from "./UpdateItemInventoryDialog"
+import { useAuth } from "@/contexts/AuthContext"
 
 interface ItemDetailsInventoryProps {
   item: ItemDetail | null
@@ -48,6 +49,7 @@ export function ItemDetailsInventory({
   openUpdate,
 }: ItemDetailsInventoryProps) {
   const logs = item?.item_inventory_logs || []
+  const { user } = useAuth()
 
   const filteredLogs = logs.filter((log) => {
     const type = log.type?.toLowerCase()
@@ -346,22 +348,23 @@ export function ItemDetailsInventory({
                           </TableCell>
                           <TableCell>
                             {type === "purchase" && log.purchase_order_id && (
-                              <div className="flex items-center gap-1 text-sm">
-                                <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
-                                <span className="font-mono text-xs">
-                                  PO-
-                                  {String(log.purchase_order_id).padStart(
-                                    4,
-                                    "0"
-                                  )}
-                                </span>
-                              </div>
+                              <Link
+                                to={`/${user?.active_role === "property_custodian" ? "pc" : user?.active_role}/purchase-orders/${log.purchase_order_id}`}
+                                className="cursor-pointer hover:underline"
+                              >
+                                <div className="flex items-center gap-1 text-sm">
+                                  <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
+                                  <span className="font-mono text-xs">
+                                    {log.purchase_order.po_number}
+                                  </span>
+                                </div>
+                              </Link>
                             )}
                             {type === "request" && log.request_id && (
                               <div className="flex items-center gap-1 text-sm">
                                 <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
                                 <span className="font-mono text-xs">
-                                  REQ-{log.request_id}
+                                  {log.request.request_number}
                                 </span>
                               </div>
                             )}

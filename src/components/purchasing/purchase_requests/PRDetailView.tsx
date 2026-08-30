@@ -83,19 +83,10 @@ export function PRDetailView({ request }: PRDetailViewProps) {
   )
 
   return (
-    <div className="container mx-auto max-w-6xl space-y-8 py-8">
+    <div className="container mx-auto space-y-8 py-8">
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex items-center gap-3">
-          <Link to=".." relative="path" className="w-full cursor-pointer">
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-9 w-9 cursor-pointer"
-            >
-              <ArrowLeftIcon className="h-5 w-5" />
-            </Button>
-          </Link>
           <div>
             <h1 className="text-2xl font-bold tracking-tight">
               {request.request_number}

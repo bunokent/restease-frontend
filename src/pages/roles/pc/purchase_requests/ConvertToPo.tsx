@@ -4,6 +4,7 @@ import { ConvertToPOForm } from "@/components/purchasing/purchase_requests/Conve
 import { Button } from "@/components/ui/button.tsx"
 import { ArrowLeftIcon } from "lucide-react"
 import type { Request, Supplier } from "@/types/purchasing.type.ts"
+import { useGoBack } from "@/hooks/useGoBack"
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const convertToPoLoader = async ({ request }: LoaderFunctionArgs) => {
@@ -28,15 +29,19 @@ const ConvertToPo = () => {
     requests: Request[]
     suppliers: Supplier[]
   }>()
-  console.log(requests)
+  const back = useGoBack()
 
   return (
     <div className="p-5">
-      <Link to=".." relative="path" className="w-full cursor-pointer">
-        <Button variant="ghost" size="icon" className="h-9 w-9 cursor-pointer">
-          <ArrowLeftIcon className="h-5 w-5" />
-        </Button>
-      </Link>
+      <Button
+        size="icon"
+        className="w- mb-2 flex w-fit cursor-pointer gap-2 p-2 hover:border hover:border-border hover:bg-background hover:text-accent-foreground"
+        onClick={back}
+      >
+        <ArrowLeftIcon className="h-5 w-5" />
+        Return
+      </Button>
+
       <div>
         <ConvertToPOForm requests={requests} suppliers={suppliers} />
       </div>
