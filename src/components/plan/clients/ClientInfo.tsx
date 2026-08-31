@@ -1,4 +1,3 @@
-// components/plan/ViewClientModal/ClientInfo.tsx
 import { User, Phone, Calendar, MapPin } from "lucide-react"
 import type { Client } from "@/types/plan.type"
 

@@ -17,6 +17,11 @@ import { itemsLoader } from "@/pages/roles/pc/supplier/items/Create.tsx"
 import SupplierItemUpdate from "@/pages/roles/admin/supplier/items/Update.tsx"
 import ClientIndex from "@/pages/roles/admin/plan/client/Index"
 
+import { clientsLoader } from "@/pages/roles/admin/plan/client/Index"
+import { clientPackagesLoader } from "@/pages/roles/admin/plan/client/client_packages/Index"
+import ClientPackageIndex from "@/pages/roles/admin/plan/client/client_packages/Index"
+import ClientCreate from "@/pages/roles/admin/plan/client/Create"
+
 export const adminRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["admin"]} />,
   hydrateFallbackElement: <LoadingAnimation />,
@@ -84,6 +89,16 @@ export const adminRoutes: RouteObject = {
             {
               index: true,
               Component: ClientIndex,
+              loader: clientsLoader,
+            },
+            {
+              path: "create",
+              element: <ClientCreate />,
+            },
+            {
+              path: ":id/packages",
+              Component: ClientPackageIndex,
+              loader: clientPackagesLoader,
             }
           ],
         },

@@ -35,6 +35,10 @@ export interface Client {
     status: 'active' | 'inactive' | 'deceased';
     created_at?: string;
     packages?: ClientPackage[];
+
+    // Derived attribute from backend
+    full_name?: string;
+    age?: number;
 }
 
 // ============ CLIENT PACKAGES ============
@@ -66,7 +70,12 @@ export interface ClientPackageDetail {
     created_at?: string;
     client_package?: ClientPackage;
     beneficiaries?: Beneficiary[];
-    invoices?: PaymentInvoice[];
+    payment_invoices?: PaymentInvoice[];
+
+    // Derived fields from backend
+    payment_progress?: number;
+    remaining_balance?: number;
+    total_paid?: number;
 }
 
 // ============ BENEFICIARIES ============
@@ -92,9 +101,14 @@ export interface PaymentInvoice {
     reference_number: string | null;
     notes: string | null;
     created_at?: string;
+
+    // Derived attributes from backend
+    due_date?: string;
+    is_overdue?: boolean;
+    remaining_balance?: string;
 }
 
-// ============ REQUEST TYPES ============
+// ============ CLIENT REQUEST TYPES ============
 export interface CreateClientRequest {
     // Client
     f_name: string;
@@ -122,6 +136,22 @@ export interface CreateClientRequest {
     }[];
 }
 
+export interface AddPackageRequest {
+    service_package_id: number;
+    quantity: number;
+    installment_term: number | null;
+    mode_of_payment: 'monthly' | 'annually' | 'quarterly' | 'one_time_payment';
+    payment_start_date: string;
+
+    // Beneficiaries
+    beneficiaries: {
+        name: string;
+        beneficiary_birthdate: string;
+        beneficiary_relationship: string;
+    }[];
+
+}
+
 export interface UpdateClientRequest {
     // Client fields
     f_name: string;
@@ -133,7 +163,9 @@ export interface UpdateClientRequest {
     contact_number: string;
     email: string | null;
     civil_status: 'single' | 'married' | 'widowed';
+}
 
+export interface UpdateClientPackageRequest {
     // Package fields
     service_package_id: number;
     quantity: number;
@@ -152,10 +184,7 @@ export interface UpdateClientRequest {
 
 // ============ PAYMENT INVOICE REQUEST TYPES ============
 export interface CreatePaymentInvoiceRequest {
-    client_package_detail_id: number;
-    payment_method: 'gcash' | 'credit_card' | 'cash' | 'bank_transfer';
-    reference_number: string;
-    notes?: string | null;
+  client_package_detail_id: number
 }
 
 export interface ProcessPaymentRequest {
