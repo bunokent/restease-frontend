@@ -1,5 +1,3 @@
-// services/plan.service.ts
-
 import { api } from "@/lib/axios";
 import { AxiosError } from "axios";
 import type { 
@@ -11,10 +9,11 @@ import type {
     CreatePaymentInvoiceRequest,
     ProcessPaymentRequest,
     InvoiceSummary, 
+    AddPackageRequest,
+    UpdateClientPackageRequest,
     ApiResponse 
 } from "@/types/plan.type";
 
-// ============= SERVICE PACKAGE ENDPOINTS =============
 export const fetchServicePackages = async (): Promise<ServicePackage[]> => {
     try {
         const response = await api.get<ApiResponse<ServicePackage[]>>("/api/plan/service-package");
@@ -24,7 +23,7 @@ export const fetchServicePackages = async (): Promise<ServicePackage[]> => {
     }
 };
 
-// ============= CLIENT PACKAGE ENDPOINTS =============
+// ============= CLIENTS =============
 export const fetchClients = async (): Promise<Client[]> => {
     try {
         const response = await api.get<ApiResponse<Client[]>>("/api/plan/client/s");
@@ -82,15 +81,40 @@ export const updateClientStatus = async (
     }
 };
 
-// ============ PAYMENT INVOICES ============
+export const addPackage = async (clientId: number, data: AddPackageRequest): Promise<any> => {
+  try {
+    const response = await api.post<ApiResponse<any>>(
+      `/api/plan/client/${clientId}/add-package`,
+      data
+    )
+    if (response.status === 201 || response.status === 200) {
+      return response.data.data
+    }
+    throw new Error("Failed to add package")
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
 
-/**
- * Create a payment invoice (this creates the invoice only, payment is separate)
- * POST /api/plan/payment-invoices/create
- */
+export const updateClientPackage = async (
+    id: number,
+    data: Partial<UpdateClientPackageRequest>
+): Promise<Client> => {
+    try {
+        const response = await api.patch<ApiResponse<{ client: Client }>>(
+            `/api/plan/client/package/${id}/update`, 
+            data
+        );
+        return response.data.data.client;
+    } catch (error) {
+        throw error as AxiosError;
+    }
+};
+
+// ============ PAYMENT INVOICES ============
 export const createPaymentInvoice = async (data: CreatePaymentInvoiceRequest): Promise<PaymentInvoice> => {
     try {
-        const response = await api.post<ApiResponse<{ payment_invoice: PaymentInvoice }>>(
+        const response = await api.post(
             "/api/plan/client/payment-invoices/create",
             data
         );
@@ -103,10 +127,6 @@ export const createPaymentInvoice = async (data: CreatePaymentInvoiceRequest): P
     }
 };
 
-/**
- * Get all invoices for a specific client package detail
- * GET /api/plan/payment-invoices/{clientPackageDetailId}
- */
 export const fetchPaymentInvoices = async (clientPackageDetailId: number): Promise<PaymentInvoice[]> => {
     try {
         const response = await api.get<ApiResponse<PaymentInvoice[]>>(
@@ -121,26 +141,7 @@ export const fetchPaymentInvoices = async (clientPackageDetailId: number): Promi
     }
 };
 
-/**
- * Get a single payment invoice by ID
- * GET /api/plan/payment-invoices/show/{id}
- */
-export const fetchPaymentInvoice = async (id: number): Promise<PaymentInvoice> => {
-    try {
-        const response = await api.get<ApiResponse<PaymentInvoice>>(`/api/plan/client/payment-invoices/show/${id}`);
-        if (response.status === 200) {
-            return response.data.data;
-        }
-        throw new Error("Failed to fetch payment invoice");
-    } catch (error) {
-        throw error as AxiosError;
-    }
-};
 
-/**
- * Process a payment for an invoice
- * POST /api/plan/payment-invoices/{id}/process-payment
- */
 export const processPayment = async (id: number, data: ProcessPaymentRequest): Promise<PaymentInvoice> => {
     try {
         const response = await api.post<ApiResponse<{ payment_invoice: PaymentInvoice }>>(
@@ -156,10 +157,6 @@ export const processPayment = async (id: number, data: ProcessPaymentRequest): P
     }
 };
 
-/**
- * Get all overdue invoices
- * GET /api/plan/payment-invoices/overdue
- */
 export const fetchOverdueInvoices = async (): Promise<{ total_overdue: number; invoices: PaymentInvoice[] }> => {
     try {
         const response = await api.get<ApiResponse<{ total_overdue: number; invoices: PaymentInvoice[] }>>(
@@ -174,10 +171,6 @@ export const fetchOverdueInvoices = async (): Promise<{ total_overdue: number; i
     }
 };
 
-/**
- * Get invoice summary for a client
- * GET /api/plan/payment-invoices/summary/{clientId}
- */
 export const fetchInvoiceSummary = async (clientId: number): Promise<InvoiceSummary> => {
     try {
         const response = await api.get<ApiResponse<{ summary: InvoiceSummary }>>(
