@@ -70,7 +70,7 @@ const SupplierItemCreateForm = ({ apiItems }: Props) => {
 
         return {
           ...item,
-          details: item.details.filter(
+          details: item.item_details.filter(
             (detail) => !itemDetailIds.has(detail.id)
           ),
         }
@@ -100,14 +100,16 @@ const SupplierItemCreateForm = ({ apiItems }: Props) => {
     if (!currentInput.item_detail_id) return ""
     const item = items.find((i) => i.id === currentInput.item_id)
     return (
-      item?.details?.find((d) => d.id === currentInput.item_detail_id)
+      item?.item_details?.find((d) => d.id === currentInput.item_detail_id)
         ?.description ?? ""
     )
   }, [items, currentInput.item_id, currentInput.item_detail_id])
 
   const itemDetailsList: ItemDetail[] = useMemo(() => {
     if (currentInput.item_id === "") return []
-    return items.find((item) => item.id === currentInput.item_id)?.details ?? []
+    return (
+      items.find((item) => item.id === currentInput.item_id)?.item_details ?? []
+    )
   }, [items, currentInput.item_id])
 
   const isItemSelected = currentInput.item_id !== ""
@@ -142,7 +144,7 @@ const SupplierItemCreateForm = ({ apiItems }: Props) => {
     }))
 
     const foundItem = items.find((item) => item.id === currentInput.item_id)
-    const foundDetail = foundItem?.details.find(
+    const foundDetail = foundItem?.item_details.find(
       (detail) => detail.id === currentInput.item_detail_id
     )
 

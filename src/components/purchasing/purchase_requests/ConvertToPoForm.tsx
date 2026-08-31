@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from "react"
+import { useState, useMemo, useCallback, useEffect } from "react"
 import {
   Table,
   TableBody,
@@ -58,7 +58,7 @@ interface ConvertToPOFormProps {
   suppliers: Supplier[]
 }
 
-// ─── Helper: Group request items by item_id ─────────────────────────
+// Helper: Group request items by item_detail_id
 
 interface GroupedItem {
   itemId: string
@@ -67,8 +67,59 @@ interface GroupedItem {
   totalQuantity: number
   requestNumbers: string[]
   requestItemIds: number[]
-  originalItemDetailIds: number[]
+  originalItemDetailIds: string[]
   originalDescriptions: string[]
+}
+
+interface MergedPurchaseLine {
+  key: string
+  itemId: string
+  itemName: string
+  description: string
+  quantity: number
+  unitPrice: number
+  total: number
+  requestItemIds: number[]
+  requestNumbers: string[]
+  itemDetailId: string
+}
+
+function toInputDate(value: string | Date | null | undefined): string {
+  if (!value) return ""
+
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime())) return ""
+
+  const adjusted = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
+  return adjusted.toISOString().split("T")[0]
+}
+
+function getMostNeededDateForItems(
+  items: GroupedItem[],
+  requests: Request[]
+): string {
+  const neededDates = items.flatMap((item) =>
+    item.requestItemIds
+      .map(
+        (requestItemId) =>
+          requests
+            .flatMap((request) => request.request_items ?? [])
+            .find((requestItem) => requestItem.id === requestItemId)?.needed_at
+      )
+      .filter((date): date is string => Boolean(date))
+  )
+
+  if (neededDates.length === 0) {
+    return toInputDate(new Date())
+  }
+
+  const earliest = neededDates.reduce((earliestDate, currentDate) => {
+    return new Date(currentDate).getTime() < new Date(earliestDate).getTime()
+      ? currentDate
+      : earliestDate
+  })
+
+  return toInputDate(earliest)
 }
 
 function groupRequestItems(requests: Request[]): GroupedItem[] {
@@ -80,10 +131,11 @@ function groupRequestItems(requests: Request[]): GroupedItem[] {
       if (!detail) continue
       const item = detail.item
       if (!item) continue
+      const detailId = ri.item_detail_id
       const itemId = item.id
 
-      if (map.has(itemId)) {
-        const existing = map.get(itemId)!
+      if (map.has(detailId)) {
+        const existing = map.get(detailId)!
         existing.totalQuantity += Number(ri.quantity)
         existing.requestNumbers.push(req.request_number)
         existing.requestItemIds.push(ri.id)
@@ -92,7 +144,7 @@ function groupRequestItems(requests: Request[]): GroupedItem[] {
           existing.originalDescriptions.push(detail.description)
         }
       } else {
-        map.set(itemId, {
+        map.set(detailId, {
           itemId,
           itemName: item.name,
           unit: item.unit,
@@ -108,16 +160,16 @@ function groupRequestItems(requests: Request[]): GroupedItem[] {
   return Array.from(map.values())
 }
 
-// ─── Helper: Get all item details for a given item_id from all suppliers ──
+// Get all item details for a given item_id from all suppliers
 function getItemDetailsMap(
   suppliers: Supplier[],
   itemId: string
 ): Map<
-  number,
+  string,
   ItemDetail & { supplierList: { supplierId: string; price: number }[] }
 > {
   const map = new Map<
-    number,
+    string,
     ItemDetail & { supplierList: { supplierId: string; price: number }[] }
   >()
   for (const supplier of suppliers) {
@@ -148,8 +200,6 @@ function getItemDetailsMap(
   return map
 }
 
-// ─── Component ──────────────────────────────────────────────────────────
-
 export function ConvertToPOForm({ requests, suppliers }: ConvertToPOFormProps) {
   // ── State ──
   const [req, setReq] = useState<Request[]>(requests)
@@ -158,13 +208,14 @@ export function ConvertToPOForm({ requests, suppliers }: ConvertToPOFormProps) {
     {}
   )
   const [selectedDetailId, setSelectedDetailId] = useState<
-    Record<number, number>
+    Record<number, string>
   >({})
   const [selectedSupplierId, setSelectedSupplierId] = useState<
     Record<number, string>
   >({})
   const [taxes, setTaxes] = useState<Record<string, number>>({})
   const [paymentModes, setPaymentModes] = useState<Record<string, string>>({})
+  const [poDueDates, setPoDueDates] = useState<Record<string, string>>({})
   const [rejectedItems, setRejectedItems] = useState<
     Record<number, { supplierId: string; reason: string }>
   >({})
@@ -173,7 +224,7 @@ export function ConvertToPOForm({ requests, suppliers }: ConvertToPOFormProps) {
 
   const groupedItems = useMemo(() => groupRequestItems(req), [req])
 
-  // ── Compute all available items (from suppliers) ──
+  // Compute all available items (from suppliers)
   const allAvailableItems = useMemo(() => {
     return suppliers
       .flatMap((s) => s.item_details || [])
@@ -190,7 +241,7 @@ export function ConvertToPOForm({ requests, suppliers }: ConvertToPOFormProps) {
       )
   }, [suppliers])
 
-  // ── For each grouped item, compute available items, details, suppliers ──
+  // For each grouped item, compute available items, details, suppliers
   const itemsWithOptions = useMemo(() => {
     return groupedItems.map((group, index) => {
       const itemOptions = allAvailableItems.map((item) => {
@@ -203,7 +254,7 @@ export function ConvertToPOForm({ requests, suppliers }: ConvertToPOFormProps) {
       })
 
       let defaultItemId = ""
-      let defaultDetailId = 0
+      let defaultDetailId = ""
       let defaultSupplierId = ""
 
       const hasSupplierForOriginalDetail = group.originalItemDetailIds.some(
@@ -273,7 +324,7 @@ export function ConvertToPOForm({ requests, suppliers }: ConvertToPOFormProps) {
   useState(() => {
     const inc: Record<number, boolean> = {}
     const itemId: Record<number, string> = {}
-    const detailId: Record<number, number> = {}
+    const detailId: Record<number, string> = {}
     const supplierId: Record<number, string> = {}
     const tax: Record<string, number> = {}
     const payment: Record<string, string> = {}
@@ -317,7 +368,7 @@ export function ConvertToPOForm({ requests, suppliers }: ConvertToPOFormProps) {
       const firstDetail = item.details[0]
       setSelectedDetailId((prev) => ({
         ...prev,
-        [index]: Number(firstDetail.id),
+        [index]: firstDetail.id,
       }))
       const supplier = firstDetail.suppliers[0]
       setSelectedSupplierId((prev) => ({
@@ -325,15 +376,16 @@ export function ConvertToPOForm({ requests, suppliers }: ConvertToPOFormProps) {
         [index]: supplier?.supplierId || "",
       }))
     } else {
-      setSelectedDetailId((prev) => ({ ...prev, [index]: 0 }))
+      setSelectedDetailId((prev) => ({ ...prev, [index]: "" }))
       setSelectedSupplierId((prev) => ({ ...prev, [index]: "" }))
     }
   }
 
-  function handleDetailChange(index: number, newDetailId: number) {
-    setSelectedDetailId((prev) => ({ ...prev, [index]: newDetailId }))
+  function handleDetailChange(index: number, newDetailId: string | null) {
+    const detailId = newDetailId ?? ""
+    setSelectedDetailId((prev) => ({ ...prev, [index]: detailId }))
     const detail = itemsWithOptions[index]?.details.find(
-      (d) => Number(d.id) === newDetailId
+      (d) => d.id === detailId
     )
     if (detail && detail.suppliers.length > 0) {
       setSelectedSupplierId((prev) => ({
@@ -386,15 +438,18 @@ export function ConvertToPOForm({ requests, suppliers }: ConvertToPOFormProps) {
     return suppliers.find((s) => s.id === sid)
   }
 
-  function getCurrentDetail(index: number): ItemDetail | undefined {
-    const did = selectedDetailId[index]
-    if (!did) return undefined
-    for (const s of suppliers) {
-      const found = s.item_details?.find((d) => Number(d.id) === did)
-      if (found) return found
-    }
-    return undefined
-  }
+  const getCurrentDetail = useCallback(
+    (index: number): ItemDetail | undefined => {
+      const did = selectedDetailId[index]
+      if (!did) return undefined
+      for (const s of suppliers) {
+        const found = s.item_details?.find((d) => d.id === did)
+        if (found) return found
+      }
+      return undefined
+    },
+    [selectedDetailId, suppliers]
+  )
 
   const getPrice = useCallback(
     (index: number): number => {
@@ -419,7 +474,7 @@ export function ConvertToPOForm({ requests, suppliers }: ConvertToPOFormProps) {
       string,
       {
         supplier: Supplier
-        items: (typeof groupedItems)[0][]
+        items: MergedPurchaseLine[]
         subtotal: number
       }
     > = {}
@@ -427,10 +482,19 @@ export function ConvertToPOForm({ requests, suppliers }: ConvertToPOFormProps) {
     for (let i = 0; i < groupedItems.length; i++) {
       const item = groupedItems[i]
       if (!included[i]) continue
+
       const supplierId = selectedSupplierId[i]
       if (!supplierId) continue
+
       const supplier = suppliers.find((s) => s.id === supplierId)
       if (!supplier) continue
+
+      const detailId = selectedDetailId[i] || ""
+      const detail = getCurrentDetail(i)
+      const price = getPrice(i)
+      const quantity = item.totalQuantity
+      const total = price * quantity
+      const itemKey = `${supplierId}:${detailId}`
 
       if (!groups[supplierId]) {
         groups[supplierId] = {
@@ -439,13 +503,82 @@ export function ConvertToPOForm({ requests, suppliers }: ConvertToPOFormProps) {
           subtotal: 0,
         }
       }
-      groups[supplierId].items.push(item)
-      const price = getPrice(i)
-      groups[supplierId].subtotal += price * item.totalQuantity
+
+      const existingItem = groups[supplierId].items.find(
+        (line) => line.key === itemKey
+      )
+
+      if (existingItem) {
+        existingItem.quantity += quantity
+        existingItem.total += total
+        existingItem.requestItemIds = Array.from(
+          new Set([...existingItem.requestItemIds, ...item.requestItemIds])
+        )
+        existingItem.requestNumbers = Array.from(
+          new Set([...existingItem.requestNumbers, ...item.requestNumbers])
+        )
+      } else {
+        groups[supplierId].items.push({
+          key: itemKey,
+          itemId: item.itemId,
+          itemName: detail?.item?.name || item.itemName,
+          description: detail?.description || "",
+          quantity,
+          unitPrice: price,
+          total,
+          requestItemIds: [...item.requestItemIds],
+          requestNumbers: [...item.requestNumbers],
+          itemDetailId: detailId,
+        })
+      }
+
+      groups[supplierId].subtotal += total
     }
 
     return groups
-  }, [getPrice, groupedItems, included, selectedSupplierId, suppliers])
+  }, [
+    getCurrentDetail,
+    getPrice,
+    groupedItems,
+    included,
+    selectedDetailId,
+    selectedSupplierId,
+    suppliers,
+  ])
+
+  useEffect(() => {
+    setPoDueDates((prev) => {
+      const next = { ...prev }
+      let changed = false
+
+      for (const supplierId of Object.keys(supplierGroups)) {
+        const defaultDate = getMostNeededDateForItems(
+          groupedItems.filter((_, index) => {
+            return included[index] && selectedSupplierId[index] === supplierId
+          }),
+          req
+        )
+
+        if (!next[supplierId]) {
+          next[supplierId] = defaultDate
+          changed = true
+        }
+      }
+
+      for (const supplierId of Object.keys(prev)) {
+        if (!supplierGroups[supplierId] && next[supplierId]) {
+          delete next[supplierId]
+          changed = true
+        }
+      }
+
+      return changed ? next : prev
+    })
+  }, [groupedItems, included, req, selectedSupplierId, supplierGroups])
+
+  function handleDueDateChange(supplierId: string, value: string) {
+    setPoDueDates((prev) => ({ ...prev, [supplierId]: value }))
+  }
 
   // ── Tax & Payment ──
   function handleTaxChange(supplierId: string, value: string) {
@@ -473,18 +606,14 @@ export function ConvertToPOForm({ requests, suppliers }: ConvertToPOFormProps) {
       let orderSubtotal = 0
 
       for (const item of group.items) {
-        const idx = groupedItems.indexOf(item)
-        const price = getPrice(idx)
-        const qty = item.totalQuantity
-        const total = price * qty
         purchaseItems.push({
           request_item_ids: item.requestItemIds,
-          item_detail_id: selectedDetailId[idx],
-          quantity: qty,
-          unit_price: price,
-          total,
+          item_detail_id: item.itemDetailId,
+          quantity: item.quantity,
+          unit_price: item.unitPrice,
+          total: item.total,
         })
-        orderSubtotal += total
+        orderSubtotal += item.total
       }
 
       const taxPercentage = taxes[supplierId] ?? 0
@@ -496,7 +625,14 @@ export function ConvertToPOForm({ requests, suppliers }: ConvertToPOFormProps) {
         sub_total: orderSubtotal,
         total,
         mode_of_payment: paymentModes[supplierId] ?? "cash",
-        due_date: new Date().toISOString().split("T")[0],
+        due_date:
+          poDueDates[supplierId] ||
+          getMostNeededDateForItems(
+            groupedItems.filter((_, index) => {
+              return included[index] && selectedSupplierId[index] === supplierId
+            }),
+            req
+          ),
         tax_percentage: taxPercentage,
         tax_amount: taxAmount,
         purchase_items: purchaseItems,
@@ -553,6 +689,14 @@ export function ConvertToPOForm({ requests, suppliers }: ConvertToPOFormProps) {
           }))
           .filter((r) => (r.request_items?.length ?? 0) > 0)
       )
+
+      setIncluded({})
+      setSelectedItemId({})
+      setSelectedDetailId({})
+      setSelectedSupplierId({})
+      setRejectedItems({})
+      setRejectDialogOpen(null)
+      setRejectReason("")
 
       toast.success(response?.message)
       console.log(response)
@@ -676,12 +820,18 @@ export function ConvertToPOForm({ requests, suppliers }: ConvertToPOFormProps) {
               const detailsForItem =
                 currentItemOptions.find((opt) => opt.id === currentItemId)
                   ?.details || []
-              const currentDetailId = selectedDetailId[idx] || 0
+              const currentDetailId = selectedDetailId[idx] || ""
               const supplierOptions =
                 detailsForItem.find((d) => d.id === currentDetailId)
                   ?.suppliers || []
 
-              const originalDescription = item.originalDescriptions.join(" / ")
+              const originalDescription = Array.from(
+                new Set(
+                  item.originalDescriptions
+                    .map((desc) => desc.trim())
+                    .filter(Boolean)
+                )
+              ).join(" / ")
               const rejectionReason = isRejected
                 ? rejectedItems[idx]?.reason
                 : ""
@@ -773,10 +923,8 @@ export function ConvertToPOForm({ requests, suppliers }: ConvertToPOFormProps) {
                   <TableCell className="max-w-xs wrap-break-word">
                     {detailsForItem.length > 0 ? (
                       <Select
-                        value={String(currentDetailId)}
-                        onValueChange={(val) =>
-                          handleDetailChange(idx, Number(val))
-                        }
+                        value={currentDetailId}
+                        onValueChange={(val) => handleDetailChange(idx, val)}
                         disabled={isDisabled || !currentItemId}
                       >
                         <SelectTrigger className="w-40">
@@ -976,36 +1124,48 @@ export function ConvertToPOForm({ requests, suppliers }: ConvertToPOFormProps) {
                           </TableRow>
                         </TableHeader>
                         <TableBody>
-                          {group.items.map((item) => {
-                            const idx = groupedItems.indexOf(item)
-                            const detail = getCurrentDetail(idx)
-                            const price = getPrice(idx)
-                            return (
-                              <TableRow key={item.itemId}>
-                                <TableCell className="font-medium">
-                                  {detail?.item?.name || item.itemName}
-                                </TableCell>
-                                <TableCell className="max-w-xs wrap-break-word">
-                                  {detail?.description || "—"}
-                                </TableCell>
-                                <TableCell className="text-right">
-                                  {item.totalQuantity}
-                                </TableCell>
-                                <TableCell className="text-right">
-                                  ₱{price.toFixed(2)}
-                                </TableCell>
-                                <TableCell className="text-right font-medium">
-                                  ₱{(price * item.totalQuantity).toFixed(2)}
-                                </TableCell>
-                              </TableRow>
-                            )
-                          })}
+                          {group.items.map((item) => (
+                            <TableRow key={item.key}>
+                              <TableCell className="font-medium">
+                                {item.itemName}
+                              </TableCell>
+                              <TableCell className="max-w-xs wrap-break-word">
+                                {item.description || "—"}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                {item.quantity}
+                              </TableCell>
+                              <TableCell className="text-right">
+                                ₱{item.unitPrice.toFixed(2)}
+                              </TableCell>
+                              <TableCell className="text-right font-medium">
+                                ₱{item.total.toFixed(2)}
+                              </TableCell>
+                            </TableRow>
+                          ))}
                         </TableBody>
                       </Table>
                     </div>
 
                     {/* ─── Tax & Payment ─── */}
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+                      <div className="flex items-center gap-2">
+                        <Label
+                          htmlFor={`due-date-${supplierId}`}
+                          className="text-sm whitespace-nowrap"
+                        >
+                          Due Date
+                        </Label>
+                        <Input
+                          id={`due-date-${supplierId}`}
+                          type="date"
+                          value={poDueDates[supplierId] || ""}
+                          onChange={(e) =>
+                            handleDueDateChange(supplierId, e.target.value)
+                          }
+                          className="h-8 w-36"
+                        />
+                      </div>
                       <div className="flex items-center gap-2">
                         <Label
                           htmlFor={`tax-${supplierId}`}
@@ -1082,7 +1242,6 @@ export function ConvertToPOForm({ requests, suppliers }: ConvertToPOFormProps) {
         </>
       )}
 
-      {/* ─── Actions ─── */}
       <div className="flex justify-end gap-2 border-t pt-4">
         <Button
           className="w-80 cursor-pointer p-5"

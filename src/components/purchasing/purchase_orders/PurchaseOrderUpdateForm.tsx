@@ -45,6 +45,7 @@ import type {
 } from "@/types/purchasing.type"
 import { updatePO } from "@/services/purchasing.service"
 import { useParams } from "react-router-dom"
+import type { AxiosError } from "axios"
 
 interface EditPurchaseOrderProps {
   purchaseOrder: PurchaseOrder
@@ -281,8 +282,13 @@ export function PurchaseOrderUpdateForm({
       setFormData(newOriginalForm)
 
       toast.success(response.message)
-    } catch {
-      toast.error("Update failed")
+    } catch (error) {
+      const axiosError = error as AxiosError
+
+      console.log(axiosError.response.data)
+      if (axiosError.response && axiosError.response.status >= 400) {
+        toast.error(axiosError.response?.data?.message)
+      }
     }
   }
 
@@ -482,15 +488,9 @@ export function PurchaseOrderUpdateForm({
                   <TableHead>Item</TableHead>
                   <TableHead>Description</TableHead>
                   <TableHead className="w-25 text-right">Qty</TableHead>
-                  <TableHead className="w-30 text-right">
-                    Unit Price
-                  </TableHead>
-                  <TableHead className="w-30 text-right">
-                    Subtotal
-                  </TableHead>
-                  <TableHead className="w-30 text-center">
-                    Reject
-                  </TableHead>
+                  <TableHead className="w-30 text-right">Unit Price</TableHead>
+                  <TableHead className="w-30 text-right">Subtotal</TableHead>
+                  <TableHead className="w-30 text-center">Reject</TableHead>
                   <TableHead className="w-12.5">Action</TableHead>
                 </TableRow>
               </TableHeader>

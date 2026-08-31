@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button.tsx"
 import { Link, type LoaderFunctionArgs, useLoaderData } from "react-router-dom"
-import { ArrowLeft, Edit3, Plus } from "lucide-react"
+import { ArrowLeftIcon, Edit3, Plus } from "lucide-react"
 import { fetchSupplierItem } from "@/services/purchasing.service.ts"
 import type { Item, ItemDetail, SupplierItem } from "@/types/purchasing.type.ts"
 import { SupplierItemCardList } from "@/components/purchasing/suppliers/items/SupplierItemCardList.tsx"
@@ -28,8 +28,12 @@ const Index = () => {
     <div className="p-5">
       <div className="mb-3 flex justify-between">
         <Link to="../.." relative="path">
-          <Button className="cursor-pointer">
-            <ArrowLeft />
+          <Button
+            size="icon"
+            className="w- mb-5 flex w-fit cursor-pointer gap-2 p-2 hover:border hover:border-border hover:bg-background hover:text-accent-foreground"
+          >
+            <ArrowLeftIcon className="h-5 w-5" />
+            Return
           </Button>
         </Link>
         <div className="flex gap-4">

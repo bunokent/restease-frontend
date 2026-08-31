@@ -17,6 +17,7 @@ import {
   LogOut,
   Loader2,
   ShoppingCart,
+  Warehouse,
 } from "lucide-react"
 
 import { Link, Navigate, useLocation } from "react-router-dom"
@@ -43,6 +44,12 @@ const sidebarNavigations = [
     url: "/admin/purchase-orders",
     icon: <ShoppingCart />,
     data: "purchase-orders",
+  },
+  {
+    name: "Inventory",
+    url: "/admin/inventory",
+    icon: <Warehouse />,
+    data: "inventory",
   },
   {
     name: "Clients",

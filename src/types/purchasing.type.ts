@@ -2,6 +2,7 @@
  *  =============== REQUESTS =======================
  */
 import type { Employee } from "@/types/hris.type.ts"
+import type { ItemInventoryLog } from "@/types/inventory.type.ts"
 
 export interface SupplierRequest {
   name: string
@@ -59,7 +60,7 @@ export interface UpdatePurchaseOrderRequest {
   purchase_items: Array<{
     id: number
     request_item_ids: number[]
-    item_detail_id: number
+    item_detail_id: ItemDetail["id"]
     quantity: number
     unit_price: number
     total: number
@@ -99,17 +100,19 @@ export interface Item {
   unit: string
   created_at: string
 
-  details?: ItemDetail[]
+  item_details?: ItemDetail[]
 }
 
 export interface ItemDetail {
-  id: number
+  id: string
   item_id: string
   description: string
+  stock: number
 
   item?: Item
   suppliers?: Supplier[]
   supplier_item?: SupplierItem
+  item_inventory_logs?: ItemInventoryLog[]
 }
 
 export interface SupplierItem {
@@ -138,7 +141,7 @@ export interface Request {
 export interface RequestItem {
   id: number
   request_id: string
-  item_detail_id: number
+  item_detail_id: ItemDetail["id"]
   quantity: string
   status: string
   reason: string
@@ -178,6 +181,7 @@ export interface PurchaseItem {
   quantity: string
   unit_price: string
   total: string
+  status: string
   created_at: string
 
   item_detail?: ItemDetail
