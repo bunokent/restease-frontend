@@ -1,7 +1,7 @@
 import { createBrowserRouter } from "react-router-dom"
 import ProtectedRoute from "@/routes/ProtectedRoute.tsx"
 import Index from "@/pages/Index.tsx"
-import Login, { loginLoader } from "@/pages/auth/Login.tsx"
+import Login from "@/pages/auth/Login.tsx"
 import GuestRoute from "@/routes/GuestRoute.tsx"
 import NotFound from "@/pages/errors/NotFound.tsx"
 import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
@@ -18,6 +18,7 @@ import { riderRoutes } from "@/routes/role_routes/riderRoutes.tsx"
 import { carpenterRoutes } from "@/routes/role_routes/carpenterRoutes.tsx"
 import { painterRoutes } from "@/routes/role_routes/painterRoutes.tsx"
 import { designerRoutes } from "@/routes/role_routes/designerRoutes.tsx"
+import AuthLayout from "@/layouts/AuthLayout"
 
 export const router = createBrowserRouter([
   {
@@ -40,30 +41,35 @@ export const router = createBrowserRouter([
     hydrateFallbackElement: <LoadingAnimation />,
     children: [
       {
-        path: "/auth/login",
-        Component: Login,
-        hydrateFallbackElement: <LoadingAnimation />,
-        loader: loginLoader,
-      },
-      {
-        path: "/auth/forgot-password",
-        Component: ForgotPassword,
+        element: <AuthLayout />,
+        path: "auth",
+        children: [
+          {
+            path: "login",
+            Component: Login,
+          },
+          {
+            path: "forgot-password",
+            Component: ForgotPassword,
+          },
+          {
+            element: <TokenGuard />,
+            children: [
+              {
+                path: "setup",
+                Component: Setup,
+              },
+              {
+                path: "reset-password",
+                Component: ResetPassword,
+              },
+            ],
+          },
+        ],
       },
     ],
   },
-  {
-    element: <TokenGuard />,
-    children: [
-      {
-        path: "/auth/setup",
-        Component: Setup,
-      },
-      {
-        path: "/auth/reset-password",
-        Component: ResetPassword,
-      },
-    ],
-  },
+
   {
     path: "/",
     Component: Index,

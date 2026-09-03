@@ -1,13 +1,6 @@
 import { Input } from "@/components/ui/input.tsx"
 import { Label } from "@/components/ui/label.tsx"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 import { useState } from "react"
 import type { TokenType, UpdatePasswordForm } from "@/types/auth.types.ts"
 import * as React from "react"
@@ -15,15 +8,17 @@ import { updatePassword } from "@/services/auth.service.ts"
 import type { AxiosError } from "axios"
 import { useNavigate } from "react-router-dom"
 import { toast } from "sonner"
+import { Lock, KeyRound } from "lucide-react"
 
 interface Props {
-  title: string;
-  token: string;
-  token_type: TokenType;
+  title: string
+  token: string
+  token_type: TokenType
 }
 
-const UpdatePassword = ({title, token, token_type}: Props) => {
-  const [loading, setLoading] = useState<boolean>(false)
+const UpdatePassword = ({ title, token, token_type }: Props) => {
+  const [loading, setLoading] = useState(false)
+
   const [data, setData] = useState<UpdatePasswordForm>({
     password: "",
     password_confirmation: "",
@@ -41,8 +36,8 @@ const UpdatePassword = ({title, token, token_type}: Props) => {
   }
 
   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
-    setLoading(true)
     e.preventDefault()
+    setLoading(true)
 
     try {
       const response = await updatePassword(data)
@@ -64,52 +59,84 @@ const UpdatePassword = ({title, token, token_type}: Props) => {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <Card className="w-full max-w-md">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10">
+      <div className="w-full max-w-md">
+        <div className="mb-8">
+          <div className="text-center font-serif text-3xl font-medium tracking-tight text-foreground sm:text-4xl">
+            {title}
+          </div>
+
+          <p className="mt-2 text-center text-base text-muted-foreground">
+            Create a new password to secure your account
+          </p>
+        </div>
+
         <form onSubmit={handleSubmit}>
-          <CardHeader className="mb-5">
-            <CardTitle className="text-center text-2xl font-semibold tracking-tight">
-              { title }
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              {errors?.password && (
-                <p className="text-sm text-red-400">{errors.password[0]}</p>
-              )}
+          <div className="grid gap-5">
+            <div className="grid gap-2.5">
+              <Label
+                htmlFor="password"
+                className="text-sm font-medium text-foreground"
+              >
+                <Lock className="h-4 w-4" />
+                Password
+              </Label>
+
               <Input
-                name="password"
                 id="password"
+                name="password"
                 type="password"
                 placeholder="Enter your password"
                 value={data.password}
-                onChange={(e) => handleChange(e)}
+                onChange={handleChange}
                 aria-invalid={!!errors?.password}
+                className="h-14 rounded-lg border-border bg-background px-4 text-base shadow-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
+
+              {errors?.password && (
+                <p className="text-sm text-destructive">{errors.password[0]}</p>
+              )}
             </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="password_confirmation">Confirm Password</Label>
+            <div className="grid gap-2.5">
+              <Label
+                htmlFor="password_confirmation"
+                className="text-sm font-medium text-foreground"
+              >
+                <KeyRound className="h-4 w-4" />
+                Confirm Password
+              </Label>
+
               <Input
-                name="password_confirmation"
                 id="password_confirmation"
+                name="password_confirmation"
                 type="password"
                 placeholder="Confirm your password"
                 value={data.password_confirmation}
-                onChange={(e) => handleChange(e)}
+                onChange={handleChange}
+                aria-invalid={!!errors?.password_confirmation}
+                className="h-14 rounded-lg border-border bg-background px-4 text-base shadow-none transition-colors placeholder:text-muted-foreground/60 focus:border-primary focus:ring-2 focus:ring-primary/20"
               />
+
+              {errors?.password_confirmation && (
+                <p className="text-sm text-destructive">
+                  {errors.password_confirmation[0]}
+                </p>
+              )}
             </div>
-          </CardContent>
-          <CardFooter className="mt-5">
-            <Button type="submit" className="w-full" disabled={loading}>
-              {loading ? "Submitting..." : "Submit"}
+
+            <Button
+              type="submit"
+              className="mt-2 h-14 w-full rounded-lg text-base font-medium"
+              disabled={loading}
+            >
+              {loading ? "Updating password..." : "Update Password"}
             </Button>
-          </CardFooter>
+          </div>
         </form>
-      </Card>
+      </div>
     </div>
   )
 }
 
-export default UpdatePassword;
+export default UpdatePassword

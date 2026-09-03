@@ -6,14 +6,14 @@ const ResetPassword = () => {
 
   const token = searchParam.get("token") ?? ""
   return (
-    <>
+    <div className="w-full">
       <UpdatePassword
         title={"Reset your Password"}
         token={token}
         token_type={"forgot_password"}
       />
-    </>
+    </div>
   )
 }
 
-export default ResetPassword;
+export default ResetPassword

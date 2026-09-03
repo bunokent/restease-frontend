@@ -7,7 +7,6 @@ export type TokenType = "forgot_password" | "setup"
 export interface LoginUser {
   email: string
   password: string
-  role: string
 }
 
 export interface User {

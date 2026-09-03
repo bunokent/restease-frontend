@@ -8,25 +8,25 @@ import BadRequest from "@/pages/errors/BadRequest.tsx"
 
 const TokenGuard = () => {
   const { user } = useAuth()
-  const [searchParams] = useSearchParams();
-  const token = searchParams.get('token') ?? "";
-  const tokenType = searchParams.get('token_type') ?? "";
+  const [searchParams] = useSearchParams()
+  const token = searchParams.get("token") ?? ""
+  const tokenType = searchParams.get("token_type") ?? ""
 
-  const [badRequest, setIsBadRequest] = useState<boolean>(false);
-  const [loading, setLoading] = useState<boolean>(false);
+  const [badRequest, setIsBadRequest] = useState<boolean>(false)
+  const [loading, setLoading] = useState<boolean>(false)
 
   useEffect(() => {
-    if (user) return;
+    if (user) return
 
     const validate = async () => {
       setLoading(true)
       try {
         await validateToken(token, tokenType)
       } catch (error) {
-          console.error(error)
-          setIsBadRequest(true);
+        console.error(error)
+        setIsBadRequest(true)
       } finally {
-        setLoading(false);
+        setLoading(false)
       }
     }
     validate()
@@ -34,12 +34,9 @@ const TokenGuard = () => {
 
   if (loading) return <LoadingAnimation />
 
-  if (user)
-    return <Navigate to={ROLE_ROUTES[user.active_role]} replace={true} />
-
   if (badRequest) return <BadRequest />
 
-  return <Outlet />;
+  return <Outlet />
 }
 
-export default TokenGuard;
+export default TokenGuard
