@@ -26,6 +26,11 @@ import { clientPackagesLoader } from "@/pages/roles/admin/plan/client/client_pac
 import ClientPackageIndex from "@/pages/roles/admin/plan/client/client_packages/Index"
 import ClientCreate from "@/pages/roles/admin/plan/client/Create"
 
+import AnnouncementsIndex from "@/pages/roles/admin/announcement/Index"
+// import AnnouncementCreate from "@/pages/roles/admin/announcement/Create"
+// import AnnouncementEdit from "@/pages/roles/admin/announcement/Edit"
+// import AnnouncementDetails from "@/pages/roles/admin/announcement/Details"
+
 export const adminRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["admin"]} />,
   hydrateFallbackElement: <LoadingAnimation />,
@@ -127,6 +132,27 @@ export const adminRoutes: RouteObject = {
               path: ":id/packages",
               Component: ClientPackageIndex,
               loader: clientPackagesLoader,
+            },
+            {
+              path: "announcements",
+              children: [
+                {
+                  index: true,
+                  Component: AnnouncementsIndex,
+                },
+                // {
+                //   path: "create",
+                //   Component: AnnouncementCreate,
+                // },
+                // {
+                //   path: ":id",
+                //   Component: AnnouncementDetails,
+                // },
+                // {
+                //   path: ":id/edit",
+                //   Component: AnnouncementEdit,
+                // },
+              ],
             },
           ],
         },
