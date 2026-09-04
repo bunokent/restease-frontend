@@ -18,6 +18,7 @@ import {
   Loader2,
   ShoppingCart,
   Warehouse,
+  Megaphone,
 } from "lucide-react"
 
 import { Link, Navigate, useLocation } from "react-router-dom"
@@ -56,6 +57,12 @@ const sidebarNavigations = [
     url: "/admin/clients",
     icon: <Users />,
     data: "clients",
+  },
+  {
+    name: "Announcements",
+    url: "/admin/clients/announcements",
+    icon: <Megaphone />,
+    data: "announcements",
   },
 ]
 

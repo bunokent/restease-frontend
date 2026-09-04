@@ -1,18 +1,12 @@
-import { Link, useLocation } from "react-router-dom";
-import { useAuth } from "@/contexts/AuthContext";
-import {
-  BriefcaseBusiness,
-  FilePlus2,
-  Bell,
-  History,
-  Home,
-} from "lucide-react";
+import { Link, useLocation } from "react-router-dom"
+import { useAuth } from "@/contexts/AuthContext"
+import { BriefcaseBusiness, FilePlus2, Bell, History, Home } from "lucide-react"
 
 export default function EmployeeNavbar() {
-  const { pathname } = useLocation();
-  const { user } = useAuth();
+  const { pathname } = useLocation()
+  const { user } = useAuth()
 
-  const role = user?.active_role?.toLowerCase();
+  const role = user?.active_role?.toLowerCase()
 
   const navigations = [
     {
@@ -45,14 +39,14 @@ export default function EmployeeNavbar() {
       icon: History,
       data: "history",
     },
-  ];
+  ]
 
   return (
-    <nav className="fixed bottom-0 left-0 right-0 z-50 border-t bg-background">
+    <nav className="fixed right-0 bottom-0 left-0 z-50 border-t bg-background">
       <div className="grid h-16 grid-cols-5">
         {navigations.map((nav) => {
-          const Icon = nav.icon;
-          const active = pathname.includes(nav.data);
+          const Icon = nav.icon
+          const active = pathname.includes(nav.data)
 
           return (
             <Link
@@ -65,13 +59,11 @@ export default function EmployeeNavbar() {
               }`}
             >
               <Icon className="h-5 w-5" />
-              <span className="mt-1 text-[11px] font-medium">
-                {nav.name}
-              </span>
+              <span className="mt-1 text-[11px] font-medium">{nav.name}</span>
             </Link>
-          );
+          )
         })}
       </div>
     </nav>
-  );
+  )
 }
