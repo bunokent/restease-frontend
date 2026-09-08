@@ -18,10 +18,31 @@ export const fetchItems = async () => {
     }
 };
 
-// In requisition.service.ts
-export const fetchItemDetails = (itemId: string) => {
+export const fetchItemDetails =  (itemId: string) => {
     return api.get(`/api/requisition/request/items/${itemId}/details`);
 };
+
+export const fetchUserRequests = async (userId: string) => {
+    try {
+        const response = await api.get(`/api/requisition/request/get/${userId}`);
+        if (response.status === 200) {
+            return response.data;
+        }
+    } catch (error) {
+        throw error as AxiosError;
+    }
+}
+
+export const fetchUserRequest = async (requestId: string) => {
+    try {
+        const response = await api.get(`/api/requisition/request/${requestId}`);
+        if (response.status === 200) {
+            return response.data;
+        }
+    } catch (error) {
+        throw error as AxiosError;
+    }
+}
 
 export const createRequest = async (
     data: CreateRequest
@@ -40,6 +61,18 @@ export const createRequest = async (
     }
 };
 
+export const cancelRequest = async (requestId: string) => {
+    try {
+        const response = await api.post(`/api/requisition/request/${requestId}/cancel`);
+
+        if (response.status === 200) {
+            return response.data;
+        }
+    } catch (error) {
+        throw error as AxiosError;
+    }
+}
+
 export async function updateRequest(payload: {
     request_id: string;
     items: Array<{
@@ -56,29 +89,6 @@ export async function updateRequest(payload: {
 }) {
     const response = await api.put(`/api/requisition/request/update/${payload.request_id}`, payload);
     return response.data;
-}
-
-export const fetchUserRequests = async (userId: string) => {
-    try {
-        const response = await api.get(`/api/requisition/request/get/${userId}`);
-        if (response.status === 200) {
-            return response.data;
-        }
-    } catch (error) {
-        throw error as AxiosError;
-    }
-}
-
-export const cancelRequest = async (requestId: string) => {
-    try {
-        const response = await api.post(`/api/requisition/request/${requestId}/cancel`);
-
-        if (response.status === 200) {
-            return response.data;
-        }
-    } catch (error) {
-        throw error as AxiosError;
-    }
 }
 
 

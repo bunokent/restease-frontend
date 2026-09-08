@@ -67,12 +67,12 @@ export default function RequestItemsView({ items }: Props) {
         // Check if this item has updates
         const hasUpdates = item.updates && item.updates.length > 0;
         
-        // ✅ Sort updates by created_at (OLDEST FIRST for chronological display)
+        // Sort updates by created_at (OLDEST FIRST for chronological display)
         const sortedUpdates = hasUpdates ? [...item.updates].sort((a, b) => {
             return new Date(a.created_at).getTime() - new Date(b.created_at).getTime();
         }) : [];
 
-        // ✅ Filter out duplicate updates and skip the first one (initial creation)
+        // Filter out duplicate updates and skip the first one (initial creation)
         const getFilteredUpdates = () => {
             const filteredUpdates = [];
             let lastUpdate = null;
@@ -95,9 +95,7 @@ export default function RequestItemsView({ items }: Props) {
 
         const filteredUpdates = getFilteredUpdates();
 
-        console.log(items)
-
-        // ✅ Only show history if there are changes after the initial creation
+        // Only show history if there are changes after the initial creation
         const hasHistory = filteredUpdates.length > 0;
 
         // Check if the item has been removed (status is 'cancelled')

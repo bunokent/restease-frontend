@@ -1,4 +1,6 @@
+// ItemRequests.tsx - Updated with URL params
 import { useEffect, useState, useMemo } from "react";
+import { useSearchParams } from "react-router-dom"; // Add this import
 import {
     ClipboardList,
     Clock3,
@@ -44,18 +46,54 @@ type FilterValue = typeof filters[number]["value"];
 
 export default function ItemRequests() {
     const { user } = useAuth();
+    const [searchParams, setSearchParams] = useSearchParams(); // ✅ Add this
 
     const [requests, setRequests] = useState<Request[]>([]);
     const [loading, setLoading] = useState(true);
     const [filter, setFilter] = useState<FilterValue>("all");
 
-    const [selectedRequest, setSelectedRequest] = useState<Request | null>(null);
-    const [sheetOpen, setSheetOpen] = useState(false);
+    //  Initialize selectedRequestId from URL
+    const [selectedRequestId, setSelectedRequestId] = useState<string | "">(() => {
+        return searchParams.get("requestId") || "";
+    });
+    
+    const [sheetOpen, setSheetOpen] = useState(() => {
+        return searchParams.has("requestId");
+    });
 
     useEffect(() => {
         if (!user) return;
         getRequests();
     }, [user]);
+
+    // Sync URL with sheet state
+    useEffect(() => {
+        if (sheetOpen && selectedRequestId) {
+            setSearchParams(
+                (prev) => {
+                    const params = new URLSearchParams(prev);
+                    params.set("requestId", selectedRequestId);
+                    // Keep tab and type params
+                    if (!params.has("tab")) params.set("tab", "requests");
+                    if (!params.has("type")) params.set("type", "items");
+                    return params;
+                },
+                { replace: true }
+            );
+        } else {
+            setSearchParams(
+                (prev) => {
+                    const params = new URLSearchParams(prev);
+                    params.delete("requestId");
+                    // Keep tab and type params
+                    if (!params.has("tab")) params.set("tab", "requests");
+                    if (!params.has("type")) params.set("type", "items");
+                    return params;
+                },
+                { replace: true }
+            );
+        }
+    }, [sheetOpen, selectedRequestId, setSearchParams]);
 
     async function getRequests() {
         setLoading(true);
@@ -63,6 +101,17 @@ export default function ItemRequests() {
         try {
             const response = await fetchUserRequests(user!.id);
             setRequests(response.data);
+            
+            // If there's a requestId in URL, verify it exists in the list
+            const urlRequestId = searchParams.get("requestId");
+            if (urlRequestId) {
+                const requestExists = response.data.some((req: Request) => req.id === urlRequestId);
+                if (!requestExists) {
+                    // If request doesn't exist, close the sheet
+                    setSheetOpen(false);
+                    setSelectedRequestId("");
+                }
+            }
         } catch (error) {
             const axiosError = error as AxiosError;
             toast.error(
@@ -96,7 +145,7 @@ export default function ItemRequests() {
     }, [requests, filter]);
 
     function openRequest(request: Request) {
-        setSelectedRequest(request);
+        setSelectedRequestId(request.id);
         setSheetOpen(true);
     }
 
@@ -304,10 +353,16 @@ export default function ItemRequests() {
                     ))}
                 </div>
             )}
+            
             <RequestDetailsSheet
-                request={selectedRequest}
+                requestId={selectedRequestId}
                 open={sheetOpen}
-                onOpenChange={setSheetOpen}
+                onOpenChange={(open) => {
+                    setSheetOpen(open);
+                    if (!open) {
+                        setSelectedRequestId("");
+                    }
+                }}
                 onCancelled={getRequests}
                 onUpdated={handleRequestUpdated}
             />

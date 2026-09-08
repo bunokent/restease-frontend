@@ -1,4 +1,5 @@
-import { useState } from "react";
+// RequestDetailsSheet.tsx - Complete updated version
+import { useState, useEffect } from "react";
 import type { AxiosError } from "axios";
 import { toast } from "sonner";
 import {
@@ -10,8 +11,8 @@ import {
     Check,
 } from "lucide-react";
 
-import type {  Request } from "@/types/requisition.type";
-import { cancelRequest, updateRequest } from "@/services/requisition.service";
+import type { Request } from "@/types/requisition.type";
+import { cancelRequest, updateRequest, fetchUserRequest } from "@/services/requisition.service";
 import {
     Sheet,
     SheetContent,
@@ -26,7 +27,7 @@ import RequestItemsView from "./RequestItemsView";
 import RequestItemsEdit from "./RequestItemsEdit";
 
 interface Props {
-    request: Request | null;
+    requestId: string | "";  
     open: boolean;
     onOpenChange: (open: boolean) => void;
     onCancelled: () => Promise<void>;
@@ -41,20 +42,78 @@ const statusVariant = {
 };
 
 export default function RequestDetailsSheet({
-    request,
+    requestId,
     open,
     onOpenChange,
     onCancelled,
     onUpdated,
 }: Props) {
-    if (!request) return null;
-
-    const items = request.request_items ?? [];
-
+    const [request, setRequest] = useState<Request | null>(null);
+    const [loading, setLoading] = useState(false);
     const [cancelling, setCancelling] = useState(false);
     const [isEditing, setIsEditing] = useState(false);
     const [updating, setUpdating] = useState(false);
     const [editedItems, setEditedItems] = useState<any[]>([]);
+
+    // Fetch request when sheet opens
+    useEffect(() => {
+        if (!requestId || !open) {
+            setRequest(null);
+            return;
+        }
+
+        async function loadRequest() {
+            setLoading(true);
+            try {
+                const response = await fetchUserRequest(requestId);
+                setRequest(response.data);
+            } catch (error) {
+                const axiosError = error as AxiosError;
+                toast.error(
+                    // @ts-expect-error
+                    axiosError.response?.data?.message ??
+                    "Failed to load request details."
+                );
+                onOpenChange(false);
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        loadRequest();
+    }, [requestId, open, onOpenChange]);
+
+    // Refresh request data
+    const refreshRequest = async () => {
+        if (!requestId) return;
+        try {
+            const response = await fetchUserRequest(requestId);
+            setRequest(response.data);
+        } catch (error) {
+            console.error("Failed to refresh request", error);
+        }
+    };
+
+    if (!requestId || !open) return null;
+
+    if (loading) {
+        return (
+            <Sheet open={open} onOpenChange={onOpenChange}>
+                <SheetContent
+                    side="bottom"
+                    className="mx-4 mb-4 max-h-[90vh] rounded-3xl overflow-y-auto px-6 py-4"
+                >
+                    <div className="flex items-center justify-center h-40">
+                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                    </div>
+                </SheetContent>
+            </Sheet>
+        );
+    }
+
+    if (!request) return null;
+
+    const items = request.request_items ?? [];
 
     async function handleCancelRequest() {
         if (!request) return;
@@ -70,7 +129,7 @@ export default function RequestDetailsSheet({
             toast.error(
                 // @ts-expect-error
                 axiosError.response?.data?.message ??
-                    "Failed to cancel request."
+                "Failed to cancel request."
             );
         } finally {
             setCancelling(false);
@@ -92,8 +151,8 @@ export default function RequestDetailsSheet({
         // Validate items
         const invalidItems = items.some((item) => {
             if (item.isOtherItem) {
-                return !item.item_name || !item.item_type || !item.item_unit || 
-                       !item.item_detail_description || item.quantity <= 0;
+                return !item.item_name || !item.item_type || !item.item_unit ||
+                    !item.item_detail_description || item.quantity <= 0;
             } else if (item.isOtherDetail) {
                 return !item.item_id || !item.item_detail_description || item.quantity <= 0;
             } else {
@@ -112,9 +171,8 @@ export default function RequestDetailsSheet({
             const payload = {
                 request_id: request.id,
                 items: items.map((item) => {
-                    // Include request_item_id for existing items
                     const baseItem = {
-                        request_item_id: item.id || null, // Add this line
+                        request_item_id: item.id || null,
                         quantity: item.quantity,
                         reason: item.reason || null,
                         needed_at: item.needed_at || null,
@@ -149,6 +207,9 @@ export default function RequestDetailsSheet({
             setIsEditing(false);
             setEditedItems([]);
 
+            // Refresh the request data
+            await refreshRequest();
+
             if (onUpdated && response.data) {
                 await onUpdated(response.data);
             }
@@ -159,7 +220,7 @@ export default function RequestDetailsSheet({
             toast.error(
                 // @ts-expect-error
                 axiosError.response?.data?.message ??
-                    "Failed to update request."
+                "Failed to update request."
             );
         } finally {
             setUpdating(false);
@@ -177,7 +238,7 @@ export default function RequestDetailsSheet({
                         <SheetTitle className="text-lg">
                             {request.request_number}
                         </SheetTitle>
-                        
+
                         {request.status === "pending" && !isEditing && (
                             <Button
                                 variant="outline"
@@ -188,7 +249,7 @@ export default function RequestDetailsSheet({
                                 Edit
                             </Button>
                         )}
-                        
+
                         {isEditing && (
                             <div className="flex gap-2">
                                 <Button

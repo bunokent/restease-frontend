@@ -1,3 +1,4 @@
+// MyRequests.tsx
 import { useState, useEffect } from "react";
 import { Briefcase, Package } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,12 +18,22 @@ export default function MyRequests() {
         if (type === "items" || type === "jobs") {
             setRequestType(type);
         }
-    }, []);
+    }, [searchParams]);
 
     const handleTabChange = (type: RequestType) => {
         setRequestType(type);
-        // Update URL params - this will create ?tab=requests&type=jobs
-        setSearchParams({ tab: "requests", type });
+        // Clear requestId when switching tabs
+        const params: { tab: string; type: string; requestId?: string } = { 
+            tab: "requests", 
+            type 
+        };
+        
+        // Keep requestId if switching between tabs? Usually you'd clear it
+        // But if you want to keep it, uncomment the line below
+        // const currentRequestId = searchParams.get("requestId");
+        // if (currentRequestId) params.requestId = currentRequestId;
+        
+        setSearchParams(params);
     };
 
     return (
