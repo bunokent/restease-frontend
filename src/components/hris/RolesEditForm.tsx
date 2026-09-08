@@ -42,14 +42,46 @@ const RolesEditForm = ({ roles, empData, id }: Props) => {
 
   function numArraysEqual(arr1: number[], arr2: number[]): boolean {
     if (arr1.length !== arr2.length) return false
-    const sorted1 = arr1.sort((a, b) => a - b)
-    const sorted2 = arr2.sort((a, b) => a - b)
+    const sorted1 = [...arr1].sort((a, b) => a - b)
+    const sorted2 = [...arr2].sort((a, b) => a - b)
     return sorted1.every((value, index) => value === sorted2[index])
   }
+
+  // Check if role selection is valid
+  const isRoleSelectionValid = useCallback(() => {
+    const selectedRoles = roles.filter((role) => data.roles.includes(role.id))
+    const selectedRoleNames = selectedRoles.map((role) => role.name)
+    const allowedMultiRoles = ["Painter", "Carpenter"]
+
+    // If more than 1 role selected
+    if (selectedRoles.length > 1) {
+      // Check if ALL selected roles are either Painter or Carpenter
+      const allAreAllowed = selectedRoleNames.every((name) =>
+        allowedMultiRoles.includes(name)
+      )
+      // Check if at least one is Painter or Carpenter
+      const hasAllowed = selectedRoleNames.some((name) =>
+        allowedMultiRoles.includes(name)
+      )
+
+      // Valid if: has at least one allowed role AND all selected roles are allowed
+      return hasAllowed && allAreAllowed
+    }
+
+    // Single role is always valid
+    return true
+  }, [data.roles, roles])
 
   async function handleSubmit(e: React.SubmitEvent<HTMLFormElement>) {
     setLoading(true)
     e.preventDefault()
+
+    // Validate multi-role restriction
+    if (!isRoleSelectionValid()) {
+      toast.error("Only Painter and Carpenter can have multiple roles")
+      setLoading(false)
+      return
+    }
 
     try {
       const response = await editEmployeeRoles(id ?? "", data)
@@ -76,6 +108,52 @@ const RolesEditForm = ({ roles, empData, id }: Props) => {
       setLoading(false)
     }
   }
+
+  // Check if a role checkbox should be disabled
+  const isRoleDisabled = useCallback(
+    (roleId: number) => {
+      const role = roles.find((r) => r.id === roleId)
+      if (!role) return false
+
+      const selectedRoles = roles.filter((r) => data.roles.includes(r.id))
+      const selectedRoleNames = selectedRoles.map((r) => r.name)
+      const allowedMultiRoles = ["Painter", "Carpenter"]
+
+      // If no roles selected yet, allow selection
+      if (selectedRoles.length === 0) return false
+
+      // If the role is already checked, never disable it (allow unchecking)
+      if (data.roles.includes(roleId)) return false
+
+      // If user already has a non-allowed (single) role selected, disable
+      // every other role, including Painter/Carpenter
+      const hasNonAllowed = selectedRoleNames.some(
+        (name) => !allowedMultiRoles.includes(name)
+      )
+      if (hasNonAllowed) {
+        return true // Disable all other roles
+      }
+
+      // If role is Painter or Carpenter, and no non-allowed role is
+      // selected, always allow (but only if not already checked)
+      if (allowedMultiRoles.includes(role.name)) return false
+
+      // If currently selected roles are only Painter/Carpenter
+      const allSelectedAreAllowed = selectedRoleNames.every((name) =>
+        allowedMultiRoles.includes(name)
+      )
+
+      // If trying to select a non-allowed role when Painter/Carpenter are selected
+      if (allSelectedAreAllowed && selectedRoles.length > 0) {
+        // Only allow if user is selecting Painter or Carpenter
+        return !allowedMultiRoles.includes(role.name)
+      }
+
+      return false
+    },
+    [data.roles, roles]
+  )
+
   return (
     <div>
       <Card className="mb-2 w-full rounded-b-none border-border/40 shadow-sm transition-shadow hover:shadow-md">
@@ -106,50 +184,108 @@ const RolesEditForm = ({ roles, empData, id }: Props) => {
             <Badge variant="secondary" className="ml-2">
               {data.roles.length} selected
             </Badge>
+            {data.roles.length > 1 && (
+              <Badge variant="default" className="bg-purple-500">
+                Multi-Role
+              </Badge>
+            )}
           </div>
           <div className="grid grid-cols-2 gap-3 rounded-lg border border-border/40 bg-muted/30 p-4">
             {roles &&
-              roles.map((role, index) => (
-                <div className="flex items-center space-x-2" key={index}>
-                  <Checkbox
-                    id={`role-${role.id}`}
-                    checked={data.roles.includes(role.id)}
-                    onCheckedChange={(checked) => {
-                      if (checked)
-                        setData((prev) => ({
-                          ...prev,
-                          roles: [...prev.roles, role.id],
-                        }))
-                      else {
-                        const remainingRoles = data.roles.filter(
-                          (r) => r !== role.id
-                        )
-                        const availablePermissions = getPermissions(
-                          remainingRoles
-                        ).flatMap((p) => p.id)
+              roles.map((role, index) => {
+                const isDisabled = isRoleDisabled(role.id)
+                const allowedMultiRoles = ["Painter", "Carpenter"]
+                const isAllowedRole = allowedMultiRoles.includes(role.name)
+                const isChecked = data.roles.includes(role.id)
 
-                        setData((prev) => ({
-                          roles: remainingRoles,
-                          permissions:
-                            remainingRoles.length === 0
-                              ? []
-                              : prev.permissions.filter((p) =>
-                                  availablePermissions.includes(p)
-                                ),
-                        }))
-                      }
-                    }}
-                    disabled={loading}
-                  />
-                  <Label
-                    htmlFor={`role-${role.id}`}
-                    className="cursor-pointer text-sm leading-none font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70"
-                  >
-                    {role.name}
-                  </Label>
-                </div>
-              ))}
+                return (
+                  <div className="flex items-center space-x-2" key={index}>
+                    <Checkbox
+                      id={`role-${role.id}`}
+                      checked={isChecked}
+                      onCheckedChange={(checked) => {
+                        if (checked) {
+                          // If trying to add a role
+                          const currentSelected = roles.filter((r) =>
+                            data.roles.includes(r.id)
+                          )
+                          const currentNames = currentSelected.map(
+                            (r) => r.name
+                          )
+                          const hasAllowed = currentNames.some((name) =>
+                            allowedMultiRoles.includes(name)
+                          )
+
+                          // If current has Painter/Carpenter and trying to add non-allowed
+                          if (
+                            hasAllowed &&
+                            !allowedMultiRoles.includes(role.name)
+                          ) {
+                            toast.error(
+                              "Only Painter and Carpenter can have multiple roles"
+                            )
+                            return
+                          }
+
+                          // If current has non-allowed role and trying to add another
+                          const hasNonAllowed = currentNames.some(
+                            (name) => !allowedMultiRoles.includes(name)
+                          )
+                          if (hasNonAllowed && currentSelected.length > 0) {
+                            toast.error(
+                              "Only Painter and Carpenter can have multiple roles"
+                            )
+                            return
+                          }
+
+                          setData((prev) => ({
+                            ...prev,
+                            roles: [...prev.roles, role.id],
+                          }))
+                        } else {
+                          // Unchecking - always allowed
+                          const remainingRoles = data.roles.filter(
+                            (r) => r !== role.id
+                          )
+                          const availablePermissions = getPermissions(
+                            remainingRoles
+                          ).flatMap((p) => p.id)
+
+                          setData((prev) => ({
+                            roles: remainingRoles,
+                            permissions:
+                              remainingRoles.length === 0
+                                ? []
+                                : prev.permissions.filter((p) =>
+                                    availablePermissions.includes(p)
+                                  ),
+                          }))
+                        }
+                      }}
+                      disabled={loading || isDisabled}
+                    />
+                    <Label
+                      htmlFor={`role-${role.id}`}
+                      className={`cursor-pointer text-sm leading-none font-medium ${
+                        isDisabled ? "cursor-not-allowed opacity-50" : ""
+                      } peer-disabled:cursor-not-allowed peer-disabled:opacity-70`}
+                    >
+                      {role.name}
+                      {isAllowedRole && (
+                        <span className="ml-1 text-xs text-purple-500">
+                          (multi-role)
+                        </span>
+                      )}
+                    </Label>
+                  </div>
+                )
+              })}
           </div>
+          {data.roles.length > 1 && !isRoleSelectionValid() && (
+            <p className="text-sm text-destructive">
+              Only Painter and Carpenter roles can be combined with other roles
+            </p>
+          )}
         </div>
 
         {/* Permissions Section */}
@@ -218,7 +354,8 @@ const RolesEditForm = ({ roles, empData, id }: Props) => {
           disabled={
             (numArraysEqual(oldData.roles, data.roles) &&
               numArraysEqual(oldData.permissions, data.permissions)) ||
-            loading
+            loading ||
+            (data.roles.length > 1 && !isRoleSelectionValid())
           }
         >
           {loading ? (

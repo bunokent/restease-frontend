@@ -64,8 +64,8 @@ const RoleDialog = ({ employee, setOpen, open }: Props) => {
                 Assigned Roles
               </h3>
               <div className="flex flex-wrap gap-2">
-                {employee.roles && employee.roles.length > 0 ? (
-                  employee.roles.map((role, index) => (
+                {employee.user?.roles && employee.user?.roles.length > 0 ? (
+                  employee.user?.roles.map((role, index) => (
                     <Badge
                       key={index}
                       variant="secondary"
@@ -116,7 +116,7 @@ const RoleDialog = ({ employee, setOpen, open }: Props) => {
               <div className="flex justify-around">
                 <div className="text-center">
                   <div className="text-xl font-bold text-primary">
-                    {employee.roles?.length || 0}
+                    {employee.user?.roles.length || 0}
                   </div>
                   <div className="text-xs text-muted-foreground">Roles</div>
                 </div>

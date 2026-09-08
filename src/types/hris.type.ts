@@ -14,8 +14,8 @@ export interface CreateEmployeeRequest {
   civil_status: string
   contact_number: string
   address: string
-  roles: number[]
-  permissions: number[]
+  roles: Role["id"][]
+  permissions: Permission["id"][]
 }
 
 export interface EditEmployeeRequest {
@@ -57,7 +57,6 @@ export interface Employee {
 
   // relationships
   user?: User
-  roles?: Role[]
 }
 
 export interface Role {

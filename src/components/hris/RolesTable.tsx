@@ -67,8 +67,8 @@ const RolesTable = ({ employees, setSelectedEmployee, setOpen }: Props) => {
             {/* Roles – pill-style, using shadcn primary colors */}
             <TableCell className="px-4 py-3.5">
               <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-                {employee?.roles &&
-                  employee.roles.map((role, idx) => (
+                {employee.user?.roles &&
+                  employee.user.roles.map((role, idx) => (
                     <li
                       key={idx}
                       className="inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary ring-1 ring-primary/20 ring-inset"

@@ -10,4 +10,4 @@ export const ROLE_ROUTES: Record<string, string> = {
   carpenter: "/carpenter",
 }
 
-export type Role = keyof typeof ROLE_ROUTES
+export type RoleName = keyof typeof ROLE_ROUTES
