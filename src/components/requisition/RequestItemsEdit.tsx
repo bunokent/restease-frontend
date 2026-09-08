@@ -21,22 +21,7 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 
-type EditableItem = {
-    id?: string | number;
-    item_id: string;
-    item_detail_id: string;
-    quantity: number;
-    reason: string;
-    needed_at: string | null;
-    isNew?: boolean;
-    tempId?: string;
-    isOtherItem?: boolean;
-    isOtherDetail?: boolean;
-    item_name?: string;
-    item_type?: string;
-    item_unit?: string;
-    item_detail_description?: string;
-};
+import type { EditableItem } from "@/types/requisition.type";
 
 interface Props {
     items: any[];
