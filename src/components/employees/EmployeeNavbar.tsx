@@ -1,69 +1,90 @@
-import { Link, useLocation } from "react-router-dom"
-import { useAuth } from "@/contexts/AuthContext"
-import { BriefcaseBusiness, FilePlus2, Bell, History, Home } from "lucide-react"
+import { Link, useLocation } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
+import {
+    BriefcaseBusiness,
+    FilePlus2,
+    Bell,
+    History,
+    Home,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
 
 export default function EmployeeNavbar() {
-  const { pathname } = useLocation()
-  const { user } = useAuth()
+    const { pathname } = useLocation();
+    const { user } = useAuth();
 
-  const role = user?.active_role?.toLowerCase()
+    const role = user?.active_role?.toLowerCase();
 
-  const navigations = [
-    {
-      name: "Home",
-      url: `/${role}/home`,
-      icon: Home,
-      data: "home",
-    },
-    {
-      name: "Job Orders",
-      url: `/${role}/job-orders`,
-      icon: BriefcaseBusiness,
-      data: "job-orders",
-    },
-    {
-      name: "Request",
-      url: `/${role}/request`,
-      icon: FilePlus2,
-      data: "request",
-    },
-    {
-      name: "Notifications",
-      url: `/${role}/notifications`,
-      icon: Bell,
-      data: "notifications",
-    },
-    {
-      name: "History",
-      url: `/${role}/history`,
-      icon: History,
-      data: "history",
-    },
-  ]
+    const navigations = [
+        {
+            name: "Home",
+            url: `/${role}/home`,
+            icon: Home,
+        },
+        {
+            name: "Jobs",
+            url: `/${role}/job-orders`,
+            icon: BriefcaseBusiness,
+        },
+        {
+            name: "Request",
+            url: `/${role}/request`,
+            icon: FilePlus2,
+        },
+        {
+            name: "Alerts",
+            url: `/${role}/notifications`,
+            icon: Bell,
+        },
+        {
+            name: "History",
+            url: `/${role}/history`,
+            icon: History,
+        },
+    ];
 
-  return (
-    <nav className="fixed right-0 bottom-0 left-0 z-50 border-t bg-background">
-      <div className="grid h-16 grid-cols-5">
-        {navigations.map((nav) => {
-          const Icon = nav.icon
-          const active = pathname.includes(nav.data)
+    return (
+        <nav
+            className="
+                fixed right-0 bottom-0 left-0 z-40
+                border-t bg-background
+                pb-[env(safe-area-inset-bottom)]
+            "
+        >
+            <div className="grid h-16 grid-cols-5">
+                {navigations.map((nav) => {
+                    const Icon = nav.icon;
+                    const active =
+                        pathname === nav.url ||
+                        pathname.startsWith(nav.url + "/");
 
-          return (
-            <Link
-              key={nav.name}
-              to={nav.url}
-              className={`mx-1 my-2 flex flex-col items-center justify-center rounded-xl transition-all ${
-                active
-                  ? "bg-primary/10 text-primary"
-                  : "text-muted-foreground hover:bg-muted hover:text-primary"
-              }`}
-            >
-              <Icon className="h-5 w-5" />
-              <span className="mt-1 text-[11px] font-medium">{nav.name}</span>
-            </Link>
-          )
-        })}
-      </div>
-    </nav>
-  )
+                    return (
+                        <Link
+                            key={nav.name}
+                            to={nav.url}
+                            className={cn(
+                                "mx-1 my-1.5 flex flex-col items-center justify-center gap-0.5 rounded-xl",
+                                "transition-colors select-none",
+                                "active:bg-muted",
+                                active
+                                    ? "bg-primary/10 text-primary"
+                                    : "text-muted-foreground"
+                            )}
+                            aria-current={active ? "page" : undefined}
+                        >
+                            <Icon
+                                className={cn(
+                                    "h-5 w-5",
+                                    active && "stroke-[2.2]"
+                                )}
+                            />
+                            <span className="text-[10px] font-medium leading-none">
+                                {nav.name}
+                            </span>
+                        </Link>
+                    );
+                })}
+            </div>
+        </nav>
+    );
 }

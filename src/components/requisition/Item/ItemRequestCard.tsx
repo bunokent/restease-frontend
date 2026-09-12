@@ -1,7 +1,7 @@
 import {
     CalendarDays,
     Package,
-    ChevronRight,
+    // ChevronRight,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -91,7 +91,7 @@ export default function RequestCard({
                         )}
                     </div>
 
-                    <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                    {/* <ChevronRight className="h-5 w-5 text-muted-foreground" /> */}
                 </div>
             </CardContent>
         </Card>

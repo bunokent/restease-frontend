@@ -78,8 +78,6 @@ export default function JobRequestCard({ request, onUpdate, onEdit }: JobRequest
         onEdit(request);
     };
 
-    console.log(request);
-
     return (
         <Card className="transition-colors hover:bg-muted/40">
             <CardContent className="space-y-4 p-4">
@@ -101,7 +99,7 @@ export default function JobRequestCard({ request, onUpdate, onEdit }: JobRequest
                     </Badge>
                 </div>
 
-                {/* Needed at */}
+                {/* Created by */}
                 <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <Calendar className="h-4 w-4" />
                     <span>
@@ -129,11 +127,13 @@ export default function JobRequestCard({ request, onUpdate, onEdit }: JobRequest
                     <Clock className="h-4 w-4 shrink-0" />
                     <p>Needed by </p>
                     <span>
-                        {new Date(request.urgency).toLocaleDateString('en-US', {
-                            month: 'short',
-                            day: 'numeric',
-                            year: 'numeric'
-                        })}
+                        {request.needed_at
+                            ? new Date(request.needed_at).toLocaleDateString("en-US", {
+                                month: "short",
+                                day: "numeric",
+                                year: "numeric",
+                            })
+                            : "Not set"}
                     </span>
                 </div>
 
