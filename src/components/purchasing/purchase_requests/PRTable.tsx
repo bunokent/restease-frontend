@@ -38,20 +38,6 @@ export function PRTable({ requests }: RequestCardListProps) {
     })
   }
 
-  const toggleSelect = (id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev)
-
-      if (next.has(id)) {
-        next.delete(id)
-      } else {
-        next.add(id)
-      }
-
-      return next
-    })
-  }
-
   const pendingRequests = requests.filter(
     (request) => request.status === "pending"
   )
@@ -217,24 +203,13 @@ export function PRTable({ requests }: RequestCardListProps) {
                       </div>
                     </TableCell>
 
-                    <TableCell>
-                      <div className="flex items-center justify-start gap-5">
-                        <Link to={request.id}>
-                          <Button size="sm" className="flex cursor-pointer">
-                            <Eye />
-                            View
-                          </Button>
-                        </Link>
-
-                        {request.status === "pending" && (
-                          <Checkbox
-                            checked={isSelected}
-                            className="h-5 w-5 cursor-pointer"
-                            onCheckedChange={() => toggleSelect(request.id)}
-                            aria-label={`Select ${request.request_number}`}
-                          />
-                        )}
-                      </div>
+                    <TableCell className="flex items-center justify-center">
+                      <Link to={request.id}>
+                        <Button size="sm" className="flex cursor-pointer">
+                          <Eye />
+                          View
+                        </Button>
+                      </Link>
                     </TableCell>
                   </TableRow>
                 )

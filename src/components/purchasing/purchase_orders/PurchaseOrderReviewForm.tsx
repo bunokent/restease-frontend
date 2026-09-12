@@ -710,21 +710,14 @@ export function PurchaseOrderReviewForm({
                       </TableCell>
 
                       <TableCell className="text-right">
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min={0}
-                          value={item.quantity}
-                          onChange={(e) =>
-                            updateItem(
-                              index,
-                              "quantity",
-                              parseFloat(e.target.value) || 0
-                            )
-                          }
-                          disabled={isRejected}
-                          className="w-full text-right"
-                        />
+                        <span
+                          className={cn(
+                            "font-medium",
+                            isRejected && "text-muted-foreground line-through"
+                          )}
+                        >
+                          {item.quantity}
+                        </span>
                       </TableCell>
 
                       <TableCell className="text-right">

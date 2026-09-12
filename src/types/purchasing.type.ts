@@ -136,6 +136,7 @@ export interface Request {
 
   // relationship count
   total_request_items?: number
+  request_items_count?: number
 }
 
 export interface RequestItem {
