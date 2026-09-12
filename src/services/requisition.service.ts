@@ -3,12 +3,16 @@ import { api } from "@/lib/axios";
 import type {
     CreateRequest,
     CreateJobRequest,
-    JobRequest,
+    UpdateJobRequest,
+    UpdateRequestItemPayload,
+    AddRequestItemPayload,
+    CancelRequestItemPayload,
 } from "@/types/requisition.type";
 
+// =========== ITEM REQUEST SERVICES ===============
 export const fetchItems = async () => {
     try {
-        const response = await api.get("/api/requisition/request");
+        const response = await api.get("/api/item-request");
 
         if (response.status === 200) {
             return response.data;
@@ -19,12 +23,12 @@ export const fetchItems = async () => {
 };
 
 export const fetchItemDetails =  (itemId: string) => {
-    return api.get(`/api/requisition/request/items/${itemId}/details`);
+    return api.get(`/api/item-request/item-details/${itemId}`);
 };
 
 export const fetchUserRequests = async (userId: string) => {
     try {
-        const response = await api.get(`/api/requisition/request/get/${userId}`);
+        const response = await api.get(`/api/item-request/user/${userId}`);
         if (response.status === 200) {
             return response.data;
         }
@@ -35,7 +39,7 @@ export const fetchUserRequests = async (userId: string) => {
 
 export const fetchUserRequest = async (requestId: string) => {
     try {
-        const response = await api.get(`/api/requisition/request/${requestId}`);
+        const response = await api.get(`/api/item-request/${requestId}`);
         if (response.status === 200) {
             return response.data;
         }
@@ -44,12 +48,10 @@ export const fetchUserRequest = async (requestId: string) => {
     }
 }
 
-export const createRequest = async (
-    data: CreateRequest
-) => {
+export const createRequest = async ( data: CreateRequest ) => {
     try {
         const response = await api.post(
-            "/api/requisition/request/create",
+            "/api/item-request/create",
             data
         );
 
@@ -63,7 +65,7 @@ export const createRequest = async (
 
 export const cancelRequest = async (requestId: string) => {
     try {
-        const response = await api.post(`/api/requisition/request/${requestId}/cancel`);
+        const response = await api.post(`/api/item-request/cancel/${requestId}`);
 
         if (response.status === 200) {
             return response.data;
@@ -73,64 +75,71 @@ export const cancelRequest = async (requestId: string) => {
     }
 }
 
-export async function updateRequest(payload: {
-    request_id: string;
-    items: Array<{
-        item_detail_id?: string;
-        item_id?: string;
-        item_name?: string;
-        item_type?: string;
-        item_unit?: string;
-        item_detail_description?: string;
-        quantity: number;
-        reason?: string | null;
-        needed_at?: string | null;
-    }>;
-}) {
-    const response = await api.put(`/api/requisition/request/update/${payload.request_id}`, payload);
+export async function updateRequestItem(
+    requestItemId: number | string,
+    payload: UpdateRequestItemPayload
+) {
+    const response = await api.put(`/api/item-request/update/${requestItemId}`, payload);
+    return response.data;
+}
+
+export async function addRequestItem(
+    requestId: string,
+    payload: AddRequestItemPayload
+) {
+    const response = await api.post(`/api/item-request/add/${requestId}`, payload);
+    return response.data;
+}
+
+export async function cancelRequestItem(
+    requestId: number | string,
+    requestItemId: number | string,
+    payload?: CancelRequestItemPayload
+) {
+    const response = await api.post(`/api/item-request/cancel/${requestId}/item/${requestItemId}`, {
+        data: payload ?? {},
+    });
     return response.data;
 }
 
 
-// Job Request Services
-// Fetch all job types
+// =========== JOB REQUEST SERVICES ===============
+export async function fetchUserJobRequests(userId: string) {
+    const response = await api.get(`/api/job-request/${userId}`);
+    return response; 
+}
+
 export const fetchJobTypes = async () => {
     try {
-        const response = await api.get("/api/request/job/types");
+        const response = await api.get("/api/job-request/types");
 
         if (response.status === 200) {
-            return response.data.data; // Extract the data array
+            return response.data.data;
         }
     } catch (error) {
         throw error as AxiosError;
     }
 };
 
-// Create a new job request
 export const createJobRequest = async (data: CreateJobRequest) => {
     try {
         const response = await api.post(
-            "/api/request/job/create",
+            "/api/job-request/create",
             data
         );
 
         if (response.status === 201) {
-            return response.data.data; // Extract the created job request
+            return response.data.data;
         }
     } catch (error) {
         throw error as AxiosError;
     }
 };
 
-export async function fetchUserJobRequests(userId: string) {
-    const response = await api.get(`/api/request/job/show/${userId}`);
-    return response; 
-}
-
 export async function cancelJobRequest(id: string) {
-    return api.patch(`/api/request/job/cancel/${id}`);
+    return api.patch(`/api/job-request/cancel/${id}`);
 }
 
-export async function updateJobRequest(id: string, data: Partial<JobRequest>) {
-    return api.put(`/api/request/job/update/${id}`, data);
+export async function updateJobRequest(id: string, data: Partial<UpdateJobRequest>) {
+    return api.put(`/api/job-request/update/${id}`, data);
 }

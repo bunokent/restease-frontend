@@ -1,67 +1,57 @@
-// MyRequests.tsx
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { Briefcase, Package } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import ItemRequests from "./ItemRequests";
-import JobRequests from "./JobRequests";
-import { useSearchParams } from "react-router-dom";
+import { cn } from "@/lib/utils";
+import ItemRequests from "./Item/ItemRequests";
+import JobRequests from "./Job/JobRequests";
 
 type RequestType = "items" | "jobs";
 
 export default function MyRequests() {
-    const [searchParams, setSearchParams] = useSearchParams();
     const [requestType, setRequestType] = useState<RequestType>("items");
-
-    // Initialize from URL params on mount
-    useEffect(() => {
-        const type = searchParams.get("type") as RequestType;
-        if (type === "items" || type === "jobs") {
-            setRequestType(type);
-        }
-    }, [searchParams]);
-
-    const handleTabChange = (type: RequestType) => {
-        setRequestType(type);
-        // Clear requestId when switching tabs
-        const params: { tab: string; type: string; requestId?: string } = { 
-            tab: "requests", 
-            type 
-        };
-        
-        // Keep requestId if switching between tabs? Usually you'd clear it
-        // But if you want to keep it, uncomment the line below
-        // const currentRequestId = searchParams.get("requestId");
-        // if (currentRequestId) params.requestId = currentRequestId;
-        
-        setSearchParams(params);
-    };
 
     return (
         <div className="space-y-4">
-            {/* Tab Navigation */}
-            <div className="flex gap-2 overflow-x-auto pb-1">
-                <Button
-                    size="sm"
-                    variant={requestType === "items" ? "default" : "outline"}
-                    onClick={() => handleTabChange("items")}
-                    className="whitespace-nowrap capitalize flex items-center gap-2"
+            {/* Toggle between item and job requests */}
+            <div className="relative grid grid-cols-2 rounded-full bg-muted p-1">
+                {/* Sliding highlight */}
+                <div
+                    className={cn(
+                        "absolute inset-y-1 w-[calc(50%-0.25rem)] rounded-full bg-primary shadow-sm transition-transform duration-200 ease-out",
+                        requestType === "items"
+                            ? "translate-x-1"
+                            : "translate-x-[calc(100%+0.5rem)]"
+                    )}
+                />
+
+                <button
+                    type="button"
+                    onClick={() => setRequestType("items")}
+                    className={cn(
+                        "relative z-10 inline-flex items-center justify-center gap-1.5 rounded-full py-1.5 text-sm font-medium transition-colors",
+                        requestType === "items"
+                            ? "text-foreground"
+                            : "text-muted-foreground"
+                    )}
                 >
-                    <Package className="h-4 w-4" />
+                    <Package className="h-3.5 w-3.5" />
                     Item Requests
-                </Button>
-                
-                <Button
-                    size="sm"
-                    variant={requestType === "jobs" ? "default" : "outline"}
-                    onClick={() => handleTabChange("jobs")}
-                    className="whitespace-nowrap capitalize flex items-center gap-2"
+                </button>
+
+                <button
+                    type="button"
+                    onClick={() => setRequestType("jobs")}
+                    className={cn(
+                        "relative z-10 inline-flex items-center justify-center gap-1.5 rounded-full py-1.5 text-sm font-medium transition-colors",
+                        requestType === "jobs"
+                            ? "text-foreground"
+                            : "text-muted-foreground"
+                    )}
                 >
-                    <Briefcase className="h-4 w-4" />
+                    <Briefcase className="h-3.5 w-3.5" />
                     Job Requests
-                </Button>
+                </button>
             </div>
 
-            {/* Content */}
             {requestType === "items" ? <ItemRequests /> : <JobRequests />}
         </div>
     );

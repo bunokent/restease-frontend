@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { CalendarIcon, Loader2 } from "lucide-react";
+import { AlertCircle, CalendarIcon, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -21,9 +21,19 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import type { AxiosError } from "axios";
 
+/** Small reusable inline error text — same as ItemRequestForm */
+function FieldError({ message }: { message?: string }) {
+    if (!message) return null;
+    return (
+        <p className="text-sm font-medium text-destructive" role="alert">
+            {message}
+        </p>
+    );
+}
+
 export default function JobRequestForm() {
     const { user } = useAuth();
-    
+
     const [loading, setLoading] = useState(false);
     const [jobTypes, setJobTypes] = useState<JobType[]>([]);
     const [loadingTypes, setLoadingTypes] = useState(true);
@@ -31,7 +41,7 @@ export default function JobRequestForm() {
 
     const [form, setForm] = useState({
         job_type_id: "",
-        urgency: "",
+        needed_at: "",
         description: "",
     });
 
@@ -54,6 +64,14 @@ export default function JobRequestForm() {
     }
 
     function updateField(field: keyof typeof form, value: string) {
+        // Clear the error for this field when the user edits it
+        setErrors((prev) => {
+            if (!prev?.[field]) return prev;
+            const next = { ...prev };
+            delete next[field];
+            return Object.keys(next).length ? next : null;
+        });
+
         setForm((prev) => ({
             ...prev,
             [field]: value,
@@ -66,53 +84,49 @@ export default function JobRequestForm() {
         setErrors(null);
 
         try {
-            // Prepare the request data
             const requestData: CreateJobRequest = {
                 user_id: user!.id,
-                job_type_id: parseInt(form.job_type_id),
+                job_type_id: form.job_type_id ? parseInt(form.job_type_id, 10) : 0,
                 emp_role: user!.active_role,
                 description: form.description,
+                needed_at: form.needed_at, // always send (default = today)
             };
 
-            // Add urgency if provided
-            if (form.urgency) {
-                requestData.urgency = form.urgency;
-            }
-
             const response = await createJobRequest(requestData);
-            
-            toast.success(response.message || "Job request created successfully!");
-            
-            // Reset form
+
+            toast.success(
+                response.message || "Job request created successfully!"
+            );
+
+            // Reset form (keep today as default urgency)
             setForm({
                 job_type_id: "",
-                urgency: "",
+                needed_at: "",
                 description: "",
             });
-
         } catch (error) {
             const axiosError = error as AxiosError;
-            
+
             if (axiosError.status === 422) {
-                const responseData = axiosError.response?.data as { 
-                    errors?: Record<string, string[]> 
+                const responseData = axiosError.response?.data as {
+                    errors?: Record<string, string[]>;
+                    message?: string;
                 };
-                
-                if (responseData?.errors) {
-                    console.log('Validation errors:', responseData.errors);
-                    setErrors(responseData.errors);
-                    
-                    // Show first error as toast
-                    const firstError = Object.values(responseData.errors)[0]?.[0];
-                    if (firstError) {
-                        toast.error(firstError);
-                    }
+
+                const fieldErrors = responseData?.errors;
+                const hasFieldErrors =
+                    !!fieldErrors && Object.keys(fieldErrors).length > 0;
+
+                if (hasFieldErrors) {
+                    setErrors(fieldErrors);
+                    // No toast — inline errors are enough
                 } else {
-                    const errorMessage = (axiosError.response?.data as { message?: string })?.message || 'Validation failed';
-                    toast.error(errorMessage);
+                    toast.error(responseData?.message || "Validation failed");
                 }
             } else {
-                const errorMessage = (axiosError.response?.data as { message?: string })?.message || 'An error occurred';
+                const errorMessage =
+                    (axiosError.response?.data as { message?: string })?.message ||
+                    "An error occurred";
                 toast.error(errorMessage);
             }
         } finally {
@@ -121,7 +135,7 @@ export default function JobRequestForm() {
     }
 
     return (
-        <div className="mx-auto max-w-md p-4 pb-24">
+        <div className="mx-auto max-w-md pb-24">
             <div className="mb-6">
                 <h1 className="text-2xl font-bold">Job Request</h1>
                 <p className="text-sm text-muted-foreground">
@@ -129,67 +143,86 @@ export default function JobRequestForm() {
                 </p>
             </div>
 
+            {/* Summary banner when validation failed */}
+            {errors && Object.keys(errors).length > 0 && (
+                <div className="mb-4 flex items-start gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-sm text-destructive">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>Please fix the errors below before submitting.</span>
+                </div>
+            )}
+
             <form onSubmit={handleSubmit}>
                 <Card>
-                    <CardContent className="space-y-5 pt-6">
+                    <CardContent className="space-y-5 pt-2">
                         {/* Job Type */}
                         <div className="space-y-2">
                             <Label>Job Type *</Label>
                             <Select
                                 value={form.job_type_id}
-                                onValueChange={(value) => updateField("job_type_id", value ? value : "")}
+                                onValueChange={(value) =>
+                                    updateField("job_type_id", value || "")
+                                }
                                 disabled={loadingTypes || loading}
                             >
-                                <SelectTrigger className="w-full">
+                                <SelectTrigger
+                                    className="w-full"
+                                    aria-invalid={!!errors?.["job_type_id"]}
+                                >
                                     <SelectValue>
-                                        {loadingTypes ? "Loading..." : 
-                                         jobTypes.find(type => String(type.id) === form.job_type_id)?.name || 
-                                         "Select job type"}
+                                        {loadingTypes
+                                            ? "Loading..."
+                                            : jobTypes.find(
+                                                  (type) =>
+                                                      String(type.id) ===
+                                                      form.job_type_id
+                                              )?.name || "Select job type"}
                                     </SelectValue>
                                 </SelectTrigger>
                                 <SelectContent>
                                     {jobTypes.length > 0 ? (
                                         jobTypes.map((type) => (
-                                            <SelectItem key={type.id} value={String(type.id)}>
+                                            <SelectItem
+                                                key={type.id}
+                                                value={String(type.id)}
+                                            >
                                                 {type.name}
                                             </SelectItem>
                                         ))
                                     ) : (
                                         <SelectItem value="no-types" disabled>
-                                            {loadingTypes ? "Loading..." : "No job types available"}
+                                            {loadingTypes
+                                                ? "Loading..."
+                                                : "No job types available"}
                                         </SelectItem>
                                     )}
                                 </SelectContent>
                             </Select>
-                            {errors?.['job_type_id'] && (
-                                <p className="text-sm text-destructive">
-                                    {errors['job_type_id'][0]}
-                                </p>
-                            )}
+                            <FieldError
+                                message={errors?.["job_type_id"]?.[0]}
+                            />
                         </div>
 
                         {/* Urgency Date */}
                         <div className="space-y-2">
-                            <Label>Urgency Date</Label>
+                            <Label>Needed At</Label>
                             <div className="relative">
                                 <CalendarIcon className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                                 <Input
                                     type="date"
-                                    min={new Date().toISOString().split('T')[0]}
+                                    min={new Date().toISOString().split("T")[0]}
                                     className="pl-10"
-                                    value={form.urgency}
-                                    onChange={(e) => updateField("urgency", e.target.value)}
+                                    value={form.needed_at}
+                                    onChange={(e) =>
+                                        updateField("needed_at", e.target.value)
+                                    }
                                     disabled={loading}
+                                    aria-invalid={!!errors?.["needed_at"]}
                                 />
                             </div>
                             <p className="text-xs text-muted-foreground">
-                                Set a date when this request becomes urgent (optional)
+                                The date when this request needs to be handled.
                             </p>
-                            {errors?.['urgency'] && (
-                                <p className="text-sm text-destructive">
-                                    {errors['urgency'][0]}
-                                </p>
-                            )}
+                            <FieldError message={errors?.["needed_at"]?.[0]} />
                         </div>
 
                         {/* Description */}
@@ -199,41 +232,28 @@ export default function JobRequestForm() {
                                 rows={5}
                                 placeholder="Describe the work that needs to be done..."
                                 value={form.description}
-                                onChange={(e) => updateField("description", e.target.value)}
+                                onChange={(e) =>
+                                    updateField("description", e.target.value)
+                                }
                                 disabled={loading}
+                                aria-invalid={!!errors?.["description"]}
                             />
-                            {errors?.['description'] && (
-                                <p className="text-sm text-destructive">
-                                    {errors['description'][0]}
-                                </p>
-                            )}
+                            <FieldError message={errors?.["description"]?.[0]} />
                         </div>
-
-                        {/* Display all backend errors */}
-                        {errors && Object.keys(errors).length > 0 && (
-                            <div className="rounded-md bg-destructive/10 p-4">
-                                <div className="text-sm font-medium text-destructive">Please fix the following errors:</div>
-                                <ul className="mt-2 list-disc list-inside text-sm text-destructive">
-                                    {Object.entries(errors).map(([field, messages]) => (
-                                        <li key={field}>
-                                            {field}: {messages.join(', ')}
-                                        </li>
-                                    ))}
-                                </ul>
-                            </div>
-                        )}
                     </CardContent>
                 </Card>
 
                 {/* Sticky Submit Button */}
                 <div className="fixed bottom-16 left-0 right-0 border-t bg-background p-4">
                     <div className="mx-auto max-w-md">
-                        <Button 
-                            type="submit" 
-                            className="w-full" 
+                        <Button
+                            type="submit"
+                            className="w-full"
                             disabled={loading || loadingTypes}
                         >
-                            {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                            {loading && (
+                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                            )}
                             Submit Job Request
                         </Button>
                     </div>

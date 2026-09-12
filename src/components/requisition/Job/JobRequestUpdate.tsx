@@ -42,7 +42,7 @@ export default function JobRequestUpdate({
     const [formData, setFormData] = useState({
         job_type_id: "",
         description: "",
-        urgency: "",
+        needed_at: "",
         emp_role: "",
     });
 
@@ -56,19 +56,11 @@ export default function JobRequestUpdate({
     // Set form data when request changes
     useEffect(() => {
         if (request) {
-            // Format the urgency date if it exists
-            let formattedUrgency = "";
-            if (request.urgency) {
-                const date = new Date(request.urgency);
-                if (!isNaN(date.getTime())) {
-                    formattedUrgency = date.toISOString().split('T')[0];
-                }
-            }
 
             setFormData({
                 job_type_id: request.job_type_id?.toString() || "",
                 description: request.description || "",
-                urgency: formattedUrgency,
+                needed_at: request.needed_at || "",
                 emp_role: request.emp_role || "",
             });
         }
@@ -98,7 +90,7 @@ export default function JobRequestUpdate({
             const updateData = {
                 job_type_id: parseInt(formData.job_type_id),
                 description: formData.description,
-                urgency: formData.urgency || null,
+                needed_at: formData.needed_at || null,
                 emp_role: formData.emp_role,
             };
 
@@ -184,9 +176,9 @@ export default function JobRequestUpdate({
                             id="urgency"
                             type="date"
                             min={new Date().toISOString().split('T')[0]} // Prevent past dates
-                            value={formData.urgency}
+                            value={formData.needed_at}
                             onChange={(e) =>
-                                setFormData({ ...formData, urgency: e.target.value })
+                                setFormData({ ...formData, needed_at: e.target.value })
                             }
                             disabled={isLoading}
                         />
