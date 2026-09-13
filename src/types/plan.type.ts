@@ -9,7 +9,16 @@ export interface ServicePackage {
     price: number;
     base_price: number;
     inclusions?: Inclusion[];
+    casket: Casket;
     created_at?: string;
+}
+
+export interface Casket {
+    id: number
+    type: string
+    color: string
+    size: string
+    price: number
 }
 
 // ============ INCLUSIONS ============

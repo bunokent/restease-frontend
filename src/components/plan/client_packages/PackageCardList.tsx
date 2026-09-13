@@ -1,12 +1,16 @@
+import * as React from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
   Package,
   CreditCard,
-  FileText,
   Eye,
   Edit,
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  FileText,
 } from "lucide-react"
 import type { ClientPackage, ClientPackageDetail } from "@/types/plan.type"
 
@@ -18,26 +22,262 @@ interface PackageCardListProps {
   onEditPackage?: (pkg: ClientPackage) => void
 }
 
-// Utility functions
-const formatCurrency = (amount: number | string | undefined): string => {
-  if (!amount) return "₱0.00"
-  const num = typeof amount === 'string' ? parseFloat(amount.replace(/,/g, '')) : amount
+// ---------- Helpers ----------
+
+const formatCurrency = (amount: number | string | null | undefined): string => {
+  if (amount === null || amount === undefined || amount === "") return "₱0.00"
+  const num = typeof amount === "string" ? parseFloat(amount.replace(/,/g, "")) : amount
   if (isNaN(num)) return "₱0.00"
-  return `₱${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+  return `₱${num.toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  })}`
 }
 
-const getPaymentStatusBadgeVariant = (status: string): "default" | "destructive" | "secondary" | "outline" => {
+type PaymentStatus = "fully_paid" | "overdue" | "partial" | "pending" | string
+
+const paymentStatusVariant = (
+  status: PaymentStatus
+): "default" | "destructive" | "secondary" | "outline" => {
   switch (status?.toLowerCase()) {
-    case 'fully_paid':
-      return 'default'
-    case 'overdue':
-      return 'destructive'
-    case 'partial':
-      return 'secondary'
+    case "fully_paid":
+      return "default"
+    case "overdue":
+      return "destructive"
+    case "partial":
+      return "secondary"
     default:
-      return 'outline'
+      return "outline"
   }
 }
+
+const paymentStatusIcon = (status: PaymentStatus) => {
+  switch (status?.toLowerCase()) {
+    case "fully_paid":
+      return CheckCircle2
+    case "overdue":
+      return AlertTriangle
+    case "partial":
+      return Clock
+    default:
+      return Clock
+  }
+}
+
+const paymentStatusLabel = (status: PaymentStatus): string =>
+  status ? status.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase()) : "N/A"
+
+const packageStatusVariant = (
+  status?: string
+): "default" | "secondary" | "outline" => {
+  switch ((status || "").toLowerCase()) {
+    case "active":
+      return "default"
+    case "completed":
+      return "secondary"
+    default:
+      return "outline"
+  }
+}
+
+// ---------- Subcomponents ----------
+
+const EmptyState = ({ action }: { action?: React.ReactNode }) => (
+  <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-muted/30 px-6 py-16 text-center">
+    <Package className="mb-4 h-16 w-16 text-muted-foreground/50" strokeWidth={1.5} />
+    <h3 className="mb-2 text-lg font-semibold">No Packages Found</h3>
+    <p className="mb-6 max-w-md text-sm text-muted-foreground">
+      This client doesn't have any packages yet.
+    </p>
+    {action}
+  </div>
+)
+
+// ---------- Card ----------
+
+const PackageCard = ({
+  pkg,
+  onViewPackage,
+  onProcessPayment,
+  onViewInvoices,
+  onEditPackage,
+}: {
+  pkg: ClientPackage
+  onViewPackage: (pkg: ClientPackage) => void
+  onProcessPayment: (pkg: ClientPackage) => void
+  onViewInvoices: (detail: ClientPackageDetail) => void
+  onEditPackage?: (pkg: ClientPackage) => void
+}) => {
+  const detail = pkg.details?.[0]
+
+  const paymentStatus = detail?.payment_status ?? "pending"
+  const paymentPercentage = Math.min(Math.max(detail?.payment_progress ?? 0, 0), 100)
+  const remainingBalance = detail?.remaining_balance ?? 0
+  const totalPaid = detail?.total_paid ?? 0
+  const totalAmount = detail?.total_amount ?? 0
+  const isFullyPaid = paymentStatus === "fully_paid"
+
+  const StatusIcon = paymentStatusIcon(paymentStatus)
+  const packageName = pkg.service_package?.name || `Package ${pkg.id}`
+
+  return (
+    <Card className="flex flex-col transition-shadow hover:shadow-md">
+      {/* ---------- Header ---------- */}
+      <CardHeader className="pb-3">
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0 flex-1">
+            <CardTitle
+              className="text-base font-semibold truncate"
+              title={packageName}
+            >
+              {packageName}
+            </CardTitle>
+            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+              <Badge variant={packageStatusVariant(pkg.status)} className="capitalize">
+                {pkg.status || "unknown"}
+              </Badge>
+              {detail && (
+                <Badge variant={paymentStatusVariant(paymentStatus)} className="gap-1">
+                  <StatusIcon className="h-3 w-3" />
+                  {paymentStatusLabel(paymentStatus)}
+                </Badge>
+              )}
+            </div>
+          </div>
+
+          {onEditPackage && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
+              aria-label={`Edit ${packageName}`}
+              onClick={() => onEditPackage(pkg)}
+            >
+              <Edit className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+      </CardHeader>
+
+      {/* ---------- Body ---------- */}
+      <CardContent className="flex flex-1 flex-col gap-4">
+        {detail ? (
+          <>
+            {/* Hero: Remaining balance */}
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                {isFullyPaid ? "Fully Paid" : "Remaining Balance"}
+              </p>
+              <p
+                className={
+                  "mt-0.5 text-2xl font-semibold tabular-nums " +
+                  (isFullyPaid
+                    ? "text-green-600 dark:text-green-500"
+                    : "text-foreground")
+                }
+              >
+                {formatCurrency(remainingBalance)}
+              </p>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                of {formatCurrency(totalAmount)}
+              </p>
+            </div>
+
+            {/* Progress */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-muted-foreground">Progress</span>
+                <span className="font-medium tabular-nums">{paymentPercentage}%</span>
+              </div>
+              <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+                <div
+                  className={
+                    "h-full transition-all " +
+                    (isFullyPaid ? "bg-green-500" : "bg-primary")
+                  }
+                  style={{ width: `${paymentPercentage}%` }}
+                />
+              </div>
+              <div className="flex items-center justify-between text-xs">
+                <span className="text-muted-foreground">Paid</span>
+                <span className="font-medium tabular-nums text-green-600 dark:text-green-500">
+                  {formatCurrency(totalPaid)}
+                </span>
+              </div>
+            </div>
+
+            {/* Compact facts grid */}
+            <div className="grid grid-cols-2 gap-3 border-t pt-3 text-xs">
+              <div>
+                <p className="text-muted-foreground">Mode</p>
+                <p className="mt-0.5 font-medium capitalize">
+                  {detail.mode_of_payment?.replace(/_/g, " ") || "N/A"}
+                </p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Term</p>
+                <p className="mt-0.5 font-medium">
+                  {detail.installment_term
+                    ? `${detail.installment_term} ${detail.installment_term === 1 ? "Year" : "Years"}`
+                    : "—"}
+                </p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Quantity</p>
+                <p className="mt-0.5 font-medium tabular-nums">{pkg.quantity}</p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Beneficiaries</p>
+                <p className="mt-0.5 font-medium tabular-nums">
+                  {detail.beneficiaries?.length ?? 0}
+                </p>
+              </div>
+            </div>
+          </>
+        ) : (
+          <p className="text-sm text-muted-foreground">No details available</p>
+        )}
+
+        {/* ---------- Actions ---------- */}
+        <div className="mt-auto flex items-center gap-2 border-t pt-3">
+          {!isFullyPaid && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="flex-1 gap-1.5"
+              onClick={() => onProcessPayment(pkg)}
+            >
+              <CreditCard className="h-3.5 w-3.5" />
+              Process Payment
+            </Button>
+          )}
+          <Button
+            variant="ghost"
+            size="sm"
+            className="gap-1.5"
+            onClick={() => onViewPackage(pkg)}
+          >
+            <Eye className="h-3.5 w-3.5" />
+            Details
+          </Button>
+          {detail && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 shrink-0"
+              aria-label="View invoices"
+              onClick={() => onViewInvoices(detail)}
+            >
+              <FileText className="h-4 w-4" />
+            </Button>
+          )}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}
+
+// ---------- List ----------
 
 const PackageCardList = ({
   packages,
@@ -47,175 +287,21 @@ const PackageCardList = ({
   onEditPackage,
 }: PackageCardListProps) => {
   if (!packages || packages.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-gray-50/50 px-6 py-16 text-center dark:border-gray-700 dark:bg-gray-800/30">
-        <Package className="mb-4 h-16 w-16 text-gray-400" strokeWidth={1.5} />
-        <h3 className="mb-2 text-lg font-semibold text-gray-900 dark:text-white">
-          No Packages Found
-        </h3>
-        <p className="mb-6 max-w-md text-sm text-gray-500 dark:text-gray-400">
-          This client doesn't have any packages yet.
-        </p>
-      </div>
-    )
+    return <EmptyState />
   }
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-      {packages.map((pkg: ClientPackage) => {
-        const detail: ClientPackageDetail | undefined = pkg.details?.[0]
-        
-        // Use backend-calculated values if available, otherwise calculate from invoices
-        const paymentPercentage: number = detail?.payment_progress ?? 0
-        const remainingBalance: number = detail?.remaining_balance ?? 0
-        const totalPaid: number = detail?.total_paid ?? 0
-        
-        return (
-          <Card 
-            key={pkg.id} 
-            className="hover:shadow-lg transition-all hover:border-primary/50 group"
-          >
-            <CardHeader className="pb-2">
-              <div className="flex items-start justify-between">
-                <div className="min-w-0 flex-1">
-                  <CardTitle className="text-base truncate">
-                    {pkg.service_package?.name || `Package ${pkg.id}`}
-                  </CardTitle>
-                  <div className="flex flex-wrap items-center gap-2 mt-1">
-                    <Badge variant={pkg.status === 'active' ? 'default' : 'secondary'}>
-                      {pkg.status?.toUpperCase()}
-                    </Badge>
-                    <Badge variant="outline" className="text-xs">
-                      Qty: {pkg.quantity}
-                    </Badge>
-                  </div>
-                </div>
-                {/* Edit button placed in the header */}
-                {onEditPackage && (
-                  <Button 
-                    variant="ghost" 
-                    size="icon" 
-                    className="h-8 w-8 opacity-0 group-hover:opacity-100 transition-opacity"
-                    onClick={(e: React.MouseEvent) => {
-                      e.stopPropagation()
-                      onEditPackage(pkg)
-                    }}
-                  >
-                    <Edit className="h-4 w-4" />
-                  </Button>
-                )}
-              </div>
-            </CardHeader>
-            <CardContent>
-              {detail ? (
-                <div className="space-y-3">
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Payment Status</span>
-                    <Badge variant={getPaymentStatusBadgeVariant(detail.payment_status)}>
-                      {detail.payment_status?.replace(/_/g, ' ').toUpperCase() || "N/A"}
-                    </Badge>
-                  </div>
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Payment Progress</span>
-                      <span className="font-medium">{paymentPercentage}%</span>
-                    </div>
-                    <div className="w-full h-2 bg-muted rounded-full overflow-hidden">
-                      <div 
-                        className="h-full bg-primary transition-all"
-                        style={{ width: `${Math.min(paymentPercentage, 100)}%` }}
-                      />
-                    </div>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Total Amount</span>
-                    <span className="font-medium">{formatCurrency(detail.total_amount)}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Terms</span>
-                    <span className="font-medium">
-                      {detail.installment_term} {detail.installment_term !> 1 ? 'Years' : 'Year'}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Paid</span>
-                    <span className="font-medium text-green-600">{formatCurrency(totalPaid)}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Remaining Balance</span>
-                    <span className="font-medium text-amber-600">
-                      {formatCurrency(remainingBalance)}
-                    </span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Mode of Payment</span>
-                    <span className="capitalize">{detail.mode_of_payment?.replace(/_/g, ' ') || "N/A"}</span>
-                  </div>
-                  {detail.service_status && (
-                    <div className="flex justify-between text-sm">
-                      <span className="text-muted-foreground">Service Status</span>
-                      <Badge variant="outline" className="capitalize">
-                        {detail.service_status.replace(/_/g, ' ')}
-                      </Badge>
-                    </div>
-                  )}
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Beneficiaries</span>
-                    <span className="font-medium">{detail.beneficiaries?.length || 0}</span>
-                  </div>
-                  <div className="flex justify-between text-sm">
-                    <span className="text-muted-foreground">Invoices</span>
-                    <span className="font-medium">{detail.payment_invoices?.length || 0}</span>
-                  </div>
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">No details available</p>
-              )}
-              <div className="mt-4 pt-3 border-t flex justify-end gap-2">
-                <Button 
-                  variant="outline" 
-                  size="sm" 
-                  className="gap-2"
-                  onClick={(e: React.MouseEvent) => {
-                    e.stopPropagation()
-                    onProcessPayment(pkg)
-                  }}
-                >
-                  <CreditCard className="h-3 w-3" />
-                  Process Payment
-                </Button>
-                {detail && (
-                  <Button 
-                    variant="ghost" 
-                    size="sm" 
-                    className="gap-2"
-                    onClick={(e: React.MouseEvent) => {
-                      e.stopPropagation()
-                      onViewInvoices(detail)
-                    }}
-                  >
-                    <Eye className="h-3 w-3" />
-                    Invoices
-                  </Button>
-                )}
-                {/* View Package button */}
-                <Button 
-                  variant="ghost" 
-                  size="sm" 
-                  className="gap-2"
-                  onClick={(e: React.MouseEvent) => {
-                    e.stopPropagation()
-                    onViewPackage(pkg)
-                  }}
-                >
-                  <FileText className="h-3 w-3" />
-                  Details
-                </Button>
-              </div>
-            </CardContent>
-          </Card>
-        )
-      })}
+    <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      {packages.map((pkg) => (
+        <PackageCard
+          key={pkg.id}
+          pkg={pkg}
+          onViewPackage={onViewPackage}
+          onProcessPayment={onProcessPayment}
+          onViewInvoices={onViewInvoices}
+          onEditPackage={onEditPackage}
+        />
+      ))}
     </div>
   )
 }

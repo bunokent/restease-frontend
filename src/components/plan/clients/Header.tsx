@@ -3,7 +3,6 @@ import { UserPlus, RefreshCw, Search, X } from "lucide-react"
 import { Link } from "react-router-dom"
 
 interface HeaderProps {
-  onEnrollClick: () => void
   searchTerm: string
   onSearchChange: (value: string) => void
   statusFilter: string
