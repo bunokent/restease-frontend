@@ -14,21 +14,15 @@ import {
 import {
   LayoutDashboard,
   Users,
-  LogOut,
-  Loader2,
   ShoppingCart,
   ScrollText,
   Warehouse,
   Truck,
   Boxes,
-  Cuboid,
 } from "lucide-react"
 
-import { Link, Navigate, useLocation } from "react-router-dom"
-import { useAuth } from "@/contexts/AuthContext.tsx"
-import { logout } from "@/services/auth.service.ts"
-import type { AxiosError } from "axios"
-import { useState } from "react"
+import { Link, useLocation } from "react-router-dom"
+import { useEffect, useState } from "react"
 
 const sidebarNavigations = [
   {
@@ -56,16 +50,16 @@ const sidebarNavigations = [
     data: "purchase-orders",
   },
   {
-    name: "Item Inventories",
+    name: "Item Inventory",
     url: "/pc/inventory/items",
     icon: <Warehouse />,
     data: "inventory/items",
   },
   {
-    name: "Casket Inventories",
+    name: "Casket Inventory",
     url: "/pc/inventory/caskets",
-    icon: <Cuboid />,
-    data: "inventories/caskets",
+    icon: <Boxes />,
+    data: "inventory/caskets",
   },
   {
     name: "Delivery",
@@ -76,35 +70,34 @@ const sidebarNavigations = [
 ]
 
 const PCSidebar = () => {
-  const { setUser } = useAuth()
-  const [loading, setLoading] = useState<boolean>(false)
   const { pathname } = useLocation()
-  const [activeBtn, setActiveBtn] = useState<string>(pathname)
+  const [now, setNow] = useState(new Date())
 
-  async function handleLogout() {
-    setLoading(true)
-    try {
-      await logout()
-      setUser(null)
-      return <Navigate to="auth/login" />
-    } catch (error) {
-      const axiosError = error as AxiosError
-      console.error(axiosError)
-    } finally {
-      setLoading(false)
-    }
-  }
+  useEffect(() => {
+    const id = setInterval(() => setNow(new Date()), 30_000)
+    return () => clearInterval(id)
+  }, [])
 
-  return loading ? (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm">
-      <div className="flex flex-col items-center gap-4">
-        <Loader2 className="h-12 w-12 animate-spin text-primary" />
-        <p className="animate-pulse text-sm text-muted-foreground">
-          Logging out...
-        </p>
-      </div>
-    </div>
-  ) : (
+  const dateStr = now.toLocaleDateString("en-US", {
+    weekday: "long",
+    year: "numeric",
+    month: "long",
+    day: "numeric",
+  })
+  const timeStr = now.toLocaleTimeString("en-US", {
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  })
+
+  // Deepest matching URL wins — future-proof against nested routes
+  const activeUrl =
+    sidebarNavigations
+      .map((n) => n.url)
+      .filter((u) => pathname === u || pathname.startsWith(u + "/"))
+      .sort((a, b) => b.length - a.length)[0] ?? ""
+
+  return (
     <Sidebar>
       <SidebarHeader className="border-b border-sidebar-border">
         <div className="flex items-center gap-3 px-2 py-4">
@@ -116,7 +109,7 @@ const PCSidebar = () => {
               Prop. Custodian Portal
             </span>
             <span className="truncate text-xs text-muted-foreground">
-              Purchasing & Inventory Management
+              Purchasing & Inventory Ma…
             </span>
           </div>
         </div>
@@ -131,7 +124,7 @@ const PCSidebar = () => {
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
               {sidebarNavigations.map((nav) => {
-                const isActive = activeBtn.includes(nav.data)
+                const isActive = nav.url === activeUrl
                 return (
                   <SidebarMenuItem key={nav.name}>
                     <SidebarMenuButton
@@ -140,7 +133,6 @@ const PCSidebar = () => {
                       render={
                         <Link
                           to={nav.url}
-                          onClick={() => setActiveBtn(nav.data)}
                           className="flex w-full items-center gap-3"
                         >
                           <span
@@ -168,17 +160,12 @@ const PCSidebar = () => {
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border">
-        <SidebarMenu>
-          <SidebarMenuItem>
-            <SidebarMenuButton
-              className="h-11 cursor-pointer rounded-lg px-3 text-sm font-medium text-destructive hover:bg-destructive/10 hover:text-destructive [&_svg]:size-4"
-              onClick={handleLogout}
-            >
-              <LogOut className="size-4" />
-              <span>Logout</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        </SidebarMenu>
+        <div className="flex flex-col gap-0.5 px-3 py-4">
+          <span className="text-xs text-muted-foreground">{dateStr}</span>
+          <span className="text-sm font-semibold text-foreground">
+            {timeStr}
+          </span>
+        </div>
       </SidebarFooter>
     </Sidebar>
   )

@@ -1,11 +1,11 @@
+import UnderConstruction from "@/components/UnderConstruction"
 
-const Payroll = () =>  {
+const Payroll = () => {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center text-3xl font-extrabold">
-      <div>HR Task-Based Payroll</div>
+    <div className="p-5">
+      <UnderConstruction />
     </div>
   )
 }
-
 
 export default Payroll

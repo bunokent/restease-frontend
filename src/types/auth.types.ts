@@ -1,6 +1,6 @@
 import * as React from "react"
 import type { RoleName } from "@/routes/roleroutes.ts"
-import type { Permission, Role } from "@/types/hris.type.ts"
+import type { Employee, Permission, Role } from "@/types/hris.type.ts"
 
 export type TokenType = "forgot_password" | "setup"
 
@@ -16,8 +16,9 @@ export interface User {
   email_verified_at: string
 
   // relationships
-  permissions: Permission[]
-  roles: Role[]
+  permissions?: Permission[]
+  roles?: Role[]
+  employee?: Employee
 }
 
 export interface AuthContextType {
