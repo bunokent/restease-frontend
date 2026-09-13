@@ -22,9 +22,6 @@ import PurchaseRequestDetail, {
 import PurchaseOrderIndex, {
   poIndexLoader,
 } from "@/pages/roles/pc/purchase_orders/Index.tsx"
-import ConvertToPo, {
-  convertToPoLoader,
-} from "@/pages/roles/pc/purchase_requests/ConvertToPo.tsx"
 import PurchaseOrderUpdate, {
   updatePurchaseOrderLoader,
 } from "@/pages/roles/pc/purchase_orders/Update.tsx"
@@ -35,6 +32,10 @@ import ItemsInventoryIndex, {
 import ItemsInventoryDetails, {
   inventoryItemLoader,
 } from "@/pages/roles/pc/inventory/Details"
+import BulkCreate, {
+  bulkCreateLoader,
+} from "@/pages/roles/pc/purchase_orders/BulkCreate"
+import DeliveryIndex from "@/pages/roles/pc/deliveries/Index"
 
 export const pcRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["property_custodian"]} />,
@@ -90,11 +91,6 @@ export const pcRoutes: RouteObject = {
               Component: PurchaseRequestDetail,
               loader: purchaseRequestLoader,
             },
-            {
-              path: "convert-to-po",
-              Component: ConvertToPo,
-              loader: convertToPoLoader,
-            },
           ],
         },
         {
@@ -104,6 +100,11 @@ export const pcRoutes: RouteObject = {
               index: true,
               Component: PurchaseOrderIndex,
               loader: poIndexLoader,
+            },
+            {
+              path: "bulk-create",
+              Component: BulkCreate,
+              loader: bulkCreateLoader,
             },
             {
               path: ":id",
@@ -138,6 +139,15 @@ export const pcRoutes: RouteObject = {
                   loader: inventoryItemLoader,
                 },
               ],
+            },
+          ],
+        },
+        {
+          path: "deliveries",
+          children: [
+            {
+              index: true,
+              Component: DeliveryIndex,
             },
           ],
         },

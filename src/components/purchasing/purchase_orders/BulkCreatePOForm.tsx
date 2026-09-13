@@ -51,9 +51,9 @@ import type {
 } from "@/types/purchasing.type"
 import { toast } from "sonner"
 import type { AxiosError } from "axios"
-import { convertPrToPo } from "@/services/purchasing.service.ts"
+import { createBulkPO } from "@/services/purchasing.service.ts"
 
-interface ConvertToPOFormProps {
+interface BulkCreatePOFormProps {
   requests: Request[]
   suppliers: Supplier[]
 }
@@ -200,7 +200,10 @@ function getItemDetailsMap(
   return map
 }
 
-export function ConvertToPOForm({ requests, suppliers }: ConvertToPOFormProps) {
+export function BulkCreatePOForm({
+  requests,
+  suppliers,
+}: BulkCreatePOFormProps) {
   // ── State ──
   const [req, setReq] = useState<Request[]>(requests)
   const [included, setIncluded] = useState<Record<number, boolean>>({})
@@ -662,7 +665,7 @@ export function ConvertToPOForm({ requests, suppliers }: ConvertToPOFormProps) {
       const payload = buildPayload()
 
       console.log(payload)
-      const response = await convertPrToPo(payload)
+      const response = await createBulkPO(payload)
 
       // ✅ 1. Collect all request item IDs that were processed
       const processedIds = new Set<number>()

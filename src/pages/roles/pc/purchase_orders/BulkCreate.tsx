@@ -1,20 +1,20 @@
 import { type LoaderFunctionArgs, useLoaderData } from "react-router-dom"
-import { fetchConvertPrToPo } from "@/services/purchasing.service.ts"
-import { ConvertToPOForm } from "@/components/purchasing/purchase_requests/ConvertToPoForm.tsx"
+import { fetchBulkCreatePO } from "@/services/purchasing.service.ts"
 import { Button } from "@/components/ui/button.tsx"
 import { ArrowLeftIcon } from "lucide-react"
 import type { Request, Supplier } from "@/types/purchasing.type.ts"
 import { useGoBack } from "@/hooks/useGoBack"
+import { BulkCreatePOForm } from "@/components/purchasing/purchase_orders/BulkCreatePOForm"
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const convertToPoLoader = async ({ request }: LoaderFunctionArgs) => {
+export const bulkCreateLoader = async ({ request }: LoaderFunctionArgs) => {
   try {
     const url = new URL(request.url)
     const idsParam = url.searchParams.get("ids")
 
     if (!idsParam) return null
 
-    const response = await fetchConvertPrToPo(idsParam)
+    const response = await fetchBulkCreatePO(idsParam)
     return {
       requests: response.data.requests,
       suppliers: response.data.suppliers,
@@ -24,7 +24,7 @@ export const convertToPoLoader = async ({ request }: LoaderFunctionArgs) => {
   }
 }
 
-const ConvertToPo = () => {
+const BulkCreate = () => {
   const { requests, suppliers } = useLoaderData<{
     requests: Request[]
     suppliers: Supplier[]
@@ -43,10 +43,10 @@ const ConvertToPo = () => {
       </Button>
 
       <div>
-        <ConvertToPOForm requests={requests} suppliers={suppliers} />
+        <BulkCreatePOForm requests={requests} suppliers={suppliers} />
       </div>
     </div>
   )
 }
 
-export default ConvertToPo
+export default BulkCreate
