@@ -4,6 +4,7 @@ import type {
   UpdatePasswordForm,
   User,
 } from "@/types/auth.types.ts"
+import type { Role } from "@/types/hris.type"
 import { AxiosError } from "axios"
 
 export const fetchCsrf = () => {
@@ -101,5 +102,31 @@ export const sendEmailVerification = async (data: {email: User['email']}) => {
     throw error as AxiosError;
   }
 }
+
+export const switchRole = async (data: { role: Role['id'] }) => {
+  try {
+    const response = await api.post('/api/auth/switch-role', data);
+
+    if (response.status === 200) {
+      return response.data;
+    }
+  } catch (error) {
+    throw error as AxiosError;
+  }
+};
+
+export const getUserRoles = async () => {
+  try {
+    const response = await api.get('/api/auth/user-roles');
+
+    if (response.status === 200) {
+      return response.data;
+    }
+  } catch (error) {
+    throw error as AxiosError;
+  }
+};
+
+
 
 
