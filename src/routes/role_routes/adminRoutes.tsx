@@ -41,7 +41,7 @@ export const adminRoutes: RouteObject = {
       children: [
         {
           index: true,
-          element: <Navigate to="/admin" />,
+          element: <Navigate to="dashboard" />,
         },
         {
           path: "dashboard",
