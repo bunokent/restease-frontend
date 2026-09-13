@@ -25,6 +25,7 @@ import { clientsLoader } from "@/pages/roles/admin/plan/client/Index"
 import { clientPackagesLoader } from "@/pages/roles/admin/plan/client/client_packages/Index"
 import ClientPackageIndex from "@/pages/roles/admin/plan/client/client_packages/Index"
 import ClientCreate from "@/pages/roles/admin/plan/client/Create"
+import InclusionsIndex from "@/pages/roles/admin/plan/inclusion/Index"
 
 import AnnouncementsIndex from "@/pages/roles/admin/announcement/Index"
 // import AnnouncementCreate from "@/pages/roles/admin/announcement/Create"
@@ -162,26 +163,35 @@ export const adminRoutes: RouteObject = {
               Component: ClientPackageIndex,
               loader: clientPackagesLoader,
             },
+          ],
+        },
+        {
+          path: "announcements",
+          children: [
             {
-              path: "announcements",
-              children: [
-                {
-                  index: true,
-                  Component: AnnouncementsIndex,
-                },
-                // {
-                //   path: "create",
-                //   Component: AnnouncementCreate,
-                // },
-                // {
-                //   path: ":id",
-                //   Component: AnnouncementDetails,
-                // },
-                // {
-                //   path: ":id/edit",
-                //   Component: AnnouncementEdit,
-                // },
-              ],
+              index: true,
+              Component: AnnouncementsIndex,
+            },
+            // {
+            //   path: "create",
+            //   Component: AnnouncementCreate,
+            // },
+            // {
+            //   path: ":id",
+            //   Component: AnnouncementDetails,
+            // },
+            // {
+            //   path: ":id/edit",
+            //   Component: AnnouncementEdit,
+            // },
+          ],
+        },
+        {
+          path: "inclusions",
+          children: [
+            {
+              index: true,
+              Component: InclusionsIndex,
             },
           ],
         },

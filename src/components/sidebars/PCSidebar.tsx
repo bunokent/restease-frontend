@@ -67,6 +67,12 @@ const sidebarNavigations = [
     icon: <Truck />,
     data: "deliveries",
   },
+  {
+    name: "Announcements",
+    url: "/pc/announcements",
+    icon: <ScrollText />,
+    // data: "announcements",
+  },
 ]
 
 const PCSidebar = () => {
