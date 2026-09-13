@@ -19,6 +19,7 @@ import {
   ShoppingCart,
   ScrollText,
   Warehouse,
+  Truck,
 } from "lucide-react"
 
 import { Link, Navigate, useLocation } from "react-router-dom"
@@ -57,6 +58,12 @@ const sidebarNavigations = [
     url: "/pc/inventory",
     icon: <Warehouse />,
     data: "inventory",
+  },
+  {
+    name: "Delivery",
+    url: "/pc/deliveries",
+    icon: <Truck />,
+    data: "deliveries",
   },
 ]
 

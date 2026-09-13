@@ -69,6 +69,20 @@ export interface UpdatePurchaseOrderRequest {
   }>
 }
 
+export interface CreateDeliveryRequest {
+  purchase_order_id: string
+  delivery_person: string
+  delivered_at: string
+  proof_of_delivery: File
+
+  delivery_items: {
+    item_detail_id: string
+    quantity: number
+    number_of_return: number
+    reason?: string | null
+  }[]
+}
+
 /**
  *  =============== BASE TYPE =======================
  */
@@ -174,6 +188,8 @@ export interface PurchaseOrder {
 
   supplier?: Supplier
   purchase_items?: PurchaseItem[]
+
+  purchase_items_count?: number
 }
 
 export interface PurchaseItem {
@@ -187,4 +203,34 @@ export interface PurchaseItem {
 
   item_detail?: ItemDetail
   request_items?: RequestItem[]
+}
+
+export interface Delivery {
+  id: string
+  employee_id: Employee["id"]
+  purchase_order_id: PurchaseOrder["id"]
+  delivery_person: string
+  proof_of_delivery?: string
+  delivered_at: string
+
+  employee?: Employee
+  purchase_order?: PurchaseOrder
+}
+
+export interface DeliveryItem {
+  id: string
+  delivery_id: Delivery["id"]
+  item_detail_id: ItemDetail["id"]
+  quantity: number
+
+  item_detail?: ItemDetail
+  delivery?: Delivery
+}
+
+export interface ReturnItem {
+  id: string
+  delivery_item_id: DeliveryItem["id"]
+  quantity: number
+  resolution?: string
+  proof_of_refund?: string
 }

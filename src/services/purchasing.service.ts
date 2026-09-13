@@ -8,6 +8,7 @@ import type {
   UpdateSupplierItemRequest,
   CreatePurchaseOrderRequest,
   UpdatePurchaseOrderRequest,
+  CreateDeliveryRequest,
 } from "@/types/purchasing.type.ts"
 
 export const fetchSuppliers = async () => {
@@ -248,6 +249,18 @@ export const fetchAllPO = async () => {
   }
 }
 
+export const fetchApprovedPO = async () => {
+  try {
+    const response = await api.get(`api/purchase-orders/approved`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
 export const destroyPO = async (id: string) => {
   try {
     const response = await api.delete(`api/purchase-orders/${id}`)
@@ -338,6 +351,36 @@ export const getReceipt = async (id: string) => {
     const url = URL.createObjectURL(blob)
 
     return { url, contentType }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+// **********************************  DELIVERIES ********************************
+
+export const fetchCreateIndex = async (id: string | null) => {
+  try {
+    const response = await api.get(`api/deliveries/create?id=${id}`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const createDelivery = async (data: CreateDeliveryRequest) => {
+  try {
+    const response = await api.post("api/deliveries/create", data, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    })
+
+    if (response.status === 201) {
+      return response.data
+    }
   } catch (error) {
     throw error as AxiosError
   }

@@ -35,6 +35,7 @@ import ItemsInventoryDetails, {
 import BulkCreate, {
   bulkCreateLoader,
 } from "@/pages/roles/pc/purchase_orders/BulkCreate"
+import DeliveryIndex from "@/pages/roles/pc/deliveries/Index"
 
 export const pcRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["property_custodian"]} />,
@@ -138,6 +139,15 @@ export const pcRoutes: RouteObject = {
                   loader: inventoryItemLoader,
                 },
               ],
+            },
+          ],
+        },
+        {
+          path: "deliveries",
+          children: [
+            {
+              index: true,
+              Component: DeliveryIndex,
             },
           ],
         },
