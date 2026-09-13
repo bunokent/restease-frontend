@@ -102,14 +102,14 @@ export function PRDetailView({ request }: PRDetailViewProps) {
           >
             {request.status}
           </Badge>
-          {request.status.toLowerCase() === "pending" && (
+          {/* {request.status.toLowerCase() === "pending" && (
             <Link to={`../convert-to-po?ids=${request.id}`} relative="path">
               <Button className="cursor-pointer">
                 <ShoppingCartIcon className="mr-2 h-4 w-4" />
                 Convert to PO
               </Button>
             </Link>
-          )}
+          )} */}
         </div>
       </div>
 

@@ -18,6 +18,7 @@ import {
   ReceiptText,
   LogOut,
   Loader2,
+  UserRound,
 } from "lucide-react"
 
 import { Link, Navigate, useLocation } from "react-router-dom"
@@ -43,37 +44,33 @@ const sidebarNavigations = [
     name: "Roles & Permissions",
     url: "/hr/roles",
     icon: <Shield />,
-    data: "roles"
+    data: "roles",
   },
   {
     name: "Task-based Payroll",
     url: "/hr/payroll",
     icon: <ReceiptText />,
-    data: "payroll"
+    data: "payroll",
   },
 ]
 
-
 const HRSidebar = () => {
-  const {setUser} = useAuth();
-  const [loading, setLoading] = useState<boolean>(false);
-  const {pathname} = useLocation();
-  const [activeBtn, setActiveBtn] = useState<string>(pathname);
-
+  const { setUser } = useAuth()
+  const [loading, setLoading] = useState<boolean>(false)
+  const { pathname } = useLocation()
+  const [activeBtn, setActiveBtn] = useState<string>(pathname)
 
   async function handleLogout() {
-    setLoading(true);
+    setLoading(true)
     try {
-      await logout();
-
-      setUser(null);
+      await logout()
+      setUser(null)
       return <Navigate to="auth/login" />
     } catch (error) {
       const axiosError = error as AxiosError
-
       console.error(axiosError)
     } finally {
-      setLoading(false);
+      setLoading(false)
     }
   }
 
@@ -88,47 +85,72 @@ const HRSidebar = () => {
     </div>
   ) : (
     <Sidebar>
-      <SidebarHeader>
-        <div className="flex flex-col px-2 py-3">
-          <span className="text-lg font-bold">Human Resources Portal</span>
-          <span className="text-xs text-muted-foreground">
-            Employee Management
-          </span>
+      <SidebarHeader className="border-b border-sidebar-border">
+        <div className="flex items-center gap-3 px-2 py-4">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm">
+            <UserRound className="h-5 w-5" strokeWidth={2.25} />
+          </div>
+          <div className="flex min-w-0 flex-col leading-tight">
+            <span className="truncate text-sm font-semibold text-sidebar-foreground">
+              Human Resources Portal
+            </span>
+            <span className="truncate text-xs text-muted-foreground">
+              Employee Management
+            </span>
+          </div>
         </div>
       </SidebarHeader>
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel>Administration</SidebarGroupLabel>
+          <SidebarGroupLabel className="px-3 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+            Administration
+          </SidebarGroupLabel>
 
           <SidebarGroupContent>
-            <SidebarMenu>
-              {
-                sidebarNavigations.map((nav) => (
-                    <SidebarMenuItem key={nav.name}>
-                      <SidebarMenuButton
-                        render={
-                          <Link to={nav.url} onClick={() => setActiveBtn(nav.data)} >
+            <SidebarMenu className="gap-1">
+              {sidebarNavigations.map((nav) => {
+                const isActive = activeBtn.includes(nav.data)
+                return (
+                  <SidebarMenuItem key={nav.name}>
+                    <SidebarMenuButton
+                      isActive={isActive}
+                      className="h-11 rounded-lg px-3 text-sm font-medium transition-colors data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground"
+                      render={
+                        <Link
+                          to={nav.url}
+                          onClick={() => setActiveBtn(nav.data)}
+                          className="flex w-full items-center gap-3"
+                        >
+                          <span
+                            className={
+                              isActive
+                                ? "text-primary [&_svg]:size-4 [&_svg]:shrink-0"
+                                : "text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0"
+                            }
+                          >
                             {nav.icon}
-                            <span>{nav.name}</span>
-                          </Link>
-                        }
-                        isActive={activeBtn.includes(nav.data)}
-                      ></SidebarMenuButton>
-                    </SidebarMenuItem>
-                ))
-
-              }
+                          </span>
+                          <span className="flex-1 truncate">{nav.name}</span>
+                          {isActive && (
+                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500" />
+                          )}
+                        </Link>
+                      }
+                    />
+                  </SidebarMenuItem>
+                )
+              })}
             </SidebarMenu>
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter>
+      <SidebarFooter className="border-t border-sidebar-border">
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
-              className="text-destructive hover:text-destructive"
+              className="h-11 cursor-pointer rounded-lg px-3 text-sm font-medium text-destructive hover:bg-destructive/10 hover:text-destructive [&_svg]:size-4"
               onClick={handleLogout}
             >
               <LogOut className="size-4" />
@@ -141,4 +163,4 @@ const HRSidebar = () => {
   )
 }
 
-export default HRSidebar;
+export default HRSidebar
