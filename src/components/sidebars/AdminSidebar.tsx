@@ -18,6 +18,7 @@ import {
   Warehouse,
   Megaphone,
   ShieldCheck,
+  Factory,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -47,6 +48,12 @@ const sidebarNavigations = [
     url: "/admin/inventory",
     icon: <Warehouse />,
     data: "inventory",
+  },
+  {
+    name: "Manufacturing",
+    url: "/admin/manufacturing",
+    icon: <Factory />,
+    data: "manufacturing",
   },
   { name: "Clients", url: "/admin/clients", icon: <Users />, data: "clients" },
   {

@@ -34,6 +34,11 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     title: "Announcements",
     subtitle: "Publish updates and notices",
   },
+  // ✅ MANUFACTURING
+  manufacturing: {
+    title: "Manufacturing",
+    subtitle: "Manage caskets and production",
+  },
 }
 
 function resolveMeta(pathname: string) {

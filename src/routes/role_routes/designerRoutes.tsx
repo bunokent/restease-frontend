@@ -6,6 +6,33 @@ import DesignerRequest from "@/pages/roles/designer/Request.tsx"
 import ErrorBoundary from "@/pages/errors/ErrorBoundary";
 import EmployeeLayout from "@/layouts/EmployeeLayout";
 
+// ✅ ADDED IMPORTS
+import DesignerJobs from "@/pages/roles/designer/Jobs.tsx"
+import DesignerHistory from "@/pages/roles/designer/History.tsx"
+import {
+  fetchDesignerDashboard,
+  fetchDesignerHistory,
+} from "@/services/manufacturing.service.ts"
+
+// ✅ ADDED LOADERS
+const designerJobsLoader = async () => {
+  try {
+    return await fetchDesignerDashboard()
+  } catch (error) {
+    console.error("Failed to load designer jobs:", error)
+    return []
+  }
+}
+
+const designerHistoryLoader = async () => {
+  try {
+    return await fetchDesignerHistory()
+  } catch (error) {
+    console.error("Failed to load designer history:", error)
+    return []
+  }
+}
+
 export const designerRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["designer"]} />,
   hydrateFallbackElement: <LoadingAnimation />,
@@ -26,6 +53,18 @@ export const designerRoutes: RouteObject = {
           {
             path: "request",
             Component: DesignerRequest,
+          },
+          // ✅ ADDED ROUTE
+          {
+            path: "job-orders",
+            Component: DesignerJobs,
+            loader: designerJobsLoader,
+          },
+          // ✅ ADDED ROUTE
+          {
+            path: "history",
+            Component: DesignerHistory,
+            loader: designerHistoryLoader,
           },
         ],
       },
