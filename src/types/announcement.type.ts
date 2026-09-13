@@ -3,20 +3,22 @@ export interface Announcement {
   title: string
   content: string
   type: "general" | "special_offer" | "update" | "event"
-  publish_date: string // ISO date string
-  expiry_date: string // ISO date string
+  type_label: string
+  publish_date: strin
+  expiry_date: string
   status: "draft" | "active" | "archived"
+  status_label: string
   is_pinned: boolean
   created_at: string
   updated_at: string
 }
-
+// ISO date string or YYYY-MM-DD HH:mm:ss for stringed date values
 export interface CreateAnnouncementRequest {
   title: string
   content: string
   type: "general" | "special_offer" | "update" | "event"
-  publish_date: string // ISO date string or YYYY-MM-DD HH:mm:ss
-  expiry_date: string // ISO date string or YYYY-MM-DD HH:mm:ss
+  publish_date: string
+  expiry_date: string
   status?: "draft" | "active" | "archived"
   is_pinned?: boolean
 }
