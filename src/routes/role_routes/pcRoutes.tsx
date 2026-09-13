@@ -37,6 +37,7 @@ import BulkCreate, {
 } from "@/pages/roles/pc/purchase_orders/BulkCreate"
 import DeliveryIndex from "@/pages/roles/pc/deliveries/Index"
 import CasketsInventoryIndex from "@/pages/roles/pc/inventory/caskets/Index"
+import AnnouncementsIndex from "@/pages/roles/pc/announcements/Index"
 
 export const pcRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["property_custodian"]} />,
@@ -158,6 +159,15 @@ export const pcRoutes: RouteObject = {
             {
               index: true,
               Component: DeliveryIndex,
+            },
+          ],
+        },
+        {
+          path: "announcements",
+          children: [
+            {
+              index: true,
+              Component: AnnouncementsIndex,
             },
           ],
         },

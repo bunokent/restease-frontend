@@ -123,7 +123,7 @@ const Index = () => {
     {
       icon: Phone,
       title: "Phone",
-      detail: "(555) 123-4567",
+      detail: "(032) 420-8689",
       sub: "Available 24/7",
     },
     {
@@ -135,8 +135,8 @@ const Index = () => {
     {
       icon: MapPin,
       title: "Location",
-      detail: "123 Peace Avenue, Toronto, ON",
-      sub: "M5V 2T6",
+      detail: "Osmena avenue",
+      sub: "Poblacion Dalaguete, Cebu",
     },
     {
       icon: Clock,
@@ -632,7 +632,7 @@ const Index = () => {
                       <Input
                         id="phone"
                         type="tel"
-                        placeholder="(555) 123-4567"
+                        placeholder="(032) 420-8689"
                       />
                     </div>
                     <div className="space-y-2">
@@ -702,7 +702,7 @@ const Index = () => {
               <h4 className="mb-4 text-lg font-bold">Emergency Support</h4>
               <p className="text-sm text-muted-foreground">Available 24/7</p>
               <p className="mt-2 text-xl font-bold text-primary">
-                (555) 123-4567
+                (032) 420-8689
               </p>
               <Button className="mt-4" variant="secondary">
                 Call Now

@@ -51,9 +51,15 @@ const sidebarNavigations = [
   { name: "Clients", url: "/admin/clients", icon: <Users />, data: "clients" },
   {
     name: "Announcements",
-    url: "/admin/clients/announcements",
+    url: "/admin/announcements",
     icon: <Megaphone />,
     data: "announcements",
+  },
+  {
+    name: "Inclusions",
+    url: "/admin/inclusions",
+    icon: <ShieldCheck />,
+    data: "inclusions",
   },
 ]
 
