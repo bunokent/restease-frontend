@@ -21,6 +21,7 @@ import {
   Warehouse,
   Truck,
   Boxes,
+  Cuboid,
 } from "lucide-react"
 
 import { Link, Navigate, useLocation } from "react-router-dom"
@@ -55,10 +56,16 @@ const sidebarNavigations = [
     data: "purchase-orders",
   },
   {
-    name: "Inventory",
-    url: "/pc/inventory",
+    name: "Item Inventories",
+    url: "/pc/inventory/items",
     icon: <Warehouse />,
-    data: "inventory",
+    data: "inventory/items",
+  },
+  {
+    name: "Casket Inventories",
+    url: "/pc/inventory/caskets",
+    icon: <Cuboid />,
+    data: "inventories/caskets",
   },
   {
     name: "Delivery",

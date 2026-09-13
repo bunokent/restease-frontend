@@ -1,6 +1,7 @@
 import CreateDeliveryForm from "@/components/purchasing/deliveries/CreateDeliveryForm"
 import SelectPODialog from "@/components/purchasing/deliveries/SelectPODialog"
 import { Button } from "@/components/ui/button"
+import UnderConstruction from "@/components/UnderConstruction"
 import {
   fetchApprovedPO,
   fetchCreateIndex,
@@ -72,7 +73,7 @@ const Index = () => {
 
   return (
     <div className="p-5">
-      <div className="flex justify-end">
+      {/* <div className="flex justify-end">
         <Button
           className="cursor-pointer"
           onClick={() => setOpenSelect(true)}
@@ -81,7 +82,7 @@ const Index = () => {
           Create Delivery
         </Button>
       </div>
-
+ */}
       <SelectPODialog
         setOpenCreate={setOpenCreate}
         setSelectedId={setSelectedId}
@@ -105,32 +106,7 @@ const Index = () => {
         />
       )}
 
-      {/* ─── Under Construction ─────────────────────────────────── */}
-      <div className="mt-6 flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-amber-300 bg-amber-50/50 px-6 py-16 text-center dark:border-amber-700 dark:bg-amber-950/20">
-        <div className="mb-5 rounded-full bg-amber-100 p-4 dark:bg-amber-900/40">
-          <Construction
-            className="h-12 w-12 text-amber-500 dark:text-amber-400"
-            strokeWidth={1.5}
-          />
-        </div>
-
-        <h3 className="mb-2 text-lg font-semibold text-gray-900 dark:text-white">
-          Under Construction
-        </h3>
-
-        <p className="mb-1 max-w-md text-sm text-gray-600 dark:text-gray-400">
-          The delivery listing is currently being built.
-        </p>
-
-        <p className="mb-6 max-w-md text-xs text-gray-500 dark:text-gray-500">
-          Creating deliveries works — browsing and reviewing them will be
-          available soon.
-        </p>
-
-        <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100 px-3 py-1 text-xs font-medium text-amber-700 dark:border-amber-700 dark:bg-amber-900/40 dark:text-amber-300">
-          Coming soon
-        </span>
-      </div>
+      <UnderConstruction />
     </div>
   )
 }
