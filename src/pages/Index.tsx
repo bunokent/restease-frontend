@@ -1,5 +1,6 @@
 // pages/Index.tsx
 import React, { useState, useEffect } from "react"
+import { Link } from "react-router-dom"
 import { motion } from "framer-motion"
 import {
   Phone,
@@ -204,8 +205,9 @@ const Index = () => {
               className="hidden md:inline-flex"
               variant={isScrolled ? "default" : "secondary"}
               size="default"
+              asChild
             >
-              Call Now
+              <Link to="/auth/login">Login</Link>
             </Button>
 
             <Button
@@ -245,13 +247,20 @@ const Index = () => {
                 <a
                   key={link.href}
                   href={link.href}
-                  className="block py-2 text-foreground transition-colors hover:text-primary"
+                  className="block py-2 text-foreground hover:text-primary"
                   onClick={() => setIsMobileMenuOpen(false)}
                 >
                   {link.label}
                 </a>
               ))}
-              <Button className="w-full">Call Now</Button>
+              <Button className="w-full" asChild>
+                <Link
+                  to="/auth/login"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                >
+                  Login
+                </Link>
+              </Button>
             </div>
           </motion.div>
         )}

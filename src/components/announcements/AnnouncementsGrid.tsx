@@ -81,14 +81,6 @@ const AnnouncementsGrid: React.FC<AnnouncementsGridProps> = ({
     setShowDetailModal(true)
   }
 
-  // Debug: log available statuses (remove in production)
-  React.useEffect(() => {
-    if (announcements.length > 0) {
-      const statuses = [...new Set(announcements.map((a) => a.status))]
-      console.log("Available announcement statuses:", statuses)
-    }
-  }, [announcements])
-
   if (loading) {
     return (
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -136,10 +128,10 @@ const AnnouncementsGrid: React.FC<AnnouncementsGridProps> = ({
             <CardHeader>
               <div className="flex items-start justify-between">
                 <div className="flex flex-wrap gap-1.5">
-                  <Badge className={getStatusColor(announcement.status)}>
-                    {announcement.status}
+                  <Badge className={getStatusColor(announcement.status_label)}>
+                    {announcement.status_label}
                   </Badge>
-                  <Badge variant="outline">{announcement.type}</Badge>
+                  <Badge variant="outline">{announcement.type_label}</Badge>
                 </div>
                 <div
                   className="flex gap-0.5"
@@ -208,12 +200,14 @@ const AnnouncementsGrid: React.FC<AnnouncementsGridProps> = ({
                   )}
                   <Badge
                     className={getStatusColor(
-                      selectedAnnouncement?.status || ""
+                      selectedAnnouncement?.status_label || ""
                     )}
                   >
-                    {selectedAnnouncement?.status}
+                    {selectedAnnouncement?.status_label}
                   </Badge>
-                  <Badge variant="outline">{selectedAnnouncement?.type}</Badge>
+                  <Badge variant="outline">
+                    {selectedAnnouncement?.type_label}
+                  </Badge>
                 </div>
               </DialogHeader>
             </div>
@@ -280,7 +274,7 @@ const AnnouncementsGrid: React.FC<AnnouncementsGridProps> = ({
               </div>
             </ScrollArea>
 
-            {/* Footer with Actions */}
+            {/* Footer */}
             <div className="flex-shrink-0 border-t bg-muted/30 p-6">
               <div className="flex justify-end gap-3">
                 {onEdit && selectedAnnouncement && (

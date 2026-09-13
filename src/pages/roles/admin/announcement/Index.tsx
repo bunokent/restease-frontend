@@ -10,12 +10,6 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
-import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -28,9 +22,16 @@ import {
 import {
   getAnnouncements,
   deleteAnnouncement,
+  createAnnouncement,
+  updateAnnouncement,
 } from "@/services/announcement.service"
-import type { Announcement } from "@/types/announcement.types"
+import type {
+  Announcement,
+  CreateAnnouncementRequest,
+  UpdateAnnouncementRequest,
+} from "@/types/announcement.types"
 import AnnouncementsGrid from "@/components/announcements/AnnouncementsGrid"
+import AnnouncementFormDialog from "@/components/announcements/AnnouncementFormDialog"
 
 const AnnouncementsIndex = () => {
   const [announcements, setAnnouncements] = useState<Announcement[]>([])
@@ -40,6 +41,7 @@ const AnnouncementsIndex = () => {
   const [selectedId, setSelectedId] = useState<string | number | null>(null)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [showFormDialog, setShowFormDialog] = useState(false)
+  const [editingAnnouncement, setEditingAnnouncement] = useState(null)
 
   // Fetch announcements
   const fetchAnnouncements = async () => {
@@ -60,17 +62,18 @@ const AnnouncementsIndex = () => {
     fetchAnnouncements()
   }, [])
 
-  useEffect(() => {
-    if (announcements.length > 0) {
-      console.log(
-        "Announcement statuses:",
-        announcements.map((a) => a.status)
-      )
-      console.log("Unique statuses:", [
-        ...new Set(announcements.map((a) => a.status)),
-      ])
-    }
-  }, [announcements])
+  // useEffect(() => {
+  //   if (announcements.length > 0) {
+  //     console.log(
+  //       "Announcement statuses:",
+  //       announcements.map((a) => a.status)
+  //     )
+  //     console.log("Unique statuses:", [
+  //       ...new Set(announcements.map((a) => a.status)),
+  //     ])
+  //   }
+  // }, [announcements])
+
   // Handle delete
   const handleDelete = async () => {
     if (!selectedId) return
@@ -86,14 +89,34 @@ const AnnouncementsIndex = () => {
 
   // Handle edit
   const handleEdit = (id: string | number) => {
-    console.log("Edit:", id)
-    // Implement edit logic here
+    const target = announcements.find((a) => a.id === id)
+    if (!target) return
+    setEditingAnnouncement(target)
+    setShowFormDialog(true)
   }
 
   // Handle delete confirmation
   const handleDeleteClick = (id: string | number) => {
     setSelectedId(id)
     setShowDeleteDialog(true)
+  }
+
+  // create/update submit
+  const handleSubmit = async (
+    data: CreateAnnouncementRequest | UpdateAnnouncementRequest
+  ) => {
+    try {
+      if (editingAnnouncement) {
+        await updateAnnouncement(editingAnnouncement.id, data)
+      } else {
+        await createAnnouncement(data as CreateAnnouncementRequest)
+      }
+      setShowFormDialog(false)
+      setEditingAnnouncement(null)
+      fetchAnnouncements()
+    } catch (error) {
+      console.error("Failed to save announcement:", error)
+    }
   }
 
   // Filter announcements
@@ -154,9 +177,9 @@ const AnnouncementsIndex = () => {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="">All Status</SelectItem>
-            <SelectItem value="draft">Draft</SelectItem>
-            <SelectItem value="active">Active</SelectItem>
-            <SelectItem value="archived">Archived</SelectItem>
+            <SelectItem value="Draft">Draft</SelectItem>
+            <SelectItem value="Active">Active</SelectItem>
+            <SelectItem value="Archived">Archived</SelectItem>
           </SelectContent>
         </Select>
       </div>
@@ -197,20 +220,13 @@ const AnnouncementsIndex = () => {
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* Create/Edit Dialog (Placeholder) */}
-      <Dialog open={showFormDialog} onOpenChange={setShowFormDialog}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Create Announcement</DialogTitle>
-          </DialogHeader>
-          <div className="py-4 text-center text-gray-500">
-            Form coming soon...
-            <Button className="mt-4" onClick={() => setShowFormDialog(false)}>
-              Close
-            </Button>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {/* Create/Edit Dialog */}
+      <AnnouncementFormDialog
+        open={showFormDialog}
+        onOpenChange={setShowFormDialog}
+        announcement={editingAnnouncement}
+        onSubmit={handleSubmit}
+      />
     </div>
   )
 }
