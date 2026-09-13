@@ -6,6 +6,33 @@ import PainterRequest from "@/pages/roles/painter/Request.tsx"
 import ErrorBoundary from "@/pages/errors/ErrorBoundary";
 import EmployeeLayout from "@/layouts/EmployeeLayout";
 
+// ✅ ADDED IMPORTS
+import PainterJobs from "@/pages/roles/painter/Jobs.tsx"
+import PainterHistory from "@/pages/roles/painter/History.tsx"
+import {
+  fetchPainterDashboard,
+  fetchPainterHistory,
+} from "@/services/manufacturing.service.ts"
+
+// ✅ ADDED LOADERS
+const painterJobsLoader = async () => {
+  try {
+    return await fetchPainterDashboard()
+  } catch (error) {
+    console.error("Failed to load painter jobs:", error)
+    return []
+  }
+}
+
+const painterHistoryLoader = async () => {
+  try {
+    return await fetchPainterHistory()
+  } catch (error) {
+    console.error("Failed to load painter history:", error)
+    return []
+  }
+}
+
 export const painterRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["painter"]} />,
   hydrateFallbackElement: <LoadingAnimation />,
@@ -26,6 +53,18 @@ export const painterRoutes: RouteObject = {
         {
           path: "request",
           Component: PainterRequest,
+        },
+        // ✅ ADDED ROUTE
+        {
+          path: "job-orders",
+          Component: PainterJobs,
+          loader: painterJobsLoader,
+        },
+        // ✅ ADDED ROUTE
+        {
+          path: "history",
+          Component: PainterHistory,
+          loader: painterHistoryLoader,
         },
       ],
     },

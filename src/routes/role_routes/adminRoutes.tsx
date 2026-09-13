@@ -31,6 +31,35 @@ import AnnouncementsIndex from "@/pages/roles/admin/announcement/Index"
 // import AnnouncementEdit from "@/pages/roles/admin/announcement/Edit"
 // import AnnouncementDetails from "@/pages/roles/admin/announcement/Details"
 
+// ✅ MANUFACTURING IMPORTS
+import ManufacturingIndex from "@/pages/roles/admin/manufacturing/Index.tsx"
+import ManufacturingDetails from "@/pages/roles/admin/manufacturing/Details.tsx"
+import {
+  fetchCaskets,          
+  
+  fetchJobOrders,
+  fetchJobOrder,
+  fetchWorkersByRole,
+} from "@/services/manufacturing.service.ts"
+
+
+// ✅ MANUFACTURING LOADER
+const manufacturingIndexLoader = async () => {
+  const [caskets, jobOrders, carpenters, painters, designers] =
+    await Promise.all([
+      fetchCaskets(),                        
+      fetchJobOrders(),
+      fetchWorkersByRole("carpenter"),
+      fetchWorkersByRole("painter"),
+      fetchWorkersByRole("designer"),
+    ])
+  return { caskets, jobOrders, carpenters, painters, designers } 
+}
+
+const manufacturingDetailsLoader = async ({ params }: any) => {
+  return await fetchJobOrder(Number(params.id))
+}
+
 export const adminRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["admin"]} />,
   hydrateFallbackElement: <LoadingAnimation />,
@@ -153,6 +182,22 @@ export const adminRoutes: RouteObject = {
                 //   Component: AnnouncementEdit,
                 // },
               ],
+            },
+          ],
+        },
+        // ✅ MANUFACTURING ROUTES (NEW)
+        {
+          path: "manufacturing",
+          children: [
+            {
+              index: true,
+              Component: ManufacturingIndex,
+              loader: manufacturingIndexLoader,
+            },
+            {
+              path: ":id",
+              Component: ManufacturingDetails,
+              loader: manufacturingDetailsLoader,
             },
           ],
         },
