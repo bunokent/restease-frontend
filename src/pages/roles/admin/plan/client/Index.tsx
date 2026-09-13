@@ -3,7 +3,6 @@ import { useLoaderData, useRevalidator } from "react-router-dom"
 import { LoaderPinwheel } from "lucide-react"
 import { toast } from "sonner"
 import ClientTableList from "@/components/plan/clients/ClientTableList"
-import EnrollClientModal from "@/components/plan/clients/EnrollClientModal"
 import ViewClientModal from "@/components/plan/clients/ViewClientModal"
 import EditClientModal from "@/components/plan/clients/EditClientModal"
 import type { Client } from "@/types/plan.type"
@@ -25,7 +24,6 @@ const Index = () => {
 
   const [searchTerm, setSearchTerm] = useState("")
   const [statusFilter, setStatusFilter] = useState<string>("all")
-  const [openEnroll, setOpenEnroll] = useState(false)
   const [openView, setOpenView] = useState(false)
   const [openEdit, setOpenEdit] = useState(false)
   const [currentClient, setCurrentClient] = useState<Client | null>(null)
@@ -70,7 +68,6 @@ const Index = () => {
   return (
     <div className="p-5 h-full">
       <Header
-        onEnrollClick={() => setOpenEnroll(true)}
         searchTerm={searchTerm}
         onSearchChange={setSearchTerm}
         statusFilter={statusFilter}
@@ -81,23 +78,12 @@ const Index = () => {
 
       <ClientTableList
         clients={filteredClients}
-        setOpenEnroll={setOpenEnroll}
         setOpenView={setOpenView}
         setCurrentClient={setCurrentClient}
         onRefresh={revalidate}
         searchTerm={searchTerm}
         statusFilter={statusFilter}
         onClearFilters={handleClearFilters}
-      />
-
-      {/* Modals */}
-      <EnrollClientModal
-        open={openEnroll}
-        onClose={() => setOpenEnroll(false)}
-        onSuccess={() => {
-          setOpenEnroll(false)
-          revalidate()
-        }}
       />
 
       <ViewClientModal
