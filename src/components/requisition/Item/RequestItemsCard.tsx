@@ -104,7 +104,7 @@ export default function RequestItemsCard({
     return (
         <div className="space-y-3">
             {items.map((item) => {
-                const detail = item.item;
+                const detail = item.item_detail;
                 const itemName = detail?.item?.name ?? "Unknown item";
                 const detailDesc = detail?.description ?? "";
 
