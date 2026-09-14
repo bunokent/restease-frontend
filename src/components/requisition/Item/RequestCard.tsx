@@ -27,6 +27,8 @@ export default function RequestCard({
 }: Props) {
     const items = request.request_items ?? [];
 
+    console.log(request)
+
     return (
         <Card
             onClick={onClick}
@@ -67,8 +69,8 @@ export default function RequestCard({
 
                     <div className="flex-1 space-y-1">
                         {items.slice(0, 2).map((item) => {
-                            const itemName = item.item?.item?.name || "Unknown Item";
-                            const itemDescription = item.item?.description || "";
+                            const itemName = item.item_detail?.item?.name || "Unknown Item";
+                            const itemDescription = item.item_detail?.description || "";
                             
                             return (
                                 <div key={item.item_detail_id} className="text-sm">

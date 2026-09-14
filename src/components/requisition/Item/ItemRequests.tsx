@@ -7,7 +7,7 @@ import {
     XCircle,
 } from "lucide-react";
 
-import RequestCard from "./ItemRequestCard";
+import RequestCard from "./RequestCard";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { fetchUserRequests } from "@/services/requisition.service";

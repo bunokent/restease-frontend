@@ -24,7 +24,7 @@ export interface RequestItem {
     reason?: string;
     needed_at?: string | null;
 
-    item: ItemDetail;
+    item_detail: ItemDetail;
     updates?: RequestItemUpdate[]; 
 }
 
