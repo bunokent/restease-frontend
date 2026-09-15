@@ -1,5 +1,3 @@
-"use client"
-
 import {
   Table,
   TableBody,
@@ -19,7 +17,14 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination.tsx"
-import { Package, Eye, Pencil, ArrowDownAZ, ArrowUpZA } from "lucide-react"
+import {
+  Package,
+  Eye,
+  Pencil,
+  Edit,
+  ArrowDownAZ,
+  ArrowUpZA,
+} from "lucide-react"
 import type { ItemDetailPagination } from "@/types/inventory.type.ts"
 import { AxiosError } from "axios"
 import { toast } from "sonner"
@@ -32,11 +37,13 @@ export function InventoryTable({
   items,
   setItems,
   setCurrentItem,
+  setOpenAdjust,
   setOpenUpdate,
 }: {
   items: ItemDetailPagination
   setItems: React.Dispatch<SetStateAction<ItemDetailPagination>>
   setCurrentItem: React.Dispatch<SetStateAction<ItemDetail | null>>
+  setOpenAdjust: React.Dispatch<SetStateAction<boolean>>
   setOpenUpdate: React.Dispatch<SetStateAction<boolean>>
 }) {
   const [searchParams] = useSearchParams()
@@ -71,9 +78,9 @@ export function InventoryTable({
     }
   }
 
-  const getStockColor = (stock: number) => {
-    if (stock === 0) return "text-red-500"
-    if (stock < 10) return "text-yellow-600"
+  const getStockColor = (stock: number, rop: number) => {
+    if (stock <= rop) return "text-red-500"
+    if (stock <= rop + 10) return "text-orange-500"
     return "text-green-600"
   }
 
@@ -282,7 +289,10 @@ export function InventoryTable({
                   <TableCell className="text-center">
                     <Badge
                       variant="secondary"
-                      className={`font-medium ${getStockColor(Number(detail.stock))}`}
+                      className={`font-medium ${getStockColor(
+                        Number(detail.stock),
+                        Number(detail.rop)
+                      )}`}
                     >
                       {Number(detail.stock).toFixed(2)}
                     </Badge>
@@ -306,12 +316,24 @@ export function InventoryTable({
                         size="sm"
                         onClick={() => {
                           setCurrentItem(detail)
-                          setOpenUpdate(true)
+                          setOpenAdjust(true)
                         }}
                         className="cursor-pointer"
                       >
                         <Pencil className="mr-1 h-3.5 w-3.5" />
                         Adjust
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setCurrentItem(detail)
+                          setOpenUpdate(true)
+                        }}
+                        className="cursor-pointer border-orange-500 bg-orange-50 text-orange-600 hover:bg-orange-100 hover:text-orange-700 dark:bg-orange-950/30 dark:text-orange-400 dark:hover:bg-orange-950/50"
+                      >
+                        <Edit className="mr-1 h-3.5 w-3.5" />
+                        Update
                       </Button>
                     </div>
                   </TableCell>

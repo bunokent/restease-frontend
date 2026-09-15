@@ -28,10 +28,10 @@ import PurchaseOrderUpdate, {
 import PurchaseOrderDetail from "@/pages/roles/pc/purchase_orders/Details.tsx"
 import ItemsInventoryIndex, {
   inventoryItemsLoader,
-} from "@/pages/roles/pc/inventory/Index.tsx"
+} from "@/pages/roles/pc/inventory/items/Index.tsx"
 import ItemsInventoryDetails, {
   inventoryItemLoader,
-} from "@/pages/roles/pc/inventory/Details"
+} from "@/pages/roles/pc/inventory/items/Details"
 import BulkCreate, {
   bulkCreateLoader,
 } from "@/pages/roles/pc/purchase_orders/BulkCreate"

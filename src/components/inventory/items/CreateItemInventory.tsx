@@ -28,7 +28,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
-import { Layers, Package, Plus, SpaceIcon, Trash2 } from "lucide-react"
+import { Layers, Package, Plus, Trash2 } from "lucide-react"
 import type { Item } from "@/types/purchasing.type"
 import type { CreateItemRequest } from "@/types/inventory.type"
 import { createItem, fetchItemsName } from "@/services/inventory.service"
@@ -76,6 +76,7 @@ function emptyItem(): NewItem {
     description: "",
     item_type: null,
     item_unit: "",
+    rop: null,
   }
 }
 
@@ -132,7 +133,11 @@ export function CreateItemInventory({
   const canAddItem = useMemo(
     function () {
       const hasRequiredFields = Boolean(
-        current.item_type && current.item_unit && current.description?.trim()
+        current.item_type &&
+        current.item_unit &&
+        current.rop !== null &&
+        current.rop !== undefined &&
+        current.description?.trim()
       )
 
       if (isExistingItem) {
@@ -148,7 +153,7 @@ export function CreateItemInventory({
     [current, isExistingItem, isNewItem]
   )
 
-  function updateCurrent(field: keyof NewItem, value: string | null) {
+  function updateCurrent(field: keyof NewItem, value: string | number | null) {
     setCurrent(function (prev) {
       return {
         ...prev,
@@ -210,6 +215,11 @@ export function CreateItemInventory({
 
   function handleUnitChange(value: string | null) {
     updateCurrent("item_unit", value)
+  }
+
+  function handleRopChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const raw = event.target.value
+    updateCurrent("rop", raw === "" ? null : Number(raw))
   }
 
   function handleDescriptionChange(
@@ -427,6 +437,22 @@ export function CreateItemInventory({
                 </div>
 
                 <div className="space-y-2">
+                  <Label htmlFor="rop">Reorder Point (ROP)</Label>
+
+                  <Input
+                    id="rop"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    inputMode="decimal"
+                    required
+                    value={current.rop ?? ""}
+                    onChange={handleRopChange}
+                    placeholder="Enter reorder point"
+                  />
+                </div>
+
+                <div className="space-y-2">
                   <Label htmlFor="description">Description</Label>
 
                   <Textarea
@@ -467,9 +493,11 @@ export function CreateItemInventory({
 
                         <TableHead className="min-w-44">Description</TableHead>
 
-                        <TableHead className="min-w-28">Type</TableHead>
-
                         <TableHead className="min-w-24">Unit</TableHead>
+
+                        <TableHead className="min-w-20 text-right">
+                          ROP
+                        </TableHead>
 
                         <TableHead className="w-14 text-right">
                           Action
@@ -482,22 +510,35 @@ export function CreateItemInventory({
                         return (
                           <TableRow key={`${item.item_id ?? "new"}-${index}`}>
                             <TableCell className="font-medium">
-                              {item.item_id
-                                ? availableItems.find(
-                                    (i) => i.id === item.item_id
-                                  )?.name
-                                : item.item_name}
+                              <div className="flex flex-col gap-1.5">
+                                <span>
+                                  {item.item_id
+                                    ? availableItems.find(
+                                        (i) => i.id === item.item_id
+                                      )?.name
+                                    : item.item_name}
+                                </span>
+
+                                {item.item_type && (
+                                  <Badge
+                                    variant="outline"
+                                    className="w-fit capitalize"
+                                  >
+                                    {item.item_type}
+                                  </Badge>
+                                )}
+                              </div>
                             </TableCell>
 
                             <TableCell className="max-w-md wrap-break-word whitespace-normal">
                               {item.description}
                             </TableCell>
 
-                            <TableCell>
-                              <Badge variant="outline">{item.item_type}</Badge>
-                            </TableCell>
-
                             <TableCell>{item.item_unit}</TableCell>
+
+                            <TableCell className="text-right tabular-nums">
+                              {item.rop}
+                            </TableCell>
 
                             <TableCell className="text-right">
                               <Button

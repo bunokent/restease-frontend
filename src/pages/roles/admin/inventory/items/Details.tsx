@@ -1,4 +1,4 @@
-import { ItemDetailsInventory } from "@/components/inventory/ItemDetailsInventory"
+import { ItemDetailsInventory } from "@/components/inventory/items/ItemDetailsInventory"
 import { Button } from "@/components/ui/button"
 import { useGoBack } from "@/hooks/useGoBack"
 import { fetchItem } from "@/services/inventory.service"
@@ -21,6 +21,7 @@ export const inventoryItemLoader = async ({ params }: LoaderFunctionArgs) => {
 const Details = () => {
   const data = useLoaderData<ItemDetail>()
   const [openUpdate, setOpenUpdate] = useState<boolean>(false)
+  const [openAdjust, setOpenAdjust] = useState<boolean>(false)
   const [item, setItem] = useState<ItemDetail | null>(data)
   const back = useGoBack()
 
@@ -43,6 +44,8 @@ const Details = () => {
           <ItemDetailsInventory
             openUpdate={openUpdate}
             setOpenUpdate={setOpenUpdate}
+            setOpenAdjust={setOpenAdjust}
+            openAdjust={openAdjust}
             item={item}
             setItem={setItem}
           />

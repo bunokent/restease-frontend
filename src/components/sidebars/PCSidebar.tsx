@@ -22,67 +22,101 @@ import {
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
-import { useEffect, useState } from "react"
-
-const sidebarNavigations = [
-  {
-    name: "Dashboard",
-    url: "/pc/dashboard",
-    icon: <LayoutDashboard />,
-    data: "dashboard",
-  },
-  {
-    name: "Supplier",
-    url: "/pc/suppliers",
-    icon: <Users />,
-    data: "suppliers",
-  },
-  {
-    name: "Purchase Requests",
-    url: "/pc/purchase-requests",
-    icon: <ScrollText />,
-    data: "purchase-requests",
-  },
-  {
-    name: "Purchase Orders",
-    url: "/pc/purchase-orders",
-    icon: <ShoppingCart />,
-    data: "purchase-orders",
-  },
-  {
-    name: "Item Inventory",
-    url: "/pc/inventory/items",
-    icon: <Warehouse />,
-    data: "inventory/items",
-  },
-  {
-    name: "Casket Inventory",
-    url: "/pc/inventory/caskets",
-    icon: <Boxes />,
-    data: "inventory/caskets",
-  },
-  {
-    name: "Delivery",
-    url: "/pc/deliveries",
-    icon: <Truck />,
-    data: "deliveries",
-  },
-  {
-    name: "Announcements",
-    url: "/pc/announcements",
-    icon: <ScrollText />,
-    // data: "announcements",
-  },
-]
+import { useEffect, useMemo, useState } from "react"
+import { fetchItemsLowStockCount } from "@/services/inventory.service"
 
 const PCSidebar = () => {
   const { pathname } = useLocation()
+  const [inventoryNotif, setInventoryNotif] = useState<number | null>(null)
   const [now, setNow] = useState(new Date())
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 30_000)
     return () => clearInterval(id)
   }, [])
+
+  useEffect(() => {
+    let isCancelled = false
+
+    async function getStockCount() {
+      try {
+        const response = await fetchItemsLowStockCount()
+
+        setInventoryNotif(response.data)
+      } catch (error) {
+        console.error(error)
+      } finally {
+        isCancelled = true
+      }
+    }
+
+    getStockCount()
+    return () => {
+      isCancelled = false
+    }
+  })
+
+  const sidebarNavigations = useMemo(
+    () => [
+      {
+        name: "Dashboard",
+        url: "/pc/dashboard",
+        icon: <LayoutDashboard />,
+        data: "dashboard",
+        notif: null as number | null,
+      },
+      {
+        name: "Supplier",
+        url: "/pc/suppliers",
+        icon: <Users />,
+        data: "suppliers",
+        notif: null as number | null,
+      },
+      {
+        name: "Purchase Requests",
+        url: "/pc/purchase-requests",
+        icon: <ScrollText />,
+        data: "purchase-requests",
+        notif: null as number | null,
+      },
+      {
+        name: "Purchase Orders",
+        url: "/pc/purchase-orders",
+        icon: <ShoppingCart />,
+        data: "purchase-orders",
+        notif: null as number | null,
+      },
+      {
+        name: "Item Inventory",
+        url: "/pc/inventory/items",
+        icon: <Warehouse />,
+        data: "inventory/items",
+        notif: inventoryNotif,
+      },
+      {
+        name: "Casket Inventory",
+        url: "/pc/inventory/caskets",
+        icon: <Boxes />,
+        data: "inventory/caskets",
+        notif: null as number | null,
+      },
+      {
+        name: "Delivery",
+        url: "/pc/deliveries",
+        icon: <Truck />,
+        data: "deliveries",
+        notif: null as number | null,
+      },
+      {
+        name: "Announcements",
+        url: "/pc/announcements",
+        icon: <ScrollText />,
+        // data: "announcements",
+        notif: null as number | null,
+      },
+    ],
+    [inventoryNotif]
+  )
 
   const dateStr = now.toLocaleDateString("en-US", {
     weekday: "long",
@@ -131,11 +165,14 @@ const PCSidebar = () => {
             <SidebarMenu className="gap-1">
               {sidebarNavigations.map((nav) => {
                 const isActive = nav.url === activeUrl
+                const showBadge =
+                  nav.notif !== null && nav.notif !== undefined && nav.notif > 0
+
                 return (
                   <SidebarMenuItem key={nav.name}>
                     <SidebarMenuButton
                       isActive={isActive}
-                      className="h-11 rounded-lg px-3 text-sm font-medium transition-colors data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground"
+                      className="h-12 rounded-lg px-3 text-sm font-medium transition-colors data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground"
                       render={
                         <Link
                           to={nav.url}
@@ -150,7 +187,20 @@ const PCSidebar = () => {
                           >
                             {nav.icon}
                           </span>
-                          <span className="flex-1 truncate">{nav.name}</span>
+
+                          <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                            <span className="truncate">{nav.name}</span>
+
+                            {showBadge && (
+                              <span
+                                className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] leading-none font-bold text-white shadow-sm"
+                                title={`${nav.notif} low stock item${nav.notif === 1 ? "" : "s"}`}
+                              >
+                                {nav.notif! > 99 ? "99+" : nav.notif}
+                              </span>
+                            )}
+                          </span>
+
                           {isActive && (
                             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500" />
                           )}

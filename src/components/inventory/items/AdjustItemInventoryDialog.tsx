@@ -1,5 +1,3 @@
-"use client"
-
 import React, { useState } from "react"
 import {
   Dialog,
@@ -15,15 +13,13 @@ import { Textarea } from "@/components/ui/textarea"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import type { ItemDetail } from "@/types/purchasing.type.ts"
-import type {
-  UpdateItemInventoryRequest,
-} from "@/types/inventory.type"
+import type { AdjustItemInventoryRequest } from "@/types/inventory.type"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
-import { updateItem } from "@/services/inventory.service"
 import { useRevalidator } from "react-router-dom"
+import { adjustItem } from "@/services/inventory.service"
 
-interface UpdateItemDialogProps {
+interface AdjustItemDialogProps {
   open: boolean
   setOpen: React.Dispatch<React.SetStateAction<boolean>>
   currentItem: ItemDetail | null
@@ -31,14 +27,14 @@ interface UpdateItemDialogProps {
   setCurrentItem: React.Dispatch<React.SetStateAction<ItemDetail | null>>
 }
 
-export function UpdateItemInventoryDialog({
+export function AdjustItemInventoryDialog({
   open,
   setOpen,
   currentItem,
   page,
   setCurrentItem,
-}: UpdateItemDialogProps) {
-  const [data, setData] = useState<UpdateItemInventoryRequest>({
+}: AdjustItemDialogProps) {
+  const [data, setData] = useState<AdjustItemInventoryRequest>({
     item_detail_id: currentItem?.id ?? null,
     quantity_change: null,
     note: null,
@@ -63,16 +59,16 @@ export function UpdateItemInventoryDialog({
 
   async function handleSubmit() {
     try {
-      const response = await updateItem(data)
+      const response = await adjustItem(data)
 
       if (page === "index") {
         setCurrentItem(null)
         setData({ item_detail_id: null, note: null, quantity_change: null })
-      }       
+      }
 
-      if (page === "details")  {
+      if (page === "details") {
         setData((prev) => ({ ...prev, note: null, quantity_change: null }))
-      }       
+      }
 
       revalidator.revalidate()
       setErrors(null)
@@ -82,7 +78,6 @@ export function UpdateItemInventoryDialog({
       const axiosError = error as AxiosError
 
       if (axiosError.response && axiosError.response.status === 422) {
-        console.log(axiosError.response.data)
         setErrors(axiosError.response?.data?.errors)
       } else if (axiosError.response && axiosError.response.status >= 400) {
         toast.error(axiosError.response?.data?.message)

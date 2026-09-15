@@ -1,14 +1,27 @@
-import { ItemDetailsInventory } from "@/components/inventory/ItemDetailsInventory"
+import { ItemDetailsInventory } from "@/components/inventory/items/ItemDetailsInventory"
 import { Button } from "@/components/ui/button"
 import { useGoBack } from "@/hooks/useGoBack"
+import { fetchItem } from "@/services/inventory.service"
 import type { ItemDetail } from "@/types/purchasing.type"
 import { ArrowLeftIcon } from "lucide-react"
 import { useEffect, useState } from "react"
-import { useLoaderData } from "react-router-dom"
+import { useLoaderData, type LoaderFunctionArgs } from "react-router-dom"
+
+export const inventoryItemLoader = async ({ params }: LoaderFunctionArgs) => {
+  try {
+    const id = params.id ?? ""
+    const response = await fetchItem(id)
+
+    return response.data
+  } catch (error) {
+    console.error(error)
+  }
+}
 
 const Details = () => {
   const data = useLoaderData<ItemDetail>()
   const [openUpdate, setOpenUpdate] = useState<boolean>(false)
+  const [openAdjust, setOpenAdjust] = useState<boolean>(false)
   const [item, setItem] = useState<ItemDetail | null>(data)
   const back = useGoBack()
 
@@ -31,6 +44,8 @@ const Details = () => {
           <ItemDetailsInventory
             openUpdate={openUpdate}
             setOpenUpdate={setOpenUpdate}
+            setOpenAdjust={setOpenAdjust}
+            openAdjust={openAdjust}
             item={item}
             setItem={setItem}
           />

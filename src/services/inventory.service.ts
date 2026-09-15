@@ -1,8 +1,9 @@
 import type { AxiosError } from "axios"
 import { api } from "@/lib/axios.ts"
 import type {
+  AdjustItemInventoryRequest,
   CreateItemRequest,
-  UpdateItemInventoryRequest,
+  UpdateItemRequest,
 } from "@/types/inventory.type.ts"
 import type { ItemDetail } from "@/types/purchasing.type"
 
@@ -42,7 +43,19 @@ export const fetchItem = async (id: ItemDetail["id"]) => {
   }
 }
 
-export const updateItem = async (data: UpdateItemInventoryRequest) => {
+export const adjustItem = async (data: AdjustItemInventoryRequest) => {
+  try {
+    const response = await api.patch("api/inventory/items/adjust", data)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const updateItem = async (data: UpdateItemRequest) => {
   try {
     const response = await api.patch("api/inventory/items/update", data)
 
@@ -57,6 +70,18 @@ export const updateItem = async (data: UpdateItemInventoryRequest) => {
 export const fetchItemsName = async () => {
   try {
     const response = await api.get("api/inventory/items/names")
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchItemsLowStockCount = async () => {
+  try {
+    const response = await api.get("api/inventory/items/low-stock-count")
 
     if (response.status === 200) {
       return response.data

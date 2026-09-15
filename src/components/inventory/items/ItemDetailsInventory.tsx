@@ -27,17 +27,21 @@ import {
   ArrowDown,
   Link2,
   Pencil,
+  Edit,
 } from "lucide-react"
 import type { ItemDetail } from "@/types/purchasing.type.ts"
 import { format } from "date-fns"
-import { UpdateItemInventoryDialog } from "./UpdateItemInventoryDialog"
 import { useAuth } from "@/contexts/AuthContext"
+import { AdjustItemInventoryDialog } from "./AdjustItemInventoryDialog"
+import UpdateItemInventory from "./UpdateItemInventory"
 
 interface ItemDetailsInventoryProps {
   item: ItemDetail | null
   setItem: React.Dispatch<React.SetStateAction<ItemDetail | null>>
+  setOpenAdjust: React.Dispatch<React.SetStateAction<boolean>>
   setOpenUpdate: React.Dispatch<React.SetStateAction<boolean>>
   openUpdate: boolean
+  openAdjust: boolean
 }
 
 export function ItemDetailsInventory({
@@ -45,6 +49,8 @@ export function ItemDetailsInventory({
   setItem,
   setOpenUpdate,
   openUpdate,
+  openAdjust,
+  setOpenAdjust,
 }: ItemDetailsInventoryProps) {
   const logs = item?.item_inventory_logs || []
   const { user } = useAuth()
@@ -161,19 +167,27 @@ export function ItemDetailsInventory({
                 Current stock details for this variant
               </CardDescription>
             </div>
-            <div>
+            <div className="flex items-center gap-2">
               <Button
-                className="cursor-pointer"
+                variant="outline"
+                className="cursor-pointer border-orange-500 bg-orange-50 text-orange-600 hover:bg-orange-100 hover:text-orange-700 dark:bg-orange-950/30 dark:text-orange-400 dark:hover:bg-orange-950/50"
                 onClick={() => setOpenUpdate(true)}
               >
-                <Pencil />
+                <Edit className="mr-1 h-4 w-4" />
+                Update Item
+              </Button>
+              <Button
+                className="cursor-pointer"
+                onClick={() => setOpenAdjust(true)}
+              >
+                <Pencil className="mr-1 h-4 w-4" />
                 Adjust Item
               </Button>
             </div>
           </CardHeader>
           <CardContent>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div>
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
+              <div className="lg:col-span-1">
                 <p className="text-sm font-medium text-muted-foreground">
                   Item Name
                 </p>
@@ -181,7 +195,17 @@ export function ItemDetailsInventory({
                   {item?.item?.name || "N/A"}
                 </p>
               </div>
-              <div>
+
+              <div className="sm:col-span-2 lg:col-span-2">
+                <p className="text-sm font-medium text-muted-foreground">
+                  Description
+                </p>
+                <p className="text-sm break-words text-foreground/90">
+                  {item?.description || "N/A"}
+                </p>
+              </div>
+
+              <div className="lg:col-span-1">
                 <p className="text-sm font-medium text-muted-foreground">
                   Unit
                 </p>
@@ -189,19 +213,21 @@ export function ItemDetailsInventory({
                   {item?.item?.unit || "N/A"}
                 </p>
               </div>
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">
-                  Variant
-                </p>
-                <p className="text-sm text-foreground/90">
-                  {item?.description || "N/A"}
-                </p>
-              </div>
-              <div>
+
+              <div className="lg:col-span-1">
                 <p className="text-sm font-medium text-muted-foreground">
                   Current Stock
                 </p>
                 <p className="text-2xl font-bold text-primary">{item?.stock}</p>
+              </div>
+
+              <div className="lg:col-span-1">
+                <p className="text-sm font-medium text-muted-foreground">
+                  Reorder Point (ROP)
+                </p>
+                <p className="text-2xl font-bold text-amber-600">
+                  {item?.rop ?? 0}
+                </p>
               </div>
             </div>
           </CardContent>
@@ -400,9 +426,17 @@ export function ItemDetailsInventory({
           </CardContent>
         </Card>
 
-        <UpdateItemInventoryDialog
+        <AdjustItemInventoryDialog
           currentItem={item}
           setCurrentItem={setItem}
+          open={openAdjust}
+          setOpen={setOpenAdjust}
+          page="details"
+        />
+
+        <UpdateItemInventory
+          item={item}
+          setItem={setItem}
           open={openUpdate}
           setOpen={setOpenUpdate}
           page="details"

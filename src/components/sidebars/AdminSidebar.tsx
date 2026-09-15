@@ -22,62 +22,101 @@ import {
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
-import { useEffect, useState } from "react"
-
-const sidebarNavigations = [
-  {
-    name: "Dashboard",
-    url: "/admin/dashboard",
-    icon: <LayoutDashboard />,
-    data: "dashboard",
-  },
-  {
-    name: "Suppliers",
-    url: "/admin/suppliers",
-    icon: <Users />,
-    data: "suppliers",
-  },
-  {
-    name: "Purchase Orders",
-    url: "/admin/purchase-orders",
-    icon: <ShoppingCart />,
-    data: "purchase-orders",
-  },
-  {
-    name: "Inventory",
-    url: "/admin/inventory",
-    icon: <Warehouse />,
-    data: "inventory",
-  },
-  {
-    name: "Manufacturing",
-    url: "/admin/manufacturing",
-    icon: <Factory />,
-    data: "manufacturing",
-  },
-  { name: "Clients", url: "/admin/clients", icon: <Users />, data: "clients" },
-  {
-    name: "Announcements",
-    url: "/admin/announcements",
-    icon: <Megaphone />,
-    data: "announcements",
-  },
-  {
-    name: "Inclusions",
-    url: "/admin/inclusions",
-    icon: <ShieldCheck />,
-    data: "inclusions",
-  },
-]
+import { useEffect, useMemo, useState } from "react"
+import { fetchItemsLowStockCount } from "@/services/inventory.service"
 
 const AdminSidebar = () => {
   const { pathname } = useLocation()
   const [now, setNow] = useState(new Date())
+  const [inventoryNotif, setInventoryNotif] = useState<number | null>(null)
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 30_000)
     return () => clearInterval(id)
   }, [])
+
+  useEffect(() => {
+    let isCancelled = false
+
+    async function getStockCount() {
+      try {
+        const response = await fetchItemsLowStockCount()
+
+        if (!isCancelled) {
+          setInventoryNotif(response.data)
+        }
+      } catch (error) {
+        console.error(error)
+      }
+    }
+
+    getStockCount()
+    return () => {
+      isCancelled = true
+    }
+  }, [])
+
+  const sidebarNavigations = useMemo(
+    () => [
+      {
+        name: "Dashboard",
+        url: "/admin/dashboard",
+        icon: <LayoutDashboard />,
+        data: "dashboard",
+        notif: null as number | null,
+      },
+      {
+        name: "Suppliers",
+        url: "/admin/suppliers",
+        icon: <Users />,
+        data: "suppliers",
+        notif: null as number | null,
+      },
+      {
+        name: "Purchase Orders",
+        url: "/admin/purchase-orders",
+        icon: <ShoppingCart />,
+        data: "purchase-orders",
+        notif: null as number | null,
+      },
+      {
+        name: "Inventory",
+        url: "/admin/inventory",
+        icon: <Warehouse />,
+        data: "inventory",
+        notif: inventoryNotif,
+      },
+      {
+        name: "Manufacturing",
+        url: "/admin/manufacturing",
+        icon: <Factory />,
+        data: "manufacturing",
+        notif: null as number | null,
+      },
+      {
+        name: "Clients",
+        url: "/admin/clients",
+        icon: <Users />,
+        data: "clients",
+        notif: null as number | null,
+      },
+      {
+        name: "Announcements",
+        url: "/admin/announcements",
+        icon: <Megaphone />,
+        data: "announcements",
+        notif: null as number | null,
+      },
+      {
+        name: "Inclusions",
+        url: "/admin/inclusions",
+        icon: <ShieldCheck />,
+        data: "inclusions",
+        notif: null as number | null,
+      },
+    ],
+    [inventoryNotif]
+  )
 
   const dateStr = now.toLocaleDateString("en-US", {
     weekday: "long",
@@ -120,6 +159,9 @@ const AdminSidebar = () => {
               {sidebarNavigations.map((nav) => {
                 const isActive =
                   pathname === nav.url || pathname.startsWith(nav.url + "/")
+                const showBadge =
+                  nav.notif !== null && nav.notif !== undefined && nav.notif > 0
+
                 return (
                   <SidebarMenuItem key={nav.name}>
                     <SidebarMenuButton
@@ -139,7 +181,20 @@ const AdminSidebar = () => {
                           >
                             {nav.icon}
                           </span>
-                          <span className="flex-1 truncate">{nav.name}</span>
+
+                          <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                            <span className="truncate">{nav.name}</span>
+
+                            {showBadge && (
+                              <span
+                                className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] leading-none font-bold text-white shadow-sm"
+                                title={`${nav.notif} low stock item${nav.notif === 1 ? "" : "s"}`}
+                              >
+                                {nav.notif! > 99 ? "99+" : nav.notif}
+                              </span>
+                            )}
+                          </span>
+
                           {isActive && (
                             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500" />
                           )}

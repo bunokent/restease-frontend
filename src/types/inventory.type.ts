@@ -12,11 +12,21 @@ export interface CreateItemRequest {
     item_name: Item["name"]
     description: ItemDetail["description"]
     item_type: Item["type"] | null
+    rop: ItemDetail["rop"] | null
     item_unit: Item["unit"]
   }[]
 }
 
-export interface UpdateItemInventoryRequest {
+export interface UpdateItemRequest {
+  item_detail_id: ItemDetail["id"] | null
+  name: Item["name"]
+  description: ItemDetail["description"]
+  type: Item["type"] | null
+  rop: ItemDetail["rop"] | null
+  unit: Item["unit"]
+}
+
+export interface AdjustItemInventoryRequest {
   item_detail_id: ItemDetail["id"] | null
   quantity_change: ItemInventoryLog["quantity_change"] | null
   note: ItemInventoryLog["note"] | null

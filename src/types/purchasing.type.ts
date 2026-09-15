@@ -122,6 +122,7 @@ export interface ItemDetail {
   item_id: string
   description: string
   stock: number
+  rop: number
 
   item?: Item
   suppliers?: Supplier[]
