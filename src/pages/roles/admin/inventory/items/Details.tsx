@@ -1,4 +1,4 @@
-import { ItemDetailsInventory } from "@/components/inventory/ItemDetailsInventory"
+import { ItemDetailsInventory } from "@/components/inventory/items/ItemDetailsInventory"
 import { Button } from "@/components/ui/button"
 import { useGoBack } from "@/hooks/useGoBack"
 import { fetchItem } from "@/services/inventory.service"

@@ -33,7 +33,7 @@ import type { ItemDetail } from "@/types/purchasing.type.ts"
 import { format } from "date-fns"
 import { useAuth } from "@/contexts/AuthContext"
 import { AdjustItemInventoryDialog } from "./AdjustItemInventoryDialog"
-import UpdateItemInventory from "./items/UpdateItemInventory"
+import UpdateItemInventory from "./UpdateItemInventory"
 
 interface ItemDetailsInventoryProps {
   item: ItemDetail | null

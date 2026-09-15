@@ -16,10 +16,10 @@ import { supplierItemsLoader } from "@/pages/roles/pc/supplier/items/Index.tsx"
 import { itemsLoader } from "@/pages/roles/pc/supplier/items/Create.tsx"
 import SupplierItemUpdate from "@/pages/roles/admin/supplier/items/Update.tsx"
 import ClientIndex from "@/pages/roles/admin/plan/client/Index"
-import ItemsInventoryIndex from "@/pages/roles/admin/inventory/Index.tsx"
-import ItemsInventoryDetails from "@/pages/roles/admin/inventory/Details.tsx"
-import { inventoryItemsLoader } from "@/pages/roles/pc/inventory/Index"
-import { inventoryItemLoader } from "@/pages/roles/pc/inventory/Details"
+import ItemsInventoryIndex from "@/pages/roles/admin/inventory/items/Index.tsx"
+import ItemsInventoryDetails from "@/pages/roles/admin/inventory/items/Details"
+import { inventoryItemsLoader } from "@/pages/roles/pc/inventory/items/Index"
+import { inventoryItemLoader } from "@/pages/roles/pc/inventory/items/Details"
 
 import { clientsLoader } from "@/pages/roles/admin/plan/client/Index"
 import { clientPackagesLoader } from "@/pages/roles/admin/plan/client/client_packages/Index"
@@ -36,25 +36,23 @@ import AnnouncementsIndex from "@/pages/roles/admin/announcement/Index"
 import ManufacturingIndex from "@/pages/roles/admin/manufacturing/Index.tsx"
 import ManufacturingDetails from "@/pages/roles/admin/manufacturing/Details.tsx"
 import {
-  fetchCaskets,          
-  
+  fetchCaskets,
   fetchJobOrders,
   fetchJobOrder,
   fetchWorkersByRole,
 } from "@/services/manufacturing.service.ts"
 
-
 // ✅ MANUFACTURING LOADER
 const manufacturingIndexLoader = async () => {
   const [caskets, jobOrders, carpenters, painters, designers] =
     await Promise.all([
-      fetchCaskets(),                        
+      fetchCaskets(),
       fetchJobOrders(),
       fetchWorkersByRole("carpenter"),
       fetchWorkersByRole("painter"),
       fetchWorkersByRole("designer"),
     ])
-  return { caskets, jobOrders, carpenters, painters, designers } 
+  return { caskets, jobOrders, carpenters, painters, designers }
 }
 
 const manufacturingDetailsLoader = async ({ params }: any) => {
