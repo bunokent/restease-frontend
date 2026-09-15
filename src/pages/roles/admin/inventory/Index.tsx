@@ -4,14 +4,14 @@ import type { ItemDetailPagination } from "@/types/inventory.type.ts"
 import { useLoaderData } from "react-router-dom"
 import { useEffect, useState } from "react"
 import type { ItemDetail } from "@/types/purchasing.type"
-import { UpdateItemInventoryDialog } from "@/components/inventory/UpdateItemInventoryDialog"
 import { CreateItemInventory } from "@/components/inventory/CreateItemInventory.tsx"
+import { AdjustItemInventoryDialog } from "@/components/inventory/AdjustItemInventoryDialog"
 
 const Index = () => {
   const data = useLoaderData<ItemDetailPagination>()
   const [items, setItems] = useState<ItemDetailPagination>(data)
   const [currentItem, setCurrentItem] = useState<ItemDetail | null>(null)
-  const [openUpdate, setOpenUpdate] = useState<boolean>(false)
+  const [openAdjust, setOpenAdjust] = useState<boolean>(false)
   const [openCreate, setOpenCreate] = useState<boolean>(false)
 
   useEffect(() => {
@@ -30,16 +30,16 @@ const Index = () => {
           items={items}
           setItems={setItems}
           setCurrentItem={setCurrentItem}
-          setOpenUpdate={setOpenUpdate}
+          setOpenAdjust={setOpenAdjust}
         />
       </div>
 
       {currentItem && (
-        <UpdateItemInventoryDialog
+        <AdjustItemInventoryDialog
           currentItem={currentItem}
-          setOpen={setOpenUpdate}
+          setOpen={setOpenAdjust}
           setCurrentItem={setCurrentItem}
-          open={openUpdate}
+          open={openAdjust}
           page="index"
         />
       )}

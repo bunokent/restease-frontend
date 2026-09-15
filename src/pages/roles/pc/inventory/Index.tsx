@@ -5,8 +5,10 @@ import type { ItemDetailPagination } from "@/types/inventory.type.ts"
 import { type LoaderFunctionArgs, useLoaderData } from "react-router-dom"
 import { useEffect, useState } from "react"
 import type { ItemDetail } from "@/types/purchasing.type"
-import { UpdateItemInventoryDialog } from "@/components/inventory/UpdateItemInventoryDialog"
 import { CreateItemInventory } from "@/components/inventory/CreateItemInventory.tsx"
+import { AdjustItemInventoryDialog } from "@/components/inventory/AdjustItemInventoryDialog"
+import UpdateItemInventory from "@/components/inventory/items/UpdateItemInventory"
+import { Plus } from "lucide-react"
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const inventoryItemsLoader = async ({ request }: LoaderFunctionArgs) => {
@@ -28,8 +30,9 @@ const Index = () => {
   const data = useLoaderData<ItemDetailPagination>()
   const [items, setItems] = useState<ItemDetailPagination>(data)
   const [currentItem, setCurrentItem] = useState<ItemDetail | null>(null)
-  const [openUpdate, setOpenUpdate] = useState<boolean>(false)
+  const [openAdjust, setOpenAdjust] = useState<boolean>(false)
   const [openCreate, setOpenCreate] = useState<boolean>(false)
+  const [openUpdate, setOpenUpdate] = useState<boolean>(false)
 
   useEffect(() => {
     if (data) setItems(data)
@@ -39,6 +42,7 @@ const Index = () => {
     <div className="p-5">
       <div className="flex justify-end">
         <Button className="cursor-pointer" onClick={() => setOpenCreate(true)}>
+          <Plus />
           Create Item
         </Button>
       </div>
@@ -47,16 +51,27 @@ const Index = () => {
           items={items}
           setItems={setItems}
           setCurrentItem={setCurrentItem}
+          setOpenAdjust={setOpenAdjust}
           setOpenUpdate={setOpenUpdate}
         />
       </div>
 
       {currentItem && (
-        <UpdateItemInventoryDialog
+        <AdjustItemInventoryDialog
           currentItem={currentItem}
-          setOpen={setOpenUpdate}
+          setOpen={setOpenAdjust}
           setCurrentItem={setCurrentItem}
+          open={openAdjust}
+          page="index"
+        />
+      )}
+
+      {currentItem && (
+        <UpdateItemInventory
+          item={currentItem}
           open={openUpdate}
+          setOpen={setOpenUpdate}
+          setItem={setCurrentItem}
           page="index"
         />
       )}
