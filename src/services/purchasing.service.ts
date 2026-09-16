@@ -11,7 +11,8 @@ import type {
   CreateDeliveryRequest,
   Request,
 } from "@/types/purchasing.type.ts"
-import type { Pagination } from "@/types/shared.types"
+
+// **********************************  SUPPLIERS ********************************
 
 export const fetchSuppliers = async () => {
   try {
@@ -165,6 +166,8 @@ export const bulkUpdateSupplierItemPrice = async (
   }
 }
 
+// **********************************  PURCHASE REQUESTS ********************************
+
 export const fetchPurchaseRequests = async ({
   status,
   page,
@@ -208,6 +211,20 @@ export const fetchPendingPurchaseRequest = async () => {
     throw error as AxiosError
   }
 }
+
+export const fetchPendingRequestCount = async () => {
+  try {
+    const response = await api.get(`api/purchase-requests/pending-count`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+// **********************************  PURCHASE ORDERS ********************************
 
 export const fetchBulkCreatePO = async (params: string) => {
   try {

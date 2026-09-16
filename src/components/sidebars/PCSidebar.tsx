@@ -24,10 +24,12 @@ import {
 import { Link, useLocation } from "react-router-dom"
 import { useEffect, useMemo, useState } from "react"
 import { fetchItemsLowStockCount } from "@/services/inventory.service"
+import { fetchPendingRequestCount } from "@/services/purchasing.service"
 
 const PCSidebar = () => {
   const { pathname } = useLocation()
   const [inventoryNotif, setInventoryNotif] = useState<number | null>(null)
+  const [purchaseReqNotif, setPurchaseReqNotif] = useState<number | null>(null)
   const [now, setNow] = useState(new Date())
 
   useEffect(() => {
@@ -38,7 +40,7 @@ const PCSidebar = () => {
   useEffect(() => {
     let isCancelled = false
 
-    async function getStockCount() {
+    async function getLowStockCount() {
       try {
         const response = await fetchItemsLowStockCount()
 
@@ -50,7 +52,28 @@ const PCSidebar = () => {
       }
     }
 
-    getStockCount()
+    getLowStockCount()
+    return () => {
+      isCancelled = false
+    }
+  })
+
+  useEffect(() => {
+    let isCancelled = false
+
+    async function getPendingReqCount() {
+      try {
+        const response = await fetchPendingRequestCount()
+
+        setPurchaseReqNotif(response.data)
+      } catch (error) {
+        console.error(error)
+      } finally {
+        isCancelled = true
+      }
+    }
+
+    getPendingReqCount()
     return () => {
       isCancelled = false
     }
@@ -77,7 +100,7 @@ const PCSidebar = () => {
         url: "/pc/purchase-requests",
         icon: <ScrollText />,
         data: "purchase-requests",
-        notif: null as number | null,
+        notif: purchaseReqNotif,
       },
       {
         name: "Purchase Orders",
@@ -111,11 +134,10 @@ const PCSidebar = () => {
         name: "Announcements",
         url: "/pc/announcements",
         icon: <ScrollText />,
-        // data: "announcements",
         notif: null as number | null,
       },
     ],
-    [inventoryNotif]
+    [inventoryNotif, purchaseReqNotif]
   )
 
   const dateStr = now.toLocaleDateString("en-US", {
@@ -194,7 +216,11 @@ const PCSidebar = () => {
                             {showBadge && (
                               <span
                                 className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] leading-none font-bold text-white shadow-sm"
-                                title={`${nav.notif} low stock item${nav.notif === 1 ? "" : "s"}`}
+                                title={
+                                  nav.data === "purchase-requests"
+                                    ? `${nav.notif} pending request${nav.notif === 1 ? "" : "s"}`
+                                    : `${nav.notif} low stock item${nav.notif === 1 ? "" : "s"}`
+                                }
                               >
                                 {nav.notif! > 99 ? "99+" : nav.notif}
                               </span>
