@@ -1,65 +1,70 @@
 import { fetchPurchaseRequests } from "@/services/purchasing.service.ts"
-import type { Request } from "@/types/purchasing.type.ts"
-import { useLoaderData } from "react-router-dom"
+import type { PurchaseRequestPagination } from "@/types/purchasing.type.ts"
+import { useLoaderData, useSearchParams } from "react-router-dom"
+import type { LoaderFunctionArgs } from "react-router-dom"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Badge } from "@/components/ui/badge"
 import { PRTable } from "@/components/purchasing/purchase_requests/PRTable"
 
-// eslint-disable-next-line react-refresh/only-export-components
-export const purchaseRequestsLoader = async () => {
+const tabs = ["pending", "approved", "declined", "completed", "all"]
+
+export const purchaseRequestsLoader = async ({
+  request,
+}: LoaderFunctionArgs) => {
+  const url = new URL(request.url)
+  const status = url.searchParams.get("status") ?? "pending"
+  const page = url.searchParams.get("page") ?? 1
+
   try {
-    const response = await fetchPurchaseRequests()
-    return response.data || []
+    const response = await fetchPurchaseRequests({ status, page })
+    return response.data as PurchaseRequestPagination
   } catch (error) {
     console.error(error)
-    return []
+    return null
   }
 }
-
-export interface PurchaseRequests extends Request {
-  request_items_count: number
-}
-
-const tabs = ["all", "pending", "approved", "declined", "completed"]
 
 const Index = () => {
-  const data = useLoaderData<PurchaseRequests[]>()
+  const data = useLoaderData() as PurchaseRequestPagination | null
+  const [searchParams, setSearchParams] = useSearchParams()
 
-  // Helper: Get filtered data for a specific status
-  const getFilteredData = (status: string) => {
-    if (status === "all") return data
-    return data.filter((r) => r.status === status)
-  }
+  const activeTab = searchParams.get("status") ?? "pending"
 
-  // Helper: Count items in each status
-  const getCount = (status: string) => {
-    if (status === "all") return data.length
-    return data.filter((r) => r.status === status).length
+  const handleTabChange = (value: string) => {
+    setSearchParams({ status: value, page: "1" })
   }
 
   return (
     <div className="p-5">
-      <Tabs defaultValue="all" className="w-full">
-        <TabsList className="mb-2">
+      <Tabs
+        value={activeTab}
+        onValueChange={handleTabChange}
+        className="w-full"
+      >
+        <TabsList className="mb-2 h-auto gap-1">
           {tabs.map((tab) => (
             <TabsTrigger
               key={tab}
               value={tab}
-              className="flex items-center gap-2"
+              className="flex items-center gap-2 px-5 py-2.5"
             >
               {tab.charAt(0).toUpperCase() + tab.slice(1)}
-              <Badge variant="secondary" className="ml-1">
-                {getCount(tab)}
-              </Badge>
+              {tab === activeTab && (
+                <span
+                  aria-hidden
+                  className="h-2 w-2 rounded-full bg-blue-500"
+                />
+              )}
             </TabsTrigger>
           ))}
         </TabsList>
 
-        {tabs.map((tab) => (
-          <TabsContent key={tab} value={tab}>
-            <PRTable requests={getFilteredData(tab)} />
-          </TabsContent>
-        ))}
+        <TabsContent value={activeTab}>
+          {data ? (
+            <PRTable pagination={data} />
+          ) : (
+            <div className="p-4 text-muted-foreground">No data</div>
+          )}
+        </TabsContent>
       </Tabs>
     </div>
   )

@@ -9,7 +9,9 @@ import type {
   CreatePurchaseOrderRequest,
   UpdatePurchaseOrderRequest,
   CreateDeliveryRequest,
+  Request,
 } from "@/types/purchasing.type.ts"
+import type { Pagination } from "@/types/shared.types"
 
 export const fetchSuppliers = async () => {
   try {
@@ -163,9 +165,17 @@ export const bulkUpdateSupplierItemPrice = async (
   }
 }
 
-export const fetchPurchaseRequests = async () => {
+export const fetchPurchaseRequests = async ({
+  status,
+  page,
+}: {
+  status: Request["status"]
+  page: string | number
+}) => {
   try {
-    const response = await api.get(`api/purchase-requests/`)
+    const response = await api.get(
+      `api/purchase-requests?status=${status}&page=${page}`
+    )
 
     if (response.status === 200) {
       return response.data

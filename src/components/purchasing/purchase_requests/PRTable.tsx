@@ -8,10 +8,13 @@ import {
 } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { CalendarIcon, Eye, Inbox, PackageIcon } from "lucide-react"
+import { CalendarClockIcon, Eye, Inbox, PackageIcon } from "lucide-react"
 import { cn } from "@/lib/utils"
-import type { PurchaseRequests } from "@/pages/roles/pc/purchase_requests/Index.tsx"
-import { Link } from "react-router-dom"
+import type {
+  PurchaseRequest,
+  PurchaseRequestPagination,
+} from "@/types/purchasing.type.ts"
+import { Link, useSearchParams } from "react-router-dom"
 import {
   Table,
   TableBody,
@@ -22,15 +25,32 @@ import {
 } from "@/components/ui/table"
 
 interface RequestCardListProps {
-  requests: PurchaseRequests[]
+  pagination: PurchaseRequestPagination
 }
 
-export function PRTable({ requests }: RequestCardListProps) {
+const DESCRIPTION_BY_STATUS: Record<string, string> = {
+  pending:
+    "Review pending purchase requests. Click Create PO on a row — or select multiple using the toolbar — to convert them into a purchase order.",
+  approved:
+    "These purchase requests have been approved. Open a row to view its details.",
+  declined:
+    "These purchase requests were declined. Open a row to view its details.",
+  completed:
+    "These purchase requests have been completed and converted into purchase orders.",
+  all: "All purchase requests across every status. Pending rows can be converted into purchase orders; all rows are viewable.",
+}
+
+export function PRTable({ pagination }: RequestCardListProps) {
+  const requests: PurchaseRequest[] = pagination.data
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  const activeStatus = searchParams.get("status") ?? "pending"
+  const description =
+    DESCRIPTION_BY_STATUS[activeStatus] ?? DESCRIPTION_BY_STATUS.all
 
   const formatDate = (dateString: string) => {
     const date = new Date(dateString)
-
     return date.toLocaleDateString("en-US", {
       year: "numeric",
       month: "short",
@@ -38,33 +58,37 @@ export function PRTable({ requests }: RequestCardListProps) {
     })
   }
 
-  const pendingRequests = requests.filter(
-    (request) => request.status === "pending"
-  )
+  const pendingRequests = requests.filter((r) => r.status === "pending")
 
   const toggleSelectAll = () => {
     setSelectedIds((prev) => {
-      const pendingIds = pendingRequests.map((request) => request.id)
-
+      const pendingIds = pendingRequests.map((r) => r.id)
       const allSelected = pendingIds.every((id) => prev.has(id))
 
-      if (allSelected) {
-        const next = new Set(prev)
-        pendingIds.forEach((id) => next.delete(id))
-        return next
-      }
-
       const next = new Set(prev)
-      pendingIds.forEach((id) => next.add(id))
+      if (allSelected) {
+        pendingIds.forEach((id) => next.delete(id))
+      } else {
+        pendingIds.forEach((id) => next.add(id))
+      }
       return next
     })
   }
 
   const isAllSelected =
     pendingRequests.length > 0 &&
-    pendingRequests.every((request) => selectedIds.has(request.id))
+    pendingRequests.every((r) => selectedIds.has(r.id))
 
-  if (requests.length <= 0) {
+  // Count only selections visible on this page — prevents phantom totals
+  const selectedOnPage = requests.filter((r) => selectedIds.has(r.id)).length
+
+  const goToPage = (page: number) => {
+    const next = new URLSearchParams(searchParams)
+    next.set("page", String(page))
+    setSearchParams(next)
+  }
+
+  if (requests.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-gray-50/50 px-6 py-16 text-center dark:border-gray-700 dark:bg-gray-800/30">
         <div className="mb-5 rounded-full bg-blue-50 p-4 dark:bg-blue-900/20">
@@ -92,10 +116,14 @@ export function PRTable({ requests }: RequestCardListProps) {
           <span className="text-sm font-medium">
             {selectedIds.size} request
             {selectedIds.size > 1 ? "s" : ""} selected
+            {selectedOnPage !== selectedIds.size && (
+              <span className="ml-1 text-muted-foreground">
+                ({selectedOnPage} on this page)
+              </span>
+            )}
           </span>
 
           <div className="flex items-center gap-2">
-            {/* Select All */}
             {pendingRequests.length > 0 && (
               <div className="flex items-center gap-2 pr-2">
                 <Checkbox
@@ -103,7 +131,6 @@ export function PRTable({ requests }: RequestCardListProps) {
                   checked={isAllSelected}
                   onCheckedChange={toggleSelectAll}
                 />
-
                 <label
                   htmlFor="select-all"
                   className="cursor-pointer text-sm font-medium"
@@ -113,15 +140,15 @@ export function PRTable({ requests }: RequestCardListProps) {
               </div>
             )}
 
-            {/* Create PO */}
-            <Link to={`convert-to-po?ids=${Array.from(selectedIds).join(",")}`}>
+            <Link
+              to={`./convert-to-po?ids=${Array.from(selectedIds).join(",")}`}
+            >
               <Button size="sm" variant="outline">
                 Create PO
                 {selectedIds.size > 1 ? "s" : ""}
               </Button>
             </Link>
 
-            {/* Clear */}
             <Button
               size="sm"
               variant="ghost"
@@ -138,32 +165,25 @@ export function PRTable({ requests }: RequestCardListProps) {
           <CardTitle className="text-base font-semibold">
             Purchase Requests
           </CardTitle>
-
-          <CardDescription>
-            Review purchase requests and select pending requests using the
-            checkbox in the Actions column to create a purchase order.
-          </CardDescription>
+          <CardDescription>{description}</CardDescription>
         </CardHeader>
 
         <CardContent className="p-0">
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/40 hover:bg-muted/40">
-                <TableHead className="w-[25%]">Request Number</TableHead>
-
-                <TableHead className="w-[25%]">Employee Name</TableHead>
-
-                <TableHead className="w-[15%]">Items Requested</TableHead>
-
-                <TableHead className="w-[20%]">Created At</TableHead>
-
-                <TableHead className="w-[15%] text-center">Actions</TableHead>
+                <TableHead className="w-[22%]">Request Number</TableHead>
+                <TableHead className="w-[22%]">Employee Name</TableHead>
+                <TableHead className="w-[14%]">Items Requested</TableHead>
+                <TableHead className="w-[18%]">Needed At</TableHead>
+                <TableHead className="w-[24%] text-center">Actions</TableHead>
               </TableRow>
             </TableHeader>
 
             <TableBody>
               {requests.map((request) => {
                 const isSelected = selectedIds.has(request.id)
+                const canCreatePO = request.status === "pending"
 
                 return (
                   <TableRow
@@ -188,28 +208,43 @@ export function PRTable({ requests }: RequestCardListProps) {
                     <TableCell>
                       <div className="flex items-center gap-2">
                         <PackageIcon className="h-4 w-4 text-muted-foreground" />
-
                         <span className="text-sm">
-                          {request.total_request_items ?? 0}{" "}
-                          {request.total_request_items === 1 ? "item" : "items"}
+                          {request.request_items_count ?? 0}{" "}
+                          {request.request_items_count === 1 ? "item" : "items"}
                         </span>
                       </div>
                     </TableCell>
 
                     <TableCell>
                       <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <CalendarIcon className="h-4 w-4" />
-                        {formatDate(request.created_at)}
+                        <CalendarClockIcon className="h-4 w-4" />
+                        {request.earliest_needed_at
+                          ? formatDate(request.earliest_needed_at)
+                          : "—"}
                       </div>
                     </TableCell>
 
-                    <TableCell className="flex items-center justify-center">
-                      <Link to={request.id}>
-                        <Button size="sm" className="flex cursor-pointer">
-                          <Eye />
-                          View
-                        </Button>
-                      </Link>
+                    <TableCell>
+                      <div className="flex items-center justify-center gap-2">
+                        <Link to={`./${request.id}`}>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="cursor-pointer"
+                          >
+                            <Eye />
+                            View
+                          </Button>
+                        </Link>
+
+                        {canCreatePO && (
+                          <Link to={`./convert-to-po?ids=${request.id}`}>
+                            <Button size="sm" className="cursor-pointer">
+                              Create PO
+                            </Button>
+                          </Link>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 )
@@ -217,6 +252,38 @@ export function PRTable({ requests }: RequestCardListProps) {
             </TableBody>
           </Table>
         </CardContent>
+
+        {/* Pagination footer */}
+        <div className="flex items-center justify-between border-t px-6 py-3 text-sm">
+          <span className="text-muted-foreground">
+            Showing {pagination.from ?? 0}–{pagination.to ?? 0} of{" "}
+            {pagination.total}
+          </span>
+
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!pagination.prev_page_url}
+              onClick={() => goToPage(pagination.current_page - 1)}
+            >
+              Previous
+            </Button>
+
+            <span className="text-muted-foreground">
+              Page {pagination.current_page} of {pagination.last_page}
+            </span>
+
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={!pagination.next_page_url}
+              onClick={() => goToPage(pagination.current_page + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
       </Card>
     </div>
   )

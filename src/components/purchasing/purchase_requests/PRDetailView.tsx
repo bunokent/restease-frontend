@@ -1,13 +1,8 @@
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   Table,
   TableBody,
@@ -16,17 +11,20 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   CalendarIcon,
   PackageIcon,
   ClockIcon,
   ShoppingCartIcon,
   PhoneIcon,
+  HashIcon,
+  UserIcon,
+  FileTextIcon,
 } from "lucide-react"
 import { format } from "date-fns"
 import type { PurchaseRequestDetail } from "@/pages/roles/pc/purchase_requests/Details.tsx"
 import { Link } from "react-router-dom"
+import { cn } from "@/lib/utils"
 
 interface PRDetailViewProps {
   request: PurchaseRequestDetail
@@ -43,10 +41,17 @@ export function PRDetailView({ request }: PRDetailViewProps) {
 
   const formatDateTime = (dateString: string) => {
     try {
-      return format(new Date(dateString), "MMM d, yyyy h:mm a")
+      return format(new Date(dateString), "MMM d, yyyy · h:mm a")
     } catch {
       return dateString
     }
+  }
+
+  const formatQuantity = (value: string | number) => {
+    const num = typeof value === "string" ? parseFloat(value) : value
+    if (Number.isNaN(num)) return String(value)
+    // Whole number → drop decimals entirely; otherwise keep as-is
+    return num % 1 === 0 ? num.toFixed(0) : String(num)
   }
 
   const getStatusVariant = (status: string) => {
@@ -57,6 +62,7 @@ export function PRDetailView({ request }: PRDetailViewProps) {
       pending: "secondary",
       approved: "default",
       rejected: "destructive",
+      declined: "destructive",
       completed: "default",
     }
     return map[status.toLowerCase()] || "outline"
@@ -70,9 +76,23 @@ export function PRDetailView({ request }: PRDetailViewProps) {
       pending: "secondary",
       approved: "default",
       rejected: "destructive",
+      declined: "destructive",
       received: "default",
     }
     return map[status.toLowerCase()] || "outline"
+  }
+
+  // Theme-token accent for the hero blob and rail strip.
+  // Matches the Item Inventory header — primary for all non-destructive statuses.
+  const getStatusAccent = (status: string) => {
+    const map: Record<string, string> = {
+      pending: "bg-primary",
+      approved: "bg-primary",
+      rejected: "bg-destructive",
+      declined: "bg-destructive",
+      completed: "bg-primary",
+    }
+    return map[status.toLowerCase()] || "bg-primary"
   }
 
   const totalItems = request.request_items.length
@@ -81,193 +101,298 @@ export function PRDetailView({ request }: PRDetailViewProps) {
     0
   )
 
+  // Earliest needed_at across all items
+  const earliestNeededAt = request.request_items.reduce<string | null>(
+    (earliest, item) => {
+      if (!item.needed_at) return earliest
+      if (!earliest) return item.needed_at
+      return new Date(item.needed_at) < new Date(earliest)
+        ? item.needed_at
+        : earliest
+    },
+    null
+  )
+
+  const isPending = request.status.toLowerCase() === "pending"
+  const accentColor = getStatusAccent(request.status)
+
+  const sortedItems = [...request.request_items].sort((a, b) => {
+    if (!a.needed_at) return 1
+    if (!b.needed_at) return -1
+    return new Date(a.needed_at).getTime() - new Date(b.needed_at).getTime()
+  })
+
   return (
-    <div className="container mx-auto space-y-8 py-8">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div className="flex items-center gap-3">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight">
-              {request.request_number}
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Created {formatDateTime(request.created_at)}
+    <div className="container mx-auto max-w-6xl px-4 py-8">
+      {/* Hero header */}
+      <div className="relative mb-8 overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 via-background to-background p-6 sm:p-8">
+        <div
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full opacity-20 blur-3xl",
+            accentColor
+          )}
+        />
+
+        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Badge
+                variant={getStatusVariant(request.status)}
+                className="gap-1.5 rounded-full text-xs font-medium capitalize"
+              >
+                <span
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full bg-current",
+                    isPending && "animate-pulse"
+                  )}
+                />
+                {request.status}
+              </Badge>
+            </div>
+
+            <div>
+              <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
+                Purchase Request
+              </p>
+              <h1 className="mt-1 font-mono text-3xl font-semibold tracking-tight sm:text-4xl">
+                {request.request_number}
+              </h1>
+            </div>
+
+            <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <CalendarIcon className="h-3.5 w-3.5" />
+              Submitted {formatDateTime(request.created_at)}
             </p>
           </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Badge
-            variant={getStatusVariant(request.status)}
-            className="text-sm capitalize"
-          >
-            {request.status}
-          </Badge>
-          {/* {request.status.toLowerCase() === "pending" && (
-            <Link to={`../convert-to-po?ids=${request.id}`} relative="path">
-              <Button className="cursor-pointer">
+
+          {isPending && (
+            <Link
+              to={`../convert-to-po?ids=${request.id}`}
+              relative="path"
+              className="shrink-0"
+            >
+              <Button size="lg" className="cursor-pointer shadow-sm">
                 <ShoppingCartIcon className="mr-2 h-4 w-4" />
                 Convert to PO
               </Button>
             </Link>
-          )} */}
+          )}
+        </div>
+
+        {/* Stat strip */}
+        <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
+          <Stat label="Items" value={String(totalItems)} icon={PackageIcon} />
+          <Stat
+            label="Total Qty"
+            value={formatQuantity(totalQuantity)}
+            icon={HashIcon}
+          />
+          <Stat
+            label="Created"
+            value={formatDate(request.created_at)}
+            icon={CalendarIcon}
+          />
+          <Stat
+            label="Needed By"
+            value={earliestNeededAt ? formatDate(earliestNeededAt) : "—"}
+            icon={ClockIcon}
+            accent={isPending}
+          />
         </div>
       </div>
 
-      <Separator />
+      {/* Split layout: sidebar + items table */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-[280px_1fr]">
+        {/* Sidebar */}
+        <aside className="lg:sticky lg:top-6 lg:self-start">
+          <div className="space-y-4">
+            {/* py-0 gap-0 kills the Card's built-in padding so the rail sits flush */}
+            <Card className="gap-0 overflow-hidden py-0">
+              <div className={cn("h-1 w-full", accentColor)} />
+              <CardContent className="p-5">
+                <div className="mb-3 flex items-center gap-2 text-xs font-medium tracking-wider text-muted-foreground uppercase">
+                  <UserIcon className="h-3.5 w-3.5" />
+                  Requested By
+                </div>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card>
-          <CardContent className="flex items-center gap-3 p-4">
-            <div className="rounded-full bg-primary/10 p-2 text-primary">
-              <PackageIcon className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Items</p>
-              <p className="text-2xl font-bold">{totalItems}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 p-4">
-            <div className="rounded-full bg-primary/10 p-2 text-primary">
-              <PackageIcon className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Total Quantity</p>
-              <p className="text-2xl font-bold">{totalQuantity}</p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 p-4">
-            <div className="rounded-full bg-primary/10 p-2 text-primary">
-              <CalendarIcon className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Created</p>
-              <p className="text-sm font-medium">
-                {formatDate(request.created_at)}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center gap-3 p-4">
-            <div className="rounded-full bg-primary/10 p-2 text-primary">
-              <ClockIcon className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-sm text-muted-foreground">Needed By</p>
-              <p className="text-sm font-medium">
-                {request.request_items.length > 0
-                  ? formatDate(request.request_items[0].needed_at)
-                  : "—"}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
+                <div className="flex items-center gap-3">
+                  <Avatar className="h-11 w-11 ring-2 ring-background">
+                    <AvatarFallback className="bg-primary/10 text-sm font-medium text-primary">
+                      {request.employee.f_name[0]}
+                      {request.employee.l_name[0]}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div className="min-w-0">
+                    <p className="truncate leading-tight font-medium">
+                      {request.employee.f_name} {request.employee.l_name}
+                    </p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {request.emp_role}
+                    </p>
+                  </div>
+                </div>
 
-      {/* Employee – clean & compact */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Requested By</CardTitle>
-          <CardDescription>Requester details</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex items-center gap-4">
-              <Avatar className="h-12 w-12">
-                <AvatarFallback className="bg-primary/10 text-primary">
-                  {request.employee.f_name[0]}
-                  {request.employee.l_name[0]}
-                </AvatarFallback>
-              </Avatar>
-              <div>
-                <p className="font-medium">
-                  {request.employee.f_name} {request.employee.l_name}
-                </p>
-                <p className="text-sm text-muted-foreground">
-                  {request.emp_role}
-                </p>
+                <Separator className="my-4" />
+
+                <div className="flex items-center gap-2 text-sm">
+                  <PhoneIcon className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <span className="truncate">
+                    {request.employee.contact_number || "No contact on file"}
+                  </span>
+                </div>
+              </CardContent>
+            </Card>
+
+            <Card className="gap-0 bg-muted/30 py-0">
+              <CardContent className="p-5">
+                <div className="mb-3 flex items-center gap-2 text-xs font-medium tracking-wider text-muted-foreground uppercase">
+                  <FileTextIcon className="h-3.5 w-3.5" />
+                  Summary
+                </div>
+                <dl className="space-y-2.5 text-sm">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <dt className="text-muted-foreground">Line items</dt>
+                    <dd className="font-medium tabular-nums">{totalItems}</dd>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <dt className="text-muted-foreground">Total quantity</dt>
+                    <dd className="font-medium tabular-nums">
+                      {formatQuantity(totalQuantity)}
+                    </dd>
+                  </div>
+                  <div className="flex items-baseline justify-between gap-3">
+                    <dt className="text-muted-foreground">Status</dt>
+                    <dd className="font-medium capitalize">{request.status}</dd>
+                  </div>
+                </dl>
+              </CardContent>
+            </Card>
+          </div>
+        </aside>
+
+        {/* Items table */}
+        <main>
+          <div className="mb-4 flex items-baseline justify-between">
+            <h2 className="text-lg font-semibold tracking-tight">
+              Requested Items
+            </h2>
+            <span className="text-xs text-muted-foreground">
+              Sorted by needed date
+            </span>
+          </div>
+
+          {/* py-0 gap-0 here removes the gap above the table header */}
+          <Card className="gap-0 overflow-hidden py-0">
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/50 hover:bg-muted/50">
+                      <TableHead className="w-[28%]">Item</TableHead>
+                      <TableHead className="w-[26%]">Description</TableHead>
+                      <TableHead className="w-[10%] text-right">Qty</TableHead>
+                      <TableHead className="w-[16%]">Needed By</TableHead>
+                      <TableHead className="w-[20%]">Status</TableHead>
+                    </TableRow>
+                  </TableHeader>
+
+                  <TableBody>
+                    {sortedItems.map((item) => (
+                      <TableRow key={item.id}>
+                        <TableCell>
+                          <div className="leading-tight font-medium">
+                            {item.item_detail?.item?.name || "Unnamed item"}
+                          </div>
+                          {item.item_detail?.item?.unit && (
+                            <div className="mt-0.5 text-xs text-muted-foreground">
+                              Unit: {item.item_detail.item.unit}
+                            </div>
+                          )}
+                          {item.reason && (
+                            <div className="mt-1.5 text-xs text-muted-foreground">
+                              <span className="font-medium text-foreground/80">
+                                Reason:
+                              </span>{" "}
+                              {item.reason}
+                            </div>
+                          )}
+                        </TableCell>
+
+                        <TableCell className="align-top">
+                          <span className="text-sm text-muted-foreground">
+                            {item.item_detail?.description || "—"}
+                          </span>
+                        </TableCell>
+
+                        <TableCell className="text-right align-top font-mono tabular-nums">
+                          {formatQuantity(item.quantity)}
+                        </TableCell>
+
+                        <TableCell className="align-top">
+                          <div className="flex items-center gap-1.5 text-sm">
+                            <ClockIcon className="h-3.5 w-3.5 text-muted-foreground" />
+                            {formatDate(item.needed_at)}
+                          </div>
+                        </TableCell>
+
+                        <TableCell className="align-top">
+                          <Badge
+                            variant={getItemStatusBadge(item.status)}
+                            className="capitalize"
+                          >
+                            {item.status}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+
+                    {sortedItems.length === 0 && (
+                      <TableRow>
+                        <TableCell
+                          colSpan={5}
+                          className="h-32 text-center text-muted-foreground"
+                        >
+                          No items in this request.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
               </div>
-            </div>
-            <div className="flex items-center gap-2 text-sm">
-              <PhoneIcon className="h-4 w-4 text-muted-foreground" />
-              <span className="text-muted-foreground">Contact:</span>
-              <span className="font-medium">
-                {request.employee.contact_number || "—"}
-              </span>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+            </CardContent>
+          </Card>
+        </main>
+      </div>
+    </div>
+  )
+}
 
-      {/* Items Table */}
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between">
-          <div>
-            <CardTitle>Request Items</CardTitle>
-            <CardDescription>List of items requested</CardDescription>
-          </div>
-          <Badge variant="outline">{totalItems} items</Badge>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Item</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead className="text-right">Quantity</TableHead>
-                  <TableHead>Reason</TableHead>
-                  <TableHead>Needed By</TableHead>
-                  <TableHead>Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {request.request_items.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell className="font-medium">
-                      {item.item_detail?.item?.name}
-                      <span className="ml-1 text-xs text-muted-foreground">
-                        ({item.item_detail?.item?.unit})
-                      </span>
-                    </TableCell>
-                    <TableCell className="max-w-xs truncate text-muted-foreground">
-                      {item.item_detail?.description}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {item.quantity}
-                    </TableCell>
-                    <TableCell>{item.reason || "—"}</TableCell>
-                    <TableCell>{formatDate(item.needed_at)}</TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={getItemStatusBadge(item.status)}
-                        className="capitalize"
-                      >
-                        {item.status}
-                      </Badge>
-                    </TableCell>
-                  </TableRow>
-                ))}
-                {request.request_items.length === 0 && (
-                  <TableRow>
-                    <TableCell
-                      colSpan={6}
-                      className="text-center text-muted-foreground"
-                    >
-                      No items found.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
+function Stat({
+  label,
+  value,
+  icon: Icon,
+  accent = false,
+}: {
+  label: string
+  value: string
+  icon: React.ComponentType<{ className?: string }>
+  accent?: boolean
+}) {
+  return (
+    <div className="bg-background p-4">
+      <div className="mb-1 flex items-center gap-1.5 text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+        <Icon className="h-3 w-3" />
+        {label}
+      </div>
+      <p
+        className={cn(
+          "truncate text-sm font-semibold",
+          accent && "text-primary"
+        )}
+      >
+        {value}
+      </p>
     </div>
   )
 }

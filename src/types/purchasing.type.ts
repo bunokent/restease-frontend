@@ -3,6 +3,7 @@
  */
 import type { Employee } from "@/types/hris.type.ts"
 import type { ItemInventoryLog } from "@/types/inventory.type.ts"
+import type { Pagination } from "./shared.types"
 
 export interface SupplierRequest {
   name: string
@@ -150,7 +151,6 @@ export interface Request {
   request_items?: RequestItem[]
 
   // relationship count
-  total_request_items?: number
   request_items_count?: number
 }
 
@@ -234,4 +234,13 @@ export interface ReturnItem {
   quantity: number
   resolution?: string
   proof_of_refund?: string
+}
+
+// paginations
+export interface PurchaseRequest extends Request {
+  earliest_needed_at: string
+}
+
+export interface PurchaseRequestPagination extends Pagination {
+  data: PurchaseRequest[]
 }
