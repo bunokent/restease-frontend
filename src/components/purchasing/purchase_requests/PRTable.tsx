@@ -238,7 +238,7 @@ export function PRTable({ pagination }: RequestCardListProps) {
                         </Link>
 
                         {canCreatePO && (
-                          <Link to={`./convert-to-po?ids=${request.id}`}>
+                          <Link to={`./convert-to-po?id=${request.id}`}>
                             <Button size="sm" className="cursor-pointer">
                               Create PO
                             </Button>

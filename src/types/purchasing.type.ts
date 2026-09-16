@@ -70,6 +70,31 @@ export interface UpdatePurchaseOrderRequest {
   }>
 }
 
+export interface ConvertoToPORequest {
+  purchase_orders: {
+    id: PurchaseOrder["id"] | null
+    sub_total: number
+    supplier_id: Supplier["id"]
+    status: PurchaseOrder["status"]
+    total: number
+    mode_of_payment: string
+    due_date: string
+    tax_percentage: number
+    tax_amount: number
+    purchase_items: {
+      request_item_id: RequestItem["id"]
+      item_detail_id: ItemDetail["id"]
+      quantity: number
+      unit_price: number
+      total: number
+    }[]
+  }[]
+  rejected_items: {
+    request_item_id: RequestItem["id"]
+    reason: string
+  }[]
+}
+
 export interface CreateDeliveryRequest {
   purchase_order_id: string
   delivery_person: string

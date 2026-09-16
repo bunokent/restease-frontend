@@ -224,6 +224,19 @@ export const fetchPendingRequestCount = async () => {
   }
 }
 
+export const fetchConvertToPOIndex = async (id: string) => {
+  try {
+    const response = await api.get(
+      `api/purchase-requests/convert-to-po?id=${id}`
+    )
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
 // **********************************  PURCHASE ORDERS ********************************
 
 export const fetchBulkCreatePO = async (params: string) => {

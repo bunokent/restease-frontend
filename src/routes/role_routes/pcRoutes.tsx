@@ -38,6 +38,9 @@ import BulkCreate, {
 import DeliveryIndex from "@/pages/roles/pc/deliveries/Index"
 import CasketsInventoryIndex from "@/pages/roles/pc/inventory/caskets/Index"
 import AnnouncementsIndex from "@/pages/roles/pc/announcements/Index"
+import ConvertToPO, {
+  convertToPOLoader,
+} from "@/pages/roles/pc/purchase_requests/ConvertToPO"
 
 export const pcRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["property_custodian"]} />,
@@ -92,6 +95,11 @@ export const pcRoutes: RouteObject = {
               path: ":id",
               Component: PurchaseRequestDetail,
               loader: purchaseRequestLoader,
+            },
+            {
+              path: "convert-to-po",
+              Component: ConvertToPO,
+              loader: convertToPOLoader,
             },
           ],
         },
