@@ -95,12 +95,12 @@ export const updateAnnouncement = async (
       `/api/announcements/${id}/update`,
       data
     )
-    console.log("📥 Response:", response.data)
+    console.log(" Response:", response.data)
     if (response.status === 200) {
       return response.data
     }
   } catch (error) {
-    console.error("❌ Update failed:", (error as AxiosError).response?.data)
+    console.error(" Update failed:", (error as AxiosError).response?.data)
     throw error as AxiosError
   }
 }
