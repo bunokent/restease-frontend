@@ -62,18 +62,6 @@ const AnnouncementsIndex = () => {
     fetchAnnouncements()
   }, [])
 
-  // useEffect(() => {
-  //   if (announcements.length > 0) {
-  //     console.log(
-  //       "Announcement statuses:",
-  //       announcements.map((a) => a.status)
-  //     )
-  //     console.log("Unique statuses:", [
-  //       ...new Set(announcements.map((a) => a.status)),
-  //     ])
-  //   }
-  // }, [announcements])
-
   // Handle delete
   const handleDelete = async () => {
     if (!selectedId) return

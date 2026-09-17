@@ -8,10 +8,13 @@ export interface Announcement {
   expiry_date: string
   status: "draft" | "active" | "archived"
   status_label: string
+  is_global: boolean
   is_pinned: boolean
+  roles?: AnnouncementRole[]
   created_at: string
   updated_at: string
 }
+
 // ISO date string or YYYY-MM-DD HH:mm:ss for stringed date values
 export interface CreateAnnouncementRequest {
   title: string
@@ -21,6 +24,12 @@ export interface CreateAnnouncementRequest {
   expiry_date: string
   status?: "draft" | "active" | "archived"
   is_pinned?: boolean
+  is_global?: boolean
+  role_ids: (string | number)[]
+}
+export interface AnnouncementRole {
+  id: string | number
+  name: string
 }
 
 export interface UpdateAnnouncementRequest {
@@ -31,6 +40,8 @@ export interface UpdateAnnouncementRequest {
   expiry_date?: string
   status?: "draft" | "active" | "archived"
   is_pinned?: boolean
+  is_global?: boolean
+  role_ids?: (string | number)[]
 }
 
 export interface AnnouncementFilters {
