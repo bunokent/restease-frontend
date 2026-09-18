@@ -9,6 +9,8 @@ import {
     ChevronDown,
     ChevronUp,
     History,
+    ImageOff,
+    Image as ImageIcon,
 } from "lucide-react";
 
 import type { RequestItem, RequestItemUpdate } from "@/types/requisition.type";
@@ -55,6 +57,8 @@ export default function RequestItemsCard({
     const [pendingRemoveId, setPendingRemoveId] = useState<number | null>(null);
     const [removing, setRemoving] = useState(false);
     const [expandedHistory, setExpandedHistory] = useState<Record<number, boolean>>({});
+    const [expandedImage, setExpandedImage] = useState<Record<number, boolean>>({});
+    const [brokenImages, setBrokenImages] = useState<Record<number, boolean>>({});
 
     const itemToRemove = items.find((i) => i.id === pendingRemoveId) ?? null;
 
@@ -80,6 +84,14 @@ export default function RequestItemsCard({
         setExpandedHistory((prev) => ({ ...prev, [id]: !prev[id] }));
     }
 
+    function toggleImage(id: number) {
+        setExpandedImage((prev) => ({ ...prev, [id]: !prev[id] }));
+    }
+
+    function markImageBroken(id: number) {
+        setBrokenImages((prev) => ({ ...prev, [id]: true }));
+    }
+
     if (items.length === 0) {
         return (
             <div className="space-y-3">
@@ -101,8 +113,10 @@ export default function RequestItemsCard({
         );
     }
 
+    console.log(items)
+
     return (
-        <div className="space-y-3">
+        <div className="space-y-2">
             {items.map((item) => {
                 const detail = item.item_detail;
                 const itemName = detail?.item?.name ?? "Unknown item";
@@ -110,31 +124,39 @@ export default function RequestItemsCard({
 
                 const isCancelled = item.status === "cancelled";
                 const canEditThis = canModify && item.status === "pending";
-                const updates = item.updates ?? [];
+                const updates = item.request_item_updates ?? [];
                 const historyOpen = !!expandedHistory[item.id];
+
+                const imageSrc = item.image_url ?? null;
+                const imageOpen = !!expandedImage[item.id];
+                const imageBroken = brokenImages[item.id];
 
                 return (
                     <Card
                         key={item.id}
-                        className={isCancelled ? "opacity-60" : ""}
+                        className={`rounded-lg border shadow-none ${
+                            isCancelled ? "opacity-60" : ""
+                        }`}
                     >
-                        <CardContent className="p-4 space-y-2">
-                            {/* Header: name + status */}
+                        <CardContent className="p-3 space-y-1.5">
+                            {/* Header: icon + name + status */}
                             <div className="flex items-start justify-between gap-2">
                                 <div className="flex-1 min-w-0">
-                                    <div className="flex items-center gap-2">
-                                        <Package className="h-4 w-4 text-muted-foreground shrink-0" />
-                                        <p className="font-medium truncate">{itemName}</p>
+                                    <div className="flex items-center gap-1.5">
+                                        <Package className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+                                        <p className="text-sm font-medium truncate">
+                                            {itemName}
+                                        </p>
                                     </div>
                                     {detailDesc && (
-                                        <p className="text-sm text-muted-foreground mt-1 line-clamp-2">
+                                        <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">
                                             {detailDesc}
                                         </p>
                                     )}
                                 </div>
 
                                 <Badge
-                                    className={`shrink-0 ${
+                                    className={`shrink-0 text-[10px] py-0 h-5 ${
                                         itemStatusVariant[item.status] ?? ""
                                     }`}
                                 >
@@ -142,58 +164,89 @@ export default function RequestItemsCard({
                                 </Badge>
                             </div>
 
-                            {/* Quantity + date */}
-                            <div className="flex items-center justify-between text-sm pt-1">
+                            {/* Meta row: qty + date + photo toggle */}
+                            <div className="flex items-center justify-between text-xs pt-0.5 gap-2">
                                 <span className="text-muted-foreground">
                                     Qty:{" "}
                                     <span className="text-foreground font-medium">
                                         {Number(item.quantity)}
                                     </span>
                                 </span>
-                                <span className="text-muted-foreground">
-                                    Needed by:{" "}
-                                    <span className="text-foreground">
-                                        {item.needed_at
-                                            ? new Date(item.needed_at).toLocaleDateString(
-                                                  "en-US",
-                                                  {
-                                                      month: "short",
-                                                      day: "numeric",
-                                                      year: "numeric",
-                                                  }
-                                              )
-                                            : "-"}
-                                    </span>
+                                <span className="text-muted-foreground truncate">
+                                    {item.needed_at
+                                        ? new Date(item.needed_at).toLocaleDateString(
+                                              "en-US",
+                                              {
+                                                  month: "short",
+                                                  day: "numeric",
+                                                  year: "numeric",
+                                              }
+                                          )
+                                        : "-"}
                                 </span>
+
+                                {imageSrc && (
+                                    <button
+                                        type="button"
+                                        onClick={() => toggleImage(item.id)}
+                                        className="flex items-center gap-1 text-muted-foreground hover:text-foreground shrink-0"
+                                    >
+                                        <ImageIcon className="h-3.5 w-3.5" />
+                                        {imageOpen ? "Hide" : "Photo"}
+                                    </button>
+                                )}
                             </div>
 
                             {item.reason && (
-                                <p className="text-xs text-muted-foreground italic">
+                                <p className="text-[11px] text-muted-foreground italic leading-snug">
                                     "{item.reason}"
                                 </p>
                             )}
 
+                            {/* Image — hidden by default, compact when shown */}
+                            {imageOpen && imageSrc && (
+                                <div className="rounded-md border overflow-hidden bg-muted mt-1">
+                                    {imageBroken ? (
+                                        <div className="h-24 flex flex-col items-center justify-center text-muted-foreground gap-1">
+                                            <ImageOff className="h-4 w-4" />
+                                            <span className="text-[10px]">
+                                                Image unavailable
+                                            </span>
+                                        </div>
+                                    ) : (
+                                        <img
+                                            src={imageSrc}
+                                            alt={itemName}
+                                            loading="lazy"
+                                            decoding="async"
+                                            className="w-full h-40 object-cover"
+                                            onError={() => markImageBroken(item.id)}
+                                        />
+                                    )}
+                                </div>
+                            )}
+
                             {/* Actions */}
                             {canEditThis && (
-                                <div className="flex gap-2 pt-2">
+                                <div className="flex gap-2 pt-1">
                                     <Button
                                         type="button"
                                         variant="outline"
                                         size="sm"
-                                        className="flex-1"
+                                        className="flex-1 h-8 text-xs"
                                         onClick={() => onEditItem(item)}
                                     >
-                                        <Pencil className="mr-2 h-4 w-4" />
+                                        <Pencil className="mr-1.5 h-3.5 w-3.5" />
                                         Edit
                                     </Button>
                                     <Button
                                         type="button"
                                         variant="ghost"
                                         size="sm"
-                                        className="flex-1 text-destructive hover:text-destructive"
+                                        className="flex-1 h-8 text-xs text-destructive hover:text-destructive"
                                         onClick={() => setPendingRemoveId(item.id)}
                                     >
-                                        <Trash2 className="mr-2 h-4 w-4" />
+                                        <Trash2 className="mr-1.5 h-3.5 w-3.5" />
                                         Remove
                                     </Button>
                                 </div>
@@ -202,43 +255,44 @@ export default function RequestItemsCard({
                             {/* History toggle */}
                             {updates.length > 0 && (
                                 <>
-                                    <Separator className="my-1" />
+                                    <Separator className="my-0.5" />
                                     <button
                                         type="button"
                                         onClick={() => toggleHistory(item.id)}
-                                        className="w-full flex items-center justify-between text-xs text-muted-foreground py-1"
+                                        className="w-full flex items-center justify-between text-[11px] text-muted-foreground py-0.5"
                                     >
-                                        <span className="flex items-center gap-1.5">
-                                            <History className="h-3.5 w-3.5" />
+                                        <span className="flex items-center gap-1">
+                                            <History className="h-3 w-3" />
                                             History ({updates.length})
                                         </span>
                                         {historyOpen ? (
-                                            <ChevronUp className="h-3.5 w-3.5" />
+                                            <ChevronUp className="h-3 w-3" />
                                         ) : (
-                                            <ChevronDown className="h-3.5 w-3.5" />
+                                            <ChevronDown className="h-3 w-3" />
                                         )}
                                     </button>
 
                                     {historyOpen && (
-                                        <div className="space-y-2 pt-1">
-                                            {/* Current state (synthesized from RequestItem) */}
+                                        <div className="space-y-1.5 pt-0.5">
                                             <HistoryRow
                                                 update={{
                                                     request_item_id: item.id,
                                                     edited_by: "",
                                                     item_detail_id: item.item_detail_id,
-                                                    item_detail_description: detailDesc || null,
+                                                    item_detail: detail,
+                                                    item_detail_description:
+                                                        detailDesc || null,
                                                     quantity: item.quantity,
                                                     status: item.status,
                                                     reason: item.reason ?? null,
-                                                    needed_at: item.needed_at ?? null,
-                                                    created_at: new Date().toISOString(),
+                                                    needed_at: item.needed_at ?? "",
+                                                    created_at:
+                                                        new Date().toISOString(),
                                                 }}
                                                 label="Current"
                                                 isLatest
                                             />
 
-                                            {/* Past snapshots — newest first (already ordered by backend) */}
                                             {updates.map((u, idx) => (
                                                 <HistoryRow
                                                     key={`${item.id}-${idx}`}
@@ -264,7 +318,7 @@ export default function RequestItemsCard({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="w-full"
+                    className="w-full h-8 text-xs"
                     onClick={onAddItem}
                 >
                     + Add Item
@@ -311,13 +365,13 @@ export default function RequestItemsCard({
 // ---------- Sub-component for one history entry ----------
 interface HistoryRowProps {
     update: RequestItemUpdate;
-    label?: string;      // "Current" | "Previous" | "Created"
-    isLatest?: boolean;  // highlight styling
+    label?: string;
+    isLatest?: boolean;
 }
 
 function HistoryRow({ update, label, isLatest }: HistoryRowProps) {
     const detailText =
-        update.item_detail_description ??
+        update.item_detail?.description ??
         (update.item_detail_id
             ? `Detail ${update.item_detail_id.slice(0, 8)}…`
             : null);
@@ -326,10 +380,8 @@ function HistoryRow({ update, label, isLatest }: HistoryRowProps) {
 
     return (
         <div
-            className={`rounded-md border p-2.5 text-xs space-y-1 ${
-                isLatest
-                    ? "bg-primary/5 border-primary/30"
-                    : "bg-muted/30"
+            className={`rounded-md border p-2 text-[11px] space-y-0.5 ${
+                isLatest ? "bg-primary/5 border-primary/30" : "bg-muted/30"
             }`}
         >
             <div className="flex items-center justify-between gap-2">
@@ -337,14 +389,16 @@ function HistoryRow({ update, label, isLatest }: HistoryRowProps) {
                     {update.created_at ? formatDate(update.created_at) : "Now"}
                 </span>
                 {label && (
-                    <span className="text-[10px] uppercase tracking-wide text-primary font-medium">
+                    <span className="text-[9px] uppercase tracking-wide text-primary font-medium">
                         {label}
                     </span>
                 )}
             </div>
 
-            <div className="flex items-center gap-2 flex-wrap">
-                <Badge className={`${statusVariant} text-[10px] py-0 h-5`}>
+            <div className="flex items-center gap-1.5 flex-wrap">
+                <Badge
+                    className={`${statusVariant} text-[9px] py-0 h-4 px-1.5`}
+                >
                     <span className="capitalize">{update.status}</span>
                 </Badge>
                 <span className="text-muted-foreground">
@@ -355,7 +409,16 @@ function HistoryRow({ update, label, isLatest }: HistoryRowProps) {
                 </span>
                 {update.needed_at && (
                     <span className="text-muted-foreground">
-                        Needed: {String(update.needed_at).split(" ")[0]}
+                        {update.needed_at
+                            ? new Date(update.needed_at).toLocaleDateString(
+                                  "en-US",
+                                  {
+                                      month: "short",
+                                      day: "numeric",
+                                      year: "numeric",
+                                  }
+                              )
+                            : "-"}
                     </span>
                 )}
             </div>
@@ -374,7 +437,6 @@ function HistoryRow({ update, label, isLatest }: HistoryRowProps) {
 // ---------- Helpers ----------
 function formatDate(value: string | null | undefined): string {
     if (!value) return "—";
-    // value like "2026-09-12" or "2026-09-12 14:23:00"
     const d = new Date(value.replace(" ", "T"));
     if (isNaN(d.getTime())) return value;
     return d.toLocaleString(undefined, {

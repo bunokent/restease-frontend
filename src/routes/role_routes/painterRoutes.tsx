@@ -5,6 +5,7 @@ import PainterHome from "@/pages/roles/painter/Home.tsx"
 import PainterRequest from "@/pages/roles/painter/Request.tsx"
 import ErrorBoundary from "@/pages/errors/ErrorBoundary";
 import EmployeeLayout from "@/layouts/EmployeeLayout";
+import PainterSettings from "@/pages/roles/painter/Settings.tsx";
 
 // ✅ ADDED IMPORTS
 import PainterJobs from "@/pages/roles/painter/Jobs.tsx"
@@ -65,6 +66,10 @@ export const painterRoutes: RouteObject = {
           path: "history",
           Component: PainterHistory,
           loader: painterHistoryLoader,
+        },
+        {
+          path: "settings",
+          Component: PainterSettings,
         },
       ],
     },

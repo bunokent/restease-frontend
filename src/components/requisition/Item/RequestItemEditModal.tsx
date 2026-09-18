@@ -1,7 +1,15 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import type { AxiosError } from "axios";
 import { toast } from "sonner";
-import { Loader2, Check } from "lucide-react";
+import {
+    Loader2,
+    Check,
+    Image as ImageIcon,
+    Upload,
+    X,
+    Trash2,
+    Eye,
+} from "lucide-react";
 
 import type {
     Item,
@@ -57,6 +65,7 @@ export default function RequestItemEditModal({
     onSaved,
 }: Props) {
     const isEditMode = item !== null;
+    const fileInputRef = useRef<HTMLInputElement>(null);
 
     // ---- Master data ----
     const [allItems, setAllItems] = useState<Item[]>([]);
@@ -65,26 +74,36 @@ export default function RequestItemEditModal({
     const [loadingDetails, setLoadingDetails] = useState(false);
 
     // ---- Form state ----
-    // selectedItemId = actual item id OR OTHER
     const [selectedItemId, setSelectedItemId] = useState<string>("");
-    // selectedDetailId = actual detail id OR OTHER
     const [selectedDetailId, setSelectedDetailId] = useState<string>("");
 
-    // New item fields (shown when selectedItemId === OTHER)
     const [newItemName, setNewItemName] = useState("");
     const [newItemType, setNewItemType] = useState<"fixed" | "consumable" | "">("");
     const [newItemUnit, setNewItemUnit] = useState("");
     const [newItemDetailDescription, setNewItemDetailDescription] = useState("");
 
-    // New detail for existing item (shown when selectedDetailId === OTHER)
     const [newDetailDescription, setNewDetailDescription] = useState("");
 
-    // Common fields
+    // ---- Image state ----
+    // Newly selected file (not yet uploaded)
+    const [imageFile, setImageFile] = useState<File | null>(null);
+    // Object URL for preview of the newly selected file
+    const [imagePreview, setImagePreview] = useState<string | null>(null);
+    // Whether to remove the existing image (edit mode)
+    const [removeExistingImage, setRemoveExistingImage] = useState(false);
+
+    // ---- Common fields ----
     const [quantity, setQuantity] = useState<number>(1);
     const [reason, setReason] = useState("");
     const [neededAt, setNeededAt] = useState<string>("");
 
     const [saving, setSaving] = useState(false);
+
+    const getDefaultNeededDate = () => {
+        const date = new Date();
+        date.setDate(date.getDate() + 7);
+        return date.toISOString().split("T")[0];
+    };
 
     // ---- Load all items on mount ----
     useEffect(() => {
@@ -107,12 +126,15 @@ export default function RequestItemEditModal({
         };
     }, [open]);
 
-    // ---- Prefill form when item changes (edit mode) ----
+    // ---- Prefill form when item changes ----
     useEffect(() => {
         if (!open) return;
 
+        // Clear file input value each time we open
+        if (fileInputRef.current) fileInputRef.current.value = "";
+
         if (!item) {
-            // Add mode — reset to defaults
+            // Add mode — reset
             setSelectedItemId("");
             setSelectedDetailId("");
             setNewItemName("");
@@ -122,12 +144,15 @@ export default function RequestItemEditModal({
             setNewDetailDescription("");
             setQuantity(1);
             setReason("");
-            setNeededAt("");
+            setNeededAt(getDefaultNeededDate);
+            setImageFile(null);
+            setImagePreview(null);
+            setRemoveExistingImage(false);
             return;
         }
 
-        // Edit mode — populate from item
-        const detail = item.item; // ItemDetail from backend
+        // Edit mode — populate
+        const detail = item.item_detail;
         const parentItemId = detail?.item?.id ?? "";
         setSelectedItemId(parentItemId);
         setSelectedDetailId(String(item.item_detail_id ?? ""));
@@ -139,7 +164,17 @@ export default function RequestItemEditModal({
         setQuantity(item.quantity);
         setReason(item.reason ?? "");
         setNeededAt(item.needed_at ? String(item.needed_at).split(" ")[0] : "");
+        setImageFile(null);
+        setImagePreview(null);
+        setRemoveExistingImage(false);
     }, [item, open]);
+
+    // ---- Cleanup preview URL on unmount / change ----
+    useEffect(() => {
+        return () => {
+            if (imagePreview) URL.revokeObjectURL(imagePreview);
+        };
+    }, [imagePreview]);
 
     // ---- Fetch details when selected item changes ----
     useEffect(() => {
@@ -169,6 +204,54 @@ export default function RequestItemEditModal({
             cancelled = true;
         };
     }, [selectedItemId, open, itemDetails]);
+
+    // ---- Image handlers ----
+    function handlePickImage() {
+        fileInputRef.current?.click();
+    }
+
+    function handleFileChange(e: React.ChangeEvent<HTMLInputElement>) {
+        const file = e.target.files?.[0];
+        if (!file) return;
+
+        // Basic client-side validation
+        if (!file.type.startsWith("image/")) {
+            toast.error("Please select an image file.");
+            return;
+        }
+        if (file.size > 5 * 1024 * 1024) {
+            toast.error("Image must be smaller than 5MB.");
+            return;
+        }
+
+        // Revoke any previous preview
+        if (imagePreview) URL.revokeObjectURL(imagePreview);
+
+        setImageFile(file);
+        setImagePreview(URL.createObjectURL(file));
+        setRemoveExistingImage(false);
+    }
+
+    function handleClearNewImage() {
+        if (imagePreview) URL.revokeObjectURL(imagePreview);
+        setImageFile(null);
+        setImagePreview(null);
+        if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+
+    function handleRemoveExistingImage() {
+        setRemoveExistingImage(true);
+        if (imagePreview) URL.revokeObjectURL(imagePreview);
+        setImageFile(null);
+        setImagePreview(null);
+        if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+
+    // ---- Preview logic ----
+    // Determine what to show in the image slot
+    const existingImageUrl =
+        !removeExistingImage && !imageFile ? item?.image_url ?? null : null;
+    const previewSrc = imagePreview ?? existingImageUrl;
 
     // ---- Build payload ----
     const payload: UpdateRequestItemPayload | null = useMemo(() => {
@@ -237,22 +320,45 @@ export default function RequestItemEditModal({
         try {
             setSaving(true);
 
+            // Attach image to payload (if selected or marked for removal)
+            const finalPayload: UpdateRequestItemPayload = {
+                ...payload,
+                ...(imageFile ? { image: imageFile } : {}),
+                ...(removeExistingImage && !imageFile
+                    ? { remove_image: true }
+                    : {}),
+            };
+
             if (isEditMode && item) {
-                await updateRequestItem(item.id, payload);
+                await updateRequestItem(item.id, finalPayload);
                 toast.success("Item updated");
             } else {
-                await addRequestItem(requestId, payload);
+                await addRequestItem(requestId, finalPayload);
                 toast.success("Item added");
             }
 
             await onSaved();
             onOpenChange(false);
         } catch (error) {
-            const axiosError = error as AxiosError<{ message?: string }>;
-            toast.error(
-                axiosError.response?.data?.message ?? "Failed to save item."
-            );
-        } finally {
+    const axiosError = error as AxiosError<{ message?: string }>;
+
+    // ---- TEMP DEBUG ----
+    console.error("Save failed:", {
+        status: axiosError.response?.status,
+        data: axiosError.response?.data,
+        message: axiosError.message,
+        config: {
+            url: axiosError.config?.url,
+            method: axiosError.config?.method,
+            headers: axiosError.config?.headers,
+        },
+    });
+    // --------------------
+
+    toast.error(
+        axiosError.response?.data?.message ?? "Failed to save item."
+    );
+} finally {
             setSaving(false);
         }
     }
@@ -267,15 +373,115 @@ export default function RequestItemEditModal({
         <Sheet open={open} onOpenChange={onOpenChange}>
             <SheetContent
                 side="bottom"
-                className="mx-4 mb-4 max-h-[92vh] rounded-3xl overflow-y-auto px-6 py-4 flex flex-col"
+                className="mx-3 mt-8 max-h-[92vh] rounded-2xl overflow-y-auto px-4 pt-2 flex flex-col"
             >
-                <SheetHeader>
-                    <SheetTitle className="text-lg">
+                <SheetHeader className="p-0 pr-10">
+                    <SheetTitle className="text-base">
                         {isEditMode ? "Edit Item" : "Add Item"}
                     </SheetTitle>
                 </SheetHeader>
 
-                <div className="mt-4 space-y-5 flex-1 pb-24">
+                <div className="pt-3 space-y-4 flex-1 pb-24">
+                    {/* IMAGE SECTION */}
+                    <div className="space-y-2">
+                        <Label>Item Image</Label>
+
+                        {/* Hidden file input */}
+                        <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/*"
+                            capture="environment"
+                            className="hidden"
+                            onChange={handleFileChange}
+                        />
+
+                        {previewSrc ? (
+                            <div className="relative rounded-md border overflow-hidden bg-muted">
+                                <img
+                                    src={previewSrc}
+                                    alt="Item"
+                                    className="w-full h-32 object-cover"
+                                />
+                                <div className="absolute top-2 right-2 flex gap-1">
+                                    {/* View full */}
+                                    <a
+                                        href={previewSrc}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="h-7 w-7 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-black/80"
+                                        aria-label="View full image"
+                                    >
+                                        <Eye className="h-3.5 w-3.5" />
+                                    </a>
+                                    {/* Remove */}
+                                    <button
+                                        type="button"
+                                        onClick={
+                                            imageFile
+                                                ? handleClearNewImage
+                                                : handleRemoveExistingImage
+                                        }
+                                        className="h-7 w-7 rounded-full bg-black/60 text-white flex items-center justify-center hover:bg-red-600"
+                                        aria-label="Remove image"
+                                    >
+                                        <X className="h-3.5 w-3.5" />
+                                    </button>
+                                </div>
+                                {imageFile && (
+                                    <span className="absolute bottom-2 left-2 text-[10px] bg-primary text-primary-foreground px-1.5 py-0.5 rounded">
+                                        New
+                                    </span>
+                                )}
+                            </div>
+                        ) : (
+                            <button
+                                type="button"
+                                onClick={handlePickImage}
+                                className="w-full h-24 rounded-md border-2 border-dashed border-muted-foreground/30 flex flex-col items-center justify-center gap-1 text-muted-foreground hover:border-primary/50 hover:text-primary transition-colors"
+                            >
+                                <Upload className="h-4 w-4" />
+                                <span className="text-xs">
+                                    {removeExistingImage
+                                        ? "Tap to upload a new image"
+                                        : "Tap to upload an image"}
+                                </span>
+                            </button>
+                        )}
+
+                        {/* Helper row: change / remove actions */}
+                        {previewSrc && (
+                            <div className="flex gap-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="flex-1 h-8 text-xs"
+                                    onClick={handlePickImage}
+                                >
+                                    <ImageIcon className="mr-1.5 h-3.5 w-3.5" />
+                                    {imageFile ? "Change" : "Replace"}
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    className="flex-1 h-8 text-xs text-destructive hover:text-destructive"
+                                    onClick={
+                                        imageFile
+                                            ? handleClearNewImage
+                                            : handleRemoveExistingImage
+                                    }
+                                >
+                                    <Trash2 className="mr-1.5 h-3.5 w-3.5" />
+                                    Remove
+                                </Button>
+                            </div>
+                        )}
+                    </div>
+
+                    <Separator />
+
                     {/* ITEM SELECTOR */}
                     <div className="space-y-2">
                         <Label>Item</Label>
@@ -296,7 +502,9 @@ export default function RequestItemEditModal({
                                 <SelectTrigger className="w-full">
                                     <SelectValue placeholder="Select an item">
                                         {selectedItemId
-                                            ? allItems.find(i => i.id === selectedItemId)?.name ?? "Loading..."
+                                            ? allItems.find(
+                                                  (i) => i.id === selectedItemId
+                                              )?.name ?? "Loading..."
                                             : "Select an item"}
                                     </SelectValue>
                                 </SelectTrigger>
@@ -316,48 +524,53 @@ export default function RequestItemEditModal({
 
                     {/* NEW ITEM FIELDS (Case 1) */}
                     {selectedItemId === OTHER && (
-                        <div className="space-y-4 border-l-2 border-muted pl-4">
-                            <div className="space-y-2">
-                                <Label>Item Name *</Label>
+                        <div className="space-y-3 border-l-2 border-muted pl-3">
+                            <div className="space-y-1.5">
+                                <Label className="text-xs">Item Name *</Label>
                                 <Input
                                     value={newItemName}
                                     onChange={(e) => setNewItemName(e.target.value)}
                                     placeholder="e.g., Ballpen"
+                                    className="h-9"
                                 />
                             </div>
-                            <div className="space-y-2">
-                                <Label>Item Type *</Label>
+                            <div className="space-y-1.5">
+                                <Label className="text-xs">Item Type *</Label>
                                 <Select
                                     value={newItemType}
                                     onValueChange={(v) =>
                                         setNewItemType(v as "fixed" | "consumable")
                                     }
                                 >
-                                    <SelectTrigger className="w-full">
+                                    <SelectTrigger className="w-full h-9">
                                         <SelectValue placeholder="Select type" />
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="fixed">Fixed</SelectItem>
-                                        <SelectItem value="consumable">Consumable</SelectItem>
+                                        <SelectItem value="consumable">
+                                            Consumable
+                                        </SelectItem>
                                     </SelectContent>
                                 </Select>
                             </div>
-                            <div className="space-y-2">
-                                <Label>Unit *</Label>
+                            <div className="space-y-1.5">
+                                <Label className="text-xs">Unit *</Label>
                                 <Input
                                     value={newItemUnit}
                                     onChange={(e) => setNewItemUnit(e.target.value)}
                                     placeholder="e.g., pcs, box, kg"
+                                    className="h-9"
                                 />
                             </div>
-                            <div className="space-y-2">
-                                <Label>Description *</Label>
+                            <div className="space-y-1.5">
+                                <Label className="text-xs">Description *</Label>
                                 <Textarea
                                     value={newItemDetailDescription}
                                     onChange={(e) =>
                                         setNewItemDetailDescription(e.target.value)
                                     }
                                     placeholder="Describe the new item"
+                                    className="min-h-[60px] text-sm"
                                 />
                             </div>
                         </div>
@@ -385,9 +598,12 @@ export default function RequestItemEditModal({
                                             {selectedDetailId === OTHER
                                                 ? "Others (Create New Detail)"
                                                 : selectedDetailId
-                                                    ? availableDetails.find(d => String(d.id) === selectedDetailId)?.description
-                                                        ?? "Loading..."
-                                                    : "Select item detail"}
+                                                  ? availableDetails.find(
+                                                        (d) =>
+                                                            String(d.id) ===
+                                                            selectedDetailId
+                                                    )?.description ?? "Loading..."
+                                                  : "Select item detail"}
                                         </SelectValue>
                                     </SelectTrigger>
                                     <SelectContent>
@@ -397,7 +613,10 @@ export default function RequestItemEditModal({
                                             </SelectItem>
                                         ) : (
                                             availableDetails.map((d) => (
-                                                <SelectItem key={d.id} value={String(d.id)}>
+                                                <SelectItem
+                                                    key={d.id}
+                                                    value={String(d.id)}
+                                                >
                                                     {d.description}
                                                 </SelectItem>
                                             ))
@@ -410,14 +629,17 @@ export default function RequestItemEditModal({
                             )}
 
                             {selectedDetailId === OTHER && (
-                                <div className="mt-2 space-y-2 border-l-2 border-muted pl-4">
-                                    <Label>New Detail Description *</Label>
+                                <div className="mt-2 space-y-1.5 border-l-2 border-muted pl-3">
+                                    <Label className="text-xs">
+                                        New Detail Description *
+                                    </Label>
                                     <Textarea
                                         value={newDetailDescription}
                                         onChange={(e) =>
                                             setNewDetailDescription(e.target.value)
                                         }
                                         placeholder="Describe the new detail"
+                                        className="min-h-[60px] text-sm"
                                     />
                                 </div>
                             )}
@@ -427,8 +649,8 @@ export default function RequestItemEditModal({
                     <Separator />
 
                     {/* QUANTITY */}
-                    <div className="space-y-2">
-                        <Label>Quantity *</Label>
+                    <div className="space-y-1.5">
+                        <Label className="text-xs">Quantity *</Label>
                         <Input
                             type="number"
                             inputMode="numeric"
@@ -446,38 +668,41 @@ export default function RequestItemEditModal({
                             onBlur={() => {
                                 if (quantity < 1) setQuantity(1);
                             }}
+                            className="h-9"
                         />
                     </div>
 
                     {/* REASON */}
-                    <div className="space-y-2">
-                        <Label>Reason</Label>
+                    <div className="space-y-1.5">
+                        <Label className="text-xs">Reason</Label>
                         <Textarea
                             value={reason}
                             onChange={(e) => setReason(e.target.value)}
                             placeholder="Optional reason for this item"
+                            className="min-h-[60px] text-sm"
                         />
                     </div>
 
                     {/* NEEDED BY */}
-                    <div className="space-y-2">
-                        <Label>Needed By</Label>
+                    <div className="space-y-1.5">
+                        <Label className="text-xs">Needed By</Label>
                         <Input
                             type="date"
                             min={todayISO()}
                             value={neededAt}
                             onChange={(e) => setNeededAt(e.target.value)}
+                            className="h-9"
                         />
                     </div>
                 </div>
 
                 {/* Sticky footer */}
-                <div className="sticky bottom-0 -mx-6 px-6 pt-3 pb-2 bg-background border-t">
+                <div className="sticky bottom-0 -mx-4 px-4 pt-3 pb-2 bg-background border-t">
                     <div className="flex gap-2">
                         <Button
                             type="button"
                             variant="outline"
-                            className="flex-1"
+                            className="flex-1 h-9"
                             onClick={() => onOpenChange(false)}
                             disabled={saving}
                         >
@@ -485,7 +710,7 @@ export default function RequestItemEditModal({
                         </Button>
                         <Button
                             type="button"
-                            className="flex-1"
+                            className="flex-1 h-9"
                             onClick={handleSave}
                             disabled={!canSave}
                         >

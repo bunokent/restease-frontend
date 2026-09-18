@@ -5,6 +5,7 @@ import DesignerHome from "@/pages/roles/designer/Home.tsx"
 import DesignerRequest from "@/pages/roles/designer/Request.tsx"
 import ErrorBoundary from "@/pages/errors/ErrorBoundary";
 import EmployeeLayout from "@/layouts/EmployeeLayout";
+import DesignerSettings from "@/pages/roles/designer/Settings.tsx";
 
 // ✅ ADDED IMPORTS
 import DesignerJobs from "@/pages/roles/designer/Jobs.tsx"
@@ -65,6 +66,10 @@ export const designerRoutes: RouteObject = {
             path: "history",
             Component: DesignerHistory,
             loader: designerHistoryLoader,
+          },
+          {
+            path: "settings",
+            Component: DesignerSettings,
           },
         ],
       },

@@ -1,11 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import type { AxiosError } from "axios";
 import { toast } from "sonner";
-import {
-    CalendarDays,
-    ClipboardList,
-    Loader2,
-} from "lucide-react";
+import { CalendarDays, ClipboardList, Loader2 } from "lucide-react";
 
 import type { Request, RequestItem } from "@/types/requisition.type";
 import { cancelRequest, fetchUserRequest } from "@/services/requisition.service";
@@ -46,8 +42,7 @@ export default function RequestDetailsModal({
     const [loading, setLoading] = useState(false);
     const [cancelling, setCancelling] = useState(false);
 
-
-    // Which item is being edited (null = closed, "new" = add mode, RequestItem = edit mode)
+    // null = closed, "new" = add mode, RequestItem = edit mode
     const [editingItem, setEditingItem] = useState<RequestItem | "new" | null>(null);
 
     // ---- Fetch request when sheet opens ----
@@ -101,7 +96,7 @@ export default function RequestDetailsModal({
             <Sheet open={open} onOpenChange={onOpenChange}>
                 <SheetContent
                     side="bottom"
-                    className="mx-4 mb-4 max-h-[90vh] rounded-3xl overflow-y-auto px-6 py-4"
+                    className="mx-3 mb-3 max-h-[90vh] rounded-2xl overflow-y-auto px-4 pt-2 pb-4"
                 >
                     <div className="flex items-center justify-center h-40">
                         <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
@@ -134,13 +129,11 @@ export default function RequestDetailsModal({
         }
     }
 
-    // Called by RequestItemEditSheet after a successful save
     async function handleItemSaved() {
         setEditingItem(null);
         await refreshRequest();
     }
 
-    // Called by RequestItemsCard when user taps Remove on an item
     async function handleItemRemoved() {
         await refreshRequest();
     }
@@ -150,46 +143,55 @@ export default function RequestDetailsModal({
             <Sheet open={open} onOpenChange={onOpenChange}>
                 <SheetContent
                     side="bottom"
-                    className="mx-4 mb-4 max-h-[90vh] rounded-3xl overflow-y-auto px-6 py-4"
+                    className="mx-3 mt-8 max-h-[90dvh] rounded-2xl overflow-y-auto px-4 pt-2 pb-4"
                 >
-                    <SheetHeader>
-                        <SheetTitle className="text-lg">
-                            {request.request_number}
-                        </SheetTitle>
-                    </SheetHeader>
-
-                    <div className="mt-6 space-y-6">
-                        {/* Status + Submitted */}
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <p className="text-sm text-muted-foreground">Status</p>
-                                <Badge
-                                    className={
-                                        statusVariant[
-                                            request.status as keyof typeof statusVariant
-                                        ]
-                                    }
-                                >
-                                    <p className="capitalize">{request.status}</p>
-                                </Badge>
-                            </div>
-
-                            <div className="text-right">
-                                <p className="text-sm text-muted-foreground">Submitted</p>
-                                <div className="mt-1 flex items-center justify-end gap-1 text-sm">
-                                    <CalendarDays className="h-4 w-4" />
-                                    {request.created_at}
-                                </div>
-                            </div>
+                    {/* Compact header: title + status on one row */}
+                    <SheetHeader className="p-0 pr-10">
+                        <div className="flex items-center gap-2 min-w-0">
+                            <SheetTitle className="text-base truncate">
+                                {request.request_number}
+                            </SheetTitle>
+                            <Badge
+                                className={`shrink-0 text-[10px] py-0 h-5 ${
+                                    statusVariant[
+                                        request.status as keyof typeof statusVariant
+                                    ] ?? ""
+                                }`}
+                            >
+                                <span className="capitalize">{request.status}</span>
+                            </Badge>
                         </div>
 
+                        <div className="flex items-center gap-1 text-xs text-muted-foreground mt-0.5">
+                            <CalendarDays className="h-3.5 w-3.5" />
+                            <span>
+                                {request.created_at
+                                    ? new Date(request.created_at).toLocaleDateString(
+                                          "en-US",
+                                          {
+                                              month: "short",
+                                              day: "numeric",
+                                              year: "numeric",
+                                          }
+                                      )
+                                    : "-"}
+                            </span>
+                        </div>
+                    </SheetHeader>
+
+                    <div className="space-y-3 pt-2">
                         <Separator />
 
                         {/* Items */}
-                        <div className="space-y-3">
+                        <div className="space-y-2">
                             <div className="flex items-center gap-2">
-                                <ClipboardList className="h-5 w-5" />
-                                <h3 className="font-semibold">Requested Items</h3>
+                                <ClipboardList className="h-4 w-4 text-muted-foreground" />
+                                <h3 className="text-sm font-semibold">
+                                    Requested Items
+                                    <span className="ml-1 text-muted-foreground font-normal">
+                                        ({items.length})
+                                    </span>
+                                </h3>
                             </div>
 
                             <RequestItemsCard
@@ -208,7 +210,7 @@ export default function RequestDetailsModal({
                                 <Separator />
                                 <Button
                                     variant="destructive"
-                                    size="lg"
+                                    size="sm"
                                     className="w-full"
                                     onClick={handleCancelRequest}
                                     disabled={cancelling}
