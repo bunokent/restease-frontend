@@ -21,6 +21,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { getRoles } from "@/services/announcement.service"
 
 import { Checkbox } from "@/components/ui/checkbox"
 
@@ -99,22 +100,14 @@ export default function AnnouncementFormDialog({
   const [roles, setRoles] = useState<AnnouncementRole[]>([])
   const [rolesLoading, setRolesLoading] = useState(false)
 
-  // Load roles from API
   useEffect(() => {
+    if (!open) return
+
     const loadRoles = async () => {
       setRolesLoading(true)
       try {
-        const response = await api.get("/api/meta/roles")
-
-        // Handle different possible response shapes
-        const rolesData =
-          response.data?.data?.roles ??
-          response.data?.roles ??
-          response.data?.data ??
-          response.data ??
-          []
-
-        setRoles(Array.isArray(rolesData) ? rolesData : [])
+        const data = await getRoles()
+        setRoles(data)
       } catch (error) {
         console.error("Failed to load roles:", error)
         setRoles([])
@@ -123,12 +116,9 @@ export default function AnnouncementFormDialog({
       }
     }
 
-    if (open) {
-      loadRoles()
-    }
+    loadRoles()
   }, [open])
 
-  // Populate form when editing
   useEffect(() => {
     if (!open) return
 
