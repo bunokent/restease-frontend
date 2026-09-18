@@ -307,8 +307,8 @@ export interface SupplierGroup {
   subtotal: number
 }
 
-export interface DetailWithSuppliers extends ItemDetail {
-  supplierPrices: { supplierId: string; price: number }[]
+export interface DetailWithSuppliers extends Omit<ItemDetail, "suppliers"> {
+  suppliers: { supplierId: string; price: number }[]
 }
 
 export interface ItemOption {

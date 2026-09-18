@@ -1,40 +1,15 @@
-import { useState, useMemo, useCallback, useEffect, useRef } from "react"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table"
-import { Checkbox } from "@/components/ui/checkbox"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-} from "@/components/ui/select"
-import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Separator } from "@/components/ui/separator"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button } from "@/components/ui/button"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import {
   AlertCircle,
   CheckCircle2,
-  XCircle,
-  Package,
-  Truck,
-  Trash2,
-  RefreshCw,
-  Info,
   Inbox,
+  Info,
   Link2,
-  Unlink,
   PlusCircle,
-  Lock,
+  XCircle,
 } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import {
   Dialog,
   DialogContent,
@@ -43,96 +18,39 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
+import { Label } from "@/components/ui/label"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from "@/components/ui/select"
+import { Separator } from "@/components/ui/separator"
 import { Textarea } from "@/components/ui/textarea"
-import { cn } from "@/lib/utils"
-
-import type {
-  Supplier,
-  Request,
-  RequestItem,
-  ItemDetail,
-  SupplierItem,
-  PurchaseOrder,
-} from "@/types/purchasing.type"
 import { toast } from "sonner"
 import type { AxiosError } from "axios"
 import { convertToPO } from "@/services/purchasing.service.ts"
+import type {
+  ItemDetail,
+  ItemOption,
+  PaymentMode,
+  PoStatus,
+  PurchaseOrder,
+  Request,
+  Supplier,
+  SupplierItem,
+  GroupedItem,
+  SupplierGroup,
+  ConvertoToPORequest,
+} from "@/types/purchasing.type"
 import AttachPODialog from "./AttachPODialog"
-
-// ── Request payload type (mirrors backend validation) ──
-export interface ConvertoToPORequest {
-  purchase_orders: {
-    id: PurchaseOrder["id"] | null
-    sub_total: number
-    supplier_id: Supplier["id"]
-    status: "draft" | "pending"
-    total: number
-    mode_of_payment: "cash" | "credit" | "cod"
-    due_date: string | null
-    tax_percentage: number
-    tax_amount: number
-    purchase_items: {
-      request_item_id: RequestItem["id"]
-      item_detail_id: ItemDetail["id"]
-      quantity: number
-      unit_price: number
-      total: number
-    }[]
-  }[]
-  rejected_items: {
-    request_item_id: RequestItem["id"]
-    reason: string
-  }[]
-}
-
-type PoStatus = "draft" | "pending"
-type PaymentMode = "cash" | "credit" | "cod"
+import ConvertToPOTable from "./ConvertToPOTable"
+import ConvertToPOAttachedCard from "./ConvertToPOAttachedCard"
+import ConvertToPOUnattachedCard from "./ConvertToPOUnattachedCard"
 
 interface ConvertToPoProps {
   request: Request
   suppliers: Supplier[]
-}
-
-interface GroupedItem {
-  itemId: string
-  itemName: string
-  unit: string
-  originalQuantity: number
-  totalQuantity: number
-  requestNumbers: string[]
-  requestItemIds: number[]
-  originalItemDetailIds: string[]
-  originalDescriptions: string[]
-}
-
-interface MergedPurchaseLine {
-  key: string
-  itemId: string
-  itemName: string
-  description: string
-  quantity: number
-  unitPrice: number
-  total: number
-  requestItemIds: number[]
-  requestNumbers: string[]
-  itemDetailId: string
-}
-
-interface SupplierGroup {
-  supplier: Supplier
-  items: MergedPurchaseLine[]
-  subtotal: number
-}
-
-type DetailWithSuppliers = ItemDetail & {
-  suppliers: { supplierId: string; price: number }[]
-}
-
-type ItemOption = {
-  id: string
-  name: string
-  unit: string
-  details: DetailWithSuppliers[]
 }
 
 function toInputDate(value: string | Date | null | undefined): string {
@@ -141,13 +59,6 @@ function toInputDate(value: string | Date | null | undefined): string {
   if (Number.isNaN(date.getTime())) return ""
   const adjusted = new Date(date.getTime() - date.getTimezoneOffset() * 60000)
   return adjusted.toISOString().split("T")[0]
-}
-
-function formatNumber(value: number | string | null | undefined): string {
-  if (value === null || value === undefined || value === "") return "—"
-  const num = Number(value)
-  if (Number.isNaN(num)) return "—"
-  return num.toString()
 }
 
 function getSupplierItem(detail: ItemDetail): SupplierItem | undefined {
@@ -162,66 +73,51 @@ function getMostNeededDateForItems(
   items: GroupedItem[],
   request: Request
 ): string {
-  const neededDates = items.flatMap((item) =>
+  const dates = items.flatMap((item) =>
     item.requestItemIds
-      .map(
-        (requestItemId) =>
-          request.request_items?.find((ri) => ri.id === requestItemId)
-            ?.needed_at
-      )
+      .map((id) => request.request_items?.find((ri) => ri.id === id)?.needed_at)
       .filter((date): date is string => Boolean(date))
   )
-
-  if (neededDates.length === 0) return toInputDate(new Date())
-
-  const earliest = neededDates.reduce((earliestDate, currentDate) => {
-    return new Date(currentDate).getTime() < new Date(earliestDate).getTime()
-      ? currentDate
-      : earliestDate
-  })
-
+  if (!dates.length) return toInputDate(new Date())
+  const earliest = dates.reduce((first, current) =>
+    new Date(current).getTime() < new Date(first).getTime() ? current : first
+  )
   return toInputDate(earliest)
 }
 
 function extractRequestItems(request: Request): GroupedItem[] {
   const map = new Map<string, GroupedItem>()
-
-  for (const ri of request.request_items || []) {
-    const detail = ri.item_detail
-    if (!detail) continue
-    const item = detail.item
-    if (!item) continue
-
-    const detailId = ri.item_detail_id
-    const itemId = item.id
-    const remaining = Number(ri.remaining_quantity ?? ri.quantity ?? 0)
-    const original = Number(ri.quantity ?? 0)
-
-    if (map.has(detailId)) {
-      const existing = map.get(detailId)!
+  for (const requestItem of request.request_items || []) {
+    const detail = requestItem.item_detail
+    const item = detail?.item
+    if (!detail || !item) continue
+    const existing = map.get(requestItem.item_detail_id)
+    const remaining = Number(
+      requestItem.remaining_quantity ?? requestItem.quantity ?? 0
+    )
+    const original = Number(requestItem.quantity ?? 0)
+    if (existing) {
       existing.totalQuantity += remaining
       existing.originalQuantity += original
       existing.requestNumbers.push(request.request_number)
-      existing.requestItemIds.push(ri.id)
-      existing.originalItemDetailIds.push(ri.item_detail_id)
-      if (detail.description) {
+      existing.requestItemIds.push(requestItem.id)
+      existing.originalItemDetailIds.push(requestItem.item_detail_id)
+      if (detail.description)
         existing.originalDescriptions.push(detail.description)
-      }
     } else {
-      map.set(detailId, {
-        itemId,
+      map.set(requestItem.item_detail_id, {
+        itemId: item.id,
         itemName: item.name,
         unit: item.unit,
         totalQuantity: remaining,
         originalQuantity: original,
         requestNumbers: [request.request_number],
-        requestItemIds: [ri.id],
-        originalItemDetailIds: [ri.item_detail_id],
+        requestItemIds: [requestItem.id],
+        originalItemDetailIds: [requestItem.item_detail_id],
         originalDescriptions: detail.description ? [detail.description] : [],
       })
     }
   }
-
   return Array.from(map.values())
 }
 
@@ -236,38 +132,27 @@ function getItemDetailsMap(
     string,
     ItemDetail & { supplierList: { supplierId: string; price: number }[] }
   >()
-  for (const supplier of suppliers) {
+  for (const supplier of suppliers)
     for (const detail of supplier.item_details || []) {
       const supplierItem = getSupplierItem(detail)
-      if (detail.item_id === itemId && supplierItem) {
-        const detailId = detail.id
-        if (map.has(detailId)) {
-          const existing = map.get(detailId)!
-          existing.supplierList.push({
-            supplierId: supplier.id,
-            price: Number(supplierItem.price),
-          })
-        } else {
-          map.set(detailId, {
-            ...detail,
-            supplierList: [
-              {
-                supplierId: supplier.id,
-                price: Number(supplierItem.price),
-              },
-            ],
-          })
-        }
-      }
+      if (detail.item_id !== itemId || !supplierItem) continue
+      const current = map.get(detail.id)
+      if (current)
+        current.supplierList.push({
+          supplierId: supplier.id,
+          price: Number(supplierItem.price),
+        })
+      else
+        map.set(detail.id, {
+          ...detail,
+          supplierList: [
+            { supplierId: supplier.id, price: Number(supplierItem.price) },
+          ],
+        })
     }
-  }
   return map
 }
 
-/**
- * Focused dialog used when a requested item has no supplier.
- * Lets the user pick item → description → supplier and confirm.
- */
 function AddSupplierDialog({
   open,
   onOpenChange,
@@ -288,7 +173,6 @@ function AddSupplierDialog({
   const [itemId, setItemId] = useState(initial.itemId)
   const [detailId, setDetailId] = useState(initial.detailId)
   const [supplierId, setSupplierId] = useState(initial.supplierId)
-
   useEffect(() => {
     if (open) {
       setItemId(initial.itemId)
@@ -296,37 +180,23 @@ function AddSupplierDialog({
       setSupplierId(initial.supplierId)
     }
   }, [open, initial.itemId, initial.detailId, initial.supplierId])
-
-  const selectedItem = itemOptions.find((o) => o.id === itemId)
-  const details = selectedItem?.details || []
-  const selectedDetail = details.find((d) => d.id === detailId)
-  const supplierOptions = selectedDetail?.suppliers || []
-
-  function handleItemChange(newItemId: string) {
-    setItemId(newItemId)
-    const item = itemOptions.find((o) => o.id === newItemId)
-    if (item && item.details.length > 0) {
-      const first = item.details[0]
-      setDetailId(first.id)
-      setSupplierId(first.suppliers[0]?.supplierId || "")
-    } else {
-      setDetailId("")
-      setSupplierId("")
-    }
+  const details =
+    itemOptions.find((option) => option.id === itemId)?.details || []
+  const supplierOptions =
+    details.find((detail) => detail.id === detailId)?.suppliers || []
+  function changeItem(id: string) {
+    setItemId(id)
+    const item = itemOptions.find((option) => option.id === id)
+    const detail = item?.details[0]
+    setDetailId(detail?.id || "")
+    setSupplierId(detail?.suppliers[0]?.supplierId || "")
   }
-
-  function handleDetailChange(newDetailId: string) {
-    setDetailId(newDetailId)
-    const detail = details.find((d) => d.id === newDetailId)
-    if (detail && detail.suppliers.length > 0) {
-      setSupplierId(detail.suppliers[0].supplierId)
-    } else {
-      setSupplierId("")
-    }
+  function changeDetail(id: string) {
+    setDetailId(id)
+    setSupplierId(
+      details.find((detail) => detail.id === id)?.suppliers[0]?.supplierId || ""
+    )
   }
-
-  const canConfirm = !!itemId && !!detailId && !!supplierId
-
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
@@ -338,41 +208,39 @@ function AddSupplierDialog({
             it.
           </DialogDescription>
         </DialogHeader>
-
         <div className="space-y-4 py-2">
           <div className="space-y-2">
             <Label>Purchase Item</Label>
-            <Select value={itemId} onValueChange={handleItemChange}>
+            <Select value={itemId} onValueChange={changeItem}>
               <SelectTrigger className="w-full">
                 <span className="truncate">
-                  {itemOptions.find((o) => o.id === itemId)?.name ||
+                  {itemOptions.find((option) => option.id === itemId)?.name ||
                     "Select item"}
                 </span>
               </SelectTrigger>
               <SelectContent>
-                {itemOptions.map((o) => (
-                  <SelectItem key={o.id} value={o.id}>
-                    {o.name}
+                {itemOptions.map((option) => (
+                  <SelectItem key={option.id} value={option.id}>
+                    {option.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
           </div>
-
           <div className="space-y-2">
             <Label>Purchase Description</Label>
-            {details.length > 0 ? (
-              <Select value={detailId} onValueChange={handleDetailChange}>
+            {details.length ? (
+              <Select value={detailId} onValueChange={changeDetail}>
                 <SelectTrigger className="w-full">
                   <span className="truncate">
-                    {details.find((d) => d.id === detailId)?.description ||
-                      "Select description"}
+                    {details.find((detail) => detail.id === detailId)
+                      ?.description || "Select description"}
                   </span>
                 </SelectTrigger>
                 <SelectContent>
-                  {details.map((d) => (
-                    <SelectItem key={d.id} value={d.id}>
-                      <span className="truncate">{d.description}</span>
+                  {details.map((detail) => (
+                    <SelectItem key={detail.id} value={detail.id}>
+                      <span className="truncate">{detail.description}</span>
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -383,23 +251,30 @@ function AddSupplierDialog({
               </p>
             )}
           </div>
-
           <div className="space-y-2">
             <Label>Supplier</Label>
-            {supplierOptions.length > 0 ? (
+            {supplierOptions.length ? (
               <Select value={supplierId} onValueChange={setSupplierId}>
                 <SelectTrigger className="w-full">
                   <span className="truncate">
                     {supplierId
-                      ? suppliers.find((s) => s.id === supplierId)?.name
+                      ? suppliers.find((supplier) => supplier.id === supplierId)
+                          ?.name
                       : "Select supplier"}
                   </span>
                 </SelectTrigger>
                 <SelectContent>
-                  {supplierOptions.map((s) => (
-                    <SelectItem key={s.supplierId} value={s.supplierId}>
-                      {suppliers.find((sup) => sup.id === s.supplierId)?.name}{" "}
-                      (₱{s.price.toFixed(2)})
+                  {supplierOptions.map((option) => (
+                    <SelectItem
+                      key={option.supplierId}
+                      value={option.supplierId}
+                    >
+                      {
+                        suppliers.find(
+                          (supplier) => supplier.id === option.supplierId
+                        )?.name
+                      }{" "}
+                      (₱{option.price.toFixed(2)})
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -411,14 +286,13 @@ function AddSupplierDialog({
             )}
           </div>
         </div>
-
         <DialogFooter>
           <Button variant="outline" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
           <Button
             onClick={() => onConfirm(itemId, detailId, supplierId)}
-            disabled={!canConfirm}
+            disabled={!itemId || !detailId || !supplierId}
           >
             Add Supplier
           </Button>
@@ -429,7 +303,6 @@ function AddSupplierDialog({
 }
 
 export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
-  // ── State ──
   const [req, setReq] = useState<Request>(request)
   const [included, setIncluded] = useState<Record<number, boolean>>({})
   const [quantities, setQuantities] = useState<Record<number, number>>({})
@@ -456,585 +329,391 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
   >({})
   const [rejectDialogOpen, setRejectDialogOpen] = useState<number | null>(null)
   const [rejectReason, setRejectReason] = useState("")
-
   const [attachDialogSupplierId, setAttachDialogSupplierId] = useState<
     string | null
   >(null)
-
   const [addSupplierIndex, setAddSupplierIndex] = useState<number | null>(null)
-
   const groupedItems = useMemo(() => extractRequestItems(req), [req])
-
-  const allAvailableItems = useMemo(() => {
-    return suppliers
-      .flatMap((s) => s.item_details || [])
-      .map((d) => d.item)
-      .filter((item): item is NonNullable<typeof item> => item !== undefined)
-      .reduce(
-        (acc, item) => {
-          if (!acc.some((i) => i.id === item.id)) {
-            acc.push(item)
-          }
-          return acc
-        },
-        [] as { id: string; name: string; unit: string }[]
-      )
-  }, [suppliers])
-
-  /**
-   * Map of item id → list of row indices that currently own it.
-   * Used to hide an item from a row's dropdown when another row owns it.
-   */
+  const allAvailableItems = useMemo(
+    () =>
+      suppliers
+        .flatMap((supplier) => supplier.item_details || [])
+        .map((detail) => detail.item)
+        .filter((item): item is NonNullable<typeof item> => item !== undefined)
+        .reduce(
+          (items, item) =>
+            items.some((entry) => entry.id === item.id)
+              ? items
+              : [...items, item],
+          [] as { id: string; name: string; unit: string }[]
+        ),
+    [suppliers]
+  )
   const itemIdOwners = useMemo(() => {
     const map = new Map<string, number[]>()
     for (const key of Object.keys(selectedItemId)) {
-      const idx = Number(key)
-      const id = selectedItemId[idx]
-      if (!id) continue
-      if (!map.has(id)) map.set(id, [])
-      map.get(id)!.push(idx)
+      const index = Number(key)
+      const id = selectedItemId[index]
+      if (id) map.set(id, [...(map.get(id) || []), index])
     }
     return map
   }, [selectedItemId])
-
-  /**
-   * Returns true if `itemId` is "taken" by a row other than `currentIdx`.
-   * If it's taken by another row, the current row can't select it.
-   */
   const isItemTakenByOtherRow = useCallback(
-    (itemId: string, currentIdx: number): boolean => {
-      const owners = itemIdOwners.get(itemId)
-      if (!owners || owners.length === 0) return false
-      return owners.some((owner) => owner !== currentIdx)
-    },
+    (itemId: string, currentIdx: number) =>
+      (itemIdOwners.get(itemId) || []).some((owner) => owner !== currentIdx),
     [itemIdOwners]
   )
-
-  const itemsWithOptions = useMemo(() => {
-    return groupedItems.map((group, index) => {
-      const itemOptions: ItemOption[] = allAvailableItems.map((item) => {
-        const detailsMap = getItemDetailsMap(suppliers, item.id)
-        const details: DetailWithSuppliers[] = Array.from(
-          detailsMap.values()
-        ).map((d) => ({
-          ...d,
-          suppliers: d.supplierList.sort((a, b) => a.price - b.price),
-        }))
-        return { ...item, details }
-      })
-
-      /*
-       * Default selection rules:
-       *
-       *  - If the ORIGINAL requested detail_id is offered by at least one
-       *    supplier, preselect that exact item + detail + cheapest supplier.
-       *  - Otherwise, leave the row BLANK. Do not auto-select some other
-       *    item/detail/supplier, because the user hasn't asked for it.
-       */
-      let defaultItemId = ""
-      let defaultDetailId = ""
-      let defaultSupplierId = ""
-
-      const hasSupplierForOriginalDetail = group.originalItemDetailIds.some(
-        (detailId) =>
+  const itemsWithOptions = useMemo(
+    () =>
+      groupedItems.map((group, index) => {
+        const itemOptions: ItemOption[] = allAvailableItems.map((item) => {
+          const details = Array.from(
+            getItemDetailsMap(suppliers, item.id).values()
+          ).map((detail) => ({
+            ...detail,
+            suppliers: detail.supplierList.sort((a, b) => a.price - b.price),
+          }))
+          return { ...item, details }
+        })
+        const hasOriginalSupplier = group.originalItemDetailIds.some((id) =>
           suppliers.some((supplier) =>
             supplier.item_details?.some(
-              (d) => d.id === detailId && getSupplierItem(d)
+              (detail) => detail.id === id && getSupplierItem(detail)
             )
           )
-      )
-
-      if (hasSupplierForOriginalDetail) {
-        const originalAvailable = itemOptions.find(
-          (opt) => opt.id === group.itemId
         )
-        const originalDetail = originalAvailable?.details.find((d) =>
-          group.originalItemDetailIds.includes(d.id)
+        const original = itemOptions.find(
+          (option) => option.id === group.itemId
         )
-        if (originalAvailable && originalDetail) {
-          defaultItemId = group.itemId
-          defaultDetailId = originalDetail.id
-          defaultSupplierId = originalDetail.suppliers[0]?.supplierId || ""
+        const originalDetail = original?.details.find((detail) =>
+          group.originalItemDetailIds.includes(detail.id)
+        )
+        const defaultItem =
+          hasOriginalSupplier && original && originalDetail ? group.itemId : ""
+        const defaultDetail =
+          hasOriginalSupplier && originalDetail ? originalDetail.id : ""
+        const defaultSupplier =
+          hasOriginalSupplier && originalDetail
+            ? originalDetail.suppliers[0]?.supplierId || ""
+            : ""
+        const selectedItem = selectedItemId[index] ?? defaultItem
+        const selectedDetail = selectedDetailId[index] ?? defaultDetail
+        const selectedSupplier = selectedSupplierId[index] ?? defaultSupplier
+        return {
+          ...group,
+          index,
+          itemOptions,
+          selectedItem,
+          selectedDetail,
+          selectedSupplier,
+          details:
+            itemOptions.find((option) => option.id === selectedItem)?.details ||
+            [],
+          supplierOptions:
+            itemOptions
+              .find((option) => option.id === selectedItem)
+              ?.details.find((detail) => detail.id === selectedDetail)
+              ?.suppliers || [],
+          hasOriginalSupplier,
         }
-      }
-
-      const selectedItem = selectedItemId[index] ?? defaultItemId
-      const selectedDetail = selectedDetailId[index] ?? defaultDetailId
-      const selectedSupplier = selectedSupplierId[index] ?? defaultSupplierId
-
-      const selectedItemOpt = itemOptions.find((opt) => opt.id === selectedItem)
-      const details = selectedItemOpt?.details || []
-      const selectedDetailObj = details.find((d) => d.id === selectedDetail)
-      const supplierOptions = selectedDetailObj?.suppliers || []
-
-      return {
-        ...group,
-        index,
-        itemOptions,
-        selectedItem,
-        details,
-        selectedDetail,
-        supplierOptions,
-        selectedSupplier,
-        hasOriginalSupplier: hasSupplierForOriginalDetail,
-      }
-    })
-  }, [
-    groupedItems,
-    allAvailableItems,
-    suppliers,
-    selectedItemId,
-    selectedDetailId,
-    selectedSupplierId,
-  ])
-
+      }),
+    [
+      groupedItems,
+      allAvailableItems,
+      suppliers,
+      selectedItemId,
+      selectedDetailId,
+      selectedSupplierId,
+    ]
+  )
   const initializedRef = useRef(false)
   useEffect(() => {
-    if (initializedRef.current) return
-    if (itemsWithOptions.length === 0) return
+    if (initializedRef.current || !itemsWithOptions.length) return
     initializedRef.current = true
-
     const inc: Record<number, boolean> = {}
     const qty: Record<number, number> = {}
-    const itemId: Record<number, string> = {}
-    const detailId: Record<number, string> = {}
-    const supplierId: Record<number, string> = {}
+    const item: Record<number, string> = {}
+    const detail: Record<number, string> = {}
+    const supplier: Record<number, string> = {}
     const tax: Record<string, number> = {}
     const payment: Record<string, PaymentMode> = {}
     const status: Record<string, PoStatus> = {}
-
-    for (const supplier of suppliers) {
-      tax[supplier.id] = 0
-      payment[supplier.id] = "cash"
-      status[supplier.id] = "pending"
+    for (const entry of suppliers) {
+      tax[entry.id] = 0
+      payment[entry.id] = "cash"
+      status[entry.id] = "pending"
     }
-
-    for (const item of itemsWithOptions) {
-      inc[item.index] = item.hasOriginalSupplier
-      qty[item.index] = item.totalQuantity
-      itemId[item.index] = item.selectedItem
-      detailId[item.index] = item.selectedDetail
-      supplierId[item.index] = item.selectedSupplier
+    for (const entry of itemsWithOptions) {
+      inc[entry.index] = entry.hasOriginalSupplier
+      qty[entry.index] = entry.totalQuantity
+      item[entry.index] = entry.selectedItem
+      detail[entry.index] = entry.selectedDetail
+      supplier[entry.index] = entry.selectedSupplier
     }
-
     setIncluded(inc)
     setQuantities(qty)
-    setSelectedItemId(itemId)
-    setSelectedDetailId(detailId)
-    setSelectedSupplierId(supplierId)
+    setSelectedItemId(item)
+    setSelectedDetailId(detail)
+    setSelectedSupplierId(supplier)
     setTaxes(tax)
     setPaymentModes(payment)
     setPoStatuses(status)
   }, [itemsWithOptions, suppliers])
-
   const getQuantity = useCallback(
-    (index: number): number => {
-      const q = quantities[index]
-      if (typeof q === "number" && !Number.isNaN(q)) return q
-      return groupedItems[index]?.totalQuantity ?? 0
-    },
+    (index: number) =>
+      quantities[index] ?? groupedItems[index]?.totalQuantity ?? 0,
     [quantities, groupedItems]
   )
-
-  // ── Handlers ──
   function handleToggle(index: number) {
     if (!included[index] && rejectedItems[index]) {
-      const newRejected = { ...rejectedItems }
-      delete newRejected[index]
-      setRejectedItems(newRejected)
+      const next = { ...rejectedItems }
+      delete next[index]
+      setRejectedItems(next)
     }
-    setIncluded((prev) => ({ ...prev, [index]: !prev[index] }))
+    setIncluded((previous) => ({ ...previous, [index]: !previous[index] }))
   }
-
   function handleQuantityChange(index: number, value: string) {
-    if (value === "") {
-      setQuantities((prev) => ({ ...prev, [index]: 0 }))
-      return
-    }
-    const num = parseFloat(value)
-    if (Number.isNaN(num) || num < 0) {
-      setQuantities((prev) => ({ ...prev, [index]: 0 }))
-    } else {
-      setQuantities((prev) => ({ ...prev, [index]: num }))
-    }
+    const number = value === "" ? 0 : parseFloat(value)
+    setQuantities((previous) => ({
+      ...previous,
+      [index]: Number.isNaN(number) || number < 0 ? 0 : number,
+    }))
   }
-
-  function handleItemChange(index: number, newItemId: string) {
-    setSelectedItemId((prev) => ({ ...prev, [index]: newItemId }))
+  function handleItemChange(index: number, itemId: string) {
+    setSelectedItemId((previous) => ({ ...previous, [index]: itemId }))
     const item = itemsWithOptions[index]?.itemOptions.find(
-      (opt) => opt.id === newItemId
+      (option) => option.id === itemId
     )
-    if (item && item.details.length > 0) {
-      const firstDetail = item.details[0]
-      setSelectedDetailId((prev) => ({ ...prev, [index]: firstDetail.id }))
-      const supplier = firstDetail.suppliers[0]
-      setSelectedSupplierId((prev) => ({
-        ...prev,
-        [index]: supplier?.supplierId || "",
-      }))
-    } else {
-      setSelectedDetailId((prev) => ({ ...prev, [index]: "" }))
-      setSelectedSupplierId((prev) => ({ ...prev, [index]: "" }))
-    }
+    const detail = item?.details[0]
+    setSelectedDetailId((previous) => ({
+      ...previous,
+      [index]: detail?.id || "",
+    }))
+    setSelectedSupplierId((previous) => ({
+      ...previous,
+      [index]: detail?.suppliers[0]?.supplierId || "",
+    }))
   }
-
-  function handleDetailChange(index: number, newDetailId: string | null) {
-    const detailId = newDetailId ?? ""
-    setSelectedDetailId((prev) => ({ ...prev, [index]: detailId }))
+  function handleDetailChange(index: number, detailId: string | null) {
+    const id = detailId || ""
+    setSelectedDetailId((previous) => ({ ...previous, [index]: id }))
     const detail = itemsWithOptions[index]?.details.find(
-      (d) => d.id === detailId
+      (entry) => entry.id === id
     )
-    if (detail && detail.suppliers.length > 0) {
-      setSelectedSupplierId((prev) => ({
-        ...prev,
-        [index]: detail.suppliers[0].supplierId,
-      }))
-    } else {
-      setSelectedSupplierId((prev) => ({ ...prev, [index]: "" }))
-    }
+    setSelectedSupplierId((previous) => ({
+      ...previous,
+      [index]: detail?.suppliers[0]?.supplierId || "",
+    }))
   }
-
-  function handleSupplierChange(index: number, supplierId: string) {
-    setSelectedSupplierId((prev) => ({ ...prev, [index]: supplierId }))
+  function getCurrentSupplier(index: number) {
+    return suppliers.find(
+      (supplier) => supplier.id === selectedSupplierId[index]
+    )
   }
-
+  const getCurrentDetail = useCallback(
+    (index: number) =>
+      suppliers
+        .flatMap((supplier) => supplier.item_details || [])
+        .find((detail) => detail.id === selectedDetailId[index]),
+    [selectedDetailId, suppliers]
+  )
+  const getPrice = useCallback(
+    (index: number) =>
+      itemsWithOptions[index]?.details
+        .find((detail) => detail.id === selectedDetailId[index])
+        ?.suppliers.find(
+          (supplier) => supplier.supplierId === selectedSupplierId[index]
+        )?.price || 0,
+    [itemsWithOptions, selectedDetailId, selectedSupplierId]
+  )
   function openRejectDialog(index: number) {
     setRejectDialogOpen(index)
     setRejectReason("")
   }
-
   function confirmReject(index: number) {
     if (!rejectReason.trim()) {
       alert("Please provide a reason for rejection.")
       return
     }
-    const supplierId = selectedSupplierId[index] || ""
-    setRejectedItems((prev) => ({
-      ...prev,
-      [index]: { supplierId, reason: rejectReason.trim() },
+    setRejectedItems((previous) => ({
+      ...previous,
+      [index]: {
+        supplierId: selectedSupplierId[index] || "",
+        reason: rejectReason.trim(),
+      },
     }))
-    setIncluded((prev) => ({ ...prev, [index]: false }))
+    setIncluded((previous) => ({ ...previous, [index]: false }))
     setRejectDialogOpen(null)
     setRejectReason("")
   }
-
   function undoReject(index: number) {
-    const newRejected = { ...rejectedItems }
-    delete newRejected[index]
-    setRejectedItems(newRejected)
-    const item = itemsWithOptions[index]
-    if (item && item.hasOriginalSupplier) {
-      setIncluded((prev) => ({ ...prev, [index]: true }))
-    }
+    const next = { ...rejectedItems }
+    delete next[index]
+    setRejectedItems(next)
+    if (itemsWithOptions[index]?.hasOriginalSupplier)
+      setIncluded((previous) => ({ ...previous, [index]: true }))
   }
-
-  // ── PO status / attach ──
-  function handleStatusChange(supplierId: string, value: PoStatus) {
-    setPoStatuses((prev) => ({ ...prev, [supplierId]: value }))
-  }
-
-  function openAttachDialog(supplierId: string) {
-    setAttachDialogSupplierId(supplierId)
-  }
-
-  function handleAttach(supplierId: string, po: PurchaseOrder) {
-    setAttachedPos((prev) => ({ ...prev, [supplierId]: po }))
-
-    if (po.status === "draft" || po.status === "pending") {
-      setPoStatuses((prev) => ({ ...prev, [supplierId]: po.status }))
-    }
-
-    const poTax = Number(
-      (po as unknown as { tax_percentage?: number | string }).tax_percentage ??
-        0
-    )
-    setTaxes((prev) => ({ ...prev, [supplierId]: poTax }))
-
-    const poPayment = (po as unknown as { mode_of_payment?: string })
-      .mode_of_payment
-    if (poPayment === "cash" || poPayment === "credit" || poPayment === "cod") {
-      setPaymentModes((prev) => ({ ...prev, [supplierId]: poPayment }))
-    }
-
-    const poDue = (po as unknown as { due_date?: string | null }).due_date
-    if (poDue) {
-      setPoDueDates((prev) => ({
-        ...prev,
-        [supplierId]: toInputDate(poDue),
-      }))
-    }
-
-    setAttachDialogSupplierId(null)
-  }
-
-  function detachPo(supplierId: string) {
-    setAttachedPos((prev) => {
-      const next = { ...prev }
-      delete next[supplierId]
-      return next
-    })
-  }
-
-  // ── Helpers ──
-  function getCurrentSupplier(index: number): Supplier | undefined {
-    const sid = selectedSupplierId[index]
-    if (!sid) return undefined
-    return suppliers.find((s) => s.id === sid)
-  }
-
-  const getCurrentDetail = useCallback(
-    (index: number): ItemDetail | undefined => {
-      const did = selectedDetailId[index]
-      if (!did) return undefined
-      for (const s of suppliers) {
-        const found = s.item_details?.find((d) => d.id === did)
-        if (found) return found
-      }
-      return undefined
-    },
-    [selectedDetailId, suppliers]
-  )
-
-  const getPrice = useCallback(
-    (index: number): number => {
-      const detailId = selectedDetailId[index]
-      const supplierId = selectedSupplierId[index]
-      if (!detailId || !supplierId) return 0
-      const itemOption = itemsWithOptions[index]
-      if (!itemOption) return 0
-      const detail = itemOption.details.find((d) => d.id === detailId)
-      if (!detail) return 0
-      const supplierPrice = detail.suppliers.find(
-        (s) => s.supplierId === supplierId
-      )
-      return supplierPrice?.price || 0
-    },
-    [itemsWithOptions, selectedDetailId, selectedSupplierId]
-  )
-
-  // ── Group by supplier ──
   const supplierGroups = useMemo(() => {
     const groups: Record<string, SupplierGroup> = {}
-
-    for (let i = 0; i < groupedItems.length; i++) {
-      const item = groupedItems[i]
-      if (!included[i]) continue
-
-      const supplierId = selectedSupplierId[i]
-      if (!supplierId) continue
-
-      const supplier = suppliers.find((s) => s.id === supplierId)
-      if (!supplier) continue
-
-      const quantity = getQuantity(i)
-      if (quantity <= 0) continue
-
-      const detailId = selectedDetailId[i] || ""
-      const detail = getCurrentDetail(i)
-      const price = getPrice(i)
-      const total = price * quantity
-      const itemKey = `${supplierId}:${detailId}`
-
-      if (!groups[supplierId]) {
-        groups[supplierId] = { supplier, items: [], subtotal: 0 }
-      }
-
-      const existingItem = groups[supplierId].items.find(
-        (line) => line.key === itemKey
+    groupedItems.forEach((item, index) => {
+      if (!included[index] || !selectedSupplierId[index]) return
+      const supplier = suppliers.find(
+        (entry) => entry.id === selectedSupplierId[index]
       )
-
-      if (existingItem) {
-        existingItem.quantity += quantity
-        existingItem.total += total
-        existingItem.requestItemIds = Array.from(
-          new Set([...existingItem.requestItemIds, ...item.requestItemIds])
-        )
-        existingItem.requestNumbers = Array.from(
-          new Set([...existingItem.requestNumbers, ...item.requestNumbers])
-        )
-      } else {
-        groups[supplierId].items.push({
-          key: itemKey,
+      const quantity = getQuantity(index)
+      if (!supplier || quantity <= 0) return
+      const detailId = selectedDetailId[index] || ""
+      const detail = getCurrentDetail(index)
+      const price = getPrice(index)
+      const key = `${supplier.id}:${detailId}`
+      if (!groups[supplier.id])
+        groups[supplier.id] = { supplier, items: [], subtotal: 0 }
+      const line = groups[supplier.id].items.find((entry) => entry.key === key)
+      if (line) {
+        line.quantity += quantity
+        line.total += price * quantity
+        line.requestItemIds = [
+          ...new Set([...line.requestItemIds, ...item.requestItemIds]),
+        ]
+        line.requestNumbers = [
+          ...new Set([...line.requestNumbers, ...item.requestNumbers]),
+        ]
+      } else
+        groups[supplier.id].items.push({
+          key,
           itemId: item.itemId,
           itemName: detail?.item?.name || item.itemName,
           description: detail?.description || "",
           quantity,
           unitPrice: price,
-          total,
+          total: price * quantity,
           requestItemIds: [...item.requestItemIds],
           requestNumbers: [...item.requestNumbers],
           itemDetailId: detailId,
         })
-      }
-
-      groups[supplierId].subtotal += total
-    }
-
+      groups[supplier.id].subtotal += price * quantity
+    })
     return groups
   }, [
-    getCurrentDetail,
-    getPrice,
-    getQuantity,
     groupedItems,
     included,
-    selectedDetailId,
     selectedSupplierId,
+    selectedDetailId,
     suppliers,
+    getQuantity,
+    getCurrentDetail,
+    getPrice,
   ])
-
   useEffect(() => {
-    setPoDueDates((prev) => {
-      const next = { ...prev }
-      let changed = false
-
-      for (const supplierId of Object.keys(supplierGroups)) {
-        const defaultDate = getMostNeededDateForItems(
-          groupedItems.filter((_, index) => {
-            return included[index] && selectedSupplierId[index] === supplierId
-          }),
-          req
-        )
-
-        if (!next[supplierId]) {
-          next[supplierId] = defaultDate
-          changed = true
-        }
-      }
-
-      for (const supplierId of Object.keys(prev)) {
-        if (!supplierGroups[supplierId] && next[supplierId]) {
-          delete next[supplierId]
-          changed = true
-        }
-      }
-
-      return changed ? next : prev
+    setPoDueDates((previous) => {
+      const next = { ...previous }
+      for (const supplierId of Object.keys(supplierGroups))
+        if (!next[supplierId])
+          next[supplierId] = getMostNeededDateForItems(
+            groupedItems.filter(
+              (_, index) =>
+                included[index] && selectedSupplierId[index] === supplierId
+            ),
+            req
+          )
+      for (const supplierId of Object.keys(previous))
+        if (!supplierGroups[supplierId]) delete next[supplierId]
+      return JSON.stringify(next) === JSON.stringify(previous) ? previous : next
     })
   }, [groupedItems, included, req, selectedSupplierId, supplierGroups])
-
-  function handleDueDateChange(supplierId: string, value: string) {
-    setPoDueDates((prev) => ({ ...prev, [supplierId]: value }))
+  function handleAttach(supplierId: string, po: PurchaseOrder) {
+    setAttachedPos((previous) => ({ ...previous, [supplierId]: po }))
+    if (po.status === "draft" || po.status === "pending")
+      setPoStatuses((previous) => ({
+        ...previous,
+        [supplierId]: po.status as PoStatus,
+      }))
+    setTaxes((previous) => ({
+      ...previous,
+      [supplierId]: Number(
+        (po as unknown as { tax_percentage?: number | string })
+          .tax_percentage ?? 0
+      ),
+    }))
+    const payment = (po as unknown as { mode_of_payment?: string })
+      .mode_of_payment
+    if (payment === "cash" || payment === "credit" || payment === "cod")
+      setPaymentModes((previous) => ({ ...previous, [supplierId]: payment }))
+    const due = (po as unknown as { due_date?: string | null }).due_date
+    if (due)
+      setPoDueDates((previous) => ({
+        ...previous,
+        [supplierId]: toInputDate(due),
+      }))
+    setAttachDialogSupplierId(null)
   }
-
-  function handleTaxChange(supplierId: string, value: string) {
-    const num = parseFloat(value)
-    if (isNaN(num) || num < 0) {
-      setTaxes((prev) => ({ ...prev, [supplierId]: 0 }))
-    } else if (num > 100) {
-      setTaxes((prev) => ({ ...prev, [supplierId]: 100 }))
-    } else {
-      setTaxes((prev) => ({ ...prev, [supplierId]: num }))
-    }
-  }
-
-  function handlePaymentModeChange(supplierId: string, value: PaymentMode) {
-    setPaymentModes((prev) => ({ ...prev, [supplierId]: value }))
-  }
-
-  // ── Build payload ──
   function buildPayload(): ConvertoToPORequest {
-    const purchaseOrdersPayload: ConvertoToPORequest["purchase_orders"] = []
-    const allRejectedItems: { request_item_id: number; reason: string }[] = []
-
-    for (const [supplierId, group] of Object.entries(supplierGroups)) {
-      const purchaseItems: ConvertoToPORequest["purchase_orders"][0]["purchase_items"] =
-        []
-      let orderSubtotal = 0
-
-      for (const item of group.items) {
-        // Even split of the row quantity across its request_item_ids
-        // (remainder lands on the last one).
-        const count = item.requestItemIds.length
-        const qtyPerItem = count > 0 ? item.quantity / count : 0
-
-        for (let i = 0; i < count; i++) {
-          const qty =
-            i === count - 1
-              ? item.quantity - qtyPerItem * (count - 1)
-              : qtyPerItem
-          const total = qty * item.unitPrice
-
-          purchaseItems.push({
-            request_item_id: item.requestItemIds[i],
-            item_detail_id: item.itemDetailId,
-            quantity: qty,
-            unit_price: item.unitPrice,
-            total,
+    const purchase_orders = Object.entries(supplierGroups).map(
+      ([supplierId, group]) => {
+        const purchase_items = group.items.flatMap((item) => {
+          const count = item.requestItemIds.length
+          const each = count ? item.quantity / count : 0
+          return item.requestItemIds.map((request_item_id, index) => {
+            const quantity =
+              index === count - 1 ? item.quantity - each * (count - 1) : each
+            return {
+              request_item_id,
+              item_detail_id: item.itemDetailId,
+              quantity,
+              unit_price: item.unitPrice,
+              total: quantity * item.unitPrice,
+            }
           })
-        }
-
-        orderSubtotal += item.total
-      }
-
-      const taxPercentage = taxes[supplierId] ?? 0
-      const taxAmount = orderSubtotal * (taxPercentage / 100)
-      const total = orderSubtotal + taxAmount
-
-      purchaseOrdersPayload.push({
-        id: attachedPos[supplierId]?.id ?? null,
-        supplier_id: supplierId,
-        status: poStatuses[supplierId] ?? "pending",
-        sub_total: orderSubtotal,
-        total,
-        mode_of_payment: paymentModes[supplierId] ?? "cash",
-        due_date:
-          poDueDates[supplierId] ||
-          getMostNeededDateForItems(
-            groupedItems.filter((_, index) => {
-              return included[index] && selectedSupplierId[index] === supplierId
-            }),
-            req
-          ),
-        tax_percentage: taxPercentage,
-        tax_amount: taxAmount,
-        purchase_items: purchaseItems,
-      })
-    }
-
-    for (const [idx, data] of Object.entries(rejectedItems)) {
-      const item = groupedItems[Number(idx)]
-      if (item) {
-        for (const reqId of item.requestItemIds) {
-          allRejectedItems.push({
-            request_item_id: reqId,
-            reason: data.reason,
-          })
+        })
+        const tax_percentage = taxes[supplierId] ?? 0
+        const sub_total = group.subtotal
+        return {
+          id: attachedPos[supplierId]?.id ?? null,
+          supplier_id: supplierId,
+          status: poStatuses[supplierId] ?? "pending",
+          sub_total,
+          total: sub_total + (sub_total * tax_percentage) / 100,
+          mode_of_payment: paymentModes[supplierId] ?? "cash",
+          due_date:
+            poDueDates[supplierId] ||
+            getMostNeededDateForItems(
+              groupedItems.filter(
+                (_, index) =>
+                  included[index] && selectedSupplierId[index] === supplierId
+              ),
+              req
+            ),
+          tax_percentage,
+          tax_amount: (sub_total * tax_percentage) / 100,
+          purchase_items,
         }
       }
-    }
-
-    return {
-      purchase_orders: purchaseOrdersPayload,
-      rejected_items: allRejectedItems,
-    }
+    )
+    const rejected_items = Object.entries(rejectedItems).flatMap(
+      ([index, data]) =>
+        (groupedItems[Number(index)]?.requestItemIds || []).map(
+          (request_item_id) => ({ request_item_id, reason: data.reason })
+        )
+    )
+    return { purchase_orders, rejected_items }
   }
-
   async function handleSubmit() {
     try {
       const payload = buildPayload()
-
-      console.log(payload)
       const response = await convertToPO(payload)
-
-      const processedIds = new Set<number>()
-
-      payload.purchase_orders.forEach((order) => {
-        order.purchase_items.forEach((item) => {
-          processedIds.add(item.request_item_id)
-        })
-      })
-
-      payload.rejected_items.forEach((item) => {
-        processedIds.add(item.request_item_id)
-      })
-
-      setReq((prev) => ({
-        ...prev,
-        request_items: prev.request_items?.filter(
-          (ri) => !processedIds.has(ri.id)
+      const processed = new Set(
+        payload.purchase_orders
+          .flatMap((order) =>
+            order.purchase_items.map((item) => item.request_item_id)
+          )
+          .concat(payload.rejected_items.map((item) => item.request_item_id))
+      )
+      setReq((previous) => ({
+        ...previous,
+        request_items: previous.request_items?.filter(
+          (item) => !processed.has(item.id)
         ),
       }))
-
       setIncluded({})
       setQuantities({})
       setSelectedItemId({})
@@ -1044,367 +723,14 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
       setAttachedPos({})
       setRejectDialogOpen(null)
       setRejectReason("")
-
       toast.success(response?.message)
-      console.log(response)
     } catch (error) {
       const axiosError = error as AxiosError
-
-      if (axiosError.response) {
-        if (axiosError.response.status >= 400) {
-          // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-          // @ts-expect-error
-          toast.error(axiosError.response.data.message)
-        }
-      }
+      if (axiosError.response && axiosError.response.status >= 400)
+        toast.error((axiosError.response.data as { message?: string }).message)
     }
   }
-
-  // ── Counts ──
-  const totalItems = groupedItems.length
-  const includedCount = groupedItems.filter((_, i) => included[i]).length
-  const rejectedCount = Object.keys(rejectedItems).length
-  const excludedCount = totalItems - includedCount - rejectedCount
-
-  // ── Split preview into new vs attached ──
-  const newPoEntries = Object.entries(supplierGroups).filter(
-    ([supplierId]) => !attachedPos[supplierId]
-  )
-  const attachedPoEntries = Object.entries(supplierGroups).filter(
-    ([supplierId]) => !!attachedPos[supplierId]
-  )
-  const newPoCount = newPoEntries.length
-  const attachedPoCount = attachedPoEntries.length
-
-  // ── Reusable card renderer for a single supplier group ──
-  function renderPreviewCard([supplierId, group]: [string, SupplierGroup]) {
-    const taxPercentage = taxes[supplierId] ?? 0
-    const paymentMode = paymentModes[supplierId] ?? "cash"
-    const status = poStatuses[supplierId] ?? "pending"
-    const attachedPo = attachedPos[supplierId]
-    const isLocked = !!attachedPo
-
-    const newTaxAmount = group.subtotal * (taxPercentage / 100)
-    const newTotal = group.subtotal + newTaxAmount
-
-    const existingSubtotal = attachedPo
-      ? Number(
-          (attachedPo as unknown as { sub_total?: number | string })
-            .sub_total ?? 0
-        )
-      : 0
-    const existingTaxRate = attachedPo
-      ? Number(
-          (attachedPo as unknown as { tax_percentage?: number | string })
-            .tax_percentage ?? taxPercentage
-        )
-      : taxPercentage
-    const combinedSubtotal = existingSubtotal + group.subtotal
-    const combinedTaxAmount = combinedSubtotal * (existingTaxRate / 100)
-    const combinedTotal = combinedSubtotal + combinedTaxAmount
-
-    return (
-      <Card key={supplierId} className="border-primary/10">
-        <CardHeader className="pb-3">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <CardTitle className="flex items-center gap-2 text-lg">
-              <Truck className="h-4 w-4 text-primary" />
-              {group.supplier.name}
-            </CardTitle>
-
-            <div className="flex flex-wrap items-center gap-2">
-              <Select
-                value={status}
-                onValueChange={(val) =>
-                  handleStatusChange(supplierId, val as PoStatus)
-                }
-                disabled={isLocked}
-              >
-                <SelectTrigger className="h-8 w-28">
-                  <span className="capitalize">{status}</span>
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="pending">Pending</SelectItem>
-                  <SelectItem value="draft">Draft</SelectItem>
-                </SelectContent>
-              </Select>
-
-              {attachedPo ? (
-                <div className="flex items-center gap-1.5">
-                  <Badge
-                    variant="outline"
-                    className="gap-1 border-blue-400 text-blue-600 dark:text-blue-400"
-                  >
-                    <Link2 className="h-3 w-3" />
-                    Attached: {attachedPo.po_number}
-                  </Badge>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => detachPo(supplierId)}
-                    className="h-8 w-8 p-0 text-muted-foreground hover:text-red-500"
-                    title="Detach"
-                  >
-                    <Unlink className="h-4 w-4" />
-                  </Button>
-                </div>
-              ) : (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => openAttachDialog(supplierId)}
-                  className="h-8 gap-1"
-                >
-                  <Link2 className="h-3.5 w-3.5" />
-                  Attach to PO
-                </Button>
-              )}
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {isLocked && (
-            <>
-              <div className="flex items-start gap-2 rounded-md border border-blue-200 bg-blue-50/60 px-3 py-2 text-xs text-blue-800 dark:border-blue-900 dark:bg-blue-950/20 dark:text-blue-300">
-                <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>
-                  Attaching to <strong>{attachedPo?.po_number}</strong>.
-                  Existing PO settings (tax, payment, due date) are locked. Only
-                  the new line items below will be added.
-                </span>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 rounded-md border bg-muted/30 p-3 text-sm sm:grid-cols-3">
-                <div className="flex flex-col">
-                  <span className="text-xs text-muted-foreground">
-                    Due Date
-                  </span>
-                  <span className="font-medium">
-                    {poDueDates[supplierId] || "—"}
-                  </span>
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-xs text-muted-foreground">
-                    Payment Method
-                  </span>
-                  <span className="font-medium capitalize">
-                    {paymentMode.replace("_", " ")}
-                  </span>
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-xs text-muted-foreground">
-                    Tax Rate
-                  </span>
-                  <span className="font-medium">{existingTaxRate}%</span>
-                </div>
-              </div>
-            </>
-          )}
-
-          <div className="overflow-x-auto">
-            {isLocked && (
-              <p className="mb-2 text-xs font-medium text-muted-foreground">
-                New items to add:
-              </p>
-            )}
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Item</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead className="text-right">Qty</TableHead>
-                  <TableHead className="text-right">Unit Price</TableHead>
-                  <TableHead className="text-right">Subtotal</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {group.items.map((item) => (
-                  <TableRow key={item.key}>
-                    <TableCell className="font-medium">
-                      {item.itemName}
-                    </TableCell>
-                    <TableCell className="max-w-xs wrap-break-word">
-                      {item.description || "—"}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      {formatNumber(item.quantity)}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      ₱{item.unitPrice.toFixed(2)}
-                    </TableCell>
-                    <TableCell className="text-right font-medium">
-                      ₱{item.total.toFixed(2)}
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-
-          {isLocked ? (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-1 rounded-md border bg-muted/20 p-3">
-                <p className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-                  Existing PO
-                </p>
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">Subtotal:</span>
-                  <span className="font-medium">
-                    ₱{existingSubtotal.toFixed(2)}
-                  </span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">
-                    Tax ({existingTaxRate}%):
-                  </span>
-                  <span className="font-medium">
-                    ₱{(existingSubtotal * (existingTaxRate / 100)).toFixed(2)}
-                  </span>
-                </div>
-                <Separator className="my-1" />
-                <div className="flex justify-between text-sm font-semibold">
-                  <span>Current Total:</span>
-                  <span>
-                    ₱
-                    {(
-                      existingSubtotal +
-                      existingSubtotal * (existingTaxRate / 100)
-                    ).toFixed(2)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="space-y-1 rounded-md border border-blue-200 bg-blue-50/40 p-3 dark:border-blue-900 dark:bg-blue-950/20">
-                <p className="mb-2 text-xs font-semibold tracking-wide text-blue-700 uppercase dark:text-blue-300">
-                  After Update
-                </p>
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">
-                    Existing Subtotal:
-                  </span>
-                  <span className="font-medium">
-                    ₱{existingSubtotal.toFixed(2)}
-                  </span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">+ New Items:</span>
-                  <span className="font-medium">
-                    ₱{group.subtotal.toFixed(2)}
-                  </span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">
-                    Combined Subtotal:
-                  </span>
-                  <span className="font-medium">
-                    ₱{combinedSubtotal.toFixed(2)}
-                  </span>
-                </div>
-                <div className="flex justify-between text-sm">
-                  <span className="text-muted-foreground">
-                    Tax ({existingTaxRate}%):
-                  </span>
-                  <span className="font-medium">
-                    ₱{combinedTaxAmount.toFixed(2)}
-                  </span>
-                </div>
-                <Separator className="my-1" />
-                <div className="flex justify-between text-base font-bold">
-                  <span>Combined Total:</span>
-                  <span>₱{combinedTotal.toFixed(2)}</span>
-                </div>
-              </div>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-              <div className="flex items-center gap-2">
-                <Label
-                  htmlFor={`due-date-${supplierId}`}
-                  className="text-sm whitespace-nowrap"
-                >
-                  Due Date
-                </Label>
-                <Input
-                  id={`due-date-${supplierId}`}
-                  type="date"
-                  value={poDueDates[supplierId] || ""}
-                  onChange={(e) =>
-                    handleDueDateChange(supplierId, e.target.value)
-                  }
-                  className="h-8 w-36"
-                />
-              </div>
-              <div className="flex items-center gap-2">
-                <Label
-                  htmlFor={`tax-${supplierId}`}
-                  className="text-sm whitespace-nowrap"
-                >
-                  Tax %
-                </Label>
-                <Input
-                  id={`tax-${supplierId}`}
-                  type="number"
-                  min={0}
-                  max={100}
-                  value={taxPercentage}
-                  onChange={(e) => handleTaxChange(supplierId, e.target.value)}
-                  className="h-8 w-20"
-                />
-              </div>
-              <div className="flex items-center gap-2">
-                <Label
-                  htmlFor={`payment-${supplierId}`}
-                  className="text-sm whitespace-nowrap"
-                >
-                  Payment
-                </Label>
-                <Select
-                  value={paymentMode}
-                  onValueChange={(val) =>
-                    handlePaymentModeChange(supplierId, val as PaymentMode)
-                  }
-                >
-                  <SelectTrigger className="h-8 w-32">
-                    <span className="capitalize">
-                      {paymentMode.replace("_", " ")}
-                    </span>
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="cash">Cash</SelectItem>
-                    <SelectItem value="credit">Credit</SelectItem>
-                    <SelectItem value="cod">COD</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="flex flex-col items-end space-y-1">
-                <div className="flex w-full justify-between gap-6 text-sm">
-                  <span className="text-muted-foreground">Subtotal:</span>
-                  <span className="font-medium">
-                    ₱{group.subtotal.toFixed(2)}
-                  </span>
-                </div>
-                <div className="flex w-full justify-between gap-6 text-sm">
-                  <span className="text-muted-foreground">
-                    Tax ({taxPercentage}%):
-                  </span>
-                  <span className="font-medium">
-                    ₱{newTaxAmount.toFixed(2)}
-                  </span>
-                </div>
-                <Separator className="my-1" />
-                <div className="flex w-full justify-between gap-6 text-base font-bold">
-                  <span>Total:</span>
-                  <span>₱{newTotal.toFixed(2)}</span>
-                </div>
-              </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-    )
-  }
-
-  if ((req.request_items?.length ?? 0) <= 0) {
+  if (!(req.request_items?.length ?? 0))
     return (
       <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-gray-50/50 px-6 py-16 text-center dark:border-gray-700 dark:bg-gray-800/30">
         <div className="mb-5 rounded-full bg-blue-50 p-4 dark:bg-blue-900/20">
@@ -1421,8 +747,17 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
         </p>
       </div>
     )
-  }
-
+  const includedCount = groupedItems.filter(
+    (_, index) => included[index]
+  ).length
+  const rejectedCount = Object.keys(rejectedItems).length
+  const excludedCount = groupedItems.length - includedCount - rejectedCount
+  const newEntries = Object.entries(supplierGroups).filter(
+    ([id]) => !attachedPos[id]
+  )
+  const attachedEntries = Object.entries(supplierGroups).filter(
+    ([id]) => !!attachedPos[id]
+  )
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center gap-2">
@@ -1446,13 +781,12 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
           </Badge>
         )}
       </div>
-
       <div className="rounded-md border bg-muted/30 p-4">
         <div className="flex items-start gap-3">
           <Info className="mt-0.5 h-5 w-5 text-muted-foreground" />
           <div>
             <p className="font-medium text-foreground">
-              Items are auto‑included only if the{" "}
+              Items are auto-included only if the{" "}
               <strong>exact requested description</strong> is available from a
               supplier.
             </p>
@@ -1464,299 +798,34 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
           </div>
         </div>
       </div>
-
-      <div className="w-full overflow-x-auto rounded-md border">
-        <Table>
-          <TableHeader className="bg-muted/50">
-            <TableRow>
-              <TableHead className="w-12.5">Include</TableHead>
-              <TableHead>Requested Item</TableHead>
-              <TableHead className="min-w-80">Requested Description</TableHead>
-              <TableHead className="text-center">Stock</TableHead>
-              <TableHead className="text-center">Requested Qty</TableHead>
-              <TableHead className="text-center">Remaining</TableHead>
-              <TableHead className="text-center">Quantity</TableHead>
-              <TableHead>Purchase Item</TableHead>
-              <TableHead>Purchase Description</TableHead>
-              <TableHead>Supplier</TableHead>
-              <TableHead className="text-right">Price</TableHead>
-              <TableHead className="text-right">Subtotal</TableHead>
-              <TableHead className="text-right">Action</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {itemsWithOptions.map((item, idx) => {
-              const isIncluded = included[idx] ?? false
-              const isRejected = !!rejectedItems[idx]
-              const supplier = getCurrentSupplier(idx)
-              const detail = getCurrentDetail(idx)
-              const price = getPrice(idx)
-              const quantity = getQuantity(idx)
-              const subtotal = price * quantity
-              const hasNoSupplierForRequested = !item.hasOriginalSupplier
-              const isDisabled = !isIncluded || isRejected
-
-              const currentItemId = item.selectedItem
-
-              /*
-               * Hide any item that's already selected on ANOTHER row.
-               */
-              const currentItemOptions = item.itemOptions.filter(
-                (opt) => !isItemTakenByOtherRow(opt.id, idx)
-              )
-              const currentItemName =
-                item.itemOptions.find((opt) => opt.id === currentItemId)
-                  ?.name || "Select item"
-              const detailsForItem =
-                item.itemOptions.find((opt) => opt.id === currentItemId)
-                  ?.details || []
-              const currentDetailId = item.selectedDetail
-              const supplierOptions =
-                detailsForItem.find((d) => d.id === currentDetailId)
-                  ?.suppliers || []
-
-              const originalDescription = Array.from(
-                new Set(
-                  item.originalDescriptions
-                    .map((desc) => desc.trim())
-                    .filter(Boolean)
-                )
-              ).join(" / ")
-              const rejectionReason = isRejected
-                ? rejectedItems[idx]?.reason
-                : ""
-
-              return (
-                <TableRow
-                  key={idx}
-                  className={cn(
-                    "transition-colors duration-150",
-                    !isIncluded &&
-                      !isRejected &&
-                      !hasNoSupplierForRequested &&
-                      "opacity-50",
-                    isRejected && [
-                      "border-l-4 border-l-red-500 bg-red-50/60 dark:bg-red-950/20",
-                      "text-muted-foreground",
-                    ],
-                    hasNoSupplierForRequested &&
-                      !isIncluded &&
-                      !isRejected &&
-                      "bg-yellow-50/40 dark:bg-yellow-950/5"
-                  )}
-                >
-                  <TableCell>
-                    <Checkbox
-                      checked={isIncluded}
-                      onCheckedChange={() => handleToggle(idx)}
-                      disabled={isRejected}
-                    />
-                  </TableCell>
-
-                  <TableCell className="font-medium">
-                    <div className="flex items-center gap-2">
-                      <span>{item.itemName}</span>
-                    </div>
-                    <div className="text-xs text-muted-foreground">
-                      {item.unit}
-                    </div>
-                    {hasNoSupplierForRequested && (
-                      <div className="mt-1 flex flex-wrap items-center gap-2">
-                        <Badge
-                          variant="outline"
-                          className="border-red-400 bg-red-50 text-red-600 dark:bg-red-950/20"
-                        >
-                          <AlertCircle className="mr-1 h-3 w-3" />
-                          No supplier for this item
-                        </Badge>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-6 gap-1 px-2 text-xs"
-                          onClick={() => setAddSupplierIndex(idx)}
-                        >
-                          <PlusCircle className="h-3 w-3" />
-                          Add Supplier
-                        </Button>
-                      </div>
-                    )}
-                    {isRejected && (
-                      <div className="mt-2 text-xs text-red-600 dark:text-red-400">
-                        <span className="font-semibold">Rejected:</span>{" "}
-                        {rejectionReason}
-                      </div>
-                    )}
-                  </TableCell>
-                  <TableCell className="wrap-break-word whitespace-normal">
-                    <div className="wrap-break-word">
-                      {originalDescription || "—"}
-                    </div>
-                  </TableCell>
-
-                  <TableCell className="text-center">
-                    <span className="text-sm text-muted-foreground">
-                      {formatNumber(detail?.stock)}
-                    </span>
-                  </TableCell>
-
-                  <TableCell className="text-center">
-                    <span className="text-sm text-muted-foreground">
-                      {formatNumber(item.originalQuantity)}
-                    </span>
-                  </TableCell>
-
-                  <TableCell className="text-center">
-                    <span className="text-sm font-medium">
-                      {formatNumber(item.totalQuantity)}
-                    </span>
-                  </TableCell>
-
-                  <TableCell className="text-center">
-                    <div className="flex flex-col items-center gap-1">
-                      <Input
-                        type="number"
-                        min={1}
-                        step="1"
-                        value={quantities[idx] ?? item.totalQuantity}
-                        onChange={(e) =>
-                          handleQuantityChange(idx, e.target.value)
-                        }
-                        disabled={isRejected}
-                        className="h-8 w-20 text-center"
-                      />
-                    </div>
-                  </TableCell>
-
-                  <TableCell>
-                    <Select
-                      value={currentItemId}
-                      onValueChange={(val) =>
-                        handleItemChange(idx, val as string)
-                      }
-                      disabled={isDisabled}
-                    >
-                      <SelectTrigger className="w-40">
-                        <span className="truncate">{currentItemName}</span>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {currentItemOptions.map((opt) => (
-                          <SelectItem key={opt.id} value={opt.id}>
-                            {opt.name}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </TableCell>
-
-                  <TableCell className="max-w-xs wrap-break-word">
-                    {detailsForItem.length > 0 ? (
-                      <Select
-                        value={currentDetailId}
-                        onValueChange={(val) => handleDetailChange(idx, val)}
-                        disabled={isDisabled || !currentItemId}
-                      >
-                        <SelectTrigger className="w-40">
-                          <span className="truncate">
-                            {detailsForItem.find(
-                              (d) => d.id === currentDetailId
-                            )?.description || "Select"}
-                          </span>
-                        </SelectTrigger>
-                        <SelectContent>
-                          {detailsForItem.map((d) => (
-                            <SelectItem key={d.id} value={String(d.id)}>
-                              <span className="truncate">{d.description}</span>
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <span className="text-muted-foreground">No options</span>
-                    )}
-                  </TableCell>
-
-                  <TableCell>
-                    {supplierOptions.length > 0 ? (
-                      <Select
-                        value={item.selectedSupplier}
-                        onValueChange={(val) =>
-                          handleSupplierChange(idx, val as string)
-                        }
-                        disabled={isDisabled || !currentDetailId}
-                      >
-                        <SelectTrigger className="w-40">
-                          <span className="truncate">
-                            {item.selectedSupplier
-                              ? suppliers.find(
-                                  (s) => s.id === item.selectedSupplier
-                                )?.name
-                              : "Select supplier"}
-                          </span>
-                        </SelectTrigger>
-                        <SelectContent>
-                          {supplierOptions.map((s) => (
-                            <SelectItem key={s.supplierId} value={s.supplierId}>
-                              {
-                                suppliers.find((sup) => sup.id === s.supplierId)
-                                  ?.name
-                              }{" "}
-                              (₱{s.price.toFixed(2)})
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    ) : (
-                      <span className="text-muted-foreground">
-                        No suppliers
-                      </span>
-                    )}
-                  </TableCell>
-
-                  <TableCell className="text-right">
-                    {!isRejected && supplier && detail
-                      ? `₱${price.toFixed(2)}`
-                      : "—"}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    {!isRejected && supplier && detail
-                      ? `₱${subtotal.toFixed(2)}`
-                      : "—"}
-                  </TableCell>
-
-                  <TableCell className="text-right">
-                    {isRejected ? (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => undoReject(idx)}
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-green-600"
-                      >
-                        <RefreshCw className="h-4 w-4" />
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => openRejectDialog(idx)}
-                        className="h-8 w-8 p-0 text-muted-foreground hover:text-red-500"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    )}
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
-      </div>
-
-      {/* ─── Rejection Dialog ─── */}
+      <ConvertToPOTable
+        itemsWithOptions={itemsWithOptions}
+        suppliers={suppliers}
+        included={included}
+        quantities={quantities}
+        rejectedItems={rejectedItems}
+        getCurrentSupplier={getCurrentSupplier}
+        getCurrentDetail={getCurrentDetail}
+        getPrice={getPrice}
+        getQuantity={getQuantity}
+        isItemTakenByOtherRow={isItemTakenByOtherRow}
+        onToggle={handleToggle}
+        onQuantityChange={handleQuantityChange}
+        onItemChange={handleItemChange}
+        onDetailChange={handleDetailChange}
+        onSupplierChange={(index, supplierId) =>
+          setSelectedSupplierId((previous) => ({
+            ...previous,
+            [index]: supplierId,
+          }))
+        }
+        onAddSupplier={setAddSupplierIndex}
+        onReject={openRejectDialog}
+        onUndoReject={undoReject}
+      />
       <Dialog
         open={rejectDialogOpen !== null}
-        onOpenChange={(open) => {
-          if (!open) setRejectDialogOpen(null)
-        }}
+        onOpenChange={(open) => !open && setRejectDialogOpen(null)}
       >
         <DialogContent>
           <DialogHeader>
@@ -1766,17 +835,15 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
               for audit.
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-2">
-            <div className="space-y-2">
-              <Label htmlFor="reject-reason">Reason for rejection</Label>
-              <Textarea
-                id="reject-reason"
-                placeholder="e.g., Budget constraints, supplier cannot deliver, etc."
-                value={rejectReason}
-                onChange={(e) => setRejectReason(e.target.value)}
-                rows={3}
-              />
-            </div>
+          <div className="space-y-2 py-2">
+            <Label htmlFor="reject-reason">Reason for rejection</Label>
+            <Textarea
+              id="reject-reason"
+              placeholder="e.g., Budget constraints, supplier cannot deliver, etc."
+              value={rejectReason}
+              onChange={(event) => setRejectReason(event.target.value)}
+              rows={3}
+            />
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setRejectDialogOpen(null)}>
@@ -1784,28 +851,21 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
             </Button>
             <Button
               variant="destructive"
-              onClick={() => {
-                if (rejectDialogOpen !== null) {
-                  confirmReject(rejectDialogOpen)
-                }
-              }}
+              onClick={() =>
+                rejectDialogOpen !== null && confirmReject(rejectDialogOpen)
+              }
             >
               Reject Item
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      {/* ─── Add Supplier Dialog ─── */}
-      {addSupplierIndex !== null && itemsWithOptions[addSupplierIndex] && (
+      {addSupplierIndex !== null && (
         <AddSupplierDialog
-          open={addSupplierIndex !== null}
-          onOpenChange={(open) => {
-            if (!open) setAddSupplierIndex(null)
-          }}
+          open
           itemName={itemsWithOptions[addSupplierIndex].itemName}
           itemOptions={itemsWithOptions[addSupplierIndex].itemOptions.filter(
-            (opt) => !isItemTakenByOtherRow(opt.id, addSupplierIndex)
+            (option) => !isItemTakenByOtherRow(option.id, addSupplierIndex)
           )}
           suppliers={suppliers}
           initial={{
@@ -1813,33 +873,29 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
             detailId: itemsWithOptions[addSupplierIndex].selectedDetail,
             supplierId: itemsWithOptions[addSupplierIndex].selectedSupplier,
           }}
+          onOpenChange={(open) => !open && setAddSupplierIndex(null)}
           onConfirm={(itemId, detailId, supplierId) => {
-            const idx = addSupplierIndex
-            setSelectedItemId((prev) => ({ ...prev, [idx]: itemId }))
-            setSelectedDetailId((prev) => ({ ...prev, [idx]: detailId }))
-            setSelectedSupplierId((prev) => ({ ...prev, [idx]: supplierId }))
-            setIncluded((prev) => ({ ...prev, [idx]: true }))
+            setSelectedItemId((previous) => ({
+              ...previous,
+              [addSupplierIndex]: itemId,
+            }))
+            setSelectedDetailId((previous) => ({
+              ...previous,
+              [addSupplierIndex]: detailId,
+            }))
+            setSelectedSupplierId((previous) => ({
+              ...previous,
+              [addSupplierIndex]: supplierId,
+            }))
+            setIncluded((previous) => ({
+              ...previous,
+              [addSupplierIndex]: true,
+            }))
             setAddSupplierIndex(null)
           }}
         />
       )}
-
-      {/* ─── Attach to PO Dialog ─── */}
-      <AttachPODialog
-        supplier_id={attachDialogSupplierId}
-        open={attachDialogSupplierId !== null}
-        onOpenChange={(open) => {
-          if (!open) setAttachDialogSupplierId(null)
-        }}
-        onAttach={(po) => {
-          if (attachDialogSupplierId) {
-            handleAttach(attachDialogSupplierId, po)
-          }
-        }}
-      />
-
-      {/* ─── NEW PURCHASE ORDERS ─── */}
-      {newPoCount > 0 && (
+      {newEntries.length > 0 && (
         <>
           <Separator />
           <div className="space-y-4">
@@ -1847,19 +903,56 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
               <PlusCircle className="h-5 w-5 text-primary" />
               New Purchase Orders
               <span className="ml-2 text-sm font-normal text-muted-foreground">
-                ({newPoCount} PO{newPoCount > 1 ? "s" : ""} to be created)
+                ({newEntries.length} PO{newEntries.length > 1 ? "s" : ""} to be
+                created)
               </span>
             </h3>
-
             <div className="space-y-4">
-              {newPoEntries.map(renderPreviewCard)}
+              {newEntries.map(([supplierId, group]) => (
+                <ConvertToPOUnattachedCard
+                  key={supplierId}
+                  supplierId={supplierId}
+                  group={group}
+                  taxPercentage={taxes[supplierId] ?? 0}
+                  paymentMode={paymentModes[supplierId] ?? "cash"}
+                  dueDate={poDueDates[supplierId] || ""}
+                  status={poStatuses[supplierId] ?? "pending"}
+                  onStatusChange={(value) =>
+                    setPoStatuses((previous) => ({
+                      ...previous,
+                      [supplierId]: value,
+                    }))
+                  }
+                  onDueDateChange={(value) =>
+                    setPoDueDates((previous) => ({
+                      ...previous,
+                      [supplierId]: value,
+                    }))
+                  }
+                  onTaxChange={(value) => {
+                    const number = parseFloat(value)
+                    setTaxes((previous) => ({
+                      ...previous,
+                      [supplierId]:
+                        Number.isNaN(number) || number < 0
+                          ? 0
+                          : Math.min(number, 100),
+                    }))
+                  }}
+                  onPaymentModeChange={(value) =>
+                    setPaymentModes((previous) => ({
+                      ...previous,
+                      [supplierId]: value,
+                    }))
+                  }
+                  onAttach={() => setAttachDialogSupplierId(supplierId)}
+                />
+              ))}
             </div>
           </div>
         </>
       )}
-
-      {/* ─── PURCHASE ORDERS TO ATTACH ─── */}
-      {attachedPoCount > 0 && (
+      {attachedEntries.length > 0 && (
         <>
           <Separator />
           <div className="space-y-4">
@@ -1867,25 +960,48 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
               <Link2 className="h-5 w-5 text-blue-500" />
               Purchase Orders to Attach
               <span className="ml-2 text-sm font-normal text-muted-foreground">
-                ({attachedPoCount} PO{attachedPoCount > 1 ? "s" : ""} will be
-                updated)
+                ({attachedEntries.length} PO
+                {attachedEntries.length > 1 ? "s" : ""} will be updated)
               </span>
             </h3>
-
             <div className="space-y-4">
-              {attachedPoEntries.map(renderPreviewCard)}
+              {attachedEntries.map(([supplierId, group]) => (
+                <ConvertToPOAttachedCard
+                  key={supplierId}
+                  supplierId={supplierId}
+                  group={group}
+                  attachedPo={attachedPos[supplierId]}
+                  dueDate={poDueDates[supplierId] || ""}
+                  paymentMode={paymentModes[supplierId] ?? "cash"}
+                  taxPercentage={taxes[supplierId] ?? 0}
+                  onDetach={() =>
+                    setAttachedPos((previous) => {
+                      const next = { ...previous }
+                      delete next[supplierId]
+                      return next
+                    })
+                  }
+                />
+              ))}
             </div>
           </div>
         </>
       )}
-
+      <AttachPODialog
+        supplier_id={attachDialogSupplierId}
+        open={attachDialogSupplierId !== null}
+        onOpenChange={(open) => !open && setAttachDialogSupplierId(null)}
+        onAttach={(po) =>
+          attachDialogSupplierId && handleAttach(attachDialogSupplierId, po)
+        }
+      />
       <div className="flex justify-end gap-2 border-t pt-4">
         <Button
           className="w-80 cursor-pointer p-5"
           onClick={handleSubmit}
           disabled={
-            Object.keys(supplierGroups).length === 0 &&
-            Object.keys(rejectedItems).length === 0
+            !Object.keys(supplierGroups).length &&
+            !Object.keys(rejectedItems).length
           }
         >
           Submit
