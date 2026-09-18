@@ -21,6 +21,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import type { AxiosError } from "axios";
 
+interface Props {
+    onSuccess?: () => void;
+}
+
 /** Small reusable inline error text — same as ItemRequestForm */
 function FieldError({ message }: { message?: string }) {
     if (!message) return null;
@@ -31,7 +35,7 @@ function FieldError({ message }: { message?: string }) {
     );
 }
 
-export default function JobRequestForm() {
+export default function JobRequestForm({ onSuccess } : Props) {
     const { user } = useAuth();
 
     const [loading, setLoading] = useState(false);
@@ -39,9 +43,15 @@ export default function JobRequestForm() {
     const [loadingTypes, setLoadingTypes] = useState(true);
     const [errors, setErrors] = useState<Record<string, string[]> | null>(null);
 
+    const getDefaultNeededDate = () => {
+        const date = new Date();
+        date.setDate(date.getDate() + 7);
+        return date.toISOString().split("T")[0];
+    };
+
     const [form, setForm] = useState({
         job_type_id: "",
-        needed_at: "",
+        needed_at: getDefaultNeededDate(),
         description: "",
     });
 
@@ -104,6 +114,7 @@ export default function JobRequestForm() {
                 needed_at: "",
                 description: "",
             });
+            onSuccess?.(); 
         } catch (error) {
             const axiosError = error as AxiosError;
 
@@ -220,7 +231,7 @@ export default function JobRequestForm() {
                                 />
                             </div>
                             <p className="text-xs text-muted-foreground">
-                                The date when this request needs to be handled.
+                                Needed date defaults to one week from today.
                             </p>
                             <FieldError message={errors?.["needed_at"]?.[0]} />
                         </div>

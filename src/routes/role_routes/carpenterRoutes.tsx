@@ -7,7 +7,7 @@ import EmployeeLayout from "@/layouts/EmployeeLayout"
 import CarpenterHome from "@/pages/roles/carpenter/Home"
 import CarpenterRequest from "@/pages/roles/carpenter/Request"
 import ErrorBoundary from "@/pages/errors/ErrorBoundary"
-import CarpenterNotification from "@/pages/roles/carpenter/Notification"
+import CarpenterSettings from "@/pages/roles/carpenter/Settings.tsx"
 
 // ✅ Manufacturing additions
 import CarpenterJobs from "@/pages/roles/carpenter/Jobs"
@@ -68,11 +68,6 @@ export const carpenterRoutes: RouteObject = {
           Component: CarpenterRequest,
         },
         {
-          path: "notifications",
-          Component: CarpenterNotification,
-        },
-       
-        {
           path: "job-orders",
           Component: CarpenterJobs,
           loader: carpenterJobsLoader,
@@ -81,6 +76,10 @@ export const carpenterRoutes: RouteObject = {
           path: "history",
           Component: CarpenterHistory,
           loader: carpenterHistoryLoader,
+        },
+         {
+          path: "settings",
+          Component: CarpenterSettings,
         },
       ],
     },

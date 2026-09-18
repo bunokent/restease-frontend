@@ -3,7 +3,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import {
     BriefcaseBusiness,
     FilePlus2,
-    Bell,
+    Settings,
     History,
     Home,
 } from "lucide-react";
@@ -32,14 +32,14 @@ export default function EmployeeNavbar() {
             icon: FilePlus2,
         },
         {
-            name: "Alerts",
-            url: `/${role}/notifications`,
-            icon: Bell,
-        },
-        {
             name: "History",
             url: `/${role}/history`,
             icon: History,
+        },
+        {
+            name: "Settings",
+            url: `/${role}/settings`,
+            icon: Settings,
         },
     ];
 

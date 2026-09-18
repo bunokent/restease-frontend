@@ -48,11 +48,14 @@ export const fetchUserRequest = async (requestId: string) => {
     }
 }
 
-export const createRequest = async ( data: CreateRequest ) => {
+export const createRequest = async (data: FormData) => {
     try {
         const response = await api.post(
             "/api/item-request/create",
-            data
+            data,
+            {
+                headers: { "Content-Type": "multipart/form-data" },
+            }
         );
 
         if (response.status === 201) {
@@ -76,11 +79,34 @@ export const cancelRequest = async (requestId: string) => {
 }
 
 export async function updateRequestItem(
-    requestItemId: number | string,
+    itemId: number,
     payload: UpdateRequestItemPayload
 ) {
-    const response = await api.put(`/api/item-request/update/${requestItemId}`, payload);
-    return response.data;
+    const hasImage = payload.image instanceof File;
+
+    if (hasImage || payload.remove_image) {
+        const fd = new FormData();
+
+        Object.entries(payload).forEach(([key, value]) => {
+            if (value === undefined || value === null) return;
+
+            if (key === "image" && value instanceof File) {
+                fd.append("image", value);
+            } else if (typeof value === "boolean") {
+                fd.append(key, value ? "1" : "0");
+            } else {
+                fd.append(key, String(value));
+            }
+        });
+
+        fd.append("_method", "PUT");
+
+        return api.post(`/api/item-request/update/${itemId}`, fd, {
+            headers: { "Content-Type": "multipart/form-data" },
+        });
+    }
+
+    return api.put(`/api/item-request/update/${itemId}`, payload);
 }
 
 export async function addRequestItem(

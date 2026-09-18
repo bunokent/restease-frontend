@@ -3,29 +3,83 @@ export interface Item {
     name: string;
 }
 
-export type CreateRequestItem = {
-    is_new_item?: boolean;  
-    item_detail_id?: string | null;
-    item_id?: string | null;
-    item_name?: string;
-    item_type?: string;
-    item_unit?: string;
-    item_detail_description?: string;
+export interface ItemDetail {
+    id: string;
+    description: string;
+    item_id: string;
+    item: Item;
+}
+
+/* ============================================================
+ * Create request — discriminated union, matches the 3 backend branches
+ * ============================================================ */
+
+// Branch 1: new item + new detail
+export type CreateRequestItemNew = {
+    is_new_item: true;
+    item_name: string;
+    item_type: string;
+    item_unit: string;
+    item_detail_description: string;
     quantity: number;
     reason?: string | null;
     needed_at?: string | null;
 };
 
+// Branch 2: existing item + new detail
+export type CreateRequestItemNewDetail = {
+    is_new_item: false;
+    item_id: string;
+    item_detail_description: string;
+    quantity: number;
+    reason?: string | null;
+    needed_at?: string | null;
+};
+
+// Branch 3: existing item + existing detail
+export type CreateRequestItemExisting = {
+    is_new_item: false;
+    item_id: string | null;
+    item_detail_id: string | null;
+    quantity: number;
+    reason?: string | null;
+    needed_at?: string | null;
+};
+
+export type CreateRequestItem =
+    | CreateRequestItemNew
+    | CreateRequestItemNewDetail
+    | CreateRequestItemExisting;
+
+export interface CreateRequest {
+    user_id: string;
+    emp_role: string;
+    items: CreateRequestItem[];
+}
+
+/* ============================================================
+ * API responses
+ * ============================================================ */
+
+export type RequestItemStatus =
+    | "pending"
+    | "approved"
+    | "declined"
+    | "cancelled"
+    | "completed";
+
 export interface RequestItem {
     id: number;
     item_detail_id: string;
     quantity: number;
-    status: "pending" | "approved" | "completed" | "cancelled";
+    status: RequestItemStatus;
     reason?: string;
-    needed_at?: string | null;
+    needed_at?: string;
+    image_path?: string | null;
+    image_url?: string | null;
 
     item_detail: ItemDetail;
-    updates?: RequestItemUpdate[]; 
+    request_item_updates?: RequestItemUpdate[]; 
 }
 
 export interface RequestItemUpdate {
@@ -35,35 +89,28 @@ export interface RequestItemUpdate {
     item_detail_id: string | null;
     item_detail_description?: string | null;
     quantity: string | number;
-    status: "pending" | "approved" | "completed" | "cancelled";
+    status: RequestItemStatus;
     reason: string | null;
-    needed_at: string | null;
+    needed_at: string;
+    image_path?: string | null;
+    image_url?: string | null;
     created_at: string;
-}
 
-export interface CreateRequest {
-    user_id: string;
-    emp_role: string;
-    items: CreateRequestItem[];
-}
-
-export interface ItemDetail {
-    id: string;
-    description: string;
-    item_id: string;
-    item: Item;
+    item_detail?: ItemDetail
 }
 
 export interface Request {
     id: string;
     request_number: string;
-    status: "pending" | "approved" | "completed" | "cancelled";
+    status: RequestItemStatus;
     created_at: string;
 
     request_items: RequestItem[];
 }
 
-// =============== Job Request Types ==============
+/* ============================================================
+ * Job request types 
+ * ============================================================ */
 export interface JobType {
     id: number;
     name: string;
@@ -102,22 +149,26 @@ export interface UpdateJobRequest {
 }
 
 // REQUEST TYPES
-export type EditableItem = {
-    id?: string | number;
-    item_id: string;
-    item_detail_id: string;
-    quantity: number;
-    reason: string;
-    needed_at: string | null;
-    isNew?: boolean;
-    tempId?: string;
-    isOtherItem?: boolean;
-    isOtherDetail?: boolean;
-    item_name?: string;
-    item_type?: string;
-    item_unit?: string;
-    item_detail_description?: string;
-};
+// export type EditableItem = {
+//     id?: string | number;
+//     item_id: string;
+//     item_detail_id: string;
+//     quantity: number;
+//     reason: string;
+//     needed_at: string | null;
+//     isNew?: boolean;
+//     tempId?: string;
+//     isOtherItem?: boolean;
+//     isOtherDetail?: boolean;
+//     item_name?: string;
+//     item_type?: string;
+//     item_unit?: string;
+//     item_detail_description?: string;
+// };
+
+/* ============================================================
+ * Update / edit payloads (kept for edit flows)
+ * ============================================================ */
 
 export interface UpdateRequestItemPayload {
     item_detail_id: string | null;
@@ -130,6 +181,9 @@ export interface UpdateRequestItemPayload {
     quantity: number;
     reason?: string | null;
     needed_at?: string | null;
+
+    image?: File | null;
+    remove_image?: boolean;
 }
 
 export interface AddRequestItemPayload extends UpdateRequestItemPayload {}
