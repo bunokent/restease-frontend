@@ -1,4 +1,3 @@
-// pages/Index.tsx
 import React, { useState, useEffect } from "react"
 import { Link } from "react-router-dom"
 import { motion } from "framer-motion"
@@ -35,12 +34,17 @@ import { Separator } from "@/components/ui/separator"
 import { cn } from "@/lib/utils"
 import { useTheme } from "next-themes"
 import LightRays from "@/components/react_bits/LightRays"
+import AnnouncementsBanner from "@/components/announcements/AnnouncementsBanner"
+import { useAuth } from "@/contexts/AuthContext"
+import { ROLE_ROUTES } from "@/routes/roleroutes"
+import { LayoutDashboard } from "lucide-react"
 
 const Index = () => {
   const [isScrolled, setIsScrolled] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const { theme, resolvedTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
+  const { user } = useAuth()
 
   useEffect(() => {
     setMounted(true)
@@ -201,37 +205,36 @@ const Index = () => {
           </div>
 
           <div className="flex items-center space-x-4">
-            <Button
-              className="hidden md:inline-flex"
-              variant={isScrolled ? "default" : "secondary"}
-              size="default"
-              asChild
-            >
-              <Link to="/auth/login">Login</Link>
-            </Button>
-
-            <Button
-              variant="ghost"
-              size="icon"
-              className="md:hidden"
-              onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-            >
-              {isMobileMenuOpen ? (
-                <X
-                  className={cn(
-                    "h-6 w-6",
-                    isScrolled ? "text-foreground" : "text-white"
-                  )}
-                />
-              ) : (
-                <Menu
-                  className={cn(
-                    "h-6 w-6",
-                    isScrolled ? "text-foreground" : "text-white"
-                  )}
-                />
-              )}
-            </Button>
+            {user ? (
+              <Button
+                className="hidden md:inline-flex"
+                variant={isScrolled ? "default" : "secondary"}
+                size="default"
+                asChild
+              >
+                <Link
+                  to={ROLE_ROUTES[user.active_role]}
+                  className="inline-flex items-center gap-2 whitespace-nowrap"
+                >
+                  Go to Dashboard
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </Button>
+            ) : (
+              <Button
+                className="hidden md:inline-flex"
+                variant={isScrolled ? "default" : "secondary"}
+                size="default"
+                asChild
+              >
+                <Link
+                  to="/auth/login"
+                  className="inline-flex items-center gap-2 whitespace-nowrap"
+                >
+                  Login
+                </Link>
+              </Button>
+            )}
           </div>
         </div>
 
@@ -254,12 +257,21 @@ const Index = () => {
                 </a>
               ))}
               <Button className="w-full" asChild>
-                <Link
-                  to="/auth/login"
-                  onClick={() => setIsMobileMenuOpen(false)}
-                >
-                  Login
-                </Link>
+                {user ? (
+                  <Link
+                    to={ROLE_ROUTES[user.active_role]}
+                    onClick={() => setIsMobileMenuOpen(false)}
+                  >
+                    Go to Dashboard
+                  </Link>
+                ) : (
+                  <Link
+                    to="/auth/login"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                  >
+                    Login
+                  </Link>
+                )}
               </Button>
             </div>
           </motion.div>
@@ -334,6 +346,8 @@ const Index = () => {
           </motion.div>
         </div>
       </section>
+
+      <AnnouncementsBanner limit={3} />
 
       {/* Quick Stats */}
       <section className="relative z-10 border-y bg-background/95 py-16 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-background/80">

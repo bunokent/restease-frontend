@@ -7,9 +7,20 @@ import type {
   AnnouncementResponse,
   AnnouncementListResponse,
   AnnouncementStats,
+  AnnouncementRole,
 } from "@/types/announcement.types"
 import { AxiosError } from "axios"
 
+export const getRoles = async (): Promise<AnnouncementRole[]> => {
+  try {
+    const response = await api.get<{ data: { roles: AnnouncementRole[] } }>(
+      "/api/announcements/roles"
+    )
+    return response.data?.data?.roles ?? []
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
 /**
  * Fetch all announcements with optional filters
  */
@@ -139,7 +150,16 @@ export const deleteAnnouncement = async (id: string | number) => {
     throw error as AxiosError
   }
 }
-
+// export const toggleAnnouncementPin = async (id: string | number) => {
+//   try {
+//     const response = await api.patch<AnnouncementResponse>(
+//       `/api/announcements/${id}/toggle-pin`
+//     )
+//     if (response.status === 200) return response.data
+//   } catch (error) {
+//     throw error as AxiosError
+//   }
+// }
 /**
  * Toggle announcement pin status
  * Note: IDEAAAAAAAAAA

@@ -19,8 +19,14 @@ import { carpenterRoutes } from "@/routes/role_routes/carpenterRoutes.tsx"
 import { painterRoutes } from "@/routes/role_routes/painterRoutes.tsx"
 import { designerRoutes } from "@/routes/role_routes/designerRoutes.tsx"
 import AuthLayout from "@/layouts/AuthLayout"
+import AnnouncementsPage from "@/pages/announcements/Index"
 
 export const router = createBrowserRouter([
+  {
+    path: "/announcements",
+    Component: AnnouncementsPage,
+    hydrateFallbackElement: <LoadingAnimation />,
+  },
   {
     element: <ProtectedRoute />,
     hydrateFallbackElement: <LoadingAnimation />,
