@@ -75,10 +75,10 @@ export interface ConvertoToPORequest {
     id: PurchaseOrder["id"] | null
     sub_total: number
     supplier_id: Supplier["id"]
-    status: PurchaseOrder["status"]
+    status: "draft" | "pending"
     total: number
-    mode_of_payment: string
-    due_date: string
+    mode_of_payment: "cash" | "credit" | "cod"
+    due_date: string | null
     tax_percentage: number
     tax_amount: number
     purchase_items: {
@@ -192,6 +192,10 @@ export interface RequestItem {
   // relationship
   item_detail?: ItemDetail
   request?: Request
+
+  // convert to po
+  consumed_quantity?: number
+  remaining_quantity?: number
 }
 
 export interface PurchaseOrder {
@@ -268,4 +272,76 @@ export interface PurchaseRequest extends Request {
 
 export interface PurchaseRequestPagination extends Pagination {
   data: PurchaseRequest[]
+}
+
+// convert to po
+
+export interface GroupedItem {
+  itemId: string
+  itemName: string
+  unit: string
+  originalQuantity: number
+  totalQuantity: number
+  requestNumbers: string[]
+  requestItemIds: number[]
+  originalItemDetailIds: string[]
+  originalDescriptions: string[]
+}
+
+export interface MergedPurchaseLine {
+  key: string
+  itemId: string
+  itemName: string
+  description: string
+  quantity: number
+  unitPrice: number
+  total: number
+  requestItemIds: number[]
+  requestNumbers: string[]
+  itemDetailId: string
+}
+
+export interface SupplierGroup {
+  supplier: Supplier
+  items: MergedPurchaseLine[]
+  subtotal: number
+}
+
+export interface DetailWithSuppliers extends ItemDetail {
+  supplierPrices: { supplierId: string; price: number }[]
+}
+
+export interface ItemOption {
+  id: string
+  name: string
+  unit: string
+  details: DetailWithSuppliers[]
+}
+
+export interface ItemRow extends GroupedItem {
+  index: number
+  itemOptions: ItemOption[]
+  selectedItem: string
+  details: DetailWithSuppliers[]
+  selectedDetail: string
+  supplierOptions: { supplierId: string; price: number }[]
+  selectedSupplier: string
+  hasOriginalSupplier: boolean
+}
+
+export interface RejectedItem {
+  supplierId: string
+  reason: string
+}
+
+export type PoStatus = "draft" | "pending"
+export type PaymentMode = "cash" | "credit" | "cod"
+
+export function formatNumber(
+  value: number | string | null | undefined
+): string {
+  if (value === null || value === undefined || value === "") return "—"
+  const num = Number(value)
+  if (Number.isNaN(num)) return "—"
+  return num.toString()
 }

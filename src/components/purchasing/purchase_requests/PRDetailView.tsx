@@ -168,7 +168,7 @@ export function PRDetailView({ request }: PRDetailViewProps) {
 
           {isPending && (
             <Link
-              to={`../convert-to-po?ids=${request.id}`}
+              to={`../convert-to-po?id=${request.id}`}
               relative="path"
               className="shrink-0"
             >

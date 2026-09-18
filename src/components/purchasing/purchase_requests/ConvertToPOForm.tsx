@@ -32,6 +32,8 @@ import {
   Inbox,
   Link2,
   Unlink,
+  PlusCircle,
+  Lock,
 } from "lucide-react"
 import {
   Dialog,
@@ -47,28 +49,30 @@ import { cn } from "@/lib/utils"
 import type {
   Supplier,
   Request,
+  RequestItem,
   ItemDetail,
   SupplierItem,
   PurchaseOrder,
 } from "@/types/purchasing.type"
 import { toast } from "sonner"
 import type { AxiosError } from "axios"
-import { createBulkPO } from "@/services/purchasing.service.ts"
+import { convertToPO } from "@/services/purchasing.service.ts"
+import AttachPODialog from "./AttachPODialog"
 
-// ── Request payload type (as provided) ──
+// ── Request payload type (mirrors backend validation) ──
 export interface ConvertoToPORequest {
   purchase_orders: {
     id: PurchaseOrder["id"] | null
     sub_total: number
     supplier_id: Supplier["id"]
-    status: PurchaseOrder["status"]
+    status: "draft" | "pending"
     total: number
-    mode_of_payment: string
-    due_date: string
+    mode_of_payment: "cash" | "credit" | "cod"
+    due_date: string | null
     tax_percentage: number
     tax_amount: number
     purchase_items: {
-      request_item_id: number
+      request_item_id: RequestItem["id"]
       item_detail_id: ItemDetail["id"]
       quantity: number
       unit_price: number
@@ -76,22 +80,24 @@ export interface ConvertoToPORequest {
     }[]
   }[]
   rejected_items: {
-    request_item_id: number
+    request_item_id: RequestItem["id"]
     reason: string
   }[]
 }
 
+type PoStatus = "draft" | "pending"
+type PaymentMode = "cash" | "credit" | "cod"
+
 interface ConvertToPoProps {
   request: Request
   suppliers: Supplier[]
-  /** Optional list of existing POs the user can attach to. */
-  purchaseOrders?: PurchaseOrder[]
 }
 
 interface GroupedItem {
   itemId: string
   itemName: string
   unit: string
+  originalQuantity: number
   totalQuantity: number
   requestNumbers: string[]
   requestItemIds: number[]
@@ -112,6 +118,23 @@ interface MergedPurchaseLine {
   itemDetailId: string
 }
 
+interface SupplierGroup {
+  supplier: Supplier
+  items: MergedPurchaseLine[]
+  subtotal: number
+}
+
+type DetailWithSuppliers = ItemDetail & {
+  suppliers: { supplierId: string; price: number }[]
+}
+
+type ItemOption = {
+  id: string
+  name: string
+  unit: string
+  details: DetailWithSuppliers[]
+}
+
 function toInputDate(value: string | Date | null | undefined): string {
   if (!value) return ""
   const date = value instanceof Date ? value : new Date(value)
@@ -120,10 +143,13 @@ function toInputDate(value: string | Date | null | undefined): string {
   return adjusted.toISOString().split("T")[0]
 }
 
-/**
- * The API returns the supplier↔item_detail pivot under `pivot`,
- * but some responses may use `supplier_item`. Support both.
- */
+function formatNumber(value: number | string | null | undefined): string {
+  if (value === null || value === undefined || value === "") return "—"
+  const num = Number(value)
+  if (Number.isNaN(num)) return "—"
+  return num.toString()
+}
+
 function getSupplierItem(detail: ItemDetail): SupplierItem | undefined {
   return (
     detail.pivot ??
@@ -168,10 +194,13 @@ function extractRequestItems(request: Request): GroupedItem[] {
 
     const detailId = ri.item_detail_id
     const itemId = item.id
+    const remaining = Number(ri.remaining_quantity ?? ri.quantity ?? 0)
+    const original = Number(ri.quantity ?? 0)
 
     if (map.has(detailId)) {
       const existing = map.get(detailId)!
-      existing.totalQuantity += Number(ri.quantity)
+      existing.totalQuantity += remaining
+      existing.originalQuantity += original
       existing.requestNumbers.push(request.request_number)
       existing.requestItemIds.push(ri.id)
       existing.originalItemDetailIds.push(ri.item_detail_id)
@@ -183,7 +212,8 @@ function extractRequestItems(request: Request): GroupedItem[] {
         itemId,
         itemName: item.name,
         unit: item.unit,
-        totalQuantity: Number(ri.quantity),
+        totalQuantity: remaining,
+        originalQuantity: original,
         requestNumbers: [request.request_number],
         requestItemIds: [ri.id],
         originalItemDetailIds: [ri.item_detail_id],
@@ -234,11 +264,171 @@ function getItemDetailsMap(
   return map
 }
 
-export function ConvertToPoForm({
-  request,
+/**
+ * Focused dialog used when a requested item has no supplier.
+ * Lets the user pick item → description → supplier and confirm.
+ */
+function AddSupplierDialog({
+  open,
+  onOpenChange,
+  itemName,
+  itemOptions,
   suppliers,
-  purchaseOrders = [],
-}: ConvertToPoProps) {
+  initial,
+  onConfirm,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  itemName: string
+  itemOptions: ItemOption[]
+  suppliers: Supplier[]
+  initial: { itemId: string; detailId: string; supplierId: string }
+  onConfirm: (itemId: string, detailId: string, supplierId: string) => void
+}) {
+  const [itemId, setItemId] = useState(initial.itemId)
+  const [detailId, setDetailId] = useState(initial.detailId)
+  const [supplierId, setSupplierId] = useState(initial.supplierId)
+
+  useEffect(() => {
+    if (open) {
+      setItemId(initial.itemId)
+      setDetailId(initial.detailId)
+      setSupplierId(initial.supplierId)
+    }
+  }, [open, initial.itemId, initial.detailId, initial.supplierId])
+
+  const selectedItem = itemOptions.find((o) => o.id === itemId)
+  const details = selectedItem?.details || []
+  const selectedDetail = details.find((d) => d.id === detailId)
+  const supplierOptions = selectedDetail?.suppliers || []
+
+  function handleItemChange(newItemId: string) {
+    setItemId(newItemId)
+    const item = itemOptions.find((o) => o.id === newItemId)
+    if (item && item.details.length > 0) {
+      const first = item.details[0]
+      setDetailId(first.id)
+      setSupplierId(first.suppliers[0]?.supplierId || "")
+    } else {
+      setDetailId("")
+      setSupplierId("")
+    }
+  }
+
+  function handleDetailChange(newDetailId: string) {
+    setDetailId(newDetailId)
+    const detail = details.find((d) => d.id === newDetailId)
+    if (detail && detail.suppliers.length > 0) {
+      setSupplierId(detail.suppliers[0].supplierId)
+    } else {
+      setSupplierId("")
+    }
+  }
+
+  const canConfirm = !!itemId && !!detailId && !!supplierId
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add Supplier</DialogTitle>
+          <DialogDescription>
+            The requested description for <strong>{itemName}</strong> has no
+            supplier. Pick an alternative description and supplier to include
+            it.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="space-y-4 py-2">
+          <div className="space-y-2">
+            <Label>Purchase Item</Label>
+            <Select value={itemId} onValueChange={handleItemChange}>
+              <SelectTrigger className="w-full">
+                <span className="truncate">
+                  {itemOptions.find((o) => o.id === itemId)?.name ||
+                    "Select item"}
+                </span>
+              </SelectTrigger>
+              <SelectContent>
+                {itemOptions.map((o) => (
+                  <SelectItem key={o.id} value={o.id}>
+                    {o.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Purchase Description</Label>
+            {details.length > 0 ? (
+              <Select value={detailId} onValueChange={handleDetailChange}>
+                <SelectTrigger className="w-full">
+                  <span className="truncate">
+                    {details.find((d) => d.id === detailId)?.description ||
+                      "Select description"}
+                  </span>
+                </SelectTrigger>
+                <SelectContent>
+                  {details.map((d) => (
+                    <SelectItem key={d.id} value={d.id}>
+                      <span className="truncate">{d.description}</span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No descriptions available.
+              </p>
+            )}
+          </div>
+
+          <div className="space-y-2">
+            <Label>Supplier</Label>
+            {supplierOptions.length > 0 ? (
+              <Select value={supplierId} onValueChange={setSupplierId}>
+                <SelectTrigger className="w-full">
+                  <span className="truncate">
+                    {supplierId
+                      ? suppliers.find((s) => s.id === supplierId)?.name
+                      : "Select supplier"}
+                  </span>
+                </SelectTrigger>
+                <SelectContent>
+                  {supplierOptions.map((s) => (
+                    <SelectItem key={s.supplierId} value={s.supplierId}>
+                      {suppliers.find((sup) => sup.id === s.supplierId)?.name}{" "}
+                      (₱{s.price.toFixed(2)})
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No suppliers for this description.
+              </p>
+            )}
+          </div>
+        </div>
+
+        <DialogFooter>
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            Cancel
+          </Button>
+          <Button
+            onClick={() => onConfirm(itemId, detailId, supplierId)}
+            disabled={!canConfirm}
+          >
+            Add Supplier
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  )
+}
+
+export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
   // ── State ──
   const [req, setReq] = useState<Request>(request)
   const [included, setIncluded] = useState<Record<number, boolean>>({})
@@ -253,21 +443,25 @@ export function ConvertToPoForm({
     Record<number, string>
   >({})
   const [taxes, setTaxes] = useState<Record<string, number>>({})
-  const [paymentModes, setPaymentModes] = useState<Record<string, string>>({})
+  const [paymentModes, setPaymentModes] = useState<Record<string, PaymentMode>>(
+    {}
+  )
   const [poDueDates, setPoDueDates] = useState<Record<string, string>>({})
-  const [poStatuses, setPoStatuses] = useState<Record<string, string>>({}) // ✅ per-supplier status
-  const [attachedPoIds, setAttachedPoIds] = useState<Record<string, string>>({}) // ✅ per-supplier attached PO id
+  const [poStatuses, setPoStatuses] = useState<Record<string, PoStatus>>({})
+  const [attachedPos, setAttachedPos] = useState<Record<string, PurchaseOrder>>(
+    {}
+  )
   const [rejectedItems, setRejectedItems] = useState<
     Record<number, { supplierId: string; reason: string }>
   >({})
   const [rejectDialogOpen, setRejectDialogOpen] = useState<number | null>(null)
   const [rejectReason, setRejectReason] = useState("")
 
-  // Attach-to-PO dialog state
   const [attachDialogSupplierId, setAttachDialogSupplierId] = useState<
     string | null
   >(null)
-  const [attachSelection, setAttachSelection] = useState<string>("")
+
+  const [addSupplierIndex, setAddSupplierIndex] = useState<number | null>(null)
 
   const groupedItems = useMemo(() => extractRequestItems(req), [req])
 
@@ -287,17 +481,56 @@ export function ConvertToPoForm({
       )
   }, [suppliers])
 
+  /**
+   * Map of item id → list of row indices that currently own it.
+   * Used to hide an item from a row's dropdown when another row owns it.
+   */
+  const itemIdOwners = useMemo(() => {
+    const map = new Map<string, number[]>()
+    for (const key of Object.keys(selectedItemId)) {
+      const idx = Number(key)
+      const id = selectedItemId[idx]
+      if (!id) continue
+      if (!map.has(id)) map.set(id, [])
+      map.get(id)!.push(idx)
+    }
+    return map
+  }, [selectedItemId])
+
+  /**
+   * Returns true if `itemId` is "taken" by a row other than `currentIdx`.
+   * If it's taken by another row, the current row can't select it.
+   */
+  const isItemTakenByOtherRow = useCallback(
+    (itemId: string, currentIdx: number): boolean => {
+      const owners = itemIdOwners.get(itemId)
+      if (!owners || owners.length === 0) return false
+      return owners.some((owner) => owner !== currentIdx)
+    },
+    [itemIdOwners]
+  )
+
   const itemsWithOptions = useMemo(() => {
     return groupedItems.map((group, index) => {
-      const itemOptions = allAvailableItems.map((item) => {
+      const itemOptions: ItemOption[] = allAvailableItems.map((item) => {
         const detailsMap = getItemDetailsMap(suppliers, item.id)
-        const details = Array.from(detailsMap.values()).map((d) => ({
+        const details: DetailWithSuppliers[] = Array.from(
+          detailsMap.values()
+        ).map((d) => ({
           ...d,
           suppliers: d.supplierList.sort((a, b) => a.price - b.price),
         }))
         return { ...item, details }
       })
 
+      /*
+       * Default selection rules:
+       *
+       *  - If the ORIGINAL requested detail_id is offered by at least one
+       *    supplier, preselect that exact item + detail + cheapest supplier.
+       *  - Otherwise, leave the row BLANK. Do not auto-select some other
+       *    item/detail/supplier, because the user hasn't asked for it.
+       */
       let defaultItemId = ""
       let defaultDetailId = ""
       let defaultSupplierId = ""
@@ -311,33 +544,23 @@ export function ConvertToPoForm({
           )
       )
 
-      const originalAvailable = itemOptions.find(
-        (opt) => opt.id === group.itemId
-      )
-
-      if (hasSupplierForOriginalDetail && originalAvailable) {
-        defaultItemId = group.itemId
-        const originalDetail = originalAvailable.details.find((d) =>
+      if (hasSupplierForOriginalDetail) {
+        const originalAvailable = itemOptions.find(
+          (opt) => opt.id === group.itemId
+        )
+        const originalDetail = originalAvailable?.details.find((d) =>
           group.originalItemDetailIds.includes(d.id)
         )
-        if (originalDetail) {
+        if (originalAvailable && originalDetail) {
+          defaultItemId = group.itemId
           defaultDetailId = originalDetail.id
           defaultSupplierId = originalDetail.suppliers[0]?.supplierId || ""
-        } else {
-          const firstDetail = originalAvailable.details[0]
-          defaultDetailId = firstDetail.id
-          defaultSupplierId = firstDetail.suppliers[0]?.supplierId || ""
         }
-      } else if (originalAvailable && originalAvailable.details.length > 0) {
-        defaultItemId = group.itemId
-        const firstDetail = originalAvailable.details[0]
-        defaultDetailId = firstDetail.id
-        defaultSupplierId = firstDetail.suppliers[0]?.supplierId || ""
       }
 
-      const selectedItem = selectedItemId[index] || defaultItemId
-      const selectedDetail = selectedDetailId[index] || defaultDetailId
-      const selectedSupplier = selectedSupplierId[index] || defaultSupplierId
+      const selectedItem = selectedItemId[index] ?? defaultItemId
+      const selectedDetail = selectedDetailId[index] ?? defaultDetailId
+      const selectedSupplier = selectedSupplierId[index] ?? defaultSupplierId
 
       const selectedItemOpt = itemOptions.find((opt) => opt.id === selectedItem)
       const details = selectedItemOpt?.details || []
@@ -365,7 +588,6 @@ export function ConvertToPoForm({
     selectedSupplierId,
   ])
 
-  // ── Initialise state once ──
   const initializedRef = useRef(false)
   useEffect(() => {
     if (initializedRef.current) return
@@ -378,8 +600,8 @@ export function ConvertToPoForm({
     const detailId: Record<number, string> = {}
     const supplierId: Record<number, string> = {}
     const tax: Record<string, number> = {}
-    const payment: Record<string, string> = {}
-    const status: Record<string, string> = {}
+    const payment: Record<string, PaymentMode> = {}
+    const status: Record<string, PoStatus> = {}
 
     for (const supplier of suppliers) {
       tax[supplier.id] = 0
@@ -507,39 +729,46 @@ export function ConvertToPoForm({
   }
 
   // ── PO status / attach ──
-  function handleStatusChange(supplierId: string, value: string) {
+  function handleStatusChange(supplierId: string, value: PoStatus) {
     setPoStatuses((prev) => ({ ...prev, [supplierId]: value }))
   }
 
   function openAttachDialog(supplierId: string) {
     setAttachDialogSupplierId(supplierId)
-    setAttachSelection("")
   }
 
-  function confirmAttach() {
-    if (!attachDialogSupplierId) return
-    if (!attachSelection) {
-      alert("Please select a purchase order to attach to.")
-      return
+  function handleAttach(supplierId: string, po: PurchaseOrder) {
+    setAttachedPos((prev) => ({ ...prev, [supplierId]: po }))
+
+    if (po.status === "draft" || po.status === "pending") {
+      setPoStatuses((prev) => ({ ...prev, [supplierId]: po.status }))
     }
-    setAttachedPoIds((prev) => ({
-      ...prev,
-      [attachDialogSupplierId]: attachSelection,
-    }))
-    // If the chosen PO has a status, sync the dropdown to it
-    const po = purchaseOrders.find((p) => p.id === attachSelection)
-    if (po?.status) {
-      setPoStatuses((prev) => ({
+
+    const poTax = Number(
+      (po as unknown as { tax_percentage?: number | string }).tax_percentage ??
+        0
+    )
+    setTaxes((prev) => ({ ...prev, [supplierId]: poTax }))
+
+    const poPayment = (po as unknown as { mode_of_payment?: string })
+      .mode_of_payment
+    if (poPayment === "cash" || poPayment === "credit" || poPayment === "cod") {
+      setPaymentModes((prev) => ({ ...prev, [supplierId]: poPayment }))
+    }
+
+    const poDue = (po as unknown as { due_date?: string | null }).due_date
+    if (poDue) {
+      setPoDueDates((prev) => ({
         ...prev,
-        [attachDialogSupplierId]: po.status,
+        [supplierId]: toInputDate(poDue),
       }))
     }
+
     setAttachDialogSupplierId(null)
-    setAttachSelection("")
   }
 
   function detachPo(supplierId: string) {
-    setAttachedPoIds((prev) => {
+    setAttachedPos((prev) => {
       const next = { ...prev }
       delete next[supplierId]
       return next
@@ -585,10 +814,7 @@ export function ConvertToPoForm({
 
   // ── Group by supplier ──
   const supplierGroups = useMemo(() => {
-    const groups: Record<
-      string,
-      { supplier: Supplier; items: MergedPurchaseLine[]; subtotal: number }
-    > = {}
+    const groups: Record<string, SupplierGroup> = {}
 
     for (let i = 0; i < groupedItems.length; i++) {
       const item = groupedItems[i]
@@ -701,7 +927,7 @@ export function ConvertToPoForm({
     }
   }
 
-  function handlePaymentModeChange(supplierId: string, value: string) {
+  function handlePaymentModeChange(supplierId: string, value: PaymentMode) {
     setPaymentModes((prev) => ({ ...prev, [supplierId]: value }))
   }
 
@@ -716,9 +942,8 @@ export function ConvertToPoForm({
       let orderSubtotal = 0
 
       for (const item of group.items) {
-        // One purchase_item per request_item_id (singular field).
-        // If multiple request_item_ids were merged into one row, distribute
-        // the edited quantity evenly, with any remainder on the last.
+        // Even split of the row quantity across its request_item_ids
+        // (remainder lands on the last one).
         const count = item.requestItemIds.length
         const qtyPerItem = count > 0 ? item.quantity / count : 0
 
@@ -746,9 +971,9 @@ export function ConvertToPoForm({
       const total = orderSubtotal + taxAmount
 
       purchaseOrdersPayload.push({
-        id: attachedPoIds[supplierId] || null,
+        id: attachedPos[supplierId]?.id ?? null,
         supplier_id: supplierId,
-        status: poStatuses[supplierId] || "pending",
+        status: poStatuses[supplierId] ?? "pending",
         sub_total: orderSubtotal,
         total,
         mode_of_payment: paymentModes[supplierId] ?? "cash",
@@ -789,7 +1014,7 @@ export function ConvertToPoForm({
       const payload = buildPayload()
 
       console.log(payload)
-      const response = await createBulkPO(payload)
+      const response = await convertToPO(payload)
 
       const processedIds = new Set<number>()
 
@@ -816,7 +1041,7 @@ export function ConvertToPoForm({
       setSelectedDetailId({})
       setSelectedSupplierId({})
       setRejectedItems({})
-      setAttachedPoIds({})
+      setAttachedPos({})
       setRejectDialogOpen(null)
       setRejectReason("")
 
@@ -841,13 +1066,343 @@ export function ConvertToPoForm({
   const rejectedCount = Object.keys(rejectedItems).length
   const excludedCount = totalItems - includedCount - rejectedCount
 
-  // Existing POs available to attach to for the currently-open dialog
-  const attachablePos = useMemo(() => {
-    if (!attachDialogSupplierId) return []
-    return purchaseOrders.filter(
-      (po) => po.supplier_id === attachDialogSupplierId
+  // ── Split preview into new vs attached ──
+  const newPoEntries = Object.entries(supplierGroups).filter(
+    ([supplierId]) => !attachedPos[supplierId]
+  )
+  const attachedPoEntries = Object.entries(supplierGroups).filter(
+    ([supplierId]) => !!attachedPos[supplierId]
+  )
+  const newPoCount = newPoEntries.length
+  const attachedPoCount = attachedPoEntries.length
+
+  // ── Reusable card renderer for a single supplier group ──
+  function renderPreviewCard([supplierId, group]: [string, SupplierGroup]) {
+    const taxPercentage = taxes[supplierId] ?? 0
+    const paymentMode = paymentModes[supplierId] ?? "cash"
+    const status = poStatuses[supplierId] ?? "pending"
+    const attachedPo = attachedPos[supplierId]
+    const isLocked = !!attachedPo
+
+    const newTaxAmount = group.subtotal * (taxPercentage / 100)
+    const newTotal = group.subtotal + newTaxAmount
+
+    const existingSubtotal = attachedPo
+      ? Number(
+          (attachedPo as unknown as { sub_total?: number | string })
+            .sub_total ?? 0
+        )
+      : 0
+    const existingTaxRate = attachedPo
+      ? Number(
+          (attachedPo as unknown as { tax_percentage?: number | string })
+            .tax_percentage ?? taxPercentage
+        )
+      : taxPercentage
+    const combinedSubtotal = existingSubtotal + group.subtotal
+    const combinedTaxAmount = combinedSubtotal * (existingTaxRate / 100)
+    const combinedTotal = combinedSubtotal + combinedTaxAmount
+
+    return (
+      <Card key={supplierId} className="border-primary/10">
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <CardTitle className="flex items-center gap-2 text-lg">
+              <Truck className="h-4 w-4 text-primary" />
+              {group.supplier.name}
+            </CardTitle>
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Select
+                value={status}
+                onValueChange={(val) =>
+                  handleStatusChange(supplierId, val as PoStatus)
+                }
+                disabled={isLocked}
+              >
+                <SelectTrigger className="h-8 w-28">
+                  <span className="capitalize">{status}</span>
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="pending">Pending</SelectItem>
+                  <SelectItem value="draft">Draft</SelectItem>
+                </SelectContent>
+              </Select>
+
+              {attachedPo ? (
+                <div className="flex items-center gap-1.5">
+                  <Badge
+                    variant="outline"
+                    className="gap-1 border-blue-400 text-blue-600 dark:text-blue-400"
+                  >
+                    <Link2 className="h-3 w-3" />
+                    Attached: {attachedPo.po_number}
+                  </Badge>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => detachPo(supplierId)}
+                    className="h-8 w-8 p-0 text-muted-foreground hover:text-red-500"
+                    title="Detach"
+                  >
+                    <Unlink className="h-4 w-4" />
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => openAttachDialog(supplierId)}
+                  className="h-8 gap-1"
+                >
+                  <Link2 className="h-3.5 w-3.5" />
+                  Attach to PO
+                </Button>
+              )}
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {isLocked && (
+            <>
+              <div className="flex items-start gap-2 rounded-md border border-blue-200 bg-blue-50/60 px-3 py-2 text-xs text-blue-800 dark:border-blue-900 dark:bg-blue-950/20 dark:text-blue-300">
+                <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span>
+                  Attaching to <strong>{attachedPo?.po_number}</strong>.
+                  Existing PO settings (tax, payment, due date) are locked. Only
+                  the new line items below will be added.
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 rounded-md border bg-muted/30 p-3 text-sm sm:grid-cols-3">
+                <div className="flex flex-col">
+                  <span className="text-xs text-muted-foreground">
+                    Due Date
+                  </span>
+                  <span className="font-medium">
+                    {poDueDates[supplierId] || "—"}
+                  </span>
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-xs text-muted-foreground">
+                    Payment Method
+                  </span>
+                  <span className="font-medium capitalize">
+                    {paymentMode.replace("_", " ")}
+                  </span>
+                </div>
+                <div className="flex flex-col">
+                  <span className="text-xs text-muted-foreground">
+                    Tax Rate
+                  </span>
+                  <span className="font-medium">{existingTaxRate}%</span>
+                </div>
+              </div>
+            </>
+          )}
+
+          <div className="overflow-x-auto">
+            {isLocked && (
+              <p className="mb-2 text-xs font-medium text-muted-foreground">
+                New items to add:
+              </p>
+            )}
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Item</TableHead>
+                  <TableHead>Description</TableHead>
+                  <TableHead className="text-right">Qty</TableHead>
+                  <TableHead className="text-right">Unit Price</TableHead>
+                  <TableHead className="text-right">Subtotal</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {group.items.map((item) => (
+                  <TableRow key={item.key}>
+                    <TableCell className="font-medium">
+                      {item.itemName}
+                    </TableCell>
+                    <TableCell className="max-w-xs wrap-break-word">
+                      {item.description || "—"}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {formatNumber(item.quantity)}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      ₱{item.unitPrice.toFixed(2)}
+                    </TableCell>
+                    <TableCell className="text-right font-medium">
+                      ₱{item.total.toFixed(2)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+
+          {isLocked ? (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div className="space-y-1 rounded-md border bg-muted/20 p-3">
+                <p className="mb-2 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
+                  Existing PO
+                </p>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">Subtotal:</span>
+                  <span className="font-medium">
+                    ₱{existingSubtotal.toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">
+                    Tax ({existingTaxRate}%):
+                  </span>
+                  <span className="font-medium">
+                    ₱{(existingSubtotal * (existingTaxRate / 100)).toFixed(2)}
+                  </span>
+                </div>
+                <Separator className="my-1" />
+                <div className="flex justify-between text-sm font-semibold">
+                  <span>Current Total:</span>
+                  <span>
+                    ₱
+                    {(
+                      existingSubtotal +
+                      existingSubtotal * (existingTaxRate / 100)
+                    ).toFixed(2)}
+                  </span>
+                </div>
+              </div>
+
+              <div className="space-y-1 rounded-md border border-blue-200 bg-blue-50/40 p-3 dark:border-blue-900 dark:bg-blue-950/20">
+                <p className="mb-2 text-xs font-semibold tracking-wide text-blue-700 uppercase dark:text-blue-300">
+                  After Update
+                </p>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">
+                    Existing Subtotal:
+                  </span>
+                  <span className="font-medium">
+                    ₱{existingSubtotal.toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">+ New Items:</span>
+                  <span className="font-medium">
+                    ₱{group.subtotal.toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">
+                    Combined Subtotal:
+                  </span>
+                  <span className="font-medium">
+                    ₱{combinedSubtotal.toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex justify-between text-sm">
+                  <span className="text-muted-foreground">
+                    Tax ({existingTaxRate}%):
+                  </span>
+                  <span className="font-medium">
+                    ₱{combinedTaxAmount.toFixed(2)}
+                  </span>
+                </div>
+                <Separator className="my-1" />
+                <div className="flex justify-between text-base font-bold">
+                  <span>Combined Total:</span>
+                  <span>₱{combinedTotal.toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
+              <div className="flex items-center gap-2">
+                <Label
+                  htmlFor={`due-date-${supplierId}`}
+                  className="text-sm whitespace-nowrap"
+                >
+                  Due Date
+                </Label>
+                <Input
+                  id={`due-date-${supplierId}`}
+                  type="date"
+                  value={poDueDates[supplierId] || ""}
+                  onChange={(e) =>
+                    handleDueDateChange(supplierId, e.target.value)
+                  }
+                  className="h-8 w-36"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <Label
+                  htmlFor={`tax-${supplierId}`}
+                  className="text-sm whitespace-nowrap"
+                >
+                  Tax %
+                </Label>
+                <Input
+                  id={`tax-${supplierId}`}
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={taxPercentage}
+                  onChange={(e) => handleTaxChange(supplierId, e.target.value)}
+                  className="h-8 w-20"
+                />
+              </div>
+              <div className="flex items-center gap-2">
+                <Label
+                  htmlFor={`payment-${supplierId}`}
+                  className="text-sm whitespace-nowrap"
+                >
+                  Payment
+                </Label>
+                <Select
+                  value={paymentMode}
+                  onValueChange={(val) =>
+                    handlePaymentModeChange(supplierId, val as PaymentMode)
+                  }
+                >
+                  <SelectTrigger className="h-8 w-32">
+                    <span className="capitalize">
+                      {paymentMode.replace("_", " ")}
+                    </span>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="cash">Cash</SelectItem>
+                    <SelectItem value="credit">Credit</SelectItem>
+                    <SelectItem value="cod">COD</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-col items-end space-y-1">
+                <div className="flex w-full justify-between gap-6 text-sm">
+                  <span className="text-muted-foreground">Subtotal:</span>
+                  <span className="font-medium">
+                    ₱{group.subtotal.toFixed(2)}
+                  </span>
+                </div>
+                <div className="flex w-full justify-between gap-6 text-sm">
+                  <span className="text-muted-foreground">
+                    Tax ({taxPercentage}%):
+                  </span>
+                  <span className="font-medium">
+                    ₱{newTaxAmount.toFixed(2)}
+                  </span>
+                </div>
+                <Separator className="my-1" />
+                <div className="flex w-full justify-between gap-6 text-base font-bold">
+                  <span>Total:</span>
+                  <span>₱{newTotal.toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
     )
-  }, [purchaseOrders, attachDialogSupplierId])
+  }
 
   if ((req.request_items?.length ?? 0) <= 0) {
     return (
@@ -917,7 +1472,10 @@ export function ConvertToPoForm({
               <TableHead className="w-12.5">Include</TableHead>
               <TableHead>Requested Item</TableHead>
               <TableHead className="min-w-80">Requested Description</TableHead>
-              <TableHead className="text-center">Qty</TableHead>
+              <TableHead className="text-center">Stock</TableHead>
+              <TableHead className="text-center">Requested Qty</TableHead>
+              <TableHead className="text-center">Remaining</TableHead>
+              <TableHead className="text-center">Quantity</TableHead>
               <TableHead>Purchase Item</TableHead>
               <TableHead>Purchase Description</TableHead>
               <TableHead>Supplier</TableHead>
@@ -939,12 +1497,18 @@ export function ConvertToPoForm({
               const isDisabled = !isIncluded || isRejected
 
               const currentItemId = item.selectedItem
-              const currentItemOptions = item.itemOptions
+
+              /*
+               * Hide any item that's already selected on ANOTHER row.
+               */
+              const currentItemOptions = item.itemOptions.filter(
+                (opt) => !isItemTakenByOtherRow(opt.id, idx)
+              )
               const currentItemName =
-                currentItemOptions.find((opt) => opt.id === currentItemId)
+                item.itemOptions.find((opt) => opt.id === currentItemId)
                   ?.name || "Select item"
               const detailsForItem =
-                currentItemOptions.find((opt) => opt.id === currentItemId)
+                item.itemOptions.find((opt) => opt.id === currentItemId)
                   ?.details || []
               const currentDetailId = item.selectedDetail
               const supplierOptions =
@@ -997,13 +1561,24 @@ export function ConvertToPoForm({
                       {item.unit}
                     </div>
                     {hasNoSupplierForRequested && (
-                      <Badge
-                        variant="outline"
-                        className="mt-1 border-red-400 bg-red-50 text-red-600 dark:bg-red-950/20"
-                      >
-                        <AlertCircle className="mr-1 h-3 w-3" />
-                        No supplier for this item
-                      </Badge>
+                      <div className="mt-1 flex flex-wrap items-center gap-2">
+                        <Badge
+                          variant="outline"
+                          className="border-red-400 bg-red-50 text-red-600 dark:bg-red-950/20"
+                        >
+                          <AlertCircle className="mr-1 h-3 w-3" />
+                          No supplier for this item
+                        </Badge>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="h-6 gap-1 px-2 text-xs"
+                          onClick={() => setAddSupplierIndex(idx)}
+                        >
+                          <PlusCircle className="h-3 w-3" />
+                          Add Supplier
+                        </Button>
+                      </div>
                     )}
                     {isRejected && (
                       <div className="mt-2 text-xs text-red-600 dark:text-red-400">
@@ -1019,6 +1594,24 @@ export function ConvertToPoForm({
                   </TableCell>
 
                   <TableCell className="text-center">
+                    <span className="text-sm text-muted-foreground">
+                      {formatNumber(detail?.stock)}
+                    </span>
+                  </TableCell>
+
+                  <TableCell className="text-center">
+                    <span className="text-sm text-muted-foreground">
+                      {formatNumber(item.originalQuantity)}
+                    </span>
+                  </TableCell>
+
+                  <TableCell className="text-center">
+                    <span className="text-sm font-medium">
+                      {formatNumber(item.totalQuantity)}
+                    </span>
+                  </TableCell>
+
+                  <TableCell className="text-center">
                     <div className="flex flex-col items-center gap-1">
                       <Input
                         type="number"
@@ -1031,12 +1624,6 @@ export function ConvertToPoForm({
                         disabled={isRejected}
                         className="h-8 w-20 text-center"
                       />
-                      {quantities[idx] !== undefined &&
-                        quantities[idx] !== item.totalQuantity && (
-                          <span className="text-[10px] text-muted-foreground">
-                            req: {item.totalQuantity}
-                          </span>
-                        )}
                     </div>
                   </TableCell>
 
@@ -1209,295 +1796,85 @@ export function ConvertToPoForm({
         </DialogContent>
       </Dialog>
 
+      {/* ─── Add Supplier Dialog ─── */}
+      {addSupplierIndex !== null && itemsWithOptions[addSupplierIndex] && (
+        <AddSupplierDialog
+          open={addSupplierIndex !== null}
+          onOpenChange={(open) => {
+            if (!open) setAddSupplierIndex(null)
+          }}
+          itemName={itemsWithOptions[addSupplierIndex].itemName}
+          itemOptions={itemsWithOptions[addSupplierIndex].itemOptions.filter(
+            (opt) => !isItemTakenByOtherRow(opt.id, addSupplierIndex)
+          )}
+          suppliers={suppliers}
+          initial={{
+            itemId: itemsWithOptions[addSupplierIndex].selectedItem,
+            detailId: itemsWithOptions[addSupplierIndex].selectedDetail,
+            supplierId: itemsWithOptions[addSupplierIndex].selectedSupplier,
+          }}
+          onConfirm={(itemId, detailId, supplierId) => {
+            const idx = addSupplierIndex
+            setSelectedItemId((prev) => ({ ...prev, [idx]: itemId }))
+            setSelectedDetailId((prev) => ({ ...prev, [idx]: detailId }))
+            setSelectedSupplierId((prev) => ({ ...prev, [idx]: supplierId }))
+            setIncluded((prev) => ({ ...prev, [idx]: true }))
+            setAddSupplierIndex(null)
+          }}
+        />
+      )}
+
       {/* ─── Attach to PO Dialog ─── */}
-      <Dialog
+      <AttachPODialog
+        supplier_id={attachDialogSupplierId}
         open={attachDialogSupplierId !== null}
         onOpenChange={(open) => {
-          if (!open) {
-            setAttachDialogSupplierId(null)
-            setAttachSelection("")
+          if (!open) setAttachDialogSupplierId(null)
+        }}
+        onAttach={(po) => {
+          if (attachDialogSupplierId) {
+            handleAttach(attachDialogSupplierId, po)
           }
         }}
-      >
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Attach to Existing Purchase Order</DialogTitle>
-            <DialogDescription>
-              Pick an existing purchase order to attach these items to. Leave
-              empty and cancel if you want a brand new PO instead.
-            </DialogDescription>
-          </DialogHeader>
+      />
 
-          <div className="space-y-3 py-2">
-            {attachablePos.length === 0 ? (
-              <p className="text-sm text-muted-foreground">
-                No existing purchase orders found for this supplier.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                <Label htmlFor="attach-select">Purchase Order</Label>
-                <Select
-                  value={attachSelection}
-                  onValueChange={(val) => setAttachSelection(val as string)}
-                >
-                  <SelectTrigger id="attach-select" className="w-full">
-                    <span className="truncate">
-                      {attachSelection
-                        ? attachablePos.find((p) => p.id === attachSelection)
-                            ?.po_number || attachSelection
-                        : "Select a purchase order"}
-                    </span>
-                  </SelectTrigger>
-                  <SelectContent>
-                    {attachablePos.map((po) => (
-                      <SelectItem key={po.id} value={po.id}>
-                        {po.po_number} — ₱{Number(po.total).toFixed(2)} (
-                        {po.status})
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-          </div>
-
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setAttachDialogSupplierId(null)
-                setAttachSelection("")
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={confirmAttach}
-              disabled={!attachSelection || attachablePos.length === 0}
-            >
-              Attach
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* ─── PO Preview Cards ─── */}
-      {Object.keys(supplierGroups).length > 0 && (
+      {/* ─── NEW PURCHASE ORDERS ─── */}
+      {newPoCount > 0 && (
         <>
           <Separator />
           <div className="space-y-4">
             <h3 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
-              <Package className="h-5 w-5 text-primary" />
-              Purchase Orders to be Created
+              <PlusCircle className="h-5 w-5 text-primary" />
+              New Purchase Orders
               <span className="ml-2 text-sm font-normal text-muted-foreground">
-                ({Object.keys(supplierGroups).length} PO
-                {Object.keys(supplierGroups).length > 1 ? "s" : ""})
+                ({newPoCount} PO{newPoCount > 1 ? "s" : ""} to be created)
               </span>
             </h3>
 
-            {Object.entries(supplierGroups).map(([supplierId, group]) => {
-              const taxPercentage = taxes[supplierId] ?? 0
-              const paymentMode = paymentModes[supplierId] ?? "cash"
-              const status = poStatuses[supplierId] ?? "pending"
-              const attachedPoId = attachedPoIds[supplierId]
-              const attachedPo = attachedPoId
-                ? purchaseOrders.find((p) => p.id === attachedPoId)
-                : undefined
-              const taxAmount = group.subtotal * (taxPercentage / 100)
-              const total = group.subtotal + taxAmount
+            <div className="space-y-4">
+              {newPoEntries.map(renderPreviewCard)}
+            </div>
+          </div>
+        </>
+      )}
 
-              return (
-                <Card key={supplierId} className="border-primary/10">
-                  <CardHeader className="pb-3">
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <CardTitle className="flex items-center gap-2 text-lg">
-                        <Truck className="h-4 w-4 text-primary" />
-                        {group.supplier.name}
-                      </CardTitle>
+      {/* ─── PURCHASE ORDERS TO ATTACH ─── */}
+      {attachedPoCount > 0 && (
+        <>
+          <Separator />
+          <div className="space-y-4">
+            <h3 className="flex items-center gap-2 text-xl font-semibold tracking-tight">
+              <Link2 className="h-5 w-5 text-blue-500" />
+              Purchase Orders to Attach
+              <span className="ml-2 text-sm font-normal text-muted-foreground">
+                ({attachedPoCount} PO{attachedPoCount > 1 ? "s" : ""} will be
+                updated)
+              </span>
+            </h3>
 
-                      <div className="flex flex-wrap items-center gap-2">
-                        {/* Status dropdown */}
-                        <Select
-                          value={status}
-                          onValueChange={(val) =>
-                            handleStatusChange(supplierId, val as string)
-                          }
-                        >
-                          <SelectTrigger className="h-8 w-28">
-                            <span className="capitalize">{status}</span>
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="pending">Pending</SelectItem>
-                            <SelectItem value="draft">Draft</SelectItem>
-                          </SelectContent>
-                        </Select>
-
-                        {/* Attach / Detach */}
-                        {attachedPoId ? (
-                          <div className="flex items-center gap-1.5">
-                            <Badge
-                              variant="outline"
-                              className="gap-1 border-blue-400 text-blue-600 dark:text-blue-400"
-                            >
-                              <Link2 className="h-3 w-3" />
-                              Attached:{" "}
-                              {attachedPo?.po_number ||
-                                attachedPoId.slice(0, 8)}
-                            </Badge>
-                            <Button
-                              variant="ghost"
-                              size="sm"
-                              onClick={() => detachPo(supplierId)}
-                              className="h-8 w-8 p-0 text-muted-foreground hover:text-red-500"
-                              title="Detach"
-                            >
-                              <Unlink className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        ) : (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => openAttachDialog(supplierId)}
-                            className="h-8 gap-1"
-                          >
-                            <Link2 className="h-3.5 w-3.5" />
-                            Attach to PO
-                          </Button>
-                        )}
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div className="overflow-x-auto">
-                      <Table>
-                        <TableHeader>
-                          <TableRow>
-                            <TableHead>Item</TableHead>
-                            <TableHead>Description</TableHead>
-                            <TableHead className="text-right">Qty</TableHead>
-                            <TableHead className="text-right">
-                              Unit Price
-                            </TableHead>
-                            <TableHead className="text-right">
-                              Subtotal
-                            </TableHead>
-                          </TableRow>
-                        </TableHeader>
-                        <TableBody>
-                          {group.items.map((item) => (
-                            <TableRow key={item.key}>
-                              <TableCell className="font-medium">
-                                {item.itemName}
-                              </TableCell>
-                              <TableCell className="max-w-xs wrap-break-word">
-                                {item.description || "—"}
-                              </TableCell>
-                              <TableCell className="text-right">
-                                {item.quantity}
-                              </TableCell>
-                              <TableCell className="text-right">
-                                ₱{item.unitPrice.toFixed(2)}
-                              </TableCell>
-                              <TableCell className="text-right font-medium">
-                                ₱{item.total.toFixed(2)}
-                              </TableCell>
-                            </TableRow>
-                          ))}
-                        </TableBody>
-                      </Table>
-                    </div>
-
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-                      <div className="flex items-center gap-2">
-                        <Label
-                          htmlFor={`due-date-${supplierId}`}
-                          className="text-sm whitespace-nowrap"
-                        >
-                          Due Date
-                        </Label>
-                        <Input
-                          id={`due-date-${supplierId}`}
-                          type="date"
-                          value={poDueDates[supplierId] || ""}
-                          onChange={(e) =>
-                            handleDueDateChange(supplierId, e.target.value)
-                          }
-                          className="h-8 w-36"
-                        />
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Label
-                          htmlFor={`tax-${supplierId}`}
-                          className="text-sm whitespace-nowrap"
-                        >
-                          Tax %
-                        </Label>
-                        <Input
-                          id={`tax-${supplierId}`}
-                          type="number"
-                          min={0}
-                          max={100}
-                          value={taxPercentage}
-                          onChange={(e) =>
-                            handleTaxChange(supplierId, e.target.value)
-                          }
-                          className="h-8 w-20"
-                        />
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <Label
-                          htmlFor={`payment-${supplierId}`}
-                          className="text-sm whitespace-nowrap"
-                        >
-                          Payment
-                        </Label>
-                        <Select
-                          value={paymentMode}
-                          onValueChange={(val) =>
-                            handlePaymentModeChange(supplierId, val as string)
-                          }
-                        >
-                          <SelectTrigger className="h-8 w-32">
-                            <span className="capitalize">
-                              {paymentMode.replace("_", " ")}
-                            </span>
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="cash">Cash</SelectItem>
-                            <SelectItem value="credit">Credit</SelectItem>
-                            <SelectItem value="cod">COD</SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-                      <div className="flex flex-col items-end space-y-1">
-                        <div className="flex w-full justify-between gap-6 text-sm">
-                          <span className="text-muted-foreground">
-                            Subtotal:
-                          </span>
-                          <span className="font-medium">
-                            ₱{group.subtotal.toFixed(2)}
-                          </span>
-                        </div>
-                        <div className="flex w-full justify-between gap-6 text-sm">
-                          <span className="text-muted-foreground">
-                            Tax ({taxPercentage}%):
-                          </span>
-                          <span className="font-medium">
-                            ₱{taxAmount.toFixed(2)}
-                          </span>
-                        </div>
-                        <Separator className="my-1" />
-                        <div className="flex w-full justify-between gap-6 text-base font-bold">
-                          <span>Total:</span>
-                          <span>₱{total.toFixed(2)}</span>
-                        </div>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-              )
-            })}
+            <div className="space-y-4">
+              {attachedPoEntries.map(renderPreviewCard)}
+            </div>
           </div>
         </>
       )}

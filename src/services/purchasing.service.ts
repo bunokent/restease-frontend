@@ -1,4 +1,4 @@
-import { type AxiosError } from "axios"
+import { Axios, type AxiosError } from "axios"
 import { api } from "@/lib/axios.ts"
 import type {
   SupplierRequest,
@@ -10,6 +10,7 @@ import type {
   UpdatePurchaseOrderRequest,
   CreateDeliveryRequest,
   Request,
+  ConvertoToPORequest,
 } from "@/types/purchasing.type.ts"
 
 // **********************************  SUPPLIERS ********************************
@@ -237,6 +238,19 @@ export const fetchConvertToPOIndex = async (id: string) => {
     throw error as AxiosError
   }
 }
+
+export const convertToPO = async (data: ConvertoToPORequest) => {
+  try {
+    const response = await api.post(`api/purchase-requests/convert-to-po`, data)
+
+    if (response.status === 201) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
 // **********************************  PURCHASE ORDERS ********************************
 
 export const fetchBulkCreatePO = async (params: string) => {
@@ -292,6 +306,18 @@ export const fetchAllPO = async () => {
 export const fetchApprovedPO = async () => {
   try {
     const response = await api.get(`api/purchase-orders/approved`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchDraftPOs = async (id: string) => {
+  try {
+    const response = await api.get(`api/purchase-orders/draft?id=${id}`)
 
     if (response.status === 200) {
       return response.data
