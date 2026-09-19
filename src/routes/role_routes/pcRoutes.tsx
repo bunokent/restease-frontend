@@ -41,6 +41,9 @@ import AnnouncementsIndex from "@/pages/roles/pc/announcements/Index"
 import ConvertToPO, {
   convertToPOLoader,
 } from "@/pages/roles/pc/purchase_requests/ConvertToPO"
+import CreatePOIndex, {
+  createPOLoader,
+} from "@/pages/roles/pc/purchase_orders/Create"
 
 export const pcRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["property_custodian"]} />,
@@ -110,6 +113,11 @@ export const pcRoutes: RouteObject = {
               index: true,
               Component: PurchaseOrderIndex,
               loader: poIndexLoader,
+            },
+            {
+              path: "create",
+              Component: CreatePOIndex,
+              loader: createPOLoader,
             },
             {
               path: "bulk-create",

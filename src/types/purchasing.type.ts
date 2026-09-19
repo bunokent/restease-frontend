@@ -50,26 +50,6 @@ export interface CreatePurchaseOrderRequest {
   }[]
 }
 
-export interface UpdatePurchaseOrderRequest {
-  supplier_id: string
-  sub_total: number
-  total: number
-  tax_percentage: number
-  tax_amount: number
-  mode_of_payment: string
-  due_date: string
-  purchase_items: Array<{
-    id: number
-    request_item_ids: number[]
-    item_detail_id: ItemDetail["id"]
-    quantity: number
-    unit_price: number
-    total: number
-    rejected?: boolean
-    rejected_reason?: string
-  }>
-}
-
 export interface ConvertoToPORequest {
   purchase_orders: {
     id: PurchaseOrder["id"] | null
@@ -92,6 +72,24 @@ export interface ConvertoToPORequest {
   rejected_items: {
     request_item_id: RequestItem["id"]
     reason: string
+  }[]
+}
+
+export interface CreatePORequest {
+  purchase_orders: {
+    id: PurchaseOrder["id"] | null
+    supplier_id: Supplier["id"]
+    status?: "draft" | "pending"
+    mode_of_payment: "cash" | "credit" | "cod"
+    due_date?: string | null
+    tax_percentage: number
+    remarks?: string
+    purchase_items: {
+      item_detail_id: ItemDetail["id"]
+      quantity: number
+      unit_price: number
+      total: number
+    }[]
   }[]
 }
 

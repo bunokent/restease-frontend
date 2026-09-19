@@ -1,4 +1,4 @@
-import { Axios, type AxiosError } from "axios"
+import { type AxiosError } from "axios"
 import { api } from "@/lib/axios.ts"
 import type {
   SupplierRequest,
@@ -11,6 +11,7 @@ import type {
   CreateDeliveryRequest,
   Request,
   ConvertoToPORequest,
+  CreatePORequest,
 } from "@/types/purchasing.type.ts"
 
 // **********************************  SUPPLIERS ********************************
@@ -417,6 +418,30 @@ export const getReceipt = async (id: string) => {
     const url = URL.createObjectURL(blob)
 
     return { url, contentType }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const createPO = async (data: CreatePORequest) => {
+  try {
+    const response = await api.post("api/purchase-orders/create", data)
+
+    if (response.status === 201) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchCreatePOIndex = async () => {
+  try {
+    const response = await api.get("api/purchase-orders/create")
+
+    if (response.status === 200) {
+      return response.data
+    }
   } catch (error) {
     throw error as AxiosError
   }

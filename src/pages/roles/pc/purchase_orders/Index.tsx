@@ -2,7 +2,7 @@ import {
   fetchAllPO,
   fetchPendingPurchaseRequest,
 } from "@/services/purchasing.service.ts"
-import { useLoaderData } from "react-router-dom"
+import { Link, useLoaderData } from "react-router-dom"
 import type { PurchaseOrder } from "@/types/purchasing.type.ts"
 import { PurchaseOrderTable } from "@/components/purchasing/purchase_orders/PurchaseOrderTable.tsx"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
@@ -26,7 +26,7 @@ export const poIndexLoader = async () => {
   }
 }
 
-const tabs = ["all", "pending", "declined", "approved", "completed"]
+const tabs = ["pending", "draft", "declined", "approved", "completed", "all"]
 
 const Index = () => {
   const data = useLoaderData<PurchaseOrder[]>()
@@ -67,12 +67,15 @@ const Index = () => {
   return (
     <div className="p-5">
       <div className="flex justify-end gap-2">
-        {/* <Button onClick={() => setOpenPO(true)}>Create PO</Button> */}
+        {/* <Button onClick={() => setOpenPO(true)}>Create PO</Button>
         <Button onClick={() => setOpenBulkPO(true)} className="cursor-pointer">
           Create PO
-        </Button>
+        </Button> */}
+        <Link to="create">
+          <Button>Create PO</Button>
+        </Link>
       </div>
-      <Tabs defaultValue="all">
+      <Tabs defaultValue="pending">
         <TabsList>
           {tabs.map((tab) => (
             <TabsTrigger value={tab} key={tab}>
