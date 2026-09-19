@@ -19,6 +19,7 @@ import {
   Megaphone,
   ShieldCheck,
   Factory,
+  Package,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -101,17 +102,25 @@ const AdminSidebar = () => {
         notif: null as number | null,
       },
       {
-        name: "Announcements",
-        url: "/admin/announcements",
-        icon: <Megaphone />,
-        data: "announcements",
+        name: "Service Packages",
+        url: "/admin/service-packages",
+        icon: <Package />,
+        data: "service-packages",
         notif: null as number | null,
       },
+
       {
         name: "Inclusions",
         url: "/admin/inclusions",
         icon: <ShieldCheck />,
         data: "inclusions",
+        notif: null as number | null,
+      },
+      {
+        name: "Announcements",
+        url: "/admin/announcements",
+        icon: <Megaphone />,
+        data: "announcements",
         notif: null as number | null,
       },
     ],
