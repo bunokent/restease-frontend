@@ -447,6 +447,18 @@ export const fetchCreatePOIndex = async () => {
   }
 }
 
+export const restockIndex = async () => {
+  try {
+    const response = await api.get("api/purchase-orders/restock")
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
 // **********************************  DELIVERIES ********************************
 
 export const fetchCreateIndex = async (id: string | null) => {

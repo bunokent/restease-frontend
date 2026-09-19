@@ -44,6 +44,9 @@ import ConvertToPO, {
 import CreatePOIndex, {
   createPOLoader,
 } from "@/pages/roles/pc/purchase_orders/Create"
+import Restock, {
+  restockLoader,
+} from "@/pages/roles/pc/inventory/items/Restock"
 
 export const pcRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["property_custodian"]} />,
@@ -150,6 +153,11 @@ export const pcRoutes: RouteObject = {
                   index: true,
                   Component: ItemsInventoryIndex,
                   loader: inventoryItemsLoader,
+                },
+                {
+                  path: "restock",
+                  Component: Restock,
+                  loader: restockLoader,
                 },
                 {
                   path: ":id",
