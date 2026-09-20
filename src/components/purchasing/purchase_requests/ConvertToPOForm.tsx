@@ -8,6 +8,7 @@ import {
   PlusCircle,
   XCircle,
 } from "lucide-react"
+import { useRevalidator } from "react-router-dom"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -303,6 +304,7 @@ function AddSupplierDialog({
 }
 
 export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
+  const revalidator = useRevalidator()
   const [req, setReq] = useState<Request>(request)
   const [included, setIncluded] = useState<Record<number, boolean>>({})
   const [quantities, setQuantities] = useState<Record<number, number>>({})
@@ -333,6 +335,15 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
     string | null
   >(null)
   const [addSupplierIndex, setAddSupplierIndex] = useState<number | null>(null)
+  const initializedRef = useRef(false)
+
+  // Sync local `req` with the freshly-loaded prop and re-arm the init effect
+  // so all row state is re-seeded from the revalidated data.
+  useEffect(() => {
+    setReq(request)
+    initializedRef.current = false
+  }, [request])
+
   const groupedItems = useMemo(() => extractRequestItems(req), [req])
   const allAvailableItems = useMemo(
     () =>
@@ -426,7 +437,6 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
       selectedSupplierId,
     ]
   )
-  const initializedRef = useRef(false)
   useEffect(() => {
     if (initializedRef.current || !itemsWithOptions.length) return
     initializedRef.current = true
@@ -701,19 +711,7 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
     try {
       const payload = buildPayload()
       const response = await convertToPO(payload)
-      const processed = new Set(
-        payload.purchase_orders
-          .flatMap((order) =>
-            order.purchase_items.map((item) => item.request_item_id)
-          )
-          .concat(payload.rejected_items.map((item) => item.request_item_id))
-      )
-      setReq((previous) => ({
-        ...previous,
-        request_items: previous.request_items?.filter(
-          (item) => !processed.has(item.id)
-        ),
-      }))
+
       setIncluded({})
       setQuantities({})
       setSelectedItemId({})
@@ -723,6 +721,12 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
       setAttachedPos({})
       setRejectDialogOpen(null)
       setRejectReason("")
+
+      // Re-run the parent loader so `request` and `suppliers` come back fresh.
+      // Items with a remaining quantity stay visible; fully-converted items
+      // disappear on their own.
+      revalidator.revalidate()
+
       toast.success(response?.message)
     } catch (error) {
       const axiosError = error as AxiosError
