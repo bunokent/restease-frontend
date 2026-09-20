@@ -9,15 +9,6 @@ import {
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Card, CardContent } from "@/components/ui/card.tsx"
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-  PaginationNext,
-  PaginationPrevious,
-} from "@/components/ui/pagination.tsx"
 import { Package, Eye, Pencil, Edit } from "lucide-react"
 import type { ItemDetailPagination } from "@/types/inventory.type.ts"
 import { AxiosError } from "axios"
@@ -42,7 +33,7 @@ export function InventoryTable({
   setOpenUpdate: React.Dispatch<SetStateAction<boolean>>
 }) {
   const [searchParams] = useSearchParams()
-  const { data, links } = items
+  const { data } = items
 
   const [page, setPage] = useState<number>(
     Number(searchParams.get("page") || 1)
@@ -283,65 +274,40 @@ export function InventoryTable({
             </TableBody>
           </Table>
         </CardContent>
+
+        {/* Pagination footer */}
+        <div className="flex items-center justify-between border-t px-6 py-3 text-sm">
+          <span className="text-muted-foreground">
+            Showing {items.from ?? 0}–{items.to ?? 0} of {items.total}
+          </span>
+
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="cursor-pointer"
+              disabled={!items.prev_page_url}
+              onClick={() => handlePageChange(items.prev_page_url)}
+            >
+              Previous
+            </Button>
+
+            <span className="text-muted-foreground">
+              Page {items.current_page} of {items.last_page}
+            </span>
+
+            <Button
+              size="sm"
+              variant="outline"
+              className="cursor-pointer"
+              disabled={!items.next_page_url}
+              onClick={() => handlePageChange(items.next_page_url)}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
       </Card>
-
-      {/* Pagination */}
-      <div className="flex justify-end">
-        <Pagination>
-          <PaginationContent>
-            {links.map((link, index) => {
-              if (link.label.includes("Previous")) {
-                return (
-                  <PaginationItem key={index}>
-                    <PaginationPrevious
-                      onClick={() => handlePageChange(link.url || null)}
-                      className={
-                        !link.url
-                          ? "pointer-events-none opacity-50"
-                          : "cursor-pointer"
-                      }
-                    />
-                  </PaginationItem>
-                )
-              }
-
-              if (link.label.includes("Next")) {
-                return (
-                  <PaginationItem key={index}>
-                    <PaginationNext
-                      onClick={() => handlePageChange(link.url || null)}
-                      className={
-                        !link.url
-                          ? "pointer-events-none opacity-50"
-                          : "cursor-pointer"
-                      }
-                    />
-                  </PaginationItem>
-                )
-              }
-
-              if (link.label === "...") {
-                return (
-                  <PaginationItem key={index}>
-                    <PaginationEllipsis />
-                  </PaginationItem>
-                )
-              }
-
-              return (
-                <PaginationItem key={index}>
-                  <PaginationLink
-                    onClick={() => handlePageChange(link.url || null)}
-                    isActive={link.active}
-                  >
-                    {link.label}
-                  </PaginationLink>
-                </PaginationItem>
-              )
-            })}
-          </PaginationContent>
-        </Pagination>
-      </div>
     </div>
   )
 }

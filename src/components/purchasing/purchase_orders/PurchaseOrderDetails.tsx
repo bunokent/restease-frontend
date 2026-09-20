@@ -1,11 +1,5 @@
 import { useState, useEffect } from "react"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import {
   Table,
   TableBody,
@@ -16,25 +10,39 @@ import {
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Separator } from "@/components/ui/separator"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   ChevronDown,
   ChevronUp,
   Building2,
-  Calendar,
-  Package,
-  User,
+  CalendarIcon,
+  ClockIcon,
+  Package as PackageIcon,
+  Users as UsersIcon,
   CreditCard,
-  FileText,
+  FileText as FileTextIcon,
   Eye,
   Download,
   Receipt as ReceiptIcon,
   Loader2,
+  ShieldCheck,
+  ShieldX,
+  PenLine,
+  PhoneIcon,
+  HashIcon,
+  ShoppingCartIcon,
+  Mail,
+  Wallet,
+  Percent,
+  AlertTriangle,
 } from "lucide-react"
 import type { PurchaseOrder, PurchaseItem } from "@/types/purchasing.type"
+import type { Employee } from "@/types/hris.type"
 import { useAuth } from "@/contexts/AuthContext.tsx"
 import { MarkCompleteDialog } from "@/components/purchasing/purchase_orders/MarkCompleteDialog.tsx"
 import { getReceipt } from "@/services/purchasing.service.ts"
+import { format } from "date-fns"
+import { cn } from "@/lib/utils"
 
 interface PurchaseOrderDetailsProps {
   purchaseOrder: PurchaseOrder
@@ -46,9 +54,44 @@ const statusVariant: Record<
 > = {
   pending: "secondary",
   approved: "default",
-  rejected: "destructive",
+  declined: "destructive",
   cancelled: "outline",
   draft: "outline",
+  completed: "default",
+}
+
+const AVATAR_TONES = [
+  "bg-blue-500",
+  "bg-emerald-500",
+  "bg-violet-500",
+  "bg-amber-500",
+  "bg-rose-500",
+  "bg-cyan-500",
+  "bg-indigo-500",
+  "bg-pink-500",
+]
+
+function toneFor(seed: string): string {
+  let hash = 0
+  for (let i = 0; i < seed.length; i++) {
+    hash = (hash * 31 + seed.charCodeAt(i)) | 0
+  }
+  return AVATAR_TONES[Math.abs(hash) % AVATAR_TONES.length]
+}
+
+function initials(first?: string, last?: string): string {
+  const a = first?.[0] ?? ""
+  const b = last?.[0] ?? ""
+  return (a + b).toUpperCase() || "?"
+}
+
+interface Requestor {
+  id: string
+  name: string
+  first: string
+  last: string
+  count: number
+  contact: string
 }
 
 export function PurchaseOrderDetails({
@@ -59,7 +102,6 @@ export function PurchaseOrderDetails({
   const [openMarkComplete, setOpenMarkComplete] = useState<boolean>(false)
   const { user } = useAuth()
 
-  // ── Receipt state ──
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null)
   const [receiptContentType, setReceiptContentType] = useState<string | null>(
     null
@@ -71,7 +113,6 @@ export function PurchaseOrderDetails({
 
   useEffect(() => {
     if (!hasReceipt) {
-      // eslint-disable-next-line react-hooks/set-state-in-effect
       setReceiptUrl(null)
       setReceiptContentType(null)
       return
@@ -104,59 +145,95 @@ export function PurchaseOrderDetails({
     )
   }
 
-  // ── Safe data parsing ──
   const total = parseFloat(PO.total) || 0
   const subTotal = parseFloat(PO.sub_total) || 0
-  const taxAmount = parseFloat(PO.tax_amount) || 0
   const taxPercentage = PO.tax_percentage || 0
 
   const supplier = PO.supplier
   const status = PO.status?.toLowerCase() || "draft"
   const statusBadgeVariant = statusVariant[status] || "outline"
 
-  const dueDate = PO.due_date
-    ? new Date(PO.due_date).toLocaleDateString("en-US", {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      })
-    : "N/A"
+  const formatDate = (dateString?: string | null) => {
+    if (!dateString) return "—"
+    try {
+      return format(new Date(dateString), "MMM d, yyyy")
+    } catch {
+      return dateString
+    }
+  }
 
   const createdDate = PO.created_at
-    ? new Date(PO.created_at).toLocaleDateString("en-US", {
-        year: "numeric",
-        month: "short",
-        day: "numeric",
-      })
+    ? format(new Date(PO.created_at), "MMM d, yyyy · h:mm a")
     : "N/A"
 
   const totalItems = PO.purchase_items?.length ?? 0
+  const totalQuantity = (PO.purchase_items ?? []).reduce(
+    (sum, item) => sum + (parseFloat(item.quantity) || 0),
+    0
+  )
+  const formatQuantity = (value: number) =>
+    value % 1 === 0 ? value.toFixed(0) : String(value)
 
-  // ── Collect requestors (first + last name) ──
-  const requestorsMap = new Map<string, string>()
+  // ── Signatories ──
+  const approvedBy = PO.approved_by as Employee | null | undefined
+  const preparedBy = PO.prepared_by as Employee | null | undefined
+  const declinedBy = PO.declined_by as Employee | null | undefined
+
+  const preparedName = preparedBy
+    ? [preparedBy.f_name, preparedBy.l_name].filter(Boolean).join(" ")
+    : "—"
+  const approvedName = approvedBy
+    ? [approvedBy.f_name, approvedBy.l_name].filter(Boolean).join(" ")
+    : "Pending approval"
+  const declinedName = declinedBy
+    ? [declinedBy.f_name, declinedBy.l_name].filter(Boolean).join(" ")
+    : "—"
+
+  // ── Requestors ──
+  const requestorsMap = new Map<
+    string,
+    Omit<Requestor, "count"> & { _reqs: Set<string> }
+  >()
   PO.purchase_items?.forEach((pi) => {
     pi.request_items?.forEach((ri) => {
       const emp = ri.request?.employee
       if (emp && emp.id) {
-        const name = [emp.f_name, emp.l_name].filter(Boolean).join(" ")
-        requestorsMap.set(emp.id, name)
+        if (!requestorsMap.has(emp.id)) {
+          requestorsMap.set(emp.id, {
+            id: emp.id,
+            name: [emp.f_name, emp.l_name].filter(Boolean).join(" "),
+            first: emp.f_name ?? "",
+            last: emp.l_name ?? "",
+            contact: emp.contact_number ?? "",
+            _reqs: new Set<string>(),
+          })
+        }
+        const entry = requestorsMap.get(emp.id)!
+        if (ri.request?.id != null) entry._reqs.add(String(ri.request.id))
       }
     })
   })
-  const requestors = Array.from(requestorsMap.values())
+  const requestors: Requestor[] = Array.from(requestorsMap.values()).map(
+    (r) => ({
+      id: r.id,
+      name: r.name,
+      first: r.first,
+      last: r.last,
+      contact: r.contact,
+      count: r._reqs.size,
+    })
+  )
   const visibleRequestors = showAllRequestors
     ? requestors
-    : requestors.slice(0, 3)
-  const hasMoreRequestors = requestors.length > 3
+    : requestors.slice(0, 4)
+  const hasMoreRequestors = requestors.length > 4
 
-  // ── Format currency ──
   const formatCurrency = (value: number) =>
     new Intl.NumberFormat("en-PH", {
       style: "currency",
       currency: "PHP",
     }).format(value)
 
-  // ── Helper: get request numbers for a purchase item ──
   const getRequestNumbers = (purchaseItem: PurchaseItem) => {
     if (
       !purchaseItem.request_items ||
@@ -173,7 +250,6 @@ export function PurchaseOrderDetails({
     return Array.from(uniqueRequests.values())
   }
 
-  // ── Check if receipt is PDF ──
   const isPdf =
     receiptContentType?.includes("pdf") ||
     PO.receipt?.toLowerCase().endsWith(".pdf")
@@ -194,187 +270,498 @@ export function PurchaseOrderDetails({
     window.open(receiptUrl, "_blank")
   }
 
+  const isPending = status === "pending"
+  const isRejected = status === "declined"
+  const accentColor =
+    statusBadgeVariant === "destructive" ? "bg-destructive" : "bg-primary"
+
+  const sortedItems = [...(PO.purchase_items ?? [])]
+
   return (
     <div className="space-y-6">
-      {PO.status === "approved" &&
-        user?.active_role === "property_custodian" && (
-          <div className="flex justify-end">
-            <Button
-              className="cursor-pointer"
-              onClick={() => setOpenMarkComplete(true)}
-            >
-              Mark As Complete
-            </Button>
-          </div>
-        )}
-      <Card>
-        <CardHeader>
-          <div className="flex flex-wrap items-start justify-between gap-4">
+      {/* ─── Hero header ─── */}
+      <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 via-background to-background p-6 sm:p-8">
+        <div
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full opacity-20 blur-3xl",
+            accentColor
+          )}
+        />
+
+        {/* Top row: title (left) + signatories (right) */}
+        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+          {/* Left: title block */}
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Badge
+                variant={statusBadgeVariant}
+                className="gap-1.5 rounded-full text-xs font-medium capitalize"
+              >
+                <span
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full bg-current",
+                    isPending && "animate-pulse"
+                  )}
+                />
+                {status}
+              </Badge>
+            </div>
+
             <div>
-              <div className="flex items-center gap-3">
-                <CardTitle className="text-2xl font-bold">
-                  {PO.po_number}
-                </CardTitle>
-                <Badge variant={statusBadgeVariant} className="capitalize">
-                  {status}
-                </Badge>
-              </div>
-              <CardDescription className="mt-1 flex flex-wrap items-center gap-4">
-                <span className="flex items-center gap-1">
-                  <Calendar className="h-4 w-4" />
-                  Created: {createdDate}
+              <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
+                Purchase Order
+              </p>
+              <h1 className="mt-1 font-mono text-3xl font-semibold tracking-tight sm:text-4xl">
+                {PO.po_number}
+              </h1>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <CalendarIcon className="h-3.5 w-3.5" />
+                Created {createdDate}
+              </span>
+              {PO.due_date && (
+                <span className="flex items-center gap-1.5">
+                  <ClockIcon className="h-3.5 w-3.5" />
+                  Due {formatDate(PO.due_date)}
                 </span>
-                {dueDate !== "N/A" && (
-                  <span className="flex items-center gap-1">
-                    <Calendar className="h-4 w-4" />
-                    Due: {dueDate}
-                  </span>
-                )}
-                <span className="flex items-center gap-1">
-                  <Package className="h-4 w-4" />
-                  {totalItems} item{totalItems !== 1 ? "s" : ""}
-                </span>
-              </CardDescription>
+              )}
             </div>
           </div>
-        </CardHeader>
-      </Card>
 
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-3">
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Building2 className="h-4 w-4 text-muted-foreground" />
+          {/* Right: signatories + CTA */}
+          <div className="flex shrink-0 flex-col items-stretch gap-3 sm:flex-row sm:items-start lg:flex-col lg:items-end">
+            {PO.status === "approved" &&
+              user?.active_role === "property_custodian" && (
+                <Button
+                  size="lg"
+                  className="cursor-pointer shadow-sm"
+                  onClick={() => setOpenMarkComplete(true)}
+                >
+                  <ShoppingCartIcon className="mr-2 h-4 w-4" />
+                  Mark As Complete
+                </Button>
+              )}
+
+            <div className="flex w-full flex-col gap-2 sm:w-[300px]">
+              {/* Prepared By */}
+              <div className="flex items-center gap-3 rounded-lg border bg-background/70 px-3 py-2.5 backdrop-blur">
+                <Avatar className="h-10 w-10 shrink-0 ring-2 ring-background">
+                  <AvatarFallback className="bg-blue-500/10 text-xs font-semibold text-blue-700 dark:text-blue-400">
+                    {preparedBy
+                      ? initials(preparedBy.f_name, preparedBy.l_name)
+                      : "—"}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="min-w-0 flex-1">
+                  <p className="flex items-center gap-1 text-[9px] font-semibold tracking-wider text-blue-700 uppercase dark:text-blue-400">
+                    <PenLine className="h-2.5 w-2.5" />
+                    Prepared By
+                  </p>
+                  <p className="text-sm leading-tight font-medium break-words">
+                    {preparedName}
+                  </p>
+                </div>
+              </div>
+
+              {/* Approved By / Declined By */}
+              <div
+                className={cn(
+                  "flex items-center gap-3 rounded-lg border bg-background/70 px-3 py-2.5 backdrop-blur",
+                  isRejected && "border-destructive/30 bg-destructive/5"
+                )}
+              >
+                <Avatar className="h-10 w-10 shrink-0 ring-2 ring-background">
+                  <AvatarFallback
+                    className={cn(
+                      "text-xs font-semibold",
+                      isRejected
+                        ? "bg-destructive/10 text-destructive"
+                        : approvedBy
+                          ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                          : "bg-muted text-muted-foreground"
+                    )}
+                  >
+                    {isRejected ? (
+                      declinedBy ? (
+                        initials(declinedBy.f_name, declinedBy.l_name)
+                      ) : (
+                        <ShieldX className="h-4 w-4" />
+                      )
+                    ) : approvedBy ? (
+                      initials(approvedBy.f_name, approvedBy.l_name)
+                    ) : (
+                      "—"
+                    )}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="min-w-0 flex-1">
+                  <p
+                    className={cn(
+                      "flex items-center gap-1 text-[9px] font-semibold tracking-wider uppercase",
+                      isRejected
+                        ? "text-destructive"
+                        : approvedBy
+                          ? "text-emerald-700 dark:text-emerald-400"
+                          : "text-muted-foreground"
+                    )}
+                  >
+                    {isRejected ? (
+                      <ShieldX className="h-2.5 w-2.5" />
+                    ) : (
+                      <ShieldCheck className="h-2.5 w-2.5" />
+                    )}
+                    {isRejected ? "Declined By" : "Approved By"}
+                  </p>
+                  <p
+                    className={cn(
+                      "text-sm leading-tight font-medium break-words",
+                      isRejected && "text-destructive"
+                    )}
+                  >
+                    {isRejected ? declinedName : approvedName}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* ─── Denial reason banner ─── */}
+        {isRejected && PO.denial_reason && (
+          <div className="relative mt-6 flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-destructive/10">
+              <AlertTriangle className="h-4 w-4 text-destructive" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-semibold tracking-wider text-destructive uppercase">
+                Reason for Decline
+              </p>
+              <p className="mt-0.5 text-sm leading-relaxed break-words text-destructive/90">
+                {PO.denial_reason}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Stat strip — 6 columns: Items, Qty, Subtotal, Tax, Total, Payment */}
+        <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3 lg:grid-cols-6">
+          <Stat label="Items" value={String(totalItems)} icon={PackageIcon} />
+          <Stat
+            label="Total Qty"
+            value={formatQuantity(totalQuantity)}
+            icon={HashIcon}
+          />
+          <Stat
+            label="Subtotal"
+            value={formatCurrency(subTotal)}
+            icon={FileTextIcon}
+          />
+          <Stat label="Tax" value={`${taxPercentage}%`} icon={Percent} />
+          <Stat
+            label="Total"
+            value={formatCurrency(total)}
+            icon={CreditCard}
+            accent
+          />
+          <Stat
+            label="Payment"
+            value={
+              PO.mode_of_payment
+                ? PO.mode_of_payment.replace("_", " ").toUpperCase()
+                : "—"
+            }
+            icon={Wallet}
+          />
+        </div>
+
+        {/* Divider */}
+        <div className="relative mt-6 border-t" />
+
+        {/* Two columns: Supplier + Requestors */}
+        <div className="relative mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
+          {/* Supplier */}
+          <div className="border-l-2 border-primary/20 pl-4">
+            <div className="mb-3 flex items-center gap-2 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+              <Building2 className="h-3.5 w-3.5" />
               Supplier
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="font-medium">{supplier?.name || "—"}</div>
-            {supplier && (
-              <>
-                <div className="text-sm text-muted-foreground">
-                  {supplier.contact_person || "—"} •{" "}
-                  {supplier.contact_number || "—"}
-                </div>
-                <div className="truncate text-sm text-muted-foreground">
-                  {supplier.address || "—"}
-                </div>
-                <div className="mt-2 text-xs text-muted-foreground">
-                  Since {supplier.since || "—"}
-                </div>
-              </>
-            )}
-          </CardContent>
-        </Card>
+            </div>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <User className="h-4 w-4 text-muted-foreground" />
-              Requestors
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
+            <div className="mb-3 flex items-center gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+                <Building2 className="h-5 w-5 text-primary" />
+              </div>
+              <div className="min-w-0">
+                <p className="truncate text-sm font-semibold">
+                  {supplier?.name || "—"}
+                </p>
+                {supplier?.since && (
+                  <p className="text-xs text-muted-foreground">
+                    Supplier since {supplier.since}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <dl className="space-y-2 text-sm">
+              {supplier?.contact_person && (
+                <div className="flex items-start gap-2">
+                  <dt className="w-20 shrink-0 text-xs text-muted-foreground">
+                    Contact
+                  </dt>
+                  <dd className="min-w-0 flex-1 truncate text-sm">
+                    {supplier.contact_person}
+                  </dd>
+                </div>
+              )}
+              {supplier?.contact_number && (
+                <div className="flex items-start gap-2">
+                  <dt className="w-20 shrink-0 text-xs text-muted-foreground">
+                    Phone
+                  </dt>
+                  <dd className="flex min-w-0 flex-1 items-center gap-1.5 truncate text-sm">
+                    <PhoneIcon className="h-3 w-3 shrink-0 text-muted-foreground" />
+                    {supplier.contact_number}
+                  </dd>
+                </div>
+              )}
+              {supplier?.email && (
+                <div className="flex items-start gap-2">
+                  <dt className="w-20 shrink-0 text-xs text-muted-foreground">
+                    Email
+                  </dt>
+                  <dd className="flex min-w-0 flex-1 items-center gap-1.5 truncate text-sm">
+                    <Mail className="h-3 w-3 shrink-0 text-muted-foreground" />
+                    {supplier.email}
+                  </dd>
+                </div>
+              )}
+              {supplier?.address && (
+                <div className="flex items-start gap-2">
+                  <dt className="w-20 shrink-0 text-xs text-muted-foreground">
+                    Address
+                  </dt>
+                  <dd className="min-w-0 flex-1 text-sm break-words">
+                    {supplier.address}
+                  </dd>
+                </div>
+              )}
+            </dl>
+          </div>
+
+          {/* Requestors */}
+          <div className="border-l-2 border-muted pl-4">
+            <div className="mb-3 flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                <UsersIcon className="h-3.5 w-3.5" />
+                Requestors
+              </div>
+              {requestors.length > 0 && (
+                <Badge variant="outline" className="h-5 px-1.5 text-[10px]">
+                  {requestors.length}
+                </Badge>
+              )}
+            </div>
+
             {requestors.length === 0 ? (
-              <div className="text-sm text-muted-foreground">—</div>
+              <p className="py-2 text-sm text-muted-foreground">
+                No request items linked to this PO
+              </p>
             ) : (
               <>
-                <div className="flex flex-wrap items-center gap-2">
+                <div
+                  className={cn(
+                    "grid gap-1",
+                    visibleRequestors.length > 1
+                      ? "grid-cols-1 sm:grid-cols-2"
+                      : "grid-cols-1"
+                  )}
+                >
                   {visibleRequestors.map((r) => (
-                    <span
-                      key={r}
-                      className="inline-flex items-center gap-2 rounded-full bg-muted/20 px-2 py-0.5 text-xs text-muted-foreground"
+                    <div
+                      key={r.id}
+                      className="flex items-center gap-3 rounded-lg px-1 py-1.5 transition-colors hover:bg-muted/40"
                     >
-                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted/50 text-[10px] font-medium">
-                        {r
-                          .split(" ")
-                          .map((s) => s[0])
-                          .slice(0, 2)
-                          .join("")
-                          .toUpperCase()}
+                      <Avatar className="h-8 w-8 shrink-0">
+                        <AvatarFallback
+                          className={cn(
+                            "text-[10px] font-semibold text-white",
+                            toneFor(r.id)
+                          )}
+                        >
+                          {initials(r.first, r.last)}
+                        </AvatarFallback>
+                      </Avatar>
+
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm leading-tight font-medium">
+                          {r.name || "—"}
+                        </p>
+                        <p className="flex items-center gap-1 truncate text-xs leading-tight text-muted-foreground">
+                          <PhoneIcon className="h-2.5 w-2.5 shrink-0" />
+                          {r.contact || "No contact on file"}
+                        </p>
+                      </div>
+
+                      <span
+                        className="flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-primary/10 px-1.5 font-mono text-[10px] font-semibold text-primary tabular-nums"
+                        title={`${r.count} request${r.count !== 1 ? "s" : ""}`}
+                      >
+                        {r.count}
                       </span>
-                      <span className="break-words">{r}</span>
-                    </span>
+                    </div>
                   ))}
-                  {!showAllRequestors && hasMoreRequestors && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-6 px-2 text-xs font-medium"
-                      onClick={() => setShowAllRequestors(true)}
-                    >
-                      +{requestors.length - 3} more
-                      <ChevronDown className="ml-1 h-3 w-3" />
-                    </Button>
-                  )}
-                  {showAllRequestors && hasMoreRequestors && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      className="h-6 px-2 text-xs font-medium"
-                      onClick={() => setShowAllRequestors(false)}
-                    >
-                      Show less
-                      <ChevronUp className="ml-1 h-3 w-3" />
-                    </Button>
-                  )}
                 </div>
-                {showAllRequestors && requestors.length > 10 && (
-                  <div className="mt-2 text-xs text-muted-foreground">
-                    {requestors.length} total requestors
+
+                {hasMoreRequestors && (
+                  <div className="mt-1 flex justify-start">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 text-xs font-medium"
+                      onClick={() => setShowAllRequestors((v) => !v)}
+                    >
+                      {showAllRequestors ? (
+                        <>
+                          Show less
+                          <ChevronUp className="ml-1 h-3 w-3" />
+                        </>
+                      ) : (
+                        <>
+                          Show {requestors.length - 4} more
+                          <ChevronDown className="ml-1 h-3 w-3" />
+                        </>
+                      )}
+                    </Button>
                   </div>
                 )}
               </>
             )}
-          </CardContent>
-        </Card>
+          </div>
+        </div>
+      </div>
 
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base">
-              <CreditCard className="h-4 w-4 text-muted-foreground" />
-              Payment & Tax
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <div className="flex justify-between">
-              <span className="text-sm text-muted-foreground">Payment</span>
-              <span className="font-medium capitalize">
-                {PO.mode_of_payment || "—"}
-              </span>
+      {/* ─── Items table (full width) ─── */}
+      <div>
+        <div className="mb-4 flex items-baseline justify-between">
+          <h2 className="text-lg font-semibold tracking-tight">
+            Purchase Items
+          </h2>
+          <span className="text-xs text-muted-foreground">
+            {totalItems} item{totalItems !== 1 ? "s" : ""}
+          </span>
+        </div>
+
+        <Card className="gap-0 overflow-hidden py-0">
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50 hover:bg-muted/50">
+                    <TableHead className="w-[28%]">Item</TableHead>
+                    <TableHead className="w-[26%]">Description</TableHead>
+                    <TableHead className="w-[10%] text-right">Qty</TableHead>
+                    <TableHead className="w-[16%] text-right">
+                      Unit Price
+                    </TableHead>
+                    <TableHead className="w-[12%] text-right">Total</TableHead>
+                    <TableHead className="w-[8%]">Requests</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {sortedItems.map((item) => {
+                    const itemDetail = item.item_detail
+                    const quantity = parseFloat(item.quantity) || 0
+                    const unitPrice = parseFloat(item.unit_price) || 0
+                    const totalPrice = parseFloat(item.total) || 0
+                    const requestNumbers = getRequestNumbers(item)
+
+                    return (
+                      <TableRow key={item.id}>
+                        <TableCell>
+                          <div className="leading-tight font-medium">
+                            {itemDetail?.item?.name || "—"}
+                          </div>
+                          {itemDetail?.item?.unit && (
+                            <div className="mt-0.5 text-xs text-muted-foreground">
+                              Unit: {itemDetail.item.unit}
+                            </div>
+                          )}
+                        </TableCell>
+
+                        <TableCell className="align-top">
+                          <span className="text-sm text-muted-foreground">
+                            {itemDetail?.description || "—"}
+                          </span>
+                        </TableCell>
+
+                        <TableCell className="text-right align-top font-mono tabular-nums">
+                          {formatQuantity(quantity)}
+                        </TableCell>
+
+                        <TableCell className="text-right align-top font-mono tabular-nums">
+                          {formatCurrency(unitPrice)}
+                        </TableCell>
+
+                        <TableCell className="text-right align-top font-medium tabular-nums">
+                          {formatCurrency(totalPrice)}
+                        </TableCell>
+
+                        <TableCell className="align-top">
+                          {requestNumbers && requestNumbers.length > 0 ? (
+                            <div className="flex flex-wrap gap-1">
+                              {requestNumbers.map((reqNum) => (
+                                <span
+                                  key={reqNum}
+                                  className="inline-block rounded border bg-muted/50 px-1.5 py-0.5 text-[10px] text-muted-foreground"
+                                >
+                                  {reqNum}
+                                </span>
+                              ))}
+                            </div>
+                          ) : (
+                            <span className="text-[10px] text-muted-foreground">
+                              —
+                            </span>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                  {sortedItems.length === 0 && (
+                    <TableRow>
+                      <TableCell
+                        colSpan={6}
+                        className="h-32 text-center text-muted-foreground"
+                      >
+                        No items in this purchase order.
+                      </TableCell>
+                    </TableRow>
+                  )}
+                </TableBody>
+              </Table>
             </div>
-            <div className="flex justify-between">
-              <span className="text-sm text-muted-foreground">Tax Rate</span>
-              <span className="font-medium">{taxPercentage}%</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-sm text-muted-foreground">Tax Amount</span>
-              <span className="font-medium">{formatCurrency(taxAmount)}</span>
-            </div>
-            {PO.remarks && (
-              <div className="mt-2 border-t pt-2">
-                <span className="text-sm text-muted-foreground">Remarks</span>
-                <p className="text-sm">{PO.remarks}</p>
-              </div>
-            )}
           </CardContent>
         </Card>
       </div>
 
-      {/* ─── Receipt Section ─── */}
+      {/* ─── Receipt ─── */}
       {hasReceipt && (
-        <Card>
-          <CardHeader className="pb-2">
-            <CardTitle className="flex items-center gap-2 text-base">
+        <div>
+          <div className="mb-4 flex items-baseline justify-between">
+            <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
               <ReceiptIcon className="h-4 w-4 text-muted-foreground" />
               Receipt
-              <Badge variant="outline" className="ml-auto text-xs">
-                {isPdf ? "PDF" : "Image"}
-              </Badge>
-            </CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="flex flex-col items-center gap-3">
+            </h2>
+            <Badge variant="outline" className="text-xs">
+              {isPdf ? "PDF" : "Image"}
+            </Badge>
+          </div>
+
+          <Card className="gap-0 overflow-hidden py-0">
+            <CardContent className="p-5">
               {isReceiptLoading ? (
                 <div className="flex h-[200px] w-full items-center justify-center rounded-lg border bg-muted/20">
                   <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
@@ -384,7 +771,7 @@ export function PurchaseOrderDetails({
                   <p className="text-sm">{receiptError}</p>
                 </div>
               ) : receiptUrl ? (
-                <>
+                <div className="flex flex-col items-center gap-3">
                   {isPdf ? (
                     <div className="w-full rounded-lg border bg-muted/20 p-2">
                       <iframe
@@ -400,7 +787,6 @@ export function PurchaseOrderDetails({
                       className="max-h-[500px] rounded-lg border object-contain shadow-sm"
                     />
                   )}
-
                   <div className="flex gap-2">
                     <Button
                       variant="outline"
@@ -419,130 +805,16 @@ export function PurchaseOrderDetails({
                       Download
                     </Button>
                   </div>
-                </>
+                </div>
               ) : (
                 <div className="flex h-[200px] w-full items-center justify-center rounded-lg border bg-muted/20 text-muted-foreground">
                   <p className="text-sm">No receipt available</p>
                 </div>
               )}
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </div>
       )}
-
-      {/* ─── Items Table ─── */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <FileText className="h-5 w-5 text-muted-foreground" />
-            Items
-          </CardTitle>
-          <CardDescription>
-            {totalItems} item{totalItems !== 1 ? "s" : ""} in this order
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader className="bg-muted/50">
-                <TableRow>
-                  <TableHead className="w-[50px]">#</TableHead>
-                  <TableHead>Item</TableHead>
-                  <TableHead>Description</TableHead>
-                  <TableHead className="text-right">Qty</TableHead>
-                  <TableHead className="text-right">Unit Price</TableHead>
-                  <TableHead className="text-right">Total</TableHead>
-                  <TableHead>Requests</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {PO.purchase_items?.map((item, index) => {
-                  const itemDetail = item.item_detail
-                  const quantity = parseFloat(item.quantity) || 0
-                  const unitPrice = parseFloat(item.unit_price) || 0
-                  const totalPrice = parseFloat(item.total) || 0
-
-                  const requestNumbers = getRequestNumbers(item)
-
-                  return (
-                    <TableRow key={item.id}>
-                      <TableCell className="font-medium">{index + 1}</TableCell>
-                      <TableCell>
-                        <div className="font-medium">
-                          {itemDetail?.item?.name || "—"}
-                        </div>
-                        <div className="text-xs text-muted-foreground">
-                          {itemDetail?.item?.unit || ""}
-                        </div>
-                      </TableCell>
-                      <TableCell className="max-w-xs break-words">
-                        {itemDetail?.description || "—"}
-                      </TableCell>
-                      <TableCell className="text-right">{quantity}</TableCell>
-                      <TableCell className="text-right">
-                        {formatCurrency(unitPrice)}
-                      </TableCell>
-                      <TableCell className="text-right font-medium">
-                        {formatCurrency(totalPrice)}
-                      </TableCell>
-                      <TableCell>
-                        {requestNumbers && requestNumbers.length > 0 ? (
-                          <div className="flex flex-wrap gap-1">
-                            {requestNumbers.map((reqNum) => (
-                              <span
-                                key={reqNum}
-                                className="inline-block rounded border bg-muted/50 px-2 py-0.5 text-xs text-muted-foreground"
-                              >
-                                {reqNum}
-                              </span>
-                            ))}
-                          </div>
-                        ) : (
-                          <span className="text-xs text-muted-foreground">
-                            No request
-                          </span>
-                        )}
-                      </TableCell>
-                    </TableRow>
-                  )
-                })}
-                {(!PO.purchase_items || PO.purchase_items.length === 0) && (
-                  <TableRow>
-                    <TableCell
-                      colSpan={7}
-                      className="py-8 text-center text-muted-foreground"
-                    >
-                      No items in this purchase order.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card className="border-primary/10">
-        <CardContent className="py-4">
-          <div className="flex flex-col items-end space-y-1 text-sm">
-            <div className="flex w-full max-w-xs justify-between">
-              <span className="text-muted-foreground">Subtotal</span>
-              <span className="font-medium">{formatCurrency(subTotal)}</span>
-            </div>
-            <div className="flex w-full max-w-xs justify-between">
-              <span className="text-muted-foreground">
-                Tax ({taxPercentage}%)
-              </span>
-              <span className="font-medium">{formatCurrency(taxAmount)}</span>
-            </div>
-            <Separator className="my-1 w-full max-w-xs" />
-            <div className="flex w-full max-w-xs justify-between text-base font-bold">
-              <span>Total</span>
-              <span>{formatCurrency(total)}</span>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
 
       <MarkCompleteDialog
         open={openMarkComplete}
@@ -550,6 +822,35 @@ export function PurchaseOrderDetails({
         purchaseOrder={PO}
         setPurchaseOrder={setPO}
       />
+    </div>
+  )
+}
+
+function Stat({
+  label,
+  value,
+  icon: Icon,
+  accent = false,
+}: {
+  label: string
+  value: string
+  icon: React.ComponentType<{ className?: string }>
+  accent?: boolean
+}) {
+  return (
+    <div className="bg-background p-4">
+      <div className="mb-1 flex items-center gap-1.5 text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+        <Icon className="h-3 w-3" />
+        {label}
+      </div>
+      <p
+        className={cn(
+          "truncate text-sm font-semibold tabular-nums",
+          accent && "text-primary"
+        )}
+      >
+        {value}
+      </p>
     </div>
   )
 }

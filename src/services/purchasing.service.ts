@@ -12,6 +12,7 @@ import type {
   Request,
   ConvertoToPORequest,
   CreatePORequest,
+  PurchaseOrder,
 } from "@/types/purchasing.type.ts"
 
 // **********************************  SUPPLIERS ********************************
@@ -292,9 +293,17 @@ export const fetchPO = async (id: string) => {
   }
 }
 
-export const fetchAllPO = async () => {
+export const fetchAllPO = async ({
+  status,
+  page,
+}: {
+  status: PurchaseOrder["status"] | null
+  page: string | null
+}) => {
   try {
-    const response = await api.get(`api/purchase-orders`)
+    const response = await api.get(
+      `api/purchase-orders?status=${status}&page=${page}`
+    )
 
     if (response.status === 200) {
       return response.data
@@ -373,6 +382,18 @@ export const approvePO = async (
 export const declinePO = async (id: string, data: { reason: string }) => {
   try {
     const response = await api.post(`api/purchase-orders/${id}/decline`, data)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const markAsPending = async (id: PurchaseOrder["id"]) => {
+  try {
+    const response = await api.patch(`api/purchase-orders/${id}/mark-pending`)
 
     if (response.status === 200) {
       return response.data

@@ -93,6 +93,30 @@ export interface CreatePORequest {
   }[]
 }
 
+export interface UpdatePurchaseOrderRequest {
+  supplier_id: Supplier["id"]
+  sub_total: number
+  total: number
+  tax_percentage: number
+  tax_amount: number
+  mode_of_payment: PaymentMode
+  due_date?: string | null
+
+  purchase_items: {
+    id: PurchaseItem["id"]
+    item_detail_id: ItemDetail["id"]
+    quantity: number
+    unit_price: number
+    total: number
+    rejected?: boolean
+    rejected_reason?: string | null
+    request_items?: {
+      id: RequestItem["id"]
+      quantity: number
+    }[]
+  }[]
+}
+
 export interface CreateDeliveryRequest {
   purchase_order_id: string
   delivery_person: string
@@ -199,7 +223,10 @@ export interface RequestItem {
 export interface PurchaseOrder {
   id: string
   supplier_id: Supplier["id"]
-  approved_by: Employee["id"]
+  approved_by?: Employee | null
+  prepared_by: Employee
+  declined_by?: Employee | null
+
   po_number: string
   sub_total: string
   total: string
@@ -207,8 +234,8 @@ export interface PurchaseOrder {
   tax_amount: string
   mode_of_payment: string
   status: string
-  remarks: string
-  denial_reason: string
+  remarks?: string
+  denial_reason?: string
   due_date: string
   receipt: string
   po_date: string
@@ -270,6 +297,10 @@ export interface PurchaseRequest extends Request {
 
 export interface PurchaseRequestPagination extends Pagination {
   data: PurchaseRequest[]
+}
+
+export interface PurchaseOrderPagination extends Pagination {
+  data: PurchaseOrder[]
 }
 
 // convert to po

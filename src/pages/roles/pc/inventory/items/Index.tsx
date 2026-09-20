@@ -19,7 +19,6 @@ import {
   ShoppingCart,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { useAuth } from "@/contexts/AuthContext"
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const inventoryItemsLoader = async ({ request }: LoaderFunctionArgs) => {

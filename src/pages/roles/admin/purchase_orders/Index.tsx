@@ -1,40 +1,145 @@
-import { useLoaderData } from "react-router-dom"
-import type { PurchaseOrder } from "@/types/purchasing.type.ts"
+import {
+  fetchAllPO,
+  fetchPendingPurchaseRequest,
+} from "@/services/purchasing.service.ts"
+import {
+  Link,
+  useLoaderData,
+  useNavigate,
+  useSearchParams,
+  type LoaderFunctionArgs,
+} from "react-router-dom"
+import type {
+  PurchaseOrder,
+  PurchaseOrderPagination,
+  Request,
+} from "@/types/purchasing.type.ts"
 import { PurchaseOrderTable } from "@/components/purchasing/purchase_orders/PurchaseOrderTable.tsx"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { Badge } from "@/components/ui/badge.tsx"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { Button } from "@/components/ui/button"
+import { useEffect, useState } from "react"
+import SelectBulkPRDialog from "@/components/purchasing/purchase_orders/SelectBulkPRDialog"
+import type { AxiosError } from "axios"
+import { toast } from "sonner"
+import SelectPRDialog from "@/components/purchasing/purchase_orders/SelectPRDialog"
 
-const tabs = ["all", "pending", "declined", "approved", "completed"]
+// eslint-disable-next-line react-refresh/only-export-components
+export const poIndexLoader = async ({ url }: LoaderFunctionArgs) => {
+  try {
+    const newURL = new URL(url)
+
+    const status: PurchaseOrder["status"] =
+      newURL.searchParams.get("status") ?? "pending"
+    const page: string = newURL.searchParams.get("page") ?? "1"
+
+    const response = await fetchAllPO({ status, page })
+
+    return response.data as PurchaseOrderPagination
+  } catch (error) {
+    console.error(error)
+  }
+}
+
+const tabs = ["pending", "approved", "declined", "completed", "all"]
+
 const Index = () => {
-  const data = useLoaderData<PurchaseOrder[]>()
+  const data = useLoaderData<PurchaseOrderPagination>()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
 
-  function getPObyStatus(status: string): PurchaseOrder[] {
-    if (data?.length === 0) {
-      return []
+  const activeStatus = searchParams.get("status") ?? "pending"
+
+  const [openPO, setOpenPO] = useState<boolean>(false)
+  const [openBulkPO, setOpenBulkPO] = useState<boolean>(false)
+  const [selectedIds, setSelectedIds] = useState<Request["id"][]>([])
+  const [selectedId, setSelectedId] = useState<Request["id"] | null>(null)
+  const [prData, setPrData] = useState<Request[]>([])
+
+  useEffect(() => {
+    if (!openBulkPO && !openPO) return
+
+    async function getData() {
+      try {
+        const response = await fetchPendingPurchaseRequest()
+        setPrData(response.data)
+      } catch (error) {
+        const axiosError = error as AxiosError<{ message?: string }>
+        if (axiosError.response && axiosError.response.status >= 400) {
+          toast.error(axiosError.response?.data?.message)
+        }
+      }
     }
 
-    if (status === "all") return data
+    getData()
+  }, [openBulkPO, openPO])
 
-    return data.filter((po) => po.status === status)
+  const handleTabChange = (status: string) => {
+    if (status === activeStatus) return
+
+    const params = new URLSearchParams(searchParams)
+    params.set("status", status)
+    params.delete("page") // reset to page 1 when status changes
+    navigate(`?${params.toString()}`)
+  }
+
+  const handlePageChange = (page: number) => {
+    const params = new URLSearchParams(searchParams)
+    params.set("page", String(page))
+    navigate(`?${params.toString()}`)
   }
 
   return (
-    <div className="p-5">
-      <Tabs defaultValue="account">
-        <TabsList>
+    <div className="space-y-5 p-5">
+      <div className="flex items-center justify-end">
+        <Link to="create">
+          <Button className="cursor-pointer">Create PO</Button>
+        </Link>
+      </div>
+
+      <Tabs
+        value={activeStatus}
+        onValueChange={handleTabChange}
+        className="w-full"
+      >
+        <TabsList className="mb-2 h-auto gap-1">
           {tabs.map((tab) => (
-            <TabsTrigger value={tab}>
-              {tab.charAt(0).toUpperCase() + tab.slice(1).toLowerCase()}
-              <Badge variant="default">{getPObyStatus(tab)?.length}</Badge>
+            <TabsTrigger
+              key={tab}
+              value={tab}
+              className="flex items-center gap-2 px-5 py-2.5"
+            >
+              {tab.charAt(0).toUpperCase() + tab.slice(1)}
+              {tab === activeStatus && (
+                <span
+                  aria-hidden
+                  className="h-2 w-2 rounded-full bg-blue-500"
+                />
+              )}
             </TabsTrigger>
           ))}
         </TabsList>
-        {tabs.map((tab) => (
-          <TabsContent value={tab}>
-            <PurchaseOrderTable purchaseOrders={getPObyStatus(tab)} />
-          </TabsContent>
-        ))}
       </Tabs>
+
+      <PurchaseOrderTable
+        purchaseOrders={data}
+        onPageChange={handlePageChange}
+      />
+
+      <SelectPRDialog
+        data={prData}
+        open={openPO}
+        selectedId={selectedId}
+        setOpen={setOpenPO}
+        setSelectedId={setSelectedId}
+      />
+
+      <SelectBulkPRDialog
+        data={prData}
+        open={openBulkPO}
+        selectedIds={selectedIds}
+        setOpen={setOpenBulkPO}
+        setSelectedIds={setSelectedIds}
+      />
     </div>
   )
 }
