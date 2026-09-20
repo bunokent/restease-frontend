@@ -26,6 +26,7 @@ import { clientPackagesLoader } from "@/pages/roles/admin/plan/client/client_pac
 import ClientPackageIndex from "@/pages/roles/admin/plan/client/client_packages/Index"
 import ClientCreate from "@/pages/roles/admin/plan/client/Create"
 import InclusionsIndex from "@/pages/roles/admin/plan/inclusion/Index"
+import ServicePackageIndex from "@/pages/roles/admin/plan/service_package/index"
 
 import AnnouncementsIndex from "@/pages/roles/admin/announcement/Index"
 // import AnnouncementCreate from "@/pages/roles/admin/announcement/Create"
@@ -173,18 +174,15 @@ export const adminRoutes: RouteObject = {
               index: true,
               Component: AnnouncementsIndex,
             },
-            // {
-            //   path: "create",
-            //   Component: AnnouncementCreate,
-            // },
-            // {
-            //   path: ":id",
-            //   Component: AnnouncementDetails,
-            // },
-            // {
-            //   path: ":id/edit",
-            //   Component: AnnouncementEdit,
-            // },
+          ],
+        },
+        {
+          path: "service-packages",
+          children: [
+            {
+              index: true,
+              Component: ServicePackageIndex,
+            },
           ],
         },
         {

@@ -35,6 +35,14 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     title: "Announcements",
     subtitle: "Publish updates and notices",
   },
+  "service-packages": {
+    title: "Service Packages",
+    subtitle: "Manage bundled service packages",
+  },
+  inclusions: {
+    title: "Inclusions",
+    subtitle: "Manage service package inclusions",
+  },
   // ✅ MANUFACTURING
   manufacturing: {
     title: "Manufacturing",

@@ -1,4 +1,4 @@
-export type PaymentFrequency = "monthly" | "quarterly" | "annually" | "one-time"
+export type PaymentFrequency = "monthly" | "quarterly" | "annually" | "one_time"
 
 // Inclusion Types
 export interface Inclusion {
@@ -54,14 +54,15 @@ export interface ServicePackage {
   created_at: string
   casket?: Casket
   inclusions?: Inclusion[]
+  inclusions_count?: number
 }
 
 export interface CreateServicePackageRequest {
   casket_id: number
   name: string
   description: string
-  terms?: string
-  payment_frequency: PaymentFrequency
+  status?: "active" | "inactive"
+  available_payment_frequencies: PaymentFrequency[]
   price: number
   base_price: number
   inclusion_ids: number[]
@@ -78,5 +79,21 @@ export interface ServicePackageListResponse {
   data: {
     service_packages: ServicePackage[]
   }
+  meta?: {
+    current_page: number
+    last_page: number
+    per_page: number
+    total: number
+  }
   message: string
+}
+
+export interface ServicePackageFilters {
+  page?: number
+  limit?: number
+  status?: "active" | "inactive"
+  casket_id?: number | string
+  search?: string
+  sort_by?: "created_at" | "name" | "price" | "base_price"
+  sort_order?: "asc" | "desc"
 }

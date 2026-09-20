@@ -48,4 +48,9 @@ export interface ItemInventoryLog {
 
 export interface ItemDetailPagination extends Pagination {
   data: ItemDetail[]
+  stats?: {
+    out: number
+    low: number
+    healthy: number
+  }
 }

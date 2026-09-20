@@ -2,13 +2,7 @@ import React from "react"
 import { Link } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import {
   Table,
   TableBody,
@@ -28,12 +22,16 @@ import {
   Link2,
   Pencil,
   Edit,
+  Boxes,
+  Hash,
+  AlertTriangle,
 } from "lucide-react"
 import type { ItemDetail } from "@/types/purchasing.type.ts"
 import { format } from "date-fns"
 import { useAuth } from "@/contexts/AuthContext"
 import { AdjustItemInventoryDialog } from "./AdjustItemInventoryDialog"
 import UpdateItemInventory from "./UpdateItemInventory"
+import { cn } from "@/lib/utils"
 
 interface ItemDetailsInventoryProps {
   item: ItemDetail | null
@@ -136,312 +134,306 @@ export function ItemDetailsInventory({
     .filter((log) => log.type?.toLowerCase() === "request")
     .reduce((sum, log) => sum + Number(log.quantity_change), 0)
 
+  const isLowStock =
+    item?.rop != null && item?.stock != null && item.stock <= item.rop
+  const accentColor = isLowStock ? "bg-destructive" : "bg-primary"
+
   return (
-    <div className="min-h-screen bg-background">
-      <div className="mx-auto max-w-7xl">
-        <div className="mb-6 flex items-center justify-between">
-          <div className="flex items-center gap-4">
+    <div className="container mx-auto max-w-6xl px-4 py-8">
+      {/* Hero header — item identity + all stats, no separate cards */}
+      <div className="relative mb-6 overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 via-background to-background p-6 sm:p-8">
+        <div
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full opacity-20 blur-3xl",
+            accentColor
+          )}
+        />
+
+        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Badge
+                variant="outline"
+                className="gap-1.5 rounded-full text-xs font-medium capitalize"
+              >
+                <span
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    isLowStock ? "bg-destructive" : "bg-primary"
+                  )}
+                />
+                {item?.item?.type || "N/A"}
+              </Badge>
+              {isLowStock && (
+                <Badge
+                  variant="destructive"
+                  className="gap-1.5 rounded-full text-xs font-medium"
+                >
+                  <AlertTriangle className="h-3 w-3" />
+                  Low stock
+                </Badge>
+              )}
+            </div>
+
             <div>
-              <h1 className="text-2xl font-bold tracking-tight">
-                Inventory Details
+              <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
+                Inventory
+              </p>
+              <h1 className="mt-1 font-mono text-3xl font-semibold tracking-tight sm:text-4xl">
+                {item?.item?.name || "N/A"}
               </h1>
-              <p className="text-sm text-muted-foreground">
-                View inventory information and transaction history
+            </div>
+
+            <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
+              <Package className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span className="max-w-xl">
+                {item?.description || "No description"}
+              </span>
+            </p>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Button
+              variant="outline"
+              className="cursor-pointer border-orange-500 bg-orange-50 text-orange-600 hover:bg-orange-100 hover:text-orange-700 dark:bg-orange-950/30 dark:text-orange-400 dark:hover:bg-orange-950/50"
+              onClick={() => setOpenUpdate(true)}
+            >
+              <Edit className="mr-1 h-4 w-4" />
+              Update Item
+            </Button>
+            <Button
+              className="cursor-pointer shadow-sm"
+              onClick={() => setOpenAdjust(true)}
+            >
+              <Pencil className="mr-1 h-4 w-4" />
+              Adjust Item
+            </Button>
+          </div>
+        </div>
+
+        {/* Stock strip — primary info */}
+        <div className="relative mt-8 grid grid-cols-3 gap-px overflow-hidden rounded-xl border bg-border">
+          <Stat
+            label="Current Stock"
+            value={String(item?.stock ?? 0)}
+            icon={Boxes}
+            valueClassName={cn(
+              "text-lg sm:text-xl",
+              isLowStock ? "text-destructive" : "text-primary"
+            )}
+          />
+          <Stat
+            label="Reorder Point"
+            value={String(item?.rop ?? 0)}
+            icon={AlertTriangle}
+            valueClassName="text-lg sm:text-xl text-amber-600"
+          />
+          <Stat
+            label="Unit"
+            value={item?.item?.unit || "—"}
+            icon={Hash}
+            valueClassName="text-lg sm:text-xl"
+          />
+        </div>
+
+        {/* Transaction summary strip — secondary */}
+        <div className="relative mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
+          <Stat
+            label="Transactions"
+            value={String(sortedLogs.length)}
+            icon={History}
+          />
+          <Stat
+            label="Purchases"
+            value={`+${totalPurchases.toFixed(2)}`}
+            icon={ShoppingCart}
+            valueClassName="text-green-600"
+          />
+          <Stat
+            label="Adjustments"
+            value={`${totalAdjustments >= 0 ? "+" : ""}${totalAdjustments.toFixed(2)}`}
+            icon={RefreshCw}
+            valueClassName="text-blue-600"
+          />
+          <Stat
+            label="Requests"
+            value={`${totalRequests >= 0 ? "+" : ""}${totalRequests.toFixed(2)}`}
+            icon={FileText}
+            valueClassName="text-yellow-600"
+          />
+        </div>
+      </div>
+
+      {/* Transaction History — full width */}
+      <div className="mb-4 flex items-baseline justify-between">
+        <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+          <History className="h-4 w-4 text-muted-foreground" />
+          Transaction History
+        </h2>
+        <span className="text-xs text-muted-foreground">
+          {sortedLogs.length} record{sortedLogs.length === 1 ? "" : "s"}
+        </span>
+      </div>
+
+      <Card className="gap-0 overflow-hidden py-0">
+        <CardContent className="p-0">
+          {sortedLogs.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 py-16 text-center text-muted-foreground">
+              <History className="h-12 w-12 opacity-30" />
+              <p className="text-lg font-medium">No transactions found</p>
+              <p className="text-sm">
+                This variant hasn't had any inventory adjustments yet.
               </p>
             </div>
-          </div>
-          <Badge variant="outline" className="capitalize">
-            {item?.item?.type || "N/A"}
-          </Badge>
-        </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50 hover:bg-muted/50">
+                    <TableHead className="w-[180px]">Date</TableHead>
+                    <TableHead className="w-[200px]">Type</TableHead>
+                    <TableHead className="w-[140px] text-right">
+                      Change
+                    </TableHead>
+                    <TableHead className="w-[180px]">Reference</TableHead>
+                    <TableHead>Note</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {sortedLogs.map((log) => {
+                    const change = Number(log.quantity_change)
+                    const isPositive = change > 0
+                    const type = log.type?.toLowerCase() || ""
 
-        {/* Item Info Card */}
-        <Card className="mb-6">
-          <CardHeader className="flex justify-between pb-3">
-            <div>
-              <CardTitle className="flex items-center gap-2 text-lg">
-                <Package className="h-5 w-5 text-primary" />
-                Item Information
-              </CardTitle>
-              <CardDescription>
-                Current stock details for this variant
-              </CardDescription>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                variant="outline"
-                className="cursor-pointer border-orange-500 bg-orange-50 text-orange-600 hover:bg-orange-100 hover:text-orange-700 dark:bg-orange-950/30 dark:text-orange-400 dark:hover:bg-orange-950/50"
-                onClick={() => setOpenUpdate(true)}
-              >
-                <Edit className="mr-1 h-4 w-4" />
-                Update Item
-              </Button>
-              <Button
-                className="cursor-pointer"
-                onClick={() => setOpenAdjust(true)}
-              >
-                <Pencil className="mr-1 h-4 w-4" />
-                Adjust Item
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-6">
-              <div className="lg:col-span-1">
-                <p className="text-sm font-medium text-muted-foreground">
-                  Item Name
-                </p>
-                <p className="text-lg font-semibold">
-                  {item?.item?.name || "N/A"}
-                </p>
-              </div>
-
-              <div className="sm:col-span-2 lg:col-span-2">
-                <p className="text-sm font-medium text-muted-foreground">
-                  Description
-                </p>
-                <p className="text-sm break-words text-foreground/90">
-                  {item?.description || "N/A"}
-                </p>
-              </div>
-
-              <div className="lg:col-span-1">
-                <p className="text-sm font-medium text-muted-foreground">
-                  Unit
-                </p>
-                <p className="text-lg font-semibold">
-                  {item?.item?.unit || "N/A"}
-                </p>
-              </div>
-
-              <div className="lg:col-span-1">
-                <p className="text-sm font-medium text-muted-foreground">
-                  Current Stock
-                </p>
-                <p className="text-2xl font-bold text-primary">{item?.stock}</p>
-              </div>
-
-              <div className="lg:col-span-1">
-                <p className="text-sm font-medium text-muted-foreground">
-                  Reorder Point (ROP)
-                </p>
-                <p className="text-2xl font-bold text-amber-600">
-                  {item?.rop ?? 0}
-                </p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Stats Cards */}
-        <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Card>
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">
-                    Total Transactions
-                  </p>
-                  <p className="text-2xl font-bold">{sortedLogs.length}</p>
-                </div>
-                <History className="h-8 w-8 text-muted-foreground/30" />
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">
-                    Total Purchases
-                  </p>
-                  <p className="text-2xl font-bold text-green-600">
-                    +{totalPurchases.toFixed(2)}
-                  </p>
-                </div>
-                <ShoppingCart className="h-8 w-8 text-muted-foreground/30" />
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">
-                    Total Adjustments
-                  </p>
-                  <p className="text-2xl font-bold text-blue-600">
-                    {totalAdjustments >= 0 ? "+" : ""}
-                    {totalAdjustments.toFixed(2)}
-                  </p>
-                </div>
-                <RefreshCw className="h-8 w-8 text-muted-foreground/30" />
-              </div>
-            </CardContent>
-          </Card>
-          <Card>
-            <CardContent className="pt-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-sm font-medium text-muted-foreground">
-                    Total Requests
-                  </p>
-                  <p className="text-2xl font-bold text-yellow-600">
-                    {totalRequests >= 0 ? "+" : ""}
-                    {totalRequests.toFixed(2)}
-                  </p>
-                </div>
-                <FileText className="h-8 w-8 text-muted-foreground/30" />
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Transaction History Table */}
-        <Card>
-          <CardHeader className="pb-3">
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="flex items-center gap-2 text-lg">
-                  <History className="h-5 w-5 text-primary" />
-                  Transaction History
-                </CardTitle>
-                <CardDescription>
-                  Inventory adjustments including purchases, requests, and
-                  manual adjustments
-                </CardDescription>
-              </div>
-              <Badge variant="secondary">{sortedLogs.length} records</Badge>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {sortedLogs.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 py-12 text-center text-muted-foreground">
-                <History className="h-12 w-12 opacity-30" />
-                <p className="text-lg font-medium">No transactions found</p>
-                <p className="text-sm">
-                  This variant hasn't had any inventory adjustments yet.
-                </p>
-              </div>
-            ) : (
-              <div className="rounded-md border">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-muted/30">
-                      <TableHead className="w-[200px]">Date</TableHead>
-                      <TableHead className="w-[150px]">Type</TableHead>
-                      <TableHead className="w-[200px]">
-                        Quantity Change
-                      </TableHead>
-                      <TableHead>Reference</TableHead>
-                      <TableHead>Note</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {sortedLogs.map((log) => {
-                      const change = Number(log.quantity_change)
-                      const isPositive = change > 0
-                      const type = log.type?.toLowerCase() || ""
-
-                      return (
-                        <TableRow key={log.id} className="hover:bg-muted/30">
-                          <TableCell className="text-sm whitespace-nowrap">
-                            {formatDate(log.created_at)}
-                          </TableCell>
-                          <TableCell>
-                            <div className="flex items-center gap-2">
-                              {getTypeIcon(log.type)}
-                              <Badge
-                                variant={getTypeBadgeVariant(log.type)}
-                                className="capitalize"
-                              >
-                                {getTypeLabel(log.type)}
-                              </Badge>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            <div className="gap-1.5">
-                              <span
-                                className={`flex gap-1 font-medium ${getChangeColor(change)}`}
-                              >
-                                {getChangeIcon(change)}
-                                {isPositive ? "+" : ""}
-                                {change}
-                              </span>
-                            </div>
-                          </TableCell>
-                          <TableCell>
-                            {type === "purchase" && log.purchase_order_id && (
-                              <Link
-                                to={`/${user?.active_role === "property_custodian" ? "pc" : user?.active_role}/purchase-orders/${log.purchase_order_id}`}
-                                className="cursor-pointer hover:underline"
-                              >
-                                <div className="flex items-center gap-1 text-sm">
-                                  <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
-                                  <span className="font-mono text-xs">
-                                    {log.purchase_order.po_number}
-                                  </span>
-                                </div>
-                              </Link>
+                    return (
+                      <TableRow key={log.id} className="hover:bg-muted/30">
+                        <TableCell className="text-sm whitespace-nowrap">
+                          {formatDate(log.created_at)}
+                        </TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            {getTypeIcon(log.type)}
+                            <Badge
+                              variant={getTypeBadgeVariant(log.type)}
+                              className="capitalize"
+                            >
+                              {getTypeLabel(log.type)}
+                            </Badge>
+                          </div>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1 font-mono font-medium tabular-nums",
+                              getChangeColor(change)
                             )}
-                            {type === "request" && log.request_id && (
+                          >
+                            {getChangeIcon(change)}
+                            {isPositive ? "+" : ""}
+                            {change}
+                          </span>
+                        </TableCell>
+                        <TableCell>
+                          {type === "purchase" && log.purchase_order_id && (
+                            <Link
+                              to={`/${user?.active_role === "property_custodian" ? "pc" : user?.active_role}/purchase-orders/${log.purchase_order_id}`}
+                              className="cursor-pointer hover:underline"
+                            >
                               <div className="flex items-center gap-1 text-sm">
                                 <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
                                 <span className="font-mono text-xs">
-                                  {log.request.request_number}
+                                  {log.purchase_order.po_number}
                                 </span>
                               </div>
-                            )}
-                            {type === "adjustment" && (
+                            </Link>
+                          )}
+                          {type === "request" && log.request_id && (
+                            <div className="flex items-center gap-1 text-sm">
+                              <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
+                              <span className="font-mono text-xs">
+                                {log.request.request_number}
+                              </span>
+                            </div>
+                          )}
+                          {type === "adjustment" && (
+                            <span className="text-sm text-muted-foreground">
+                              —
+                            </span>
+                          )}
+                          {type !== "purchase" &&
+                            type !== "request" &&
+                            type !== "adjustment" && (
                               <span className="text-sm text-muted-foreground">
                                 —
                               </span>
                             )}
-                            {type !== "purchase" &&
-                              type !== "request" &&
-                              type !== "adjustment" && (
-                                <span className="text-sm text-muted-foreground">
-                                  —
-                                </span>
-                              )}
-                          </TableCell>
-                          <TableCell>
-                            {log.note ? (
-                              <span className="text-sm text-muted-foreground">
-                                {log.note}
-                              </span>
-                            ) : (
-                              <span className="text-sm text-muted-foreground/50">
-                                No note
-                              </span>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })}
-                  </TableBody>
-                </Table>
-              </div>
-            )}
-          </CardContent>
-        </Card>
+                        </TableCell>
+                        <TableCell>
+                          {log.note ? (
+                            <span className="text-sm break-words whitespace-pre-wrap text-muted-foreground">
+                              {log.note}
+                            </span>
+                          ) : (
+                            <span className="text-sm text-muted-foreground/50">
+                              No note
+                            </span>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
-        <AdjustItemInventoryDialog
-          currentItem={item}
-          setCurrentItem={setItem}
-          open={openAdjust}
-          setOpen={setOpenAdjust}
-          page="details"
-        />
+      <AdjustItemInventoryDialog
+        currentItem={item}
+        setCurrentItem={setItem}
+        open={openAdjust}
+        setOpen={setOpenAdjust}
+        page="details"
+      />
 
-        <UpdateItemInventory
-          item={item}
-          setItem={setItem}
-          open={openUpdate}
-          setOpen={setOpenUpdate}
-          page="details"
-        />
+      <UpdateItemInventory
+        item={item}
+        setItem={setItem}
+        open={openUpdate}
+        setOpen={setOpenUpdate}
+        page="details"
+      />
+    </div>
+  )
+}
+
+function Stat({
+  label,
+  value,
+  icon: Icon,
+  valueClassName,
+}: {
+  label: string
+  value: string
+  icon: React.ComponentType<{ className?: string }>
+  valueClassName?: string
+}) {
+  return (
+    <div className="bg-background p-4">
+      <div className="mb-1 flex items-center gap-1.5 text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+        <Icon className="h-3 w-3" />
+        {label}
       </div>
+      <p
+        className={cn(
+          "truncate font-mono text-sm font-semibold tabular-nums",
+          valueClassName
+        )}
+      >
+        {value}
+      </p>
     </div>
   )
 }

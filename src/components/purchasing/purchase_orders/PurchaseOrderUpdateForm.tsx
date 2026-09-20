@@ -23,7 +23,6 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -36,6 +35,15 @@ import {
   X,
   ChevronDown,
   ChevronUp,
+  User,
+  Users,
+  Building2,
+  UserCog,
+  Phone,
+  Mail,
+  Percent,
+  CreditCard,
+  Calendar,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
@@ -50,37 +58,164 @@ import type { AxiosError } from "axios"
 interface EditPurchaseOrderProps {
   purchaseOrder: PurchaseOrder
   className?: string
+  onDirtyChange?: React.Dispatch<React.SetStateAction<boolean>>
+}
+
+interface QuantityBreakdown {
+  requests: Record<number, number>
+  unattached: number
+}
+
+interface RequestorInfo {
+  id: string
+  name: string
+  contact_number: string
+}
+
+type Accent = "primary" | "blue" | "emerald" | "violet"
+
+const ACCENT_STYLES: Record<Accent, { icon: string; avatar: string }> = {
+  primary: {
+    icon: "bg-primary/10 text-primary ring-primary/20",
+    avatar:
+      "bg-gradient-to-br from-primary/25 to-primary/5 text-primary ring-primary/20",
+  },
+  blue: {
+    icon: "bg-blue-500/10 text-blue-600 ring-blue-500/20 dark:text-blue-400",
+    avatar:
+      "bg-gradient-to-br from-blue-500/25 to-blue-500/5 text-blue-600 ring-blue-500/20 dark:text-blue-400",
+  },
+  emerald: {
+    icon: "bg-emerald-500/10 text-emerald-600 ring-emerald-500/20 dark:text-emerald-400",
+    avatar:
+      "bg-gradient-to-br from-emerald-500/25 to-emerald-500/5 text-emerald-600 ring-emerald-500/20 dark:text-emerald-400",
+  },
+  violet: {
+    icon: "bg-violet-500/10 text-violet-600 ring-violet-500/20 dark:text-violet-400",
+    avatar:
+      "bg-gradient-to-br from-violet-500/25 to-violet-500/5 text-violet-600 ring-violet-500/20 dark:text-violet-400",
+  },
+}
+
+function MetaCard({
+  icon: Icon,
+  label,
+  accent = "primary",
+  badge,
+  children,
+  className,
+}: {
+  icon: React.ComponentType<{ className?: string }>
+  label: string
+  accent?: Accent
+  badge?: React.ReactNode
+  children: React.ReactNode
+  className?: string
+}) {
+  return (
+    <div
+      className={cn(
+        "relative flex flex-col overflow-hidden rounded-lg border bg-card p-3 shadow-xs transition-colors hover:border-foreground/20",
+        className
+      )}
+    >
+      <div className="mb-2 flex items-center gap-2">
+        <span
+          className={cn(
+            "flex h-6 w-6 shrink-0 items-center justify-center rounded-md ring-1",
+            ACCENT_STYLES[accent].icon
+          )}
+        >
+          <Icon className="h-3.5 w-3.5" />
+        </span>
+        <span className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+          {label}
+        </span>
+        {badge != null && (
+          <span className="ml-auto rounded-full bg-muted px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground tabular-nums">
+            {badge}
+          </span>
+        )}
+      </div>
+      <div className="flex-1">{children}</div>
+    </div>
+  )
+}
+
+function buildBreakdownFromPO(
+  po: PurchaseOrder
+): Record<number, QuantityBreakdown> {
+  const result: Record<number, QuantityBreakdown> = {}
+
+  for (const item of po.purchase_items ?? []) {
+    const requests: Record<number, number> = {}
+    let requestSum = 0
+
+    for (const ri of item.request_items ?? []) {
+      const pivotQty = Number(
+        (ri as unknown as { pivot?: { quantity?: number | string } }).pivot
+          ?.quantity ?? 0
+      )
+      requests[ri.id] = pivotQty
+      requestSum += pivotQty
+    }
+
+    const total = Number(item.quantity) || 0
+    const unattached = Math.max(0, total - requestSum)
+
+    result[item.id] = { requests, unattached }
+  }
+
+  return result
+}
+
+/** Build the original form shape from a PO — used for dirty-checking and reset. */
+function buildOriginalForm(po: PurchaseOrder): UpdatePurchaseOrderRequest {
+  const items = (po?.purchase_items ?? []).map((item) => ({
+    id: item.id,
+    item_detail_id: item.item_detail_id,
+    quantity: Number(item?.quantity) || 0,
+    unit_price: Number(item?.unit_price) || 0,
+    total: Number(item?.total) || 0,
+    rejected: false,
+    rejected_reason: "",
+    request_items: (item?.request_items ?? []).map((ri) => ({
+      id: ri.id,
+      quantity: Number(
+        (ri as unknown as { pivot?: { quantity?: number | string } }).pivot
+          ?.quantity ?? 0
+      ),
+    })),
+  }))
+
+  return {
+    supplier_id: po.supplier_id,
+    sub_total: Number(po.sub_total) || 0,
+    total: Number(po.total) || 0,
+    tax_percentage: Number(po.tax_percentage) || 0,
+    tax_amount: Number(po.tax_amount) || 0,
+    mode_of_payment:
+      po.mode_of_payment as UpdatePurchaseOrderRequest["mode_of_payment"],
+    due_date: po.due_date ? po.due_date.split("T")[0] : "",
+    purchase_items: items,
+  }
 }
 
 export function PurchaseOrderUpdateForm({
   purchaseOrder,
   className,
+  onDirtyChange,
 }: EditPurchaseOrderProps) {
   const [PO, setPO] = useState<PurchaseOrder>(purchaseOrder)
 
-  const originalForm = useMemo<UpdatePurchaseOrderRequest>(() => {
-    const items = (PO?.purchase_items ?? []).map((item) => ({
-      id: item.id,
-      request_item_ids: (item?.request_items ?? []).map((ri) => ri.id),
-      item_detail_id: item.item_detail_id,
-      quantity: Number(item?.quantity) || 0,
-      unit_price: Number(item?.unit_price) || 0,
-      total: Number(item?.total) || 0,
-      rejected: false,
-      rejected_reason: "",
-    }))
+  const [quantityBreakdown, setQuantityBreakdown] = useState<
+    Record<number, QuantityBreakdown>
+  >(() => buildBreakdownFromPO(purchaseOrder))
 
-    return {
-      supplier_id: PO.supplier_id,
-      sub_total: Number(PO.sub_total) || 0,
-      total: Number(PO.total) || 0,
-      tax_percentage: PO.tax_percentage || 0,
-      tax_amount: Number(PO.tax_amount) || 0,
-      mode_of_payment: PO.mode_of_payment || "",
-      due_date: PO.due_date ? PO.due_date.split("T")[0] : "",
-      purchase_items: items,
-    }
-  }, [PO])
+  const originalForm = useMemo<UpdatePurchaseOrderRequest>(
+    () => buildOriginalForm(PO),
+    [PO]
+  )
 
   const [formData, setFormData] = useState<UpdatePurchaseOrderRequest>(
     () => originalForm
@@ -88,25 +223,21 @@ export function PurchaseOrderUpdateForm({
 
   const [showAllRequestors, setShowAllRequestors] = useState(false)
 
-  // ── Fixed: Use epsilon for numeric comparisons ──
+  // ── Dirty check — request_items compared by id + quantity ──
   const hasChanges = useMemo(() => {
-    const eps = 0.001 // tolerance for monetary values
-
+    const eps = 0.001
     const approxEqual = (a: number, b: number) => Math.abs(a - b) < eps
 
-    // Compare header fields (numbers with epsilon)
     if (!approxEqual(formData.sub_total, originalForm.sub_total)) return true
     if (!approxEqual(formData.total, originalForm.total)) return true
     if (!approxEqual(formData.tax_amount, originalForm.tax_amount)) return true
     if (!approxEqual(formData.tax_percentage, originalForm.tax_percentage))
       return true
 
-    // Compare string fields
     if (formData.supplier_id !== originalForm.supplier_id) return true
     if (formData.mode_of_payment !== originalForm.mode_of_payment) return true
     if (formData.due_date !== originalForm.due_date) return true
 
-    // Compare purchase_items
     if (formData.purchase_items.length !== originalForm.purchase_items.length)
       return true
 
@@ -121,16 +252,73 @@ export function PurchaseOrderUpdateForm({
       if (!approxEqual(fItem.total, oItem.total)) return true
       if (fItem.rejected !== oItem.rejected) return true
       if (fItem.rejected_reason !== oItem.rejected_reason) return true
-      if (
-        JSON.stringify(fItem.request_item_ids) !==
-        JSON.stringify(oItem.request_item_ids)
+
+      // Compare request_items by id + quantity (order-independent).
+      const fRequests = [...(fItem.request_items ?? [])].sort(
+        (a, b) => a.id - b.id
       )
-        return true
+      const oRequests = [...(oItem.request_items ?? [])].sort(
+        (a, b) => a.id - b.id
+      )
+
+      if (fRequests.length !== oRequests.length) return true
+
+      for (let j = 0; j < fRequests.length; j++) {
+        if (fRequests[j].id !== oRequests[j].id) return true
+        if (!approxEqual(fRequests[j].quantity, oRequests[j].quantity))
+          return true
+      }
     }
 
     return false
   }, [formData, originalForm])
 
+  useEffect(() => {
+    onDirtyChange?.(hasChanges)
+  }, [hasChanges, onDirtyChange])
+
+  // Sync purchase_item.quantity from the breakdown (requests + unattached)
+  useEffect(() => {
+    setFormData((prev) => {
+      let changed = false
+      const newItems = prev.purchase_items.map((item) => {
+        const bd = quantityBreakdown[item.id]
+        if (!bd) return item
+
+        const requestSum = Object.values(bd.requests).reduce((a, b) => a + b, 0)
+        const newQty = requestSum + bd.unattached
+
+        // Keep request_items in sync with the breakdown's `requests` map.
+        const newRequestItems = Object.entries(bd.requests).map(
+          ([riId, qty]) => ({
+            id: Number(riId),
+            quantity: qty,
+          })
+        )
+
+        const requestsChanged =
+          JSON.stringify([...newRequestItems].sort((a, b) => a.id - b.id)) !==
+          JSON.stringify(
+            [...(item.request_items ?? [])].sort((a, b) => a.id - b.id)
+          )
+
+        if (newQty !== item.quantity || requestsChanged) {
+          changed = true
+          return {
+            ...item,
+            quantity: newQty,
+            request_items: newRequestItems,
+          }
+        }
+        return item
+      })
+
+      return changed ? { ...prev, purchase_items: newItems } : prev
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [quantityBreakdown])
+
+  // Recompute totals
   useEffect(() => {
     const items = formData.purchase_items || []
     const subTotal = items.reduce(
@@ -162,6 +350,45 @@ export function PurchaseOrderUpdateForm({
     })
   }
 
+  const handleRequestQtyChange = (
+    purchaseItemId: number,
+    requestItemId: number,
+    raw: string
+  ) => {
+    const num = parseFloat(raw)
+    const safe = Number.isNaN(num) || num < 0 ? 0 : num
+
+    setQuantityBreakdown((prev) => {
+      const current = prev[purchaseItemId] ?? {
+        requests: {},
+        unattached: 0,
+      }
+      return {
+        ...prev,
+        [purchaseItemId]: {
+          ...current,
+          requests: { ...current.requests, [requestItemId]: safe },
+        },
+      }
+    })
+  }
+
+  const handleUnattachedQtyChange = (purchaseItemId: number, raw: string) => {
+    const num = parseFloat(raw)
+    const safe = Number.isNaN(num) || num < 0 ? 0 : num
+
+    setQuantityBreakdown((prev) => {
+      const current = prev[purchaseItemId] ?? {
+        requests: {},
+        unattached: 0,
+      }
+      return {
+        ...prev,
+        [purchaseItemId]: { ...current, unattached: safe },
+      }
+    })
+  }
+
   const removeItem = (id: number) => {
     if (formData.purchase_items.length === 1) {
       toast.error(
@@ -173,6 +400,11 @@ export function PurchaseOrderUpdateForm({
       ...prev,
       purchase_items: prev.purchase_items.filter((item) => item.id !== id),
     }))
+    setQuantityBreakdown((prev) => {
+      const next = { ...prev }
+      delete next[id]
+      return next
+    })
     toast.info("Item removed from purchase order.")
   }
 
@@ -202,6 +434,7 @@ export function PurchaseOrderUpdateForm({
 
   const handleReset = () => {
     setFormData(originalForm)
+    setQuantityBreakdown(buildBreakdownFromPO(PO))
     toast("Form reset to original values")
   }
 
@@ -219,14 +452,30 @@ export function PurchaseOrderUpdateForm({
       .join("")
       .toUpperCase()
 
-  const getAllRequestors = () => {
-    const map = new Map<string, string>()
+  // ── Prepared By ──
+  const preparedBy = purchaseOrder?.prepared_by
+  const preparedByName = preparedBy
+    ? [preparedBy.f_name, preparedBy.l_name].filter(Boolean).join(" ")
+    : ""
+  const preparedByContact = preparedBy?.contact_number || ""
+  const preparedByEmail =
+    (preparedBy as unknown as { email?: string })?.email ||
+    (preparedBy as unknown as { user?: { email?: string } })?.user?.email ||
+    ""
+
+  // ── Requestors ──
+  const getAllRequestors = (): RequestorInfo[] => {
+    const map = new Map<string, RequestorInfo>()
     purchaseOrder?.purchase_items?.forEach((pi) => {
       ;(pi.request_items || []).forEach((ri) => {
         const emp = ri.request?.employee
         if (emp && emp.id) {
           const name = [emp.f_name, emp.l_name].filter(Boolean).join(" ")
-          map.set(emp.id, name)
+          map.set(emp.id, {
+            id: emp.id,
+            name,
+            contact_number: emp.contact_number || "",
+          })
         }
       })
     })
@@ -236,8 +485,8 @@ export function PurchaseOrderUpdateForm({
   const requestors = getAllRequestors()
   const visibleRequestors = showAllRequestors
     ? requestors
-    : requestors.slice(0, 3)
-  const hasMoreRequestors = requestors.length > 3
+    : requestors.slice(0, 4)
+  const hasMoreRequestors = requestors.length > 4
 
   const isLastItem = formData.purchase_items.length === 1
 
@@ -255,39 +504,45 @@ export function PurchaseOrderUpdateForm({
     }
 
     try {
-      const response = await updatePO(params.id ?? "", formData)
-      const apiPO: PurchaseOrder = response.data
-
-      setPO(response.data)
-
-      const newOriginalForm: UpdatePurchaseOrderRequest = {
-        supplier_id: apiPO.supplier_id,
-        sub_total: Number(apiPO.sub_total) || 0,
-        total: Number(apiPO.total) || 0,
-        tax_percentage: apiPO.tax_percentage || 0,
-        tax_amount: Number(apiPO.tax_amount) || 0,
-        mode_of_payment: apiPO.mode_of_payment || "",
-        due_date: apiPO.due_date ? apiPO.due_date.split("T")[0] : "",
-        purchase_items: (apiPO.purchase_items ?? []).map((item) => ({
+      // request_items is the only source of truth — no request_item_ids.
+      const payload: UpdatePurchaseOrderRequest = {
+        supplier_id: formData.supplier_id,
+        sub_total: formData.sub_total,
+        total: formData.total,
+        tax_percentage: formData.tax_percentage,
+        tax_amount: formData.tax_amount,
+        mode_of_payment: formData.mode_of_payment,
+        due_date: formData.due_date,
+        purchase_items: formData.purchase_items.map((item) => ({
           id: item.id,
-          request_item_ids: (item?.request_items ?? []).map((ri) => ri.id),
           item_detail_id: item.item_detail_id,
-          quantity: Number(item?.quantity) || 0,
-          unit_price: Number(item?.unit_price) || 0,
-          total: Number(item?.total) || 0,
-          rejected: false,
-          rejected_reason: "",
+          quantity: item.quantity,
+          unit_price: item.unit_price,
+          total: item.total,
+          rejected: item.rejected,
+          rejected_reason: item.rejected_reason,
+          request_items: Object.entries(
+            quantityBreakdown[item.id]?.requests ?? {}
+          ).map(([riId, qty]) => ({
+            id: Number(riId),
+            quantity: qty,
+          })),
         })),
       }
-      setFormData(newOriginalForm)
+
+      const response = await updatePO(params.id ?? "", payload)
+      const apiPO: PurchaseOrder = response.data
+
+      setPO(apiPO)
+      setQuantityBreakdown(buildBreakdownFromPO(apiPO))
+      setFormData(buildOriginalForm(apiPO))
 
       toast.success(response.message)
     } catch (error) {
       const axiosError = error as AxiosError
-
-      console.log(axiosError.response.data)
+      console.log(axiosError.response?.data)
       if (axiosError.response && axiosError.response.status >= 400) {
-        toast.error(axiosError.response?.data?.message)
+        toast.error((axiosError.response.data as { message?: string })?.message)
       }
     }
   }
@@ -296,14 +551,23 @@ export function PurchaseOrderUpdateForm({
     <div className={cn("space-y-6", className)}>
       <Card>
         <CardHeader>
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="space-y-1">
               <CardTitle className="flex items-center gap-3 text-2xl">
                 {purchaseOrder.po_number}
                 <Badge variant="outline" className="capitalize">
                   {purchaseOrder.status}
                 </Badge>
               </CardTitle>
+              <p className="text-xs text-muted-foreground">
+                Created{" "}
+                {purchaseOrder.created_at
+                  ? new Date(purchaseOrder.created_at).toLocaleDateString(
+                      "en-US",
+                      { year: "numeric", month: "short", day: "numeric" }
+                    )
+                  : "—"}
+              </p>
             </div>
             <div className="flex items-center gap-2">
               <Button
@@ -326,92 +590,140 @@ export function PurchaseOrderUpdateForm({
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {/* Supplier */}
-            <div className="space-y-2">
-              <Label className="text-xs font-medium text-muted-foreground">
-                Supplier
-              </Label>
-              <div className="rounded-md border bg-muted/10 px-3 py-2">
-                <div className="font-medium">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <MetaCard icon={Building2} label="Supplier" accent="primary">
+              <div className="space-y-1.5">
+                <div className="truncate font-medium">
                   {purchaseOrder?.supplier?.name || "—"}
                 </div>
-                <div className="text-xs text-muted-foreground">
-                  {purchaseOrder?.supplier?.contact_person || "—"} •{" "}
-                  {purchaseOrder?.supplier?.contact_number || "—"}
-                </div>
-                <div className="mt-1 text-xs text-muted-foreground">
-                  Created:{" "}
-                  {purchaseOrder?.created_at
-                    ? new Date(purchaseOrder.created_at).toLocaleDateString(
-                        "en-US",
-                        { year: "numeric", month: "short", day: "numeric" }
-                      )
-                    : "—"}
+                <div className="space-y-0.5 text-xs text-muted-foreground">
+                  {purchaseOrder?.supplier?.contact_person && (
+                    <div className="flex items-center gap-1.5">
+                      <User className="h-3 w-3 shrink-0" />
+                      <span className="truncate">
+                        {purchaseOrder.supplier.contact_person}
+                      </span>
+                    </div>
+                  )}
+                  {purchaseOrder?.supplier?.contact_number && (
+                    <div className="flex items-center gap-1.5">
+                      <Phone className="h-3 w-3 shrink-0" />
+                      <span className="truncate font-mono tabular-nums">
+                        {purchaseOrder.supplier.contact_number}
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
-            </div>
+            </MetaCard>
 
-            {/* Requestor */}
-            <div className="space-y-2">
-              <Label className="text-xs font-medium text-muted-foreground">
-                Requestor
-              </Label>
-              <div className="rounded-md border bg-muted/10 px-3 py-2">
-                {requestors.length === 0 ? (
-                  <div className="text-sm text-muted-foreground">—</div>
-                ) : (
-                  <>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {visibleRequestors.map((r) => (
-                        <span
-                          key={r}
-                          className="inline-flex items-center gap-2 rounded-full bg-muted/20 px-2 py-0.5 text-xs text-muted-foreground"
-                        >
-                          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted/50 text-[10px]">
-                            {getInitials(r)}
-                          </span>
-                          <span className="wrap-break-word">{r}</span>
+            <MetaCard icon={UserCog} label="Prepared By" accent="blue">
+              {preparedByName ? (
+                <div className="flex items-start gap-3">
+                  <span
+                    className={cn(
+                      "flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-xs font-semibold ring-1",
+                      ACCENT_STYLES.blue.avatar
+                    )}
+                  >
+                    {getInitials(preparedByName)}
+                  </span>
+                  <div className="min-w-0 flex-1 space-y-0.5">
+                    <div className="truncate font-medium">{preparedByName}</div>
+                    {preparedByContact && (
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <Phone className="h-3 w-3 shrink-0" />
+                        <span className="truncate font-mono tabular-nums">
+                          {preparedByContact}
                         </span>
-                      ))}
-                      {!showAllRequestors && hasMoreRequestors && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-6 px-2 text-xs font-medium"
-                          onClick={() => setShowAllRequestors(true)}
-                        >
-                          +{requestors.length - 3} more
-                          <ChevronDown className="ml-1 h-3 w-3" />
-                        </Button>
-                      )}
-                      {showAllRequestors && hasMoreRequestors && (
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-6 px-2 text-xs font-medium"
-                          onClick={() => setShowAllRequestors(false)}
-                        >
-                          Show less
-                          <ChevronUp className="ml-1 h-3 w-3" />
-                        </Button>
-                      )}
-                    </div>
-                    {showAllRequestors && requestors.length > 10 && (
-                      <div className="mt-2 text-xs text-muted-foreground">
-                        {requestors.length} total requestors
                       </div>
                     )}
-                  </>
-                )}
-              </div>
-            </div>
+                    {preparedByEmail && (
+                      <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <Mail className="h-3 w-3 shrink-0" />
+                        <span className="truncate">{preparedByEmail}</span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground italic">
+                  <User className="h-3.5 w-3.5" />
+                  Not set
+                </div>
+              )}
+            </MetaCard>
 
-            {/* Tax & Payment */}
-            <div className="space-y-2">
-              <Label className="text-xs font-medium text-muted-foreground">
-                Tax %
-              </Label>
+            <MetaCard
+              icon={Users}
+              label="Requestors"
+              accent="emerald"
+              badge={requestors.length || undefined}
+            >
+              {requestors.length === 0 ? (
+                <div className="flex items-center gap-2 text-xs text-muted-foreground italic">
+                  <User className="h-3.5 w-3.5" />
+                  No requestors
+                </div>
+              ) : (
+                <div className="space-y-1">
+                  <div
+                    className={cn(
+                      "space-y-0.5",
+                      showAllRequestors &&
+                        requestors.length > 5 &&
+                        "max-h-40 overflow-y-auto pr-1"
+                    )}
+                  >
+                    {visibleRequestors.map((r) => (
+                      <div
+                        key={r.id}
+                        className="group grid grid-cols-[auto_1fr_auto] items-center gap-2 rounded-md px-1 py-0.5 transition-colors hover:bg-muted/50"
+                      >
+                        <span
+                          className={cn(
+                            "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[9px] font-semibold ring-1",
+                            ACCENT_STYLES.emerald.avatar
+                          )}
+                        >
+                          {getInitials(r.name)}
+                        </span>
+                        <span className="truncate text-xs font-medium">
+                          {r.name}
+                        </span>
+                        <span className="shrink-0 font-mono text-[10px] text-muted-foreground tabular-nums">
+                          {r.contact_number || "—"}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  {hasMoreRequestors && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 w-full justify-center px-2 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                      onClick={() => setShowAllRequestors((v) => !v)}
+                    >
+                      {showAllRequestors ? (
+                        <>
+                          Show less
+                          <ChevronUp className="ml-1 h-3 w-3" />
+                        </>
+                      ) : (
+                        <>
+                          +{requestors.length - visibleRequestors.length} more
+                          <ChevronDown className="ml-1 h-3 w-3" />
+                        </>
+                      )}
+                    </Button>
+                  )}
+                </div>
+              )}
+            </MetaCard>
+          </div>
+
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+            <MetaCard icon={Percent} label="Tax %" accent="violet">
               <Input
                 id="tax_percentage"
                 type="number"
@@ -425,20 +737,16 @@ export function PurchaseOrderUpdateForm({
                     parseFloat(e.target.value) || 0
                   )
                 }
+                className="h-8"
               />
-              <Label className="text-xs font-medium text-muted-foreground">
-                Payment Mode
-              </Label>
+            </MetaCard>
+
+            <MetaCard icon={CreditCard} label="Payment Mode" accent="violet">
               <Select
-                value={
-                  formData.mode_of_payment === "cod"
-                    ? "COD"
-                    : formData.mode_of_payment.charAt(0).toUpperCase() +
-                      formData.mode_of_payment.slice(1).toLocaleLowerCase()
-                }
+                value={formData.mode_of_payment}
                 onValueChange={(val) => updateHeader("mode_of_payment", val)}
               >
-                <SelectTrigger id="mode_of_payment" className="w-full">
+                <SelectTrigger id="mode_of_payment" className="h-8 w-full">
                   <SelectValue placeholder="Select payment" />
                 </SelectTrigger>
                 <SelectContent>
@@ -447,32 +755,29 @@ export function PurchaseOrderUpdateForm({
                   <SelectItem value="cod">COD</SelectItem>
                 </SelectContent>
               </Select>
-            </div>
+            </MetaCard>
 
-            {/* Due Date */}
-            <div className="space-y-2">
-              <Label className="text-xs font-medium text-muted-foreground">
-                Due Date
-              </Label>
+            <MetaCard icon={Calendar} label="Due Date" accent="violet">
               <Input
                 id="due_date"
                 type="date"
-                value={formData.due_date}
+                value={formData.due_date ?? ""}
                 onChange={(e) => updateHeader("due_date", e.target.value)}
+                className="h-8"
               />
-            </div>
+            </MetaCard>
           </div>
         </CardContent>
       </Card>
 
-      {/* Items Table */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
             <CardTitle>Purchase Items</CardTitle>
             <CardDescription>
               {formData.purchase_items.length} item
-              {formData.purchase_items.length !== 1 ? "s" : ""} in this order
+              {formData.purchase_items.length !== 1 ? "s" : ""} in this order —
+              edit quantity per requestor below
             </CardDescription>
           </div>
           <Badge variant="outline" className="text-sm">
@@ -487,7 +792,7 @@ export function PurchaseOrderUpdateForm({
                   <TableHead className="w-12.5">#</TableHead>
                   <TableHead>Item</TableHead>
                   <TableHead>Description</TableHead>
-                  <TableHead className="w-25 text-right">Qty</TableHead>
+                  <TableHead className="min-w-[220px]">Quantity</TableHead>
                   <TableHead className="w-30 text-right">Unit Price</TableHead>
                   <TableHead className="w-30 text-right">Subtotal</TableHead>
                   <TableHead className="w-30 text-center">Reject</TableHead>
@@ -506,6 +811,14 @@ export function PurchaseOrderUpdateForm({
                   const canReject = !isRejected && !(isLastItem && !isRejected)
                   const canDelete = !isLastItem
 
+                  const bd = quantityBreakdown[item.id] ?? {
+                    requests: {},
+                    unattached: 0,
+                  }
+                  const requestItems = original?.request_items ?? []
+                  const showUnattached =
+                    requestItems.length === 0 || bd.unattached > 0
+
                   return (
                     <TableRow
                       key={item.id}
@@ -514,9 +827,11 @@ export function PurchaseOrderUpdateForm({
                         isRejected && "bg-red-50/60 dark:bg-red-950/20"
                       )}
                     >
-                      <TableCell className="font-medium">{index + 1}</TableCell>
+                      <TableCell className="align-top font-medium">
+                        {index + 1}
+                      </TableCell>
 
-                      <TableCell>
+                      <TableCell className="align-top">
                         <div className="font-medium">
                           {itemDetail?.item?.name || "—"}
                         </div>
@@ -525,22 +840,105 @@ export function PurchaseOrderUpdateForm({
                         </div>
                       </TableCell>
 
-                      <TableCell className="max-w-xs wrap-break-word">
+                      <TableCell className="max-w-xs align-top wrap-break-word">
                         {itemDetail?.description || "—"}
                       </TableCell>
 
-                      <TableCell className="text-right">
-                        <span
+                      <TableCell className="align-top">
+                        <div
                           className={cn(
-                            "inline-block w-full text-right font-medium",
-                            isRejected && "text-muted-foreground line-through"
+                            "flex flex-col gap-1.5",
+                            isRejected && "opacity-60"
                           )}
                         >
-                          {item.quantity}
-                        </span>
+                          {requestItems.map((ri) => {
+                            const emp = ri.request?.employee
+                            const name = emp
+                              ? [emp.f_name, emp.l_name]
+                                  .filter(Boolean)
+                                  .join(" ")
+                              : `Request #${ri.id}`
+                            const qty = bd.requests[ri.id] ?? 0
+
+                            return (
+                              <div
+                                key={ri.id}
+                                className="flex items-center gap-2"
+                              >
+                                <span
+                                  className={cn(
+                                    "flex-1 truncate text-left text-[11px] text-muted-foreground",
+                                    isRejected && "line-through"
+                                  )}
+                                  title={name}
+                                >
+                                  {name}
+                                </span>
+                                <Input
+                                  type="number"
+                                  min={0}
+                                  step="1"
+                                  value={qty === 0 ? "" : qty}
+                                  placeholder="0"
+                                  onChange={(e) =>
+                                    handleRequestQtyChange(
+                                      item.id,
+                                      ri.id,
+                                      e.target.value
+                                    )
+                                  }
+                                  disabled={isRejected}
+                                  className="h-7 w-20 px-1.5 text-right text-xs"
+                                />
+                              </div>
+                            )
+                          })}
+
+                          {showUnattached && (
+                            <div className="flex items-center gap-2">
+                              <span
+                                className={cn(
+                                  "flex-1 truncate text-left text-[11px] text-muted-foreground italic",
+                                  isRejected && "line-through"
+                                )}
+                              >
+                                {requestItems.length === 0
+                                  ? "Quantity"
+                                  : "No Requestor"}
+                              </span>
+                              <Input
+                                type="number"
+                                min={0}
+                                step="1"
+                                value={bd.unattached === 0 ? "" : bd.unattached}
+                                placeholder="0"
+                                onChange={(e) =>
+                                  handleUnattachedQtyChange(
+                                    item.id,
+                                    e.target.value
+                                  )
+                                }
+                                disabled={isRejected}
+                                className="h-7 w-20 px-1.5 text-right text-xs"
+                              />
+                            </div>
+                          )}
+
+                          <div className="mt-0.5 flex items-center justify-end border-t pt-1 text-[11px] text-muted-foreground">
+                            <span className="mr-1">Total:</span>
+                            <span
+                              className={cn(
+                                "font-semibold text-foreground",
+                                isRejected && "line-through"
+                              )}
+                            >
+                              {item.quantity}
+                            </span>
+                          </div>
+                        </div>
                       </TableCell>
 
-                      <TableCell className="text-right">
+                      <TableCell className="text-right align-top">
                         <Input
                           type="number"
                           step="0.01"
@@ -558,7 +956,7 @@ export function PurchaseOrderUpdateForm({
                         />
                       </TableCell>
 
-                      <TableCell className="text-right font-medium">
+                      <TableCell className="text-right align-top font-medium">
                         {isRejected ? (
                           <span className="text-muted-foreground line-through">
                             {formatCurrency(subtotal)}
@@ -568,7 +966,7 @@ export function PurchaseOrderUpdateForm({
                         )}
                       </TableCell>
 
-                      <TableCell className="text-center">
+                      <TableCell className="text-center align-top">
                         <div className="flex flex-col items-center gap-1">
                           {!isRejected ? (
                             <Checkbox
@@ -586,7 +984,7 @@ export function PurchaseOrderUpdateForm({
                         </div>
                       </TableCell>
 
-                      <TableCell>
+                      <TableCell className="align-top">
                         {!isRejected ? (
                           <Button
                             variant="ghost"
@@ -702,3 +1100,5 @@ export function PurchaseOrderUpdateForm({
     </div>
   )
 }
+
+export default PurchaseOrderUpdateForm

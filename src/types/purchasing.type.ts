@@ -3,6 +3,7 @@
  */
 import type { Employee } from "@/types/hris.type.ts"
 import type { ItemInventoryLog } from "@/types/inventory.type.ts"
+import type { Pagination } from "./shared.types"
 
 export interface SupplierRequest {
   name: string
@@ -49,24 +50,71 @@ export interface CreatePurchaseOrderRequest {
   }[]
 }
 
+export interface ConvertoToPORequest {
+  purchase_orders: {
+    id: PurchaseOrder["id"] | null
+    sub_total: number
+    supplier_id: Supplier["id"]
+    status: "draft" | "pending"
+    total: number
+    mode_of_payment: "cash" | "credit" | "cod"
+    due_date: string | null
+    tax_percentage: number
+    tax_amount: number
+    purchase_items: {
+      request_item_id: RequestItem["id"]
+      item_detail_id: ItemDetail["id"]
+      quantity: number
+      unit_price: number
+      total: number
+    }[]
+  }[]
+  rejected_items: {
+    request_item_id: RequestItem["id"]
+    reason: string
+  }[]
+}
+
+export interface CreatePORequest {
+  purchase_orders: {
+    id: PurchaseOrder["id"] | null
+    supplier_id: Supplier["id"]
+    status?: "draft" | "pending"
+    mode_of_payment: "cash" | "credit" | "cod"
+    due_date?: string | null
+    tax_percentage: number
+    remarks?: string
+    purchase_items: {
+      item_detail_id: ItemDetail["id"]
+      quantity: number
+      unit_price: number
+      total: number
+    }[]
+  }[]
+}
+
 export interface UpdatePurchaseOrderRequest {
-  supplier_id: string
+  supplier_id: Supplier["id"]
   sub_total: number
   total: number
   tax_percentage: number
   tax_amount: number
-  mode_of_payment: string
-  due_date: string
-  purchase_items: Array<{
-    id: number
-    request_item_ids: number[]
+  mode_of_payment: PaymentMode
+  due_date?: string | null
+
+  purchase_items: {
+    id: PurchaseItem["id"]
     item_detail_id: ItemDetail["id"]
     quantity: number
     unit_price: number
     total: number
     rejected?: boolean
-    rejected_reason?: string
-  }>
+    rejected_reason?: string | null
+    request_items?: {
+      id: RequestItem["id"]
+      quantity: number
+    }[]
+  }[]
 }
 
 export interface CreateDeliveryRequest {
@@ -150,7 +198,6 @@ export interface Request {
   request_items?: RequestItem[]
 
   // relationship count
-  total_request_items?: number
   request_items_count?: number
 }
 
@@ -167,12 +214,19 @@ export interface RequestItem {
   // relationship
   item_detail?: ItemDetail
   request?: Request
+
+  // convert to po
+  consumed_quantity?: number
+  remaining_quantity?: number
 }
 
 export interface PurchaseOrder {
   id: string
   supplier_id: Supplier["id"]
-  approved_by: Employee["id"]
+  approved_by?: Employee | null
+  prepared_by: Employee
+  declined_by?: Employee | null
+
   po_number: string
   sub_total: string
   total: string
@@ -180,8 +234,8 @@ export interface PurchaseOrder {
   tax_amount: string
   mode_of_payment: string
   status: string
-  remarks: string
-  denial_reason: string
+  remarks?: string
+  denial_reason?: string
   due_date: string
   receipt: string
   po_date: string
@@ -234,4 +288,89 @@ export interface ReturnItem {
   quantity: number
   resolution?: string
   proof_of_refund?: string
+}
+
+// paginations
+export interface PurchaseRequest extends Request {
+  earliest_needed_at: string
+}
+
+export interface PurchaseRequestPagination extends Pagination {
+  data: PurchaseRequest[]
+}
+
+export interface PurchaseOrderPagination extends Pagination {
+  data: PurchaseOrder[]
+}
+
+// convert to po
+
+export interface GroupedItem {
+  itemId: string
+  itemName: string
+  unit: string
+  originalQuantity: number
+  totalQuantity: number
+  requestNumbers: string[]
+  requestItemIds: number[]
+  originalItemDetailIds: string[]
+  originalDescriptions: string[]
+}
+
+export interface MergedPurchaseLine {
+  key: string
+  itemId: string
+  itemName: string
+  description: string
+  quantity: number
+  unitPrice: number
+  total: number
+  requestItemIds: number[]
+  requestNumbers: string[]
+  itemDetailId: string
+}
+
+export interface SupplierGroup {
+  supplier: Supplier
+  items: MergedPurchaseLine[]
+  subtotal: number
+}
+
+export interface DetailWithSuppliers extends Omit<ItemDetail, "suppliers"> {
+  suppliers: { supplierId: string; price: number }[]
+}
+
+export interface ItemOption {
+  id: string
+  name: string
+  unit: string
+  details: DetailWithSuppliers[]
+}
+
+export interface ItemRow extends GroupedItem {
+  index: number
+  itemOptions: ItemOption[]
+  selectedItem: string
+  details: DetailWithSuppliers[]
+  selectedDetail: string
+  supplierOptions: { supplierId: string; price: number }[]
+  selectedSupplier: string
+  hasOriginalSupplier: boolean
+}
+
+export interface RejectedItem {
+  supplierId: string
+  reason: string
+}
+
+export type PoStatus = "draft" | "pending"
+export type PaymentMode = "cash" | "credit" | "cod"
+
+export function formatNumber(
+  value: number | string | null | undefined
+): string {
+  if (value === null || value === undefined || value === "") return "—"
+  const num = Number(value)
+  if (Number.isNaN(num)) return "—"
+  return num.toString()
 }
