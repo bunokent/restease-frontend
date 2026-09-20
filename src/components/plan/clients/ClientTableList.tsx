@@ -1,15 +1,17 @@
 import * as React from "react"
-import { Link } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
 import {
   Users,
   Inbox,
   Phone,
   MapPin,
   Package,
+  Archive,
 } from "lucide-react"
 import type { Client } from "@/types/plan.type"
 import {
@@ -20,6 +22,8 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { useAuth } from "@/contexts/AuthContext";
+import EmptyState from "@/components/EmptyState"
 
 interface Props {
   clients: Client[]
@@ -32,7 +36,7 @@ interface Props {
   onCreate?: () => void
 }
 
-// ---------- Helpers ----------
+/* ---------- Helpers ---------- */
 
 const getInitials = (f_name?: string, l_name?: string) => {
   if (!f_name || !l_name) return "CL"
@@ -66,27 +70,6 @@ const statusVariant = (status?: string): "default" | "secondary" | "destructive"
 const capitalize = (s?: string) =>
   s ? s.charAt(0).toUpperCase() + s.slice(1) : "N/A"
 
-// ---------- Subcomponents ----------
-
-const EmptyState = ({
-  icon: Icon,
-  title,
-  description,
-  action,
-}: {
-  icon: React.ElementType
-  title: string
-  description: string
-  action?: React.ReactNode
-}) => (
-  <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-muted bg-muted/30 px-4 py-12 sm:py-16 text-center">
-    <Icon className="mb-4 h-12 w-12 sm:h-16 sm:w-16 text-muted-foreground/60" strokeWidth={1.5} />
-    <h3 className="mb-2 text-base sm:text-lg font-semibold">{title}</h3>
-    <p className="mb-6 max-w-md text-sm text-muted-foreground">{description}</p>
-    {action}
-  </div>
-)
-
 const getClientRowData = (client: Client) => {
   const age = calculateAge(client.dob)
   const totalPackages = client.packages?.length ?? 0
@@ -97,7 +80,7 @@ const getClientRowData = (client: Client) => {
   return { age, totalPackages, activePackages, fullName }
 }
 
-// ---------- Main component ----------
+/* ---------- Main component ---------- */
 
 const ClientTableList = ({
   clients,
@@ -108,14 +91,24 @@ const ClientTableList = ({
   onClearFilters,
   onCreate,
 }: Props) => {
+  const navigate = useNavigate()
   const isFiltered = Boolean(searchTerm) || statusFilter !== "all"
+  const { user } = useAuth()
+  const prefix = user!.active_role === "admin" ? "/admin" : "/frontdesk"
 
   const openClient = React.useCallback(
     (client: Client) => {
       setCurrentClient(client)
       setOpenView(true)
     },
-    [setCurrentClient, setOpenView]
+    [setCurrentClient, setOpenView],
+  )
+
+  const goToCreateCase = React.useCallback(
+    (clientId: number) => {
+      navigate(`${prefix}/cases/new?client=${clientId}`)
+    },
+    [navigate],
   )
 
   // ---- Empty states ----
@@ -173,20 +166,21 @@ const ClientTableList = ({
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50 hover:bg-muted/50">
-                <TableHead className="w-[60px]">#</TableHead>
                 <TableHead>Client</TableHead>
                 <TableHead>Contact</TableHead>
                 <TableHead>Address</TableHead>
                 <TableHead className="text-center w-[80px]">Age</TableHead>
                 <TableHead className="text-center w-[140px]">Packages</TableHead>
                 <TableHead className="text-center w-[110px]">Status</TableHead>
-                <TableHead className="text-right w-[130px]">Actions</TableHead>
+                <TableHead className="text-right w-[240px]">Actions</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {clients.map((client, index) => {
-                const { age, totalPackages, activePackages, fullName } = getClientRowData(client)
+                const { age, totalPackages, activePackages, fullName } =
+                  getClientRowData(client)
                 const status = client.status || "inactive"
+                const hasActivePackage = activePackages > 0
 
                 return (
                   <TableRow
@@ -203,10 +197,6 @@ const ClientTableList = ({
                       }
                     }}
                   >
-                    <TableCell className="text-sm text-muted-foreground">
-                      {index + 1}
-                    </TableCell>
-
                     {/* Client */}
                     <TableCell>
                       <div className="flex items-center gap-3">
@@ -289,15 +279,44 @@ const ClientTableList = ({
                       className="text-right"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      <Link
-                        to={`/admin/clients/${client.id}/packages`}
-                        aria-label={`View packages for ${fullName}`}
-                        onClick={(e) => e.stopPropagation()}
-                        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-xs font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-                      >
-                        <Package className="h-3.5 w-3.5" />
-                        Packages
-                      </Link>
+                      <div className="inline-flex items-center gap-2">
+                        {/* Packages */}
+                        <Link
+                          to={`${prefix}/clients/${client.id}/packages`}
+                          aria-label={`View packages for ${fullName}`}
+                          onClick={(e) => e.stopPropagation()}
+                          className="inline-flex h-8 items-center gap-1.5 rounded-md border border-input bg-background px-3 text-xs font-medium shadow-sm transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+                        >
+                          <Package className="h-3.5 w-3.5" />
+                          Packages
+                        </Link>
+
+                        {/* Create Case — disabled when no active package */}
+                        <Tooltip>
+                          <TooltipTrigger
+                              render={
+                                  <Button
+                                      size="sm"
+                                      variant="default"
+                                      disabled={!hasActivePackage}
+                                      onClick={(e) => {
+                                          e.stopPropagation()
+                                          goToCreateCase(client.id)
+                                      }}
+                                      className="h-8 gap-1.5 text-xs"
+                                  />
+                              }
+                          >
+                              <Archive className="h-3.5 w-3.5" />
+                              Create Case
+                          </TooltipTrigger>
+                          <TooltipContent>
+                              {hasActivePackage
+                                  ? "File a funeral case for this client"
+                                  : "Client has no active package. Add a package first."}
+                          </TooltipContent>
+                        </Tooltip>
+                      </div>
                     </TableCell>
                   </TableRow>
                 )

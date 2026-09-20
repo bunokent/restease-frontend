@@ -117,6 +117,12 @@ const AdminSidebar = () => {
         notif: null as number | null,
       },
       {
+        name: "Cases",
+        url: "/admin/cases",
+        icon: <ShieldCheck />,
+        data: "cases",
+      },
+      {
         name: "Announcements",
         url: "/admin/announcements",
         icon: <Megaphone />,

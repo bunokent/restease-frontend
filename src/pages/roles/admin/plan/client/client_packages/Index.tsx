@@ -20,6 +20,7 @@ import AddPackageModal from "@/components/plan/client_packages/AddPackageModal"
 import ProcessPaymentModal from "@/components/plan/client_packages/ProcessPaymentModal"
 import InvoicesModal from "@/components/plan/client_packages/InvoicesModal"
 import EditPackageModal from "@/components/plan/client_packages/EditPackageModal"
+import { useAuth } from "@/contexts/AuthContext";
 
 // Loader
 export const clientPackagesLoader = async ({ params }: any) => {
@@ -37,6 +38,8 @@ export const clientPackagesLoader = async ({ params }: any) => {
 const Index = () => {
   const client = useLoaderData() as Client
   const { revalidate, state } = useRevalidator()
+  const { user } = useAuth()
+  const prefix = user!.active_role === "admin" ? "/admin" : "/frontdesk"
   
   const [selectedPackage, setSelectedPackage] = useState<ClientPackage | null>(null)
   const [selectedDetail, setSelectedDetail] = useState<ClientPackageDetail | null>(null)
@@ -111,7 +114,7 @@ const Index = () => {
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <Link to="/admin/clients">
+            <Link to={`${prefix}/clients`}>
               <Button variant="ghost" size="sm" className="gap-2">
                 <ArrowLeft className="h-4 w-4" />
                 Back to Clients

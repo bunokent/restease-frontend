@@ -1,15 +1,68 @@
-import type { RouteObject } from "react-router-dom"
+import { Navigate, type RouteObject } from "react-router-dom"
 import RoleGuard from "@/routes/RoleGuard.tsx"
 import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
-import Home from "@/pages/roles/frontdesk/Home.tsx"
+import FrontdeskLayout from "@/layouts/FrontdeskLayout.tsx"
+import FrontdeskHome from "@/pages/roles/frontdesk/Home.tsx"
+import ErrorBoundary from "@/pages/errors/ErrorBoundary.tsx"
+
+import ClientIndex, {clientsLoader} from "@/pages/roles/admin/plan/client/Index.tsx"
+import ClientCreate from "@/pages/roles/admin/plan/client/Create"
+import ClientPackageIndex, { clientPackagesLoader } from "@/pages/roles/admin/plan/client/client_packages/Index"
+
+import CaseIndex, { funeralCasesLoader } from "@/pages/roles/admin/case/Index.tsx"
 
 export const frontdeskRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["frontdesk"]} />,
   hydrateFallbackElement: <LoadingAnimation />,
   children: [
     {
-      path: "/frontdesk",
-      Component: Home,
+      element: <FrontdeskLayout />,
+      path: "frontdesk",
+      errorElement: <ErrorBoundary />,
+      children: [
+        {
+          index: true,
+          element: <Navigate to="dashboard" replace />,
+        },
+        {
+          path: "dashboard",
+          Component: FrontdeskHome,
+        },
+        {
+          path: "clients",
+          children: [
+            {
+              index: true,
+              Component: ClientIndex,
+              loader: clientsLoader,
+            },
+            {
+              path: "create",
+              element: <ClientCreate />,
+            },
+            {
+              path: ":id/packages",
+              Component: ClientPackageIndex,
+              loader: clientPackagesLoader,
+            },
+          ],
+        },
+        {
+          path: "cases",
+          children: [
+            {
+              index: true,
+              Component: CaseIndex,
+              loader: funeralCasesLoader,
+            },
+            {
+            path: "new",
+                Component: CaseIndex,          
+                loader: funeralCasesLoader,
+            },
+          ],
+        },
+      ],
     },
   ],
-};
+}

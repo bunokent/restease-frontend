@@ -13,6 +13,7 @@ import {
   FileText,
 } from "lucide-react"
 import type { ClientPackage, ClientPackageDetail } from "@/types/plan.type"
+import { useAuth } from "@/contexts/AuthContext";
 
 interface PackageCardListProps {
   packages: ClientPackage[]
@@ -80,21 +81,6 @@ const packageStatusVariant = (
   }
 }
 
-// ---------- Subcomponents ----------
-
-const EmptyState = ({ action }: { action?: React.ReactNode }) => (
-  <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-border bg-muted/30 px-6 py-16 text-center">
-    <Package className="mb-4 h-16 w-16 text-muted-foreground/50" strokeWidth={1.5} />
-    <h3 className="mb-2 text-lg font-semibold">No Packages Found</h3>
-    <p className="mb-6 max-w-md text-sm text-muted-foreground">
-      This client doesn't have any packages yet.
-    </p>
-    {action}
-  </div>
-)
-
-// ---------- Card ----------
-
 const PackageCard = ({
   pkg,
   onViewPackage,
@@ -109,6 +95,7 @@ const PackageCard = ({
   onEditPackage?: (pkg: ClientPackage) => void
 }) => {
   const detail = pkg.details?.[0]
+  const { user } = useAuth()
 
   const paymentStatus = detail?.payment_status ?? "pending"
   const paymentPercentage = Math.min(Math.max(detail?.payment_progress ?? 0, 0), 100)
@@ -239,8 +226,8 @@ const PackageCard = ({
         )}
 
         {/* ---------- Actions ---------- */}
-        <div className="mt-auto flex items-center gap-2 border-t pt-3">
-          {!isFullyPaid && (
+        <div className="mt-auto flex justify-end items-center gap-2 border-t pt-3">
+          {!isFullyPaid && user!.active_role === "admin" &&(
             <Button
               variant="outline"
               size="sm"
@@ -286,9 +273,6 @@ const PackageCardList = ({
   onViewInvoices,
   onEditPackage,
 }: PackageCardListProps) => {
-  if (!packages || packages.length === 0) {
-    return <EmptyState />
-  }
 
   return (
     <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
