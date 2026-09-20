@@ -42,6 +42,9 @@ import {
   fetchWorkersByRole,
 } from "@/services/manufacturing.service.ts"
 
+import CaseIndex from "@/pages/roles/admin/case/Index.tsx"
+import { funeralCasesLoader } from "@/pages/roles/admin/case/Index.tsx"
+
 // ✅ MANUFACTURING LOADER
 const manufacturingIndexLoader = async () => {
   const [caskets, jobOrders, carpenters, painters, designers] =
@@ -208,6 +211,21 @@ export const adminRoutes: RouteObject = {
               loader: manufacturingDetailsLoader,
             },
           ],
+        },
+        {
+        path: "cases",
+        children: [
+          {
+            index: true,
+            Component: CaseIndex,
+            loader: funeralCasesLoader,
+          },
+          {
+            path: "new",
+            Component: CaseIndex,          // same component; reads ?client
+            loader: funeralCasesLoader,
+        },
+        ],
         },
       ],
     },

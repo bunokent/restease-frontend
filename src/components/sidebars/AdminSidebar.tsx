@@ -114,6 +114,13 @@ const AdminSidebar = () => {
         data: "inclusions",
         notif: null as number | null,
       },
+      {
+        name: "Cases",
+        url: "/admin/cases",
+        icon: <ShieldCheck />,
+        data: "cases",
+        notif: null as number | null,
+      },
     ],
     [inventoryNotif]
   )

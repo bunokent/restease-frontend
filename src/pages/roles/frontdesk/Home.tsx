@@ -4,6 +4,7 @@ import type { AxiosError } from "axios"
 import { toast } from "sonner"
 import { logout } from "@/services/auth.service.ts"
 import { useAuth } from "@/contexts/AuthContext.tsx"
+import UnderConstruction from "@/components/UnderConstruction"
 
 const Home = () => {
   const {setUser} = useAuth();
@@ -26,9 +27,8 @@ const Home = () => {
   }
 
   return (
-      <div className="flex min-h-screen items-center justify-center text-3xl font-extrabold flex-col">
-        <div>Frontdesk Home Page</div>
-        <Button className="cursor-pointer mt-2" onClick={handleLogout}>Logout</Button>
+      <div className="p-5">
+       <UnderConstruction />
       </div>
   )
 }

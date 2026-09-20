@@ -24,6 +24,7 @@ import { Link } from "react-router-dom"
 import { useState } from "react"
 import type { Client, Beneficiary, ClientPackageDetail, ClientPackage } from "@/types/plan.type"
 import { updateClientStatus } from "@/services/plan.service"
+import { useAuth } from "@/contexts/AuthContext";
 
 interface Props {
   open: boolean
@@ -37,6 +38,8 @@ const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) =>
   const [isUpdating, setIsUpdating] = useState(false)
 
   if (!client) return null
+  const { user } = useAuth()
+  const prefix = user!.active_role === "admin" ? "/admin" : "/frontdesk"
 
   const fullName = client.full_name || `${client.f_name || ""} ${client.l_name || ""}`.trim() || "Unnamed Client"
   const isActive = client.status?.toLowerCase() === "active"
@@ -390,7 +393,7 @@ const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) =>
                   <Package className="h-4 w-4" />
                   Packages ({clientWithPackages.packages.length})
                 </h4>
-                <Link to={`/admin/clients/${client.id}/packages`}>
+                <Link to={`${prefix}/clients/${client.id}/packages`}>
                   <Button variant="default" size="sm" className="gap-2 bg-blue-600 hover:bg-blue-700">
                     <Package className="h-3.5 w-3.5" />
                     Manage Packages

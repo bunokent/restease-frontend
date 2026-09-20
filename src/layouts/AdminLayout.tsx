@@ -40,6 +40,10 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     title: "Manufacturing",
     subtitle: "Manage caskets and production",
   },
+  cases: {
+    title: "Cases",
+    subtitle: "Manage cases and deceased profiles",
+  },
 }
 
 function resolveMeta(pathname: string) {
