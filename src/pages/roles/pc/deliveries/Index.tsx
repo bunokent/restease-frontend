@@ -1,112 +1,70 @@
-import CreateDeliveryForm from "@/components/purchasing/deliveries/CreateDeliveryForm"
-import SelectPODialog from "@/components/purchasing/deliveries/SelectPODialog"
-import { Button } from "@/components/ui/button"
-import UnderConstruction from "@/components/UnderConstruction"
+// src/pages/purchasing/deliveries/Index.tsx
+import DeliveryTable from "@/components/purchasing/deliveries/DeliveryTable"
+import { fetchDeliveryIndex } from "@/services/purchasing.service"
+import type { DeliveryPagination } from "@/types/purchasing.type"
 import {
-  fetchApprovedPO,
-  fetchCreateIndex,
-} from "@/services/purchasing.service"
-import type { PurchaseOrder } from "@/types/purchasing.type"
-import type { AxiosError } from "axios"
-import { Construction } from "lucide-react"
-import { useEffect, useState } from "react"
-import { toast } from "sonner"
+  useLoaderData,
+  useNavigate,
+  useSearchParams,
+  type LoaderFunctionArgs,
+} from "react-router-dom"
+
+export const deliveryIndexLoader = async ({ url }: LoaderFunctionArgs) => {
+  try {
+    const dnSearch = url.searchParams.get("dn-search") ?? ""
+    const page = url.searchParams.get("page") ?? "1"
+    const response = await fetchDeliveryIndex({ dnSearch, page })
+
+    return response.data as DeliveryPagination
+  } catch (error) {
+    console.error(error)
+  }
+}
 
 const Index = () => {
-  const [POData, setPOData] = useState<PurchaseOrder[]>([])
-  const [openSelect, setOpenSelect] = useState(false)
-  const [openCreate, setOpenCreate] = useState(false)
-  const [selectedId, setSelectedId] = useState<PurchaseOrder["id"] | null>(null)
-  const [selectedPO, setSelectedPO] = useState<PurchaseOrder | null>(null)
+  const data = useLoaderData<DeliveryPagination>()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
 
-  useEffect(() => {
-    if (!openSelect) return
-    let cancelled = false
+  const updateSearchParams = (
+    updates: Record<string, string | null>,
+    options: { replace?: boolean } = {}
+  ) => {
+    const params = new URLSearchParams(searchParams)
 
-    async function getPOData() {
-      try {
-        const response = await fetchApprovedPO()
-        if (!cancelled) setPOData(response.data)
-      } catch (error) {
-        const axiosError = error as AxiosError<{ message: string }>
-        if (
-          !cancelled &&
-          axiosError.response &&
-          axiosError.response.status >= 400
-        ) {
-          toast.error(axiosError.response.data?.message)
-        }
+    Object.entries(updates).forEach(([key, value]) => {
+      if (value === null || value === "") {
+        params.delete(key)
+      } else {
+        params.set(key, value)
       }
-    }
+    })
 
-    getPOData()
-    return () => {
-      cancelled = true
-    }
-  }, [openSelect])
+    navigate(
+      { search: params.toString() },
+      { replace: options.replace ?? false }
+    )
+  }
 
-  useEffect(() => {
-    if (!openCreate || !selectedId) return
-    let cancelled = false
+  const handleSearch = (term: string) => {
+    updateSearchParams(
+      { "dn-search": term || null, page: "1" },
+      { replace: true }
+    )
+  }
 
-    async function getSelectedPO() {
-      try {
-        const response = await fetchCreateIndex(selectedId!)
-        if (!cancelled) setSelectedPO(response.data)
-      } catch (error) {
-        const axiosError = error as AxiosError<{ message: string }>
-        if (
-          !cancelled &&
-          axiosError.response &&
-          axiosError.response.status >= 400
-        ) {
-          toast.error(axiosError.response.data?.message)
-        }
-      }
-    }
-
-    getSelectedPO()
-    return () => {
-      cancelled = true
-    }
-  }, [openCreate, selectedId])
+  const handlePageChange = (page: number) => {
+    updateSearchParams({ page: String(page) })
+  }
 
   return (
     <div className="p-5">
-      {/* <div className="flex justify-end">
-        <Button
-          className="cursor-pointer"
-          onClick={() => setOpenSelect(true)}
-          disabled={true}
-        >
-          Create Delivery
-        </Button>
-      </div>
- */}
-      <SelectPODialog
-        setOpenCreate={setOpenCreate}
-        setSelectedId={setSelectedId}
-        selectedId={selectedId}
-        data={POData}
-        open={openSelect}
-        setOpen={setOpenSelect}
+      <DeliveryTable
+        deliveries={data}
+        initialSearch={searchParams.get("dn-search") ?? ""}
+        onSearch={handleSearch}
+        onPageChange={handlePageChange}
       />
-
-      {openCreate && selectedPO && (
-        <div className="mt-6 text-sm text-muted-foreground">
-          Selected PO: {selectedPO.po_number}
-        </div>
-      )}
-
-      {selectedPO && (
-        <CreateDeliveryForm
-          open={openCreate}
-          setOpen={setOpenCreate}
-          purchaseOrder={selectedPO}
-        />
-      )}
-
-      <UnderConstruction />
     </div>
   )
 }

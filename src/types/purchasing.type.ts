@@ -120,11 +120,11 @@ export interface UpdatePurchaseOrderRequest {
 export interface CreateDeliveryRequest {
   purchase_order_id: string
   delivery_person: string
-  delivered_at: string
-  proof_of_delivery: File
+  delivered_at: string | null
+  delivery_number: string
 
   delivery_items: {
-    item_detail_id: string
+    purchase_item_id: PurchaseItem["id"]
     quantity: number
     number_of_return: number
     reason?: string | null
@@ -258,6 +258,7 @@ export interface PurchaseItem {
 
   item_detail?: ItemDetail
   request_items?: RequestItem[]
+  delivery_items?: DeliveryItem[]
 }
 
 export interface Delivery {
@@ -265,7 +266,7 @@ export interface Delivery {
   employee_id: Employee["id"]
   purchase_order_id: PurchaseOrder["id"]
   delivery_person: string
-  proof_of_delivery?: string
+  delivery_number: string
   delivered_at: string
 
   employee?: Employee
@@ -275,10 +276,10 @@ export interface Delivery {
 export interface DeliveryItem {
   id: string
   delivery_id: Delivery["id"]
-  item_detail_id: ItemDetail["id"]
+  purchase_item_id: PurchaseItem["id"]
   quantity: number
 
-  item_detail?: ItemDetail
+  purchase_item?: PurchaseItem
   delivery?: Delivery
 }
 
@@ -287,7 +288,8 @@ export interface ReturnItem {
   delivery_item_id: DeliveryItem["id"]
   quantity: number
   resolution?: string
-  proof_of_refund?: string
+  reason: string
+  delivery_item?: DeliveryItem
 }
 
 // paginations
@@ -301,6 +303,10 @@ export interface PurchaseRequestPagination extends Pagination {
 
 export interface PurchaseOrderPagination extends Pagination {
   data: PurchaseOrder[]
+}
+
+export interface DeliveryPagination extends Pagination {
+  data: Delivery[]
 }
 
 // convert to po

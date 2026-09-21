@@ -78,7 +78,7 @@ const Index = () => {
 
     const params = new URLSearchParams(searchParams)
     params.set("status", status)
-    params.delete("page") // reset to page 1 when status changes
+    params.delete("page")
     navigate(`?${params.toString()}`)
   }
 

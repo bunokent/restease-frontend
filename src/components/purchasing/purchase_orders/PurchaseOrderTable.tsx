@@ -29,6 +29,7 @@ import {
   Inbox,
   Pencil,
   Send,
+  Truck,
 } from "lucide-react"
 import { Link } from "react-router-dom"
 import type { AxiosError } from "axios"
@@ -242,6 +243,22 @@ export function PurchaseOrderTable({
                 const uniqueRequestNumbers = Array.from(requestNumberSet)
 
                 const isDraft = order.status === "draft"
+                const isApproved = status === "approved"
+
+                const createDeliveryButton = isApproved && (
+                  <Link
+                    to={`${order.id}/create-delivery`}
+                    className="cursor-pointer"
+                  >
+                    <Button
+                      size="sm"
+                      className="cursor-pointer gap-1.5 bg-blue-600 shadow-sm transition-all hover:bg-blue-700 hover:shadow-md active:scale-[0.98]"
+                    >
+                      <Truck className="h-4 w-4" />
+                      Create Delivery
+                    </Button>
+                  </Link>
+                )
 
                 return (
                   <TableRow
@@ -307,7 +324,7 @@ export function PurchaseOrderTable({
                             </Link>
                           </div>
                         ) : (
-                          <div className="flex justify-end">
+                          <div className="flex items-center justify-end gap-1">
                             <Link to={order.id} className="cursor-pointer">
                               <Button
                                 variant="ghost"
@@ -318,6 +335,8 @@ export function PurchaseOrderTable({
                                 View
                               </Button>
                             </Link>
+
+                            {createDeliveryButton}
                           </div>
                         )
                       ) : (
@@ -328,6 +347,8 @@ export function PurchaseOrderTable({
                               View
                             </Button>
                           </Link>
+
+                          {createDeliveryButton}
 
                           {isDraft && (
                             <>

@@ -482,7 +482,26 @@ export const restockIndex = async () => {
 
 // **********************************  DELIVERIES ********************************
 
-export const fetchCreateIndex = async (id: string | null) => {
+export const fetchDeliveryIndex = async ({
+  dnSearch,
+  page,
+}: {
+  dnSearch: string
+  page: string | null
+}) => {
+  try {
+    const response = await api.get(
+      `api/deliveries?dn-search=${dnSearch}&page=${page}`
+    )
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+export const fetchCreateDeliveryIndex = async (id: string | null) => {
   try {
     const response = await api.get(`api/deliveries/create?id=${id}`)
 
