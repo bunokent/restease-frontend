@@ -1,4 +1,3 @@
-// src/pages/inventory/items/Index.tsx
 import { fetchItems } from "@/services/inventory.service.ts"
 import { InventoryTable } from "@/components/inventory/items/InventoryTable.tsx"
 import { Button } from "@/components/ui/button.tsx"

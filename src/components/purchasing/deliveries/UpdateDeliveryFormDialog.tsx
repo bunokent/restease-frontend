@@ -35,6 +35,7 @@ import type {
 } from "@/types/purchasing.type"
 import { cn } from "@/lib/utils"
 import { DateTimePicker } from "@/components/ui/datetime-picker"
+import { useRevalidator } from "react-router-dom"
 
 interface Props {
   delivery_id: string
@@ -149,6 +150,7 @@ export function UpdateDeliveryFormDialog({
     )
   }
 
+  const revalidator = useRevalidator()
   const handleSubmit = async () => {
     if (!form) return
 
@@ -159,6 +161,7 @@ export function UpdateDeliveryFormDialog({
       toast.success(res?.message ?? "Delivery updated.")
       setErrors(null)
       close(false)
+      revalidator.revalidate()
     } catch (err) {
       const axiosError = err as AxiosError<Record<string, string[]>>
 

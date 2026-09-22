@@ -276,6 +276,19 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
     })
   }, [rows, itemById, detailById, getPrice, suppliersForDetail])
 
+  // Display-only sorted view: by item name, then description.
+  // Everything else (line counts, supplier grouping, payload) still
+  // uses the unsorted `computedRows`.
+  const sortedComputedRows = useMemo(
+    () =>
+      [...computedRows].sort((a, b) => {
+        const byName = (a.itemName ?? "").localeCompare(b.itemName ?? "")
+        if (byName !== 0) return byName
+        return (a.description ?? "").localeCompare(b.description ?? "")
+      }),
+    [computedRows]
+  )
+
   // ── Derived: supplier groups ────────────────────────────────────
 
   const supplierGroups = useMemo(() => {
@@ -566,7 +579,7 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {computedRows.map((row) => {
+                  {sortedComputedRows.map((row) => {
                     const supplierOptions = row.detailId
                       ? suppliersForDetail(row.detailId)
                       : []

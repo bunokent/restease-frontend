@@ -437,6 +437,28 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
       selectedSupplierId,
     ]
   )
+
+  // Display-only sorted view: by item name, then by selected item
+  // description. `item.index` still points at the original position, so all
+  // state lookups (`itemsWithOptions[index]`, handlers, etc.) stay correct.
+  const sortedItemsWithOptions = useMemo(
+    () =>
+      [...itemsWithOptions].sort((a, b) => {
+        const byName = (a.itemName ?? "").localeCompare(b.itemName ?? "")
+        if (byName !== 0) return byName
+        const aDesc =
+          a.itemOptions
+            .find((o) => o.id === a.selectedItem)
+            ?.details.find((d) => d.id === a.selectedDetail)?.description ?? ""
+        const bDesc =
+          b.itemOptions
+            .find((o) => o.id === b.selectedItem)
+            ?.details.find((d) => d.id === b.selectedDetail)?.description ?? ""
+        return aDesc.localeCompare(bDesc)
+      }),
+    [itemsWithOptions]
+  )
+
   useEffect(() => {
     if (initializedRef.current || !itemsWithOptions.length) return
     initializedRef.current = true
@@ -803,7 +825,7 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
         </div>
       </div>
       <ConvertToPOTable
-        itemsWithOptions={itemsWithOptions}
+        itemsWithOptions={sortedItemsWithOptions}
         suppliers={suppliers}
         included={included}
         quantities={quantities}

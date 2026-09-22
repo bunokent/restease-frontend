@@ -321,6 +321,12 @@ export interface PurchaseOrderPagination extends Pagination {
 
 export interface DeliveryPagination extends Pagination {
   data: Delivery[]
+  stats?: {
+    total: number
+    this_month: number
+    total_returned_qty: number
+    returns_this_month: number
+  }
 }
 
 // convert to po

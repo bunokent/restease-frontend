@@ -1,9 +1,4 @@
-import type {
-  Delivery,
-  DeliveryItem,
-  DeliveryPagination,
-  ReturnItem,
-} from "@/types/purchasing.type"
+import type { Delivery, DeliveryPagination } from "@/types/purchasing.type"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -30,15 +25,6 @@ import {
 } from "@/components/ui/table"
 import { UpdateDeliveryFormDialog } from "./UpdateDeliveryFormDialog"
 
-interface DeliveryItemRow extends Omit<DeliveryItem, "quantity"> {
-  quantity: string | number
-  return_item?: ReturnItem | null
-}
-
-interface DeliveryRow extends Delivery {
-  delivery_items?: DeliveryItemRow[]
-}
-
 interface DeliveryTableProps {
   deliveries: DeliveryPagination
   onPageChange?: (page: number) => void
@@ -61,23 +47,25 @@ export function DeliveryTable({
   deliveries,
   onPageChange,
   onSearch,
-  onUpdated,
   initialSearch = "",
 }: DeliveryTableProps) {
-  const rows = (deliveries?.data ?? []) as DeliveryRow[]
+  const rows = deliveries?.data ?? []
 
   const [search, setSearch] = useState(initialSearch)
   const lastSubmittedRef = useRef(initialSearch)
 
   // ── Update dialog state ──────────────────────────────────────────────
-  const [updateOpen, setUpdateOpen] = useState(false)
-  const [selectedDeliveryId, setSelectedDeliveryId] = useState<string | null>(
-    null
-  )
+  const [openUpdate, setOpenUpdate] = useState(false)
+  const [currentDelivery, setCurrentDelivery] = useState<Delivery | null>(null)
 
-  const openUpdate = (id: string) => {
-    setSelectedDeliveryId(id)
-    setUpdateOpen(true)
+  const handleOpenUpdate = (delivery: Delivery) => {
+    setCurrentDelivery(delivery)
+    setOpenUpdate(true)
+  }
+
+  const handleCloseUpdate = () => {
+    setOpenUpdate(false)
+    setTimeout(() => setCurrentDelivery(null), 150)
   }
   // ─────────────────────────────────────────────────────────────────────
 
@@ -317,7 +305,7 @@ export function DeliveryTable({
                             variant="ghost"
                             size="sm"
                             className="cursor-pointer text-blue-600 hover:bg-blue-50 hover:text-blue-700 dark:text-blue-400 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"
-                            onClick={() => openUpdate(delivery.id)}
+                            onClick={() => handleOpenUpdate(delivery)}
                           >
                             <Pencil className="mr-1 h-4 w-4" />
                             Update
@@ -367,18 +355,11 @@ export function DeliveryTable({
       </Card>
 
       {/* Update Delivery Dialog */}
-      {selectedDeliveryId && (
+      {currentDelivery && (
         <UpdateDeliveryFormDialog
-          delivery_id={selectedDeliveryId}
-          open={updateOpen}
-          setOpen={(v) => {
-            setUpdateOpen(v)
-            if (!v) {
-              // Give the dialog a moment to close before clearing the id,
-              // so it doesn't blank out mid animation.
-              setTimeout(() => setSelectedDeliveryId(null), 150)
-            }
-          }}
+          delivery_id={currentDelivery.id}
+          open={openUpdate}
+          setOpen={(v) => (v ? setOpenUpdate(true) : handleCloseUpdate())}
         />
       )}
     </>
