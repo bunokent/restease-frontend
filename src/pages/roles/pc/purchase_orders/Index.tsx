@@ -31,8 +31,9 @@ export const poIndexLoader = async ({ url }: LoaderFunctionArgs) => {
     const status: PurchaseOrder["status"] =
       newURL.searchParams.get("status") ?? "pending"
     const page: string = newURL.searchParams.get("page") ?? "1"
+    const search: string = newURL.searchParams.get("search") ?? ""
 
-    const response = await fetchAllPO({ status, page })
+    const response = await fetchAllPO({ status, page, search })
 
     return response.data as PurchaseOrderPagination
   } catch (error) {
@@ -48,6 +49,7 @@ const Index = () => {
   const [searchParams] = useSearchParams()
 
   const activeStatus = searchParams.get("status") ?? "pending"
+  const poSearchParam = searchParams.get("search") ?? ""
 
   const [openPO, setOpenPO] = useState<boolean>(false)
   const [openBulkPO, setOpenBulkPO] = useState<boolean>(false)
@@ -79,6 +81,8 @@ const Index = () => {
     const params = new URLSearchParams(searchParams)
     params.set("status", status)
     params.delete("page")
+    // Reset search when switching tabs so the user sees the full list per status
+    params.delete("search")
     navigate(`?${params.toString()}`)
   }
 
@@ -86,6 +90,21 @@ const Index = () => {
     const params = new URLSearchParams(searchParams)
     params.set("page", String(page))
     navigate(`?${params.toString()}`)
+  }
+
+  const handleSearch = (term: string) => {
+    const params = new URLSearchParams(searchParams)
+
+    if (term) {
+      params.set("search", term)
+    } else {
+      params.delete("search")
+    }
+
+    // Reset to page 1 on every new search
+    params.delete("page")
+
+    navigate(`?${params.toString()}`, { replace: true })
   }
 
   return (
@@ -123,6 +142,8 @@ const Index = () => {
       <PurchaseOrderTable
         purchaseOrders={data}
         onPageChange={handlePageChange}
+        onSearch={handleSearch}
+        initialSearch={poSearchParam}
       />
 
       <SelectPRDialog

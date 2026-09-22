@@ -8,13 +8,25 @@ import {
 } from "@/components/ui/table.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
-import { Card, CardContent } from "@/components/ui/card.tsx"
-import { Package, Eye, Pencil, Edit } from "lucide-react"
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card.tsx"
+import { Input } from "@/components/ui/input.tsx"
+import { Package, Eye, Pencil, Edit, Search, X } from "lucide-react"
 import type { ItemDetailPagination } from "@/types/inventory.type.ts"
 import { AxiosError } from "axios"
 import { toast } from "sonner"
 import { fetchItems } from "@/services/inventory.service.ts"
-import React, { useEffect, useState, type SetStateAction } from "react"
+import React, {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type SetStateAction,
+} from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import type { ItemDetail } from "@/types/purchasing.type"
 import { cn } from "@/lib/utils"
@@ -25,12 +37,16 @@ export function InventoryTable({
   setCurrentItem,
   setOpenAdjust,
   setOpenUpdate,
+  onSearch,
+  initialSearch = "",
 }: {
   items: ItemDetailPagination
   setItems: React.Dispatch<SetStateAction<ItemDetailPagination>>
   setCurrentItem: React.Dispatch<SetStateAction<ItemDetail | null>>
   setOpenAdjust: React.Dispatch<SetStateAction<boolean>>
   setOpenUpdate: React.Dispatch<SetStateAction<boolean>>
+  onSearch?: (term: string) => void
+  initialSearch?: string
 }) {
   const [searchParams] = useSearchParams()
   const { data } = items
@@ -38,6 +54,62 @@ export function InventoryTable({
   const [page, setPage] = useState<number>(
     Number(searchParams.get("page") || 1)
   )
+
+  // ── Search state (local) ──
+  const [search, setSearch] = useState(initialSearch)
+  const lastSubmittedRef = useRef(initialSearch)
+
+  const inputRef = useRef<HTMLInputElement>(null)
+  const wantsFocusRef = useRef(true)
+
+  useEffect(() => {
+    inputRef.current?.focus()
+  }, [])
+
+  useLayoutEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+
+    if (wantsFocusRef.current && document.activeElement !== el) {
+      const pos = el.selectionStart ?? el.value.length
+      el.focus()
+      try {
+        el.setSelectionRange(pos, pos)
+      } catch {
+        // ignore
+      }
+    }
+  })
+
+  const handleFocus = () => {
+    wantsFocusRef.current = true
+  }
+
+  const handleBlur = () => {
+    wantsFocusRef.current = false
+  }
+
+  // Debounced autosearch
+  useEffect(() => {
+    if (search === lastSubmittedRef.current) return
+
+    const timeout = setTimeout(() => {
+      const value = search.trim()
+      lastSubmittedRef.current = value
+      onSearch?.(value)
+    }, 400)
+
+    return () => clearTimeout(timeout)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search])
+
+  const handleClearSearch = () => {
+    setSearch("")
+    lastSubmittedRef.current = ""
+    onSearch?.("")
+    wantsFocusRef.current = true
+    inputRef.current?.focus()
+  }
 
   const getTypeBadgeVariant = (type: string) => {
     switch (type) {
@@ -69,6 +141,11 @@ export function InventoryTable({
 
     if (pageNum > 1) {
       params.set("page", String(pageNum))
+    }
+
+    const searchVal = searchParams.get("search")
+    if (searchVal) {
+      params.set("search", searchVal)
     }
 
     const query = params.toString()
@@ -109,12 +186,46 @@ export function InventoryTable({
     if (newPage !== page) setPage(newPage)
 
     fetchItemsWithFilters(newPage)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searchParams])
+
+  const isEmpty = data.length === 0
 
   return (
     <div className="space-y-4">
-      {/* Table card — py-0 gap-0 removes the Card's default padding */}
       <Card className="gap-0 overflow-hidden py-0">
+        {/* Header with title + search */}
+        <CardHeader className="flex flex-col gap-4 border-b px-6 sm:flex-row sm:items-center sm:justify-between">
+          <CardTitle className="text-base font-semibold">
+            Inventory Items
+          </CardTitle>
+
+          <div className="relative mt-4 w-full sm:max-w-xs">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
+            <Input
+              ref={inputRef}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onFocus={handleFocus}
+              onBlur={handleBlur}
+              placeholder="Search item name..."
+              className="h-9 pr-9 pl-9"
+            />
+
+            {search && (
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
+                aria-label="Clear search"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
+        </CardHeader>
+
         <CardContent className="p-0">
           <Table>
             <TableHeader>
@@ -152,17 +263,24 @@ export function InventoryTable({
               </TableRow>
             </TableHeader>
             <TableBody>
-              {data.length === 0 ? (
+              {isEmpty ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-48 text-center">
-                    <div className="flex flex-col items-center gap-3">
-                      <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted">
-                        <Package className="h-7 w-7 text-muted-foreground/60" />
+                  <TableCell colSpan={6} className="h-64 text-center">
+                    <div className="flex flex-col items-center justify-center gap-3">
+                      <div className="rounded-full bg-muted p-3">
+                        <Package
+                          className="h-6 w-6 text-muted-foreground"
+                          strokeWidth={1.5}
+                        />
                       </div>
-                      <div className="space-y-1">
-                        <p className="font-medium">No items found</p>
-                        <p className="text-sm text-muted-foreground">
-                          Your inventory is empty or matches no results.
+                      <div>
+                        <p className="text-sm font-medium text-foreground">
+                          No Items Found
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {search
+                            ? `Nothing matches "${search}".`
+                            : "Your inventory is empty."}
                         </p>
                       </div>
                     </div>
@@ -275,38 +393,40 @@ export function InventoryTable({
           </Table>
         </CardContent>
 
-        {/* Pagination footer */}
-        <div className="flex items-center justify-between border-t px-6 py-3 text-sm">
-          <span className="text-muted-foreground">
-            Showing {items.from ?? 0}–{items.to ?? 0} of {items.total}
-          </span>
-
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              className="cursor-pointer"
-              disabled={!items.prev_page_url}
-              onClick={() => handlePageChange(items.prev_page_url)}
-            >
-              Previous
-            </Button>
-
+        {/* Pagination footer — only show when there is data */}
+        {!isEmpty && (
+          <div className="flex items-center justify-between border-t px-6 py-3 text-sm">
             <span className="text-muted-foreground">
-              Page {items.current_page} of {items.last_page}
+              Showing {items.from ?? 0}–{items.to ?? 0} of {items.total}
             </span>
 
-            <Button
-              size="sm"
-              variant="outline"
-              className="cursor-pointer"
-              disabled={!items.next_page_url}
-              onClick={() => handlePageChange(items.next_page_url)}
-            >
-              Next
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                className="cursor-pointer"
+                disabled={!items.prev_page_url}
+                onClick={() => handlePageChange(items.prev_page_url)}
+              >
+                Previous
+              </Button>
+
+              <span className="text-muted-foreground">
+                Page {items.current_page} of {items.last_page}
+              </span>
+
+              <Button
+                size="sm"
+                variant="outline"
+                className="cursor-pointer"
+                disabled={!items.next_page_url}
+                onClick={() => handlePageChange(items.next_page_url)}
+              >
+                Next
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
       </Card>
     </div>
   )

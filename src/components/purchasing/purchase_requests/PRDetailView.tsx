@@ -50,7 +50,6 @@ export function PRDetailView({ request }: PRDetailViewProps) {
   const formatQuantity = (value: string | number) => {
     const num = typeof value === "string" ? parseFloat(value) : value
     if (Number.isNaN(num)) return String(value)
-    // Whole number → drop decimals entirely; otherwise keep as-is
     return num % 1 === 0 ? num.toFixed(0) : String(num)
   }
 
@@ -82,8 +81,6 @@ export function PRDetailView({ request }: PRDetailViewProps) {
     return map[status.toLowerCase()] || "outline"
   }
 
-  // Theme-token accent for the hero blob and rail strip.
-  // Matches the Item Inventory header — primary for all non-destructive statuses.
   const getStatusAccent = (status: string) => {
     const map: Record<string, string> = {
       pending: "bg-primary",
@@ -101,7 +98,6 @@ export function PRDetailView({ request }: PRDetailViewProps) {
     0
   )
 
-  // Earliest needed_at across all items
   const earliestNeededAt = request.request_items.reduce<string | null>(
     (earliest, item) => {
       if (!item.needed_at) return earliest
@@ -207,7 +203,6 @@ export function PRDetailView({ request }: PRDetailViewProps) {
         {/* Sidebar */}
         <aside className="lg:sticky lg:top-6 lg:self-start">
           <div className="space-y-4">
-            {/* py-0 gap-0 kills the Card's built-in padding so the rail sits flush */}
             <Card className="gap-0 overflow-hidden py-0">
               <div className={cn("h-1 w-full", accentColor)} />
               <CardContent className="p-5">
@@ -282,7 +277,6 @@ export function PRDetailView({ request }: PRDetailViewProps) {
             </span>
           </div>
 
-          {/* py-0 gap-0 here removes the gap above the table header */}
           <Card className="gap-0 overflow-hidden py-0">
             <CardContent className="p-0">
               <div className="overflow-x-auto">
@@ -298,54 +292,88 @@ export function PRDetailView({ request }: PRDetailViewProps) {
                   </TableHeader>
 
                   <TableBody>
-                    {sortedItems.map((item) => (
-                      <TableRow key={item.id}>
-                        <TableCell>
-                          <div className="leading-tight font-medium">
-                            {item.item_detail?.item?.name || "Unnamed item"}
-                          </div>
-                          {item.item_detail?.item?.unit && (
-                            <div className="mt-0.5 text-xs text-muted-foreground">
-                              Unit: {item.item_detail.item.unit}
+                    {sortedItems.map((item) => {
+                      const itemStatus = item.status?.toLowerCase() ?? "pending"
+                      const isItemDeclined =
+                        itemStatus === "declined" || itemStatus === "rejected"
+
+                      const declineReason = isItemDeclined
+                        ? item.declined_reason?.trim() || null
+                        : null
+
+                      // Only render the purpose line when a real reason exists.
+                      const requestReason =
+                        typeof item.reason === "string" &&
+                        item.reason.trim().length > 0
+                          ? item.reason.trim()
+                          : null
+
+                      return (
+                        <TableRow key={item.id}>
+                          {/* Item + unit + purpose reason */}
+                          <TableCell>
+                            <div className="leading-tight font-medium">
+                              {item.item_detail?.item?.name || "Unnamed item"}
                             </div>
-                          )}
-                          {item.reason && (
-                            <div className="mt-1.5 text-xs text-muted-foreground">
-                              <span className="font-medium text-foreground/80">
-                                Reason:
-                              </span>{" "}
-                              {item.reason}
+                            {item.item_detail?.item?.unit && (
+                              <div className="mt-0.5 text-xs text-muted-foreground">
+                                Unit: {item.item_detail.item.unit}
+                              </div>
+                            )}
+
+                            {requestReason && (
+                              <div className="mt-1.5 text-xs leading-snug">
+                                <span className="font-medium text-foreground/80">
+                                  Reason:
+                                </span>{" "}
+                                <span className="text-muted-foreground">
+                                  {requestReason}
+                                </span>
+                              </div>
+                            )}
+                          </TableCell>
+
+                          <TableCell className="align-top">
+                            <span className="text-sm text-muted-foreground">
+                              {item.item_detail?.description || "—"}
+                            </span>
+                          </TableCell>
+
+                          <TableCell className="text-right align-top font-mono tabular-nums">
+                            {formatQuantity(item.quantity)}
+                          </TableCell>
+
+                          <TableCell className="align-top">
+                            <div className="flex items-center gap-1.5 text-sm">
+                              <ClockIcon className="h-3.5 w-3.5 text-muted-foreground" />
+                              {formatDate(item.needed_at)}
                             </div>
-                          )}
-                        </TableCell>
+                          </TableCell>
 
-                        <TableCell className="align-top">
-                          <span className="text-sm text-muted-foreground">
-                            {item.item_detail?.description || "—"}
-                          </span>
-                        </TableCell>
+                          <TableCell className="align-top">
+                            <div className="flex flex-col items-start gap-1.5">
+                              <Badge
+                                variant={getItemStatusBadge(item.status)}
+                                className="capitalize"
+                              >
+                                {item.status}
+                              </Badge>
 
-                        <TableCell className="text-right align-top font-mono tabular-nums">
-                          {formatQuantity(item.quantity)}
-                        </TableCell>
-
-                        <TableCell className="align-top">
-                          <div className="flex items-center gap-1.5 text-sm">
-                            <ClockIcon className="h-3.5 w-3.5 text-muted-foreground" />
-                            {formatDate(item.needed_at)}
-                          </div>
-                        </TableCell>
-
-                        <TableCell className="align-top">
-                          <Badge
-                            variant={getItemStatusBadge(item.status)}
-                            className="capitalize"
-                          >
-                            {item.status}
-                          </Badge>
-                        </TableCell>
-                      </TableRow>
-                    ))}
+                              {isItemDeclined && declineReason && (
+                                <div
+                                  className="w-full max-w-[200px] rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1"
+                                  title={declineReason}
+                                >
+                                  <p className="line-clamp-2 text-left text-[10px] leading-snug break-words text-destructive">
+                                    {declineReason}
+                                  </p>
+                                </div>
+                              )}
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
 
                     {sortedItems.length === 0 && (
                       <TableRow>

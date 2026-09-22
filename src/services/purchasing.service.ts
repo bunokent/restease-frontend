@@ -13,6 +13,7 @@ import type {
   ConvertoToPORequest,
   CreatePORequest,
   PurchaseOrder,
+  UpdateDeliveryRequest,
 } from "@/types/purchasing.type.ts"
 
 // **********************************  SUPPLIERS ********************************
@@ -174,13 +175,15 @@ export const bulkUpdateSupplierItemPrice = async (
 export const fetchPurchaseRequests = async ({
   status,
   page,
+  search,
 }: {
   status: Request["status"]
   page: string | number
+  search: string | number
 }) => {
   try {
     const response = await api.get(
-      `api/purchase-requests?status=${status}&page=${page}`
+      `api/purchase-requests?status=${status}&page=${page}&search=${search}`
     )
 
     if (response.status === 200) {
@@ -296,13 +299,15 @@ export const fetchPO = async (id: string) => {
 export const fetchAllPO = async ({
   status,
   page,
+  search,
 }: {
   status: PurchaseOrder["status"] | null
   page: string | null
+  search: string | null
 }) => {
   try {
     const response = await api.get(
-      `api/purchase-orders?status=${status}&page=${page}`
+      `api/purchase-orders?status=${status}&page=${page}&search=${search}`
     )
 
     if (response.status === 200) {
@@ -403,16 +408,14 @@ export const markAsPending = async (id: PurchaseOrder["id"]) => {
   }
 }
 
-export const markAsCompleted = async (id: string, data: { receipt: File }) => {
+export const markAsCompleted = async (
+  id: string,
+  data: { receipt_number: string }
+) => {
   try {
     const response = await api.post(
       `api/purchase-orders/${id}/mark-complete`,
-      data,
-      {
-        headers: {
-          "Content-Type": "multipart/form-data",
-        },
-      }
+      data
     )
 
     if (response.status === 200) {
@@ -480,6 +483,18 @@ export const restockIndex = async () => {
   }
 }
 
+export const fetchApprovedPOCount = async () => {
+  try {
+    const response = await api.get("api/purchase-orders/approved-count")
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
 // **********************************  DELIVERIES ********************************
 
 export const fetchDeliveryIndex = async ({
@@ -513,6 +528,18 @@ export const fetchCreateDeliveryIndex = async (id: string | null) => {
   }
 }
 
+export const fetchDelivery = async (id: string | null) => {
+  try {
+    const response = await api.get(`api/deliveries/${id}`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
 export const createDelivery = async (data: CreateDeliveryRequest) => {
   try {
     const response = await api.post("api/deliveries/create", data, {
@@ -524,6 +551,27 @@ export const createDelivery = async (data: CreateDeliveryRequest) => {
     if (response.status === 201) {
       return response.data
     }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchUpdateDeliveryIndex = async (id: string) => {
+  try {
+    const response = await api.get(`api/deliveries/${id}/update`)
+    if (response.status === 200) return response.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const updateDelivery = async (
+  id: string,
+  payload: UpdateDeliveryRequest
+) => {
+  try {
+    const response = await api.patch(`api/deliveries/${id}`, payload)
+    if (response.status === 200) return response.data
   } catch (error) {
     throw error as AxiosError
   }

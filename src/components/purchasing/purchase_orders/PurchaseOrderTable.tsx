@@ -1,16 +1,12 @@
+// src/components/purchasing/purchase_orders/PurchaseOrderTable.tsx
 import type {
   PurchaseOrder,
   PurchaseOrderPagination,
 } from "@/types/purchasing.type"
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,14 +24,16 @@ import {
   Eye,
   Inbox,
   Pencil,
+  Search,
   Send,
   Truck,
+  X,
 } from "lucide-react"
 import { Link } from "react-router-dom"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
 import { destroyPO, markAsPending } from "@/services/purchasing.service"
-import { useEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { useAuth } from "@/contexts/AuthContext.tsx"
 import {
   Table,
@@ -45,10 +43,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { CreateDeliveryFormDialog } from "../deliveries/CreateDeliveryFormDialog"
 
 interface PurchaseOrderTableProps {
   purchaseOrders: PurchaseOrderPagination
   onPageChange?: (page: number) => void
+  onSearch?: (term: string) => void
+  initialSearch?: string
 }
 
 const statusVariant: Record<
@@ -62,33 +63,76 @@ const statusVariant: Record<
   draft: "outline",
 }
 
-const DESCRIPTION_BY_STATUS: Record<string, string> = {
-  draft:
-    "Draft purchase orders are still editable. Proceed a draft to submit it for approval, or void it to discard it.",
-  pending:
-    "Review pending purchase orders. Click Review on a row to approve or decline it.",
-  approved:
-    "These purchase orders have been approved. Open a row to view its details.",
-  declined:
-    "These purchase orders were declined. Open a row to view its details.",
-  completed: "These purchase orders have been completed and delivered.",
-  all: "All purchase orders across every status. Draft rows can be edited, voided, or proceeded for approval; pending rows can be reviewed.",
-}
-
 export function PurchaseOrderTable({
   purchaseOrders,
   onPageChange,
+  onSearch,
+  initialSearch = "",
 }: PurchaseOrderTableProps) {
   const [PO, setPO] = useState<PurchaseOrder[]>(purchaseOrders.data)
   const [voidPO, setVoidPO] = useState<PurchaseOrder | null>(null)
   const [proceedPO, setProceedPO] = useState<PurchaseOrder | null>(null)
+
+  // ── Delivery dialog ──
+  const [openDelivery, setOpenDelivery] = useState(false)
+  const [currentPO, setCurrentPO] = useState<PurchaseOrder | null>(null)
+
   const { user } = useAuth()
 
-  const activeStatus = (purchaseOrders as { status?: string }).status ?? "all"
-  const description =
-    DESCRIPTION_BY_STATUS[activeStatus] ?? DESCRIPTION_BY_STATUS.all
+  const [search, setSearch] = useState(initialSearch)
+  const lastSubmittedRef = useRef(initialSearch)
 
-  // Keep local list in sync when the paginated payload changes
+  const inputRef = useRef<HTMLInputElement>(null)
+  const wantsFocusRef = useRef(true)
+
+  useEffect(() => {
+    inputRef.current?.focus()
+  }, [])
+
+  useLayoutEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+
+    if (wantsFocusRef.current && document.activeElement !== el) {
+      const pos = el.selectionStart ?? el.value.length
+      el.focus()
+      try {
+        el.setSelectionRange(pos, pos)
+      } catch {
+        // ignore
+      }
+    }
+  })
+
+  const handleFocus = () => {
+    wantsFocusRef.current = true
+  }
+
+  const handleBlur = () => {
+    wantsFocusRef.current = false
+  }
+
+  useEffect(() => {
+    if (search === lastSubmittedRef.current) return
+
+    const timeout = setTimeout(() => {
+      const value = search.trim()
+      lastSubmittedRef.current = value
+      onSearch?.(value)
+    }, 400)
+
+    return () => clearTimeout(timeout)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search])
+
+  const handleClearSearch = () => {
+    setSearch("")
+    lastSubmittedRef.current = ""
+    onSearch?.("")
+    wantsFocusRef.current = true
+    inputRef.current?.focus()
+  }
+
   useEffect(() => {
     setPO(purchaseOrders.data)
   }, [purchaseOrders.data])
@@ -104,26 +148,7 @@ export function PurchaseOrderTable({
     })
   }
 
-  if (!PO || PO.length === 0) {
-    return (
-      <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-gray-50/50 px-6 py-16 text-center dark:border-gray-700 dark:bg-gray-800/30">
-        <div className="mb-5 rounded-full bg-blue-50 p-4 dark:bg-blue-900/20">
-          <Inbox
-            className="h-12 w-12 text-blue-500 dark:text-blue-400"
-            strokeWidth={1.5}
-          />
-        </div>
-
-        <h3 className="mb-2 text-lg font-semibold text-gray-900 dark:text-white">
-          No Purchase Orders Found
-        </h3>
-
-        <p className="mb-6 text-sm text-gray-500 dark:text-gray-400">
-          Purchase Order is empty.
-        </p>
-      </div>
-    )
-  }
+  const isEmpty = !PO || PO.length === 0
 
   async function handleVoid() {
     if (!voidPO) return
@@ -175,11 +200,35 @@ export function PurchaseOrderTable({
   return (
     <>
       <Card className="overflow-hidden">
-        <CardHeader className="border-b px-6">
+        <CardHeader className="flex flex-col gap-4 border-b px-6 sm:flex-row sm:items-center sm:justify-between">
           <CardTitle className="text-base font-semibold">
             Purchase Orders
           </CardTitle>
-          <CardDescription>{description}</CardDescription>
+
+          <div className="relative w-full sm:max-w-xs">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+
+            <Input
+              ref={inputRef}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onFocus={handleFocus}
+              onBlur={handleBlur}
+              placeholder="Search PO number..."
+              className="h-9 pr-9 pl-9"
+            />
+
+            {search && (
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
+                aria-label="Clear search"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
         </CardHeader>
 
         <CardContent className="p-0">
@@ -217,217 +266,249 @@ export function PurchaseOrderTable({
             </TableHeader>
 
             <TableBody>
-              {PO.map((order) => {
-                const total = parseFloat(order.total) || 0
+              {isEmpty ? (
+                <TableRow>
+                  <TableCell colSpan={8} className="h-64 text-center">
+                    <div className="flex flex-col items-center justify-center gap-3">
+                      <div className="rounded-full bg-muted p-3">
+                        <Inbox
+                          className="h-6 w-6 text-muted-foreground"
+                          strokeWidth={1.5}
+                        />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-foreground">
+                          No Purchase Orders Found
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          {search
+                            ? `Nothing matches "${search}".`
+                            : "There are no purchase orders in this tab yet."}
+                        </p>
+                      </div>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                PO.map((order) => {
+                  const total = parseFloat(order.total) || 0
 
-                const supplierDisplay =
-                  order.supplier?.name ??
-                  `Supplier #${order.supplier_id?.slice(0, 8) ?? "N/A"}`
+                  const supplierDisplay =
+                    order.supplier?.name ??
+                    `Supplier #${order.supplier_id?.slice(0, 8) ?? "N/A"}`
 
-                const status = order.status?.toLowerCase() || "draft"
-                const statusBadgeVariant = statusVariant[status] || "outline"
+                  const status = order.status?.toLowerCase() || "draft"
+                  const statusBadgeVariant = statusVariant[status] || "outline"
 
-                const totalItems = order.purchase_items?.length ?? 0
+                  const totalItems = order.purchase_items?.length ?? 0
 
-                // Deduplicate request numbers using a Set
-                const requestNumberSet = new Set<string>()
+                  const requestNumberSet = new Set<string>()
 
-                order.purchase_items?.forEach((purchaseItem) => {
-                  purchaseItem.request_items?.forEach((ri) => {
-                    if (ri.request?.request_number) {
-                      requestNumberSet.add(ri.request.request_number)
-                    }
+                  order.purchase_items?.forEach((purchaseItem) => {
+                    purchaseItem.request_items?.forEach((ri) => {
+                      if (ri.request?.request_number) {
+                        requestNumberSet.add(ri.request.request_number)
+                      }
+                    })
                   })
-                })
 
-                const uniqueRequestNumbers = Array.from(requestNumberSet)
+                  const uniqueRequestNumbers = Array.from(requestNumberSet)
 
-                const isDraft = order.status === "draft"
-                const isApproved = status === "approved"
+                  const isDraft = order.status === "draft"
+                  const isApproved = status === "approved"
 
-                const createDeliveryButton = isApproved && (
-                  <Link
-                    to={`${order.id}/create-delivery`}
-                    className="cursor-pointer"
-                  >
+                  const createDeliveryButton = isApproved && (
                     <Button
                       size="sm"
+                      onClick={() => {
+                        setCurrentPO(order)
+                        setOpenDelivery(true)
+                      }}
                       className="cursor-pointer gap-1.5 bg-blue-600 shadow-sm transition-all hover:bg-blue-700 hover:shadow-md active:scale-[0.98]"
                     >
                       <Truck className="h-4 w-4" />
                       Create Delivery
                     </Button>
-                  </Link>
-                )
+                  )
 
-                return (
-                  <TableRow
-                    key={order.id}
-                    className="transition-colors hover:bg-muted/30"
-                  >
-                    <TableCell className="py-4 pl-6">
-                      <div className="font-medium">
-                        {order.po_number || `PO #${order.id.slice(0, 8)}`}
-                      </div>
-                    </TableCell>
+                  return (
+                    <TableRow
+                      key={order.id}
+                      className="transition-colors hover:bg-muted/30"
+                    >
+                      <TableCell className="py-4 pl-6">
+                        <div className="font-medium">
+                          {order.po_number || `PO #${order.id.slice(0, 8)}`}
+                        </div>
+                      </TableCell>
 
-                    <TableCell className="py-4 text-center">
-                      <span className="font-medium">
-                        {uniqueRequestNumbers.length}
-                      </span>
-                    </TableCell>
+                      <TableCell className="py-4 text-center">
+                        <span className="font-medium">
+                          {uniqueRequestNumbers.length}
+                        </span>
+                      </TableCell>
 
-                    <TableCell className="py-4 text-center">
-                      <span className="font-medium">{totalItems}</span>
-                    </TableCell>
+                      <TableCell className="py-4 text-center">
+                        <span className="font-medium">{totalItems}</span>
+                      </TableCell>
 
-                    <TableCell className="py-4">
-                      <span className="font-medium">{supplierDisplay}</span>
-                    </TableCell>
+                      <TableCell className="py-4">
+                        <span className="font-medium">{supplierDisplay}</span>
+                      </TableCell>
 
-                    {/* Due Date */}
-                    <TableCell className="py-4">
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <CalendarClock className="h-4 w-4 shrink-0" />
-                        <span>{formatDate(order.due_date)}</span>
-                      </div>
-                    </TableCell>
+                      <TableCell className="py-4">
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                          <CalendarClock className="h-4 w-4 shrink-0" />
+                          <span>{formatDate(order.due_date)}</span>
+                        </div>
+                      </TableCell>
 
-                    <TableCell className="py-4 text-right">
-                      <span className="font-semibold text-primary">
-                        ₱
-                        {total.toLocaleString("en-PH", {
-                          minimumFractionDigits: 2,
-                          maximumFractionDigits: 2,
-                        })}
-                      </span>
-                    </TableCell>
+                      <TableCell className="py-4 text-right">
+                        <span className="font-semibold text-primary">
+                          ₱
+                          {total.toLocaleString("en-PH", {
+                            minimumFractionDigits: 2,
+                            maximumFractionDigits: 2,
+                          })}
+                        </span>
+                      </TableCell>
 
-                    <TableCell className="py-4 text-center">
-                      <Badge
-                        variant={statusBadgeVariant}
-                        className="capitalize"
-                      >
-                        {status}
-                      </Badge>
-                    </TableCell>
+                      <TableCell className="py-4 text-center">
+                        <Badge
+                          variant={statusBadgeVariant}
+                          className="capitalize"
+                        >
+                          {status}
+                        </Badge>
+                      </TableCell>
 
-                    <TableCell className="py-4 pr-6">
-                      {user?.active_role === "admin" ? (
-                        order.status === "pending" ? (
-                          <div className="flex justify-end">
-                            <Link to={order.id + "/review"}>
-                              <Button size="sm" className="cursor-pointer">
-                                <ClipboardPen className="mr-2 h-4 w-4" />
-                                Review
-                              </Button>
-                            </Link>
-                          </div>
+                      <TableCell className="py-4 pr-6">
+                        {user?.active_role === "admin" ? (
+                          order.status === "pending" ? (
+                            <div className="flex justify-end">
+                              <Link to={order.id + "/review"}>
+                                <Button size="sm" className="cursor-pointer">
+                                  <ClipboardPen className="mr-2 h-4 w-4" />
+                                  Review
+                                </Button>
+                              </Link>
+                            </div>
+                          ) : (
+                            <div className="flex items-center justify-end gap-1">
+                              <Link to={order.id} className="cursor-pointer">
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="cursor-pointer"
+                                >
+                                  <Eye className="mr-1 h-4 w-4" />
+                                  View
+                                </Button>
+                              </Link>
+
+                              {createDeliveryButton}
+                            </div>
+                          )
                         ) : (
                           <div className="flex items-center justify-end gap-1">
-                            <Link to={order.id} className="cursor-pointer">
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="cursor-pointer"
-                              >
+                            <Link to={order.id}>
+                              <Button variant="ghost" size="sm">
                                 <Eye className="mr-1 h-4 w-4" />
                                 View
                               </Button>
                             </Link>
 
                             {createDeliveryButton}
-                          </div>
-                        )
-                      ) : (
-                        <div className="flex items-center justify-end gap-1">
-                          <Link to={order.id}>
-                            <Button variant="ghost" size="sm">
-                              <Eye className="mr-1 h-4 w-4" />
-                              View
-                            </Button>
-                          </Link>
 
-                          {createDeliveryButton}
+                            {isDraft && (
+                              <>
+                                <Link to={order.id + "/update"}>
+                                  <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="cursor-pointer"
+                                  >
+                                    <Pencil className="mr-1 h-4 w-4" />
+                                    Edit
+                                  </Button>
+                                </Link>
 
-                          {isDraft && (
-                            <>
-                              <Link to={order.id + "/update"}>
                                 <Button
                                   variant="ghost"
                                   size="sm"
-                                  className="cursor-pointer"
+                                  className="cursor-pointer text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700 dark:text-emerald-400 dark:hover:bg-emerald-950/30 dark:hover:text-emerald-300"
+                                  onClick={() => setProceedPO(order)}
                                 >
-                                  <Pencil className="mr-1 h-4 w-4" />
-                                  Edit
+                                  <Send className="mr-1 h-4 w-4" />
+                                  Proceed
                                 </Button>
-                              </Link>
 
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="cursor-pointer text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700 dark:text-emerald-400 dark:hover:bg-emerald-950/30 dark:hover:text-emerald-300"
-                                onClick={() => setProceedPO(order)}
-                              >
-                                <Send className="mr-1 h-4 w-4" />
-                                Proceed
-                              </Button>
-
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                className="cursor-pointer text-destructive hover:bg-destructive/10 hover:text-destructive/80"
-                                onClick={() => setVoidPO(order)}
-                              >
-                                <Ban className="mr-1 h-4 w-4" />
-                                Void
-                              </Button>
-                            </>
-                          )}
-                        </div>
-                      )}
-                    </TableCell>
-                  </TableRow>
-                )
-              })}
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  className="cursor-pointer text-destructive hover:bg-destructive/10 hover:text-destructive/80"
+                                  onClick={() => setVoidPO(order)}
+                                >
+                                  <Ban className="mr-1 h-4 w-4" />
+                                  Void
+                                </Button>
+                              </>
+                            )}
+                          </div>
+                        )}
+                      </TableCell>
+                    </TableRow>
+                  )
+                })
+              )}
             </TableBody>
           </Table>
         </CardContent>
 
-        {/* Pagination footer */}
-        <div className="flex items-center justify-between border-t px-6 py-3 text-sm">
-          <span className="text-muted-foreground">
-            Showing {purchaseOrders.from ?? 0}–{purchaseOrders.to ?? 0} of{" "}
-            {purchaseOrders.total}
-          </span>
-
-          <div className="flex items-center gap-2">
-            <Button
-              size="sm"
-              variant="outline"
-              className="cursor-pointer"
-              disabled={!purchaseOrders.prev_page_url}
-              onClick={() => onPageChange?.(purchaseOrders.current_page - 1)}
-            >
-              Previous
-            </Button>
-
+        {!isEmpty && (
+          <div className="flex items-center justify-between border-t px-6 py-3 text-sm">
             <span className="text-muted-foreground">
-              Page {purchaseOrders.current_page} of {purchaseOrders.last_page}
+              Showing {purchaseOrders.from ?? 0}–{purchaseOrders.to ?? 0} of{" "}
+              {purchaseOrders.total}
             </span>
 
-            <Button
-              size="sm"
-              variant="outline"
-              className="cursor-pointer"
-              disabled={!purchaseOrders.next_page_url}
-              onClick={() => onPageChange?.(purchaseOrders.current_page + 1)}
-            >
-              Next
-            </Button>
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                className="cursor-pointer"
+                disabled={!purchaseOrders.prev_page_url}
+                onClick={() => onPageChange?.(purchaseOrders.current_page - 1)}
+              >
+                Previous
+              </Button>
+
+              <span className="text-muted-foreground">
+                Page {purchaseOrders.current_page} of {purchaseOrders.last_page}
+              </span>
+
+              <Button
+                size="sm"
+                variant="outline"
+                className="cursor-pointer"
+                disabled={!purchaseOrders.next_page_url}
+                onClick={() => onPageChange?.(purchaseOrders.current_page + 1)}
+              >
+                Next
+              </Button>
+            </div>
           </div>
-        </div>
+        )}
       </Card>
+
+      {/* ── Create Delivery Dialog ── */}
+      {currentPO && (
+        <CreateDeliveryFormDialog
+          purchase_order_id={currentPO.id}
+          open={openDelivery}
+          setOpen={setOpenDelivery}
+        />
+      )}
 
       {/* Proceed Confirmation */}
       <AlertDialog

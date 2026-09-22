@@ -1,4 +1,3 @@
-// src/pages/purchasing/deliveries/Index.tsx
 import DeliveryTable from "@/components/purchasing/deliveries/DeliveryTable"
 import { fetchDeliveryIndex } from "@/services/purchasing.service"
 import type { DeliveryPagination } from "@/types/purchasing.type"

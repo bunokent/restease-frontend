@@ -1,4 +1,3 @@
-// src/components/purchasing/deliveries/DeliveryTable.tsx
 import type {
   Delivery,
   DeliveryItem,
@@ -6,7 +5,6 @@ import type {
   ReturnItem,
 } from "@/types/purchasing.type"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
@@ -14,6 +12,8 @@ import {
   Eye,
   Inbox,
   Package,
+  Pencil,
+  RotateCcw,
   Search,
   User,
   X,
@@ -28,6 +28,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import { UpdateDeliveryFormDialog } from "./UpdateDeliveryFormDialog"
 
 interface DeliveryItemRow extends Omit<DeliveryItem, "quantity"> {
   quantity: string | number
@@ -42,19 +43,8 @@ interface DeliveryTableProps {
   deliveries: DeliveryPagination
   onPageChange?: (page: number) => void
   onSearch?: (term: string) => void
+  onUpdated?: () => void
   initialSearch?: string
-}
-
-const statusVariant: Record<
-  string,
-  "default" | "secondary" | "destructive" | "outline"
-> = {
-  completed: "default",
-  pending: "secondary",
-  approved: "default",
-  draft: "outline",
-  declined: "destructive",
-  cancelled: "outline",
 }
 
 const formatDateTime = (dateString?: string | null) => {
@@ -71,6 +61,7 @@ export function DeliveryTable({
   deliveries,
   onPageChange,
   onSearch,
+  onUpdated,
   initialSearch = "",
 }: DeliveryTableProps) {
   const rows = (deliveries?.data ?? []) as DeliveryRow[]
@@ -78,32 +69,37 @@ export function DeliveryTable({
   const [search, setSearch] = useState(initialSearch)
   const lastSubmittedRef = useRef(initialSearch)
 
+  // ── Update dialog state ──────────────────────────────────────────────
+  const [updateOpen, setUpdateOpen] = useState(false)
+  const [selectedDeliveryId, setSelectedDeliveryId] = useState<string | null>(
+    null
+  )
+
+  const openUpdate = (id: string) => {
+    setSelectedDeliveryId(id)
+    setUpdateOpen(true)
+  }
+  // ─────────────────────────────────────────────────────────────────────
+
   // ----- Focus handling -----------------------------------------------
   const inputRef = useRef<HTMLInputElement>(null)
+  const wantsFocusRef = useRef(true)
 
-  // Autofocus on mount
   useEffect(() => {
     inputRef.current?.focus()
   }, [])
 
-  // Track whether the input *should* have focus. We update this on every
-  // real focus/blur event so re-renders don't reset the intent.
-  const wantsFocusRef = useRef(true)
-
-  // Re-apply focus after every commit if the input lost it due to a
-  // re-render but the user hadn't blurred it themselves.
   useLayoutEffect(() => {
     const el = inputRef.current
     if (!el) return
 
     if (wantsFocusRef.current && document.activeElement !== el) {
-      // Preserve caret position
       const pos = el.selectionStart ?? el.value.length
       el.focus()
       try {
         el.setSelectionRange(pos, pos)
       } catch {
-        // setSelectionRange can throw on unsupported input types — ignore
+        // ignore
       }
     }
   })
@@ -135,7 +131,6 @@ export function DeliveryTable({
     setSearch("")
     lastSubmittedRef.current = ""
     onSearch?.("")
-    // Keep focus on the input after clearing
     wantsFocusRef.current = true
     inputRef.current?.focus()
   }
@@ -143,196 +138,250 @@ export function DeliveryTable({
   const isEmpty = !rows || rows.length === 0
 
   return (
-    <Card className="overflow-hidden">
-      <CardHeader className="flex flex-col gap-4 border-b px-6 sm:flex-row sm:items-center sm:justify-between">
-        <CardTitle className="text-base font-semibold">Deliveries</CardTitle>
+    <>
+      <Card className="overflow-hidden">
+        <CardHeader className="flex flex-col gap-4 border-b px-6 sm:flex-row sm:items-center sm:justify-between">
+          <CardTitle className="text-base font-semibold">Deliveries</CardTitle>
 
-        <div className="relative w-full sm:max-w-xs">
-          <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <div className="relative w-full sm:max-w-xs">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
 
-          <Input
-            ref={inputRef}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            onFocus={handleFocus}
-            onBlur={handleBlur}
-            placeholder="Search delivery number..."
-            className="h-9 pr-9 pl-9"
-          />
+            <Input
+              ref={inputRef}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              onFocus={handleFocus}
+              onBlur={handleBlur}
+              placeholder="Search delivery number..."
+              className="h-9 pr-9 pl-9"
+            />
 
-          {search && (
-            <button
-              type="button"
-              onClick={handleClearSearch}
-              className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
-              aria-label="Clear search"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          )}
-        </div>
-      </CardHeader>
-
-      <CardContent className="p-0">
-        {isEmpty ? (
-          <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
-            <div className="mb-5 rounded-full bg-blue-50 p-4 dark:bg-blue-900/20">
-              <Inbox
-                className="h-12 w-12 text-blue-500 dark:text-blue-400"
-                strokeWidth={1.5}
-              />
-            </div>
-
-            <h3 className="mb-2 text-lg font-semibold text-gray-900 dark:text-white">
-              No Deliveries Found
-            </h3>
-
-            <p className="text-sm text-gray-500 dark:text-gray-400">
-              {search
-                ? `No deliveries match "${search}".`
-                : "Delivery list is empty."}
-            </p>
+            {search && (
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
+                aria-label="Clear search"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-muted/40 hover:bg-muted/40">
-                <TableHead className="h-12 pl-6 font-semibold">
-                  Delivery No.
-                </TableHead>
-                <TableHead className="h-12 font-semibold">PO Number</TableHead>
-                <TableHead className="h-12 font-semibold">
-                  Delivery Person
-                </TableHead>
-                <TableHead className="h-12 font-semibold">
-                  Delivered At
-                </TableHead>
-                <TableHead className="h-12 text-center font-semibold">
-                  Items
-                </TableHead>
-                <TableHead className="h-12 text-center font-semibold">
-                  Status
-                </TableHead>
-                <TableHead className="h-12 pr-6 text-right font-semibold">
-                  Actions
-                </TableHead>
-              </TableRow>
-            </TableHeader>
+        </CardHeader>
 
-            <TableBody>
-              {rows.map((delivery) => {
-                const po = delivery.purchase_order
-                const status = po?.status?.toLowerCase() || "draft"
-                const statusBadgeVariant = statusVariant[status] || "outline"
-                const itemCount = delivery.delivery_items?.length ?? 0
+        <CardContent className="p-0">
+          {isEmpty ? (
+            <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+              <div className="mb-5 rounded-full bg-blue-50 p-4 dark:bg-blue-900/20">
+                <Inbox
+                  className="h-12 w-12 text-blue-500 dark:text-blue-400"
+                  strokeWidth={1.5}
+                />
+              </div>
 
-                return (
-                  <TableRow
-                    key={delivery.id}
-                    className="transition-colors hover:bg-muted/30"
-                  >
-                    <TableCell className="py-4 pl-6">
-                      <Link
-                        to={delivery.id}
-                        className="font-medium hover:text-primary hover:underline"
-                      >
-                        {delivery.delivery_number ||
-                          `DR #${delivery.id.slice(0, 8)}`}
-                      </Link>
-                    </TableCell>
+              <h3 className="mb-2 text-lg font-semibold text-gray-900 dark:text-white">
+                No Deliveries Found
+              </h3>
 
-                    <TableCell className="py-4">
-                      <span className="font-medium">
-                        {po?.po_number ??
-                          `PO #${delivery.purchase_order_id?.slice(0, 8) ?? "N/A"}`}
-                      </span>
-                    </TableCell>
+              <p className="text-sm text-gray-500 dark:text-gray-400">
+                {search
+                  ? `No deliveries match "${search}".`
+                  : "Delivery list is empty."}
+              </p>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/40 hover:bg-muted/40">
+                  <TableHead className="h-12 pl-6 font-semibold">
+                    Delivery No.
+                  </TableHead>
 
-                    <TableCell className="py-4">
-                      <div className="flex items-center gap-2 text-sm">
-                        <User className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        <span>{delivery.delivery_person || "—"}</span>
-                      </div>
-                    </TableCell>
+                  <TableHead className="h-12 font-semibold">
+                    PO Number
+                  </TableHead>
 
-                    <TableCell className="py-4">
-                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                        <CalendarClock className="h-4 w-4 shrink-0" />
-                        <span>{formatDateTime(delivery.delivered_at)}</span>
-                      </div>
-                    </TableCell>
+                  <TableHead className="h-12 font-semibold">
+                    Delivery Person
+                  </TableHead>
 
-                    <TableCell className="py-4 text-center">
-                      <div className="inline-flex items-center gap-1.5">
-                        <Package className="h-4 w-4 text-muted-foreground" />
-                        <span className="font-medium">{itemCount}</span>
-                      </div>
-                    </TableCell>
+                  <TableHead className="h-12 font-semibold">
+                    Delivered At
+                  </TableHead>
 
-                    <TableCell className="py-4 text-center">
-                      <Badge
-                        variant={statusBadgeVariant}
-                        className="capitalize"
-                      >
-                        {status}
-                      </Badge>
-                    </TableCell>
+                  <TableHead className="h-12 text-center font-semibold">
+                    Items
+                  </TableHead>
 
-                    <TableCell className="py-4 pr-6">
-                      <div className="flex items-center justify-end gap-1">
-                        <Link to={delivery.id} className="cursor-pointer">
+                  <TableHead className="h-12 text-center font-semibold">
+                    Returns
+                  </TableHead>
+
+                  <TableHead className="h-12 pr-6 text-right font-semibold">
+                    Actions
+                  </TableHead>
+                </TableRow>
+              </TableHeader>
+
+              <TableBody>
+                {rows.map((delivery) => {
+                  const po = delivery.purchase_order
+                  const itemCount = delivery.delivery_items?.length ?? 0
+
+                  const returnCount =
+                    delivery.delivery_items?.filter((item) => item.return_item)
+                      .length ?? 0
+
+                  return (
+                    <TableRow
+                      key={delivery.id}
+                      className="transition-colors hover:bg-muted/30"
+                    >
+                      <TableCell className="py-4 pl-6">
+                        <Link
+                          to={delivery.id}
+                          className="font-medium hover:text-primary hover:underline"
+                        >
+                          {delivery.delivery_number ||
+                            `DR #${delivery.id.slice(0, 8)}`}
+                        </Link>
+                      </TableCell>
+
+                      <TableCell className="py-4">
+                        <span className="font-medium">
+                          {po?.po_number ??
+                            `PO #${delivery.purchase_order_id?.slice(0, 8) ?? "N/A"}`}
+                        </span>
+                      </TableCell>
+
+                      <TableCell className="py-4">
+                        <div className="flex items-center gap-2 text-sm">
+                          <User className="h-4 w-4 shrink-0 text-muted-foreground" />
+                          <span>{delivery.delivery_person || "—"}</span>
+                        </div>
+                      </TableCell>
+
+                      <TableCell className="py-4">
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                          <CalendarClock className="h-4 w-4 shrink-0" />
+                          <span>{formatDateTime(delivery.delivered_at)}</span>
+                        </div>
+                      </TableCell>
+
+                      <TableCell className="py-4 text-center">
+                        <div className="inline-flex items-center gap-1.5">
+                          <Package className="h-4 w-4 text-muted-foreground" />
+                          <span className="font-medium">{itemCount}</span>
+                        </div>
+                      </TableCell>
+
+                      <TableCell className="py-4 text-center">
+                        <div
+                          className={`inline-flex items-center gap-1.5 ${
+                            returnCount > 0 ? "" : "text-muted-foreground"
+                          }`}
+                        >
+                          <RotateCcw
+                            className={`h-4 w-4 shrink-0 ${
+                              returnCount > 0
+                                ? "text-rose-500"
+                                : "text-muted-foreground"
+                            }`}
+                          />
+                          <span
+                            className={
+                              returnCount > 0
+                                ? "font-semibold text-rose-600 dark:text-rose-400"
+                                : "font-medium"
+                            }
+                          >
+                            {returnCount}
+                          </span>
+                        </div>
+                      </TableCell>
+
+                      <TableCell className="py-4 pr-6">
+                        <div className="flex items-center justify-end gap-1">
+                          <Link to={delivery.id} className="cursor-pointer">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="cursor-pointer"
+                            >
+                              <Eye className="mr-1 h-4 w-4" />
+                              View
+                            </Button>
+                          </Link>
+
                           <Button
                             variant="ghost"
                             size="sm"
-                            className="cursor-pointer"
+                            className="cursor-pointer text-blue-600 hover:bg-blue-50 hover:text-blue-700 dark:text-blue-400 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"
+                            onClick={() => openUpdate(delivery.id)}
                           >
-                            <Eye className="mr-1 h-4 w-4" />
-                            View
+                            <Pencil className="mr-1 h-4 w-4" />
+                            Update
                           </Button>
-                        </Link>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                )
-              })}
-            </TableBody>
-          </Table>
-        )}
-      </CardContent>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
 
-      <div className="flex items-center justify-between border-t px-6 py-3 text-sm">
-        <span className="text-muted-foreground">
-          Showing {deliveries.from ?? 0}–{deliveries.to ?? 0} of{" "}
-          {deliveries.total}
-        </span>
-
-        <div className="flex items-center gap-2">
-          <Button
-            size="sm"
-            variant="outline"
-            className="cursor-pointer"
-            disabled={!deliveries.prev_page_url}
-            onClick={() => onPageChange?.(deliveries.current_page - 1)}
-          >
-            Previous
-          </Button>
-
+        <div className="flex items-center justify-between border-t px-6 py-3 text-sm">
           <span className="text-muted-foreground">
-            Page {deliveries.current_page} of {deliveries.last_page}
+            Showing {deliveries.from ?? 0}–{deliveries.to ?? 0} of{" "}
+            {deliveries.total}
           </span>
 
-          <Button
-            size="sm"
-            variant="outline"
-            className="cursor-pointer"
-            disabled={!deliveries.next_page_url}
-            onClick={() => onPageChange?.(deliveries.current_page + 1)}
-          >
-            Next
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="cursor-pointer"
+              disabled={!deliveries.prev_page_url}
+              onClick={() => onPageChange?.(deliveries.current_page - 1)}
+            >
+              Previous
+            </Button>
+
+            <span className="text-muted-foreground">
+              Page {deliveries.current_page} of {deliveries.last_page}
+            </span>
+
+            <Button
+              size="sm"
+              variant="outline"
+              className="cursor-pointer"
+              disabled={!deliveries.next_page_url}
+              onClick={() => onPageChange?.(deliveries.current_page + 1)}
+            >
+              Next
+            </Button>
+          </div>
         </div>
-      </div>
-    </Card>
+      </Card>
+
+      {/* Update Delivery Dialog */}
+      {selectedDeliveryId && (
+        <UpdateDeliveryFormDialog
+          delivery_id={selectedDeliveryId}
+          open={updateOpen}
+          setOpen={(v) => {
+            setUpdateOpen(v)
+            if (!v) {
+              // Give the dialog a moment to close before clearing the id,
+              // so it doesn't blank out mid animation.
+              setTimeout(() => setSelectedDeliveryId(null), 150)
+            }
+          }}
+        />
+      )}
+    </>
   )
 }
 

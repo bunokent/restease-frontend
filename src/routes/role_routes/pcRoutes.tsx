@@ -49,9 +49,9 @@ import CreatePOIndex, {
 import Restock, {
   restockLoader,
 } from "@/pages/roles/pc/inventory/items/Restock"
-import PurchaseOrderDeliveryCreate, {
-  createDeliveryLoader,
-} from "@/pages/roles/pc/purchase_orders/CreateDelivery"
+import DeliveryDetails, {
+  deliveryDetailsLoader,
+} from "@/pages/roles/pc/deliveries/Details"
 
 export const pcRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["property_custodian"]} />,
@@ -142,11 +142,6 @@ export const pcRoutes: RouteObject = {
               Component: PurchaseOrderUpdate,
               loader: updatePurchaseOrderLoader,
             },
-            {
-              path: ":id/create-delivery",
-              Component: PurchaseOrderDeliveryCreate,
-              loader: createDeliveryLoader,
-            },
           ],
         },
         {
@@ -194,6 +189,11 @@ export const pcRoutes: RouteObject = {
               index: true,
               Component: DeliveryIndex,
               loader: deliveryIndexLoader,
+            },
+            {
+              path: ":id",
+              Component: DeliveryDetails,
+              loader: deliveryDetailsLoader,
             },
           ],
         },

@@ -120,14 +120,22 @@ export interface UpdatePurchaseOrderRequest {
 export interface CreateDeliveryRequest {
   purchase_order_id: string
   delivery_person: string
-  delivered_at: string | null
+  delivered_at: string
   delivery_number: string
 
   delivery_items: {
     purchase_item_id: PurchaseItem["id"]
     quantity: number
-    number_of_return: number
-    reason?: string | null
+  }[]
+}
+
+export interface UpdateDeliveryRequest {
+  delivery_person: string
+  delivered_at: string | null
+  delivery_number: string
+  delivery_items: {
+    purchase_item_id: PurchaseItem["id"]
+    quantity: number
   }[]
 }
 
@@ -208,6 +216,7 @@ export interface RequestItem {
   quantity: string
   status: string
   reason: string
+  declined_reason: string
   needed_at: string
   created_at: string
 
@@ -235,7 +244,7 @@ export interface PurchaseOrder {
   mode_of_payment: string
   status: string
   remarks?: string
-  denial_reason?: string
+  declined_reason?: string
   due_date: string
   receipt: string
   po_date: string
@@ -243,6 +252,7 @@ export interface PurchaseOrder {
 
   supplier?: Supplier
   purchase_items?: PurchaseItem[]
+  deliveries?: Delivery[]
 
   purchase_items_count?: number
 }
@@ -254,11 +264,13 @@ export interface PurchaseItem {
   unit_price: string
   total: string
   status: string
+  declined_reason?: string
   created_at: string
 
   item_detail?: ItemDetail
   request_items?: RequestItem[]
   delivery_items?: DeliveryItem[]
+  remaining_quantity?: number
 }
 
 export interface Delivery {
@@ -271,6 +283,7 @@ export interface Delivery {
 
   employee?: Employee
   purchase_order?: PurchaseOrder
+  delivery_items?: DeliveryItem[]
 }
 
 export interface DeliveryItem {
@@ -281,6 +294,7 @@ export interface DeliveryItem {
 
   purchase_item?: PurchaseItem
   delivery?: Delivery
+  return_item: ReturnItem
 }
 
 export interface ReturnItem {
