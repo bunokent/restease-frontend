@@ -1,3 +1,4 @@
+// src/components/purchasing/purchase_orders/PurchaseOrderDetails.tsx
 import { useState, useEffect } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -24,6 +25,7 @@ import {
   Eye,
   Download,
   Receipt as ReceiptIcon,
+  ReceiptText,
   Loader2,
   ShieldCheck,
   ShieldX,
@@ -35,14 +37,20 @@ import {
   Wallet,
   Percent,
   AlertTriangle,
+  Truck,
+  Ban,
+  CheckCircle2,
+  PackageCheck,
 } from "lucide-react"
 import type { PurchaseOrder, PurchaseItem } from "@/types/purchasing.type"
 import type { Employee } from "@/types/hris.type"
 import { useAuth } from "@/contexts/AuthContext.tsx"
 import { MarkCompleteDialog } from "@/components/purchasing/purchase_orders/MarkCompleteDialog.tsx"
+import { CreateDeliveryFormDialog } from "@/components/purchasing/deliveries/CreateDeliveryFormDialog"
 import { getReceipt } from "@/services/purchasing.service.ts"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
+import { Link } from "react-router-dom"
 
 interface PurchaseOrderDetailsProps {
   purchaseOrder: PurchaseOrder
@@ -58,6 +66,19 @@ const statusVariant: Record<
   cancelled: "outline",
   draft: "outline",
   completed: "default",
+}
+
+const itemStatusVariant: Record<
+  string,
+  "default" | "secondary" | "destructive" | "outline"
+> = {
+  pending: "secondary",
+  approved: "default",
+  declined: "destructive",
+  rejected: "destructive",
+  cancelled: "outline",
+  delivered: "default",
+  partially_delivered: "secondary",
 }
 
 const AVATAR_TONES = [
@@ -100,6 +121,10 @@ export function PurchaseOrderDetails({
   const [PO, setPO] = useState<PurchaseOrder>(purchaseOrder)
   const [showAllRequestors, setShowAllRequestors] = useState<boolean>(false)
   const [openMarkComplete, setOpenMarkComplete] = useState<boolean>(false)
+
+  const [openDelivery, setOpenDelivery] = useState(false)
+  const [currentPO, setCurrentPO] = useState<PurchaseOrder | null>(null)
+
   const { user } = useAuth()
 
   const [receiptUrl, setReceiptUrl] = useState<string | null>(null)
@@ -110,6 +135,10 @@ export function PurchaseOrderDetails({
   const [receiptError, setReceiptError] = useState<string | null>(null)
 
   const hasReceipt = !!PO.receipt
+
+  useEffect(() => {
+    setPO(purchaseOrder)
+  }, [purchaseOrder])
 
   useEffect(() => {
     if (!hasReceipt) {
@@ -162,6 +191,18 @@ export function PurchaseOrderDetails({
     }
   }
 
+  const formatDateTime = (dateString?: string | null) => {
+    if (!dateString) return "—"
+    try {
+      return format(
+        new Date(dateString.replace(" ", "T")),
+        "MMM d, yyyy · h:mm a"
+      )
+    } catch {
+      return dateString
+    }
+  }
+
   const createdDate = PO.created_at
     ? format(new Date(PO.created_at), "MMM d, yyyy · h:mm a")
     : "N/A"
@@ -174,7 +215,6 @@ export function PurchaseOrderDetails({
   const formatQuantity = (value: number) =>
     value % 1 === 0 ? value.toFixed(0) : String(value)
 
-  // ── Signatories ──
   const approvedBy = PO.approved_by as Employee | null | undefined
   const preparedBy = PO.prepared_by as Employee | null | undefined
   const declinedBy = PO.declined_by as Employee | null | undefined
@@ -189,7 +229,6 @@ export function PurchaseOrderDetails({
     ? [declinedBy.f_name, declinedBy.l_name].filter(Boolean).join(" ")
     : "—"
 
-  // ── Requestors ──
   const requestorsMap = new Map<
     string,
     Omit<Requestor, "count"> & { _reqs: Set<string> }
@@ -272,10 +311,21 @@ export function PurchaseOrderDetails({
 
   const isPending = status === "pending"
   const isRejected = status === "declined"
+  const isCompleted = status === "completed"
+  const hasReceiptNumber =
+    typeof PO.receipt_number === "string" && PO.receipt_number.trim().length > 0
+
   const accentColor =
     statusBadgeVariant === "destructive" ? "bg-destructive" : "bg-primary"
 
   const sortedItems = [...(PO.purchase_items ?? [])]
+  const deliveries = PO.deliveries ?? []
+
+  const roleSegment =
+    user?.active_role === "property_custodian" ? "pc" : user?.active_role
+
+  const canCreateDelivery =
+    PO.status === "approved" || PO.status === "partially_delivered"
 
   return (
     <div className="space-y-6">
@@ -289,9 +339,7 @@ export function PurchaseOrderDetails({
           )}
         />
 
-        {/* Top row: title (left) + signatories (right) */}
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-          {/* Left: title block */}
           <div className="space-y-3">
             <div className="flex items-center gap-2">
               <Badge
@@ -315,6 +363,19 @@ export function PurchaseOrderDetails({
               <h1 className="mt-1 font-mono text-3xl font-semibold tracking-tight sm:text-4xl">
                 {PO.po_number}
               </h1>
+
+              {/* Receipt number pill — below PO number, only when completed */}
+              {isCompleted && hasReceiptNumber && (
+                <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs">
+                  <ReceiptText className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                  <span className="text-[10px] font-semibold tracking-wider text-emerald-700 uppercase dark:text-emerald-400">
+                    Receipt
+                  </span>
+                  <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-300">
+                    {PO.receipt_number}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
@@ -331,22 +392,37 @@ export function PurchaseOrderDetails({
             </div>
           </div>
 
-          {/* Right: signatories + CTA */}
           <div className="flex shrink-0 flex-col items-stretch gap-3 sm:flex-row sm:items-start lg:flex-col lg:items-end">
-            {PO.status === "approved" &&
-              user?.active_role === "property_custodian" && (
+            <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end lg:w-[300px] lg:justify-end">
+              {PO.status === "approved" &&
+                user?.active_role === "property_custodian" && (
+                  <Button
+                    size="sm"
+                    className="cursor-pointer gap-1.5 shadow-sm"
+                    onClick={() => setOpenMarkComplete(true)}
+                  >
+                    <ShoppingCartIcon className="h-4 w-4" />
+                    Mark As Complete
+                  </Button>
+                )}
+
+              {canCreateDelivery && (
                 <Button
-                  size="lg"
-                  className="cursor-pointer shadow-sm"
-                  onClick={() => setOpenMarkComplete(true)}
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setCurrentPO(PO)
+                    setOpenDelivery(true)
+                  }}
+                  className="cursor-pointer gap-1.5 bg-blue-600 shadow-sm transition-all hover:bg-blue-700 hover:shadow-md active:scale-[0.98]"
                 >
-                  <ShoppingCartIcon className="mr-2 h-4 w-4" />
-                  Mark As Complete
+                  <Truck className="h-4 w-4" />
+                  Create Delivery
                 </Button>
               )}
+            </div>
 
             <div className="flex w-full flex-col gap-2 sm:w-[300px]">
-              {/* Prepared By */}
               <div className="flex items-center gap-3 rounded-lg border bg-background/70 px-3 py-2.5 backdrop-blur">
                 <Avatar className="h-10 w-10 shrink-0 ring-2 ring-background">
                   <AvatarFallback className="bg-blue-500/10 text-xs font-semibold text-blue-700 dark:text-blue-400">
@@ -366,7 +442,6 @@ export function PurchaseOrderDetails({
                 </div>
               </div>
 
-              {/* Approved By / Declined By */}
               <div
                 className={cn(
                   "flex items-center gap-3 rounded-lg border bg-background/70 px-3 py-2.5 backdrop-blur",
@@ -429,8 +504,8 @@ export function PurchaseOrderDetails({
           </div>
         </div>
 
-        {/* ─── Denial reason banner ─── */}
-        {isRejected && PO.denial_reason && (
+        {/* ─── PO-level decline reason banner ─── */}
+        {isRejected && PO.declined_reason && (
           <div className="relative mt-6 flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
             <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-destructive/10">
               <AlertTriangle className="h-4 w-4 text-destructive" />
@@ -440,13 +515,12 @@ export function PurchaseOrderDetails({
                 Reason for Decline
               </p>
               <p className="mt-0.5 text-sm leading-relaxed break-words text-destructive/90">
-                {PO.denial_reason}
+                {PO.declined_reason}
               </p>
             </div>
           </div>
         )}
 
-        {/* Stat strip — 6 columns: Items, Qty, Subtotal, Tax, Total, Payment */}
         <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3 lg:grid-cols-6">
           <Stat label="Items" value={String(totalItems)} icon={PackageIcon} />
           <Stat
@@ -477,12 +551,9 @@ export function PurchaseOrderDetails({
           />
         </div>
 
-        {/* Divider */}
         <div className="relative mt-6 border-t" />
 
-        {/* Two columns: Supplier + Requestors */}
         <div className="relative mt-6 grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {/* Supplier */}
           <div className="border-l-2 border-primary/20 pl-4">
             <div className="mb-3 flex items-center gap-2 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
               <Building2 className="h-3.5 w-3.5" />
@@ -551,7 +622,6 @@ export function PurchaseOrderDetails({
             </dl>
           </div>
 
-          {/* Requestors */}
           <div className="border-l-2 border-muted pl-4">
             <div className="mb-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
@@ -643,108 +713,208 @@ export function PurchaseOrderDetails({
         </div>
       </div>
 
-      {/* ─── Items table (full width) ─── */}
-      <div>
-        <div className="mb-4 flex items-baseline justify-between">
-          <h2 className="text-lg font-semibold tracking-tight">
-            Purchase Items
-          </h2>
-          <span className="text-xs text-muted-foreground">
-            {totalItems} item{totalItems !== 1 ? "s" : ""}
-          </span>
+      {/* ─── Deliveries (1/4) + Purchase Items (3/4) ─── */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
+        <div className="lg:col-span-1">
+          <div className="mb-4 flex items-baseline justify-between">
+            <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+              <Truck className="h-4 w-4 text-muted-foreground" />
+              Deliveries
+            </h2>
+            <span className="text-xs text-muted-foreground">
+              {deliveries.length}
+            </span>
+          </div>
+
+          <Card className="gap-0 overflow-hidden py-0">
+            <CardContent className="p-0">
+              {deliveries.length === 0 ? (
+                <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
+                  <div className="mb-3 rounded-full bg-muted p-3">
+                    <Truck className="h-5 w-5 text-muted-foreground" />
+                  </div>
+                  <p className="text-sm font-medium text-foreground">
+                    No deliveries yet
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    Create one from the header above.
+                  </p>
+                </div>
+              ) : (
+                <div className="divide-y divide-border">
+                  {deliveries.map((delivery) => (
+                    <Link
+                      key={delivery.id}
+                      to={`/${roleSegment}/deliveries/${delivery.id}`}
+                      className="block px-4 py-3 transition-colors hover:bg-muted/40"
+                    >
+                      <div className="font-mono text-sm font-semibold">
+                        {delivery.delivery_number}
+                      </div>
+                      <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                        <ClockIcon className="h-3 w-3 shrink-0" />
+                        <span className="truncate">
+                          {formatDateTime(delivery.delivered_at)}
+                        </span>
+                      </div>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </div>
 
-        <Card className="gap-0 overflow-hidden py-0">
-          <CardContent className="p-0">
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-muted/50 hover:bg-muted/50">
-                    <TableHead className="w-[28%]">Item</TableHead>
-                    <TableHead className="w-[26%]">Description</TableHead>
-                    <TableHead className="w-[10%] text-right">Qty</TableHead>
-                    <TableHead className="w-[16%] text-right">
-                      Unit Price
-                    </TableHead>
-                    <TableHead className="w-[12%] text-right">Total</TableHead>
-                    <TableHead className="w-[8%]">Requests</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {sortedItems.map((item) => {
-                    const itemDetail = item.item_detail
-                    const quantity = parseFloat(item.quantity) || 0
-                    const unitPrice = parseFloat(item.unit_price) || 0
-                    const totalPrice = parseFloat(item.total) || 0
-                    const requestNumbers = getRequestNumbers(item)
+        <div className="lg:col-span-3">
+          <div className="mb-4 flex items-baseline justify-between">
+            <h2 className="text-lg font-semibold tracking-tight">
+              Purchase Items
+            </h2>
+            <span className="text-xs text-muted-foreground">
+              {totalItems} item{totalItems !== 1 ? "s" : ""}
+            </span>
+          </div>
 
-                    return (
-                      <TableRow key={item.id}>
-                        <TableCell>
-                          <div className="leading-tight font-medium">
-                            {itemDetail?.item?.name || "—"}
-                          </div>
-                          {itemDetail?.item?.unit && (
-                            <div className="mt-0.5 text-xs text-muted-foreground">
-                              Unit: {itemDetail.item.unit}
+          <Card className="gap-0 overflow-hidden py-0">
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/50 hover:bg-muted/50">
+                      <TableHead className="w-[24%]">Item</TableHead>
+                      <TableHead className="w-[22%]">Description</TableHead>
+                      <TableHead className="w-[8%] text-right">Qty</TableHead>
+                      <TableHead className="w-[14%] text-right">
+                        Unit Price
+                      </TableHead>
+                      <TableHead className="w-[12%] text-right">
+                        Total
+                      </TableHead>
+                      <TableHead className="w-[12%] text-center">
+                        Status
+                      </TableHead>
+                      <TableHead className="w-[8%]">Requests</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {sortedItems.map((item) => {
+                      const itemDetail = item.item_detail
+                      const quantity = parseFloat(item.quantity) || 0
+                      const unitPrice = parseFloat(item.unit_price) || 0
+                      const totalPrice = parseFloat(item.total) || 0
+                      const requestNumbers = getRequestNumbers(item)
+
+                      const itemStatus = item.status?.toLowerCase() || "pending"
+                      const itemStatusBadge =
+                        itemStatusVariant[itemStatus] || "outline"
+
+                      const isItemDeclined =
+                        itemStatus === "declined" || itemStatus === "rejected"
+
+                      const declineReason = isItemDeclined
+                        ? (item.declined_reason?.trim() ?? null)
+                        : null
+
+                      return (
+                        <TableRow key={item.id}>
+                          <TableCell>
+                            <div className="leading-tight font-medium">
+                              {itemDetail?.item?.name || "—"}
                             </div>
-                          )}
-                        </TableCell>
+                            {itemDetail?.item?.unit && (
+                              <div className="mt-0.5 text-xs text-muted-foreground">
+                                Unit: {itemDetail.item.unit}
+                              </div>
+                            )}
+                          </TableCell>
 
-                        <TableCell className="align-top">
-                          <span className="text-sm text-muted-foreground">
-                            {itemDetail?.description || "—"}
-                          </span>
-                        </TableCell>
-
-                        <TableCell className="text-right align-top font-mono tabular-nums">
-                          {formatQuantity(quantity)}
-                        </TableCell>
-
-                        <TableCell className="text-right align-top font-mono tabular-nums">
-                          {formatCurrency(unitPrice)}
-                        </TableCell>
-
-                        <TableCell className="text-right align-top font-medium tabular-nums">
-                          {formatCurrency(totalPrice)}
-                        </TableCell>
-
-                        <TableCell className="align-top">
-                          {requestNumbers && requestNumbers.length > 0 ? (
-                            <div className="flex flex-wrap gap-1">
-                              {requestNumbers.map((reqNum) => (
-                                <span
-                                  key={reqNum}
-                                  className="inline-block rounded border bg-muted/50 px-1.5 py-0.5 text-[10px] text-muted-foreground"
-                                >
-                                  {reqNum}
-                                </span>
-                              ))}
-                            </div>
-                          ) : (
-                            <span className="text-[10px] text-muted-foreground">
-                              —
+                          <TableCell className="align-top">
+                            <span className="text-sm text-muted-foreground">
+                              {itemDetail?.description || "—"}
                             </span>
-                          )}
+                          </TableCell>
+
+                          <TableCell className="text-right align-top font-mono tabular-nums">
+                            {formatQuantity(quantity)}
+                          </TableCell>
+
+                          <TableCell className="text-right align-top font-mono tabular-nums">
+                            {formatCurrency(unitPrice)}
+                          </TableCell>
+
+                          <TableCell className="text-right align-top font-medium tabular-nums">
+                            {formatCurrency(totalPrice)}
+                          </TableCell>
+
+                          <TableCell className="align-top">
+                            <div className="flex flex-col items-center gap-1.5">
+                              <Badge
+                                variant={itemStatusBadge}
+                                className="gap-1 capitalize"
+                              >
+                                {itemStatus === "delivered" && (
+                                  <PackageCheck className="h-3 w-3" />
+                                )}
+                                {itemStatus === "partially_delivered" && (
+                                  <Truck className="h-3 w-3" />
+                                )}
+                                {itemStatus === "approved" && (
+                                  <CheckCircle2 className="h-3 w-3" />
+                                )}
+                                {isItemDeclined && <Ban className="h-3 w-3" />}
+                                {itemStatus.replace("_", " ")}
+                              </Badge>
+
+                              {isItemDeclined && declineReason && (
+                                <div
+                                  className="w-full max-w-[180px] rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1"
+                                  title={declineReason}
+                                >
+                                  <p className="line-clamp-2 text-left text-[10px] leading-snug break-words text-destructive">
+                                    {declineReason}
+                                  </p>
+                                </div>
+                              )}
+                            </div>
+                          </TableCell>
+
+                          <TableCell className="align-top">
+                            {requestNumbers && requestNumbers.length > 0 ? (
+                              <div className="flex flex-wrap gap-1">
+                                {requestNumbers.map((reqNum) => (
+                                  <span
+                                    key={reqNum}
+                                    className="inline-block rounded border bg-muted/50 px-1.5 py-0.5 text-[10px] text-muted-foreground"
+                                  >
+                                    {reqNum}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="text-[10px] text-muted-foreground">
+                                —
+                              </span>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                    {sortedItems.length === 0 && (
+                      <TableRow>
+                        <TableCell
+                          colSpan={7}
+                          className="h-32 text-center text-muted-foreground"
+                        >
+                          No items in this purchase order.
                         </TableCell>
                       </TableRow>
-                    )
-                  })}
-                  {sortedItems.length === 0 && (
-                    <TableRow>
-                      <TableCell
-                        colSpan={6}
-                        className="h-32 text-center text-muted-foreground"
-                      >
-                        No items in this purchase order.
-                      </TableCell>
-                    </TableRow>
-                  )}
-                </TableBody>
-              </Table>
-            </div>
-          </CardContent>
-        </Card>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
       </div>
 
       {/* ─── Receipt ─── */}
@@ -822,6 +992,14 @@ export function PurchaseOrderDetails({
         purchaseOrder={PO}
         setPurchaseOrder={setPO}
       />
+
+      {currentPO && (
+        <CreateDeliveryFormDialog
+          purchase_order_id={currentPO.id}
+          open={openDelivery}
+          setOpen={setOpenDelivery}
+        />
+      )}
     </div>
   )
 }

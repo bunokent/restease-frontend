@@ -1,7 +1,12 @@
+// src/pages/purchasing/purchase_requests/Index.tsx
 import { fetchPurchaseRequests } from "@/services/purchasing.service.ts"
 import type { PurchaseRequestPagination } from "@/types/purchasing.type.ts"
-import { useLoaderData, useSearchParams } from "react-router-dom"
-import type { LoaderFunctionArgs } from "react-router-dom"
+import {
+  useLoaderData,
+  useNavigate,
+  useSearchParams,
+  type LoaderFunctionArgs,
+} from "react-router-dom"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { PRTable } from "@/components/purchasing/purchase_requests/PRTable"
 
@@ -12,10 +17,11 @@ export const purchaseRequestsLoader = async ({
 }: LoaderFunctionArgs) => {
   const url = new URL(request.url)
   const status = url.searchParams.get("status") ?? "pending"
-  const page = url.searchParams.get("page") ?? 1
+  const page = url.searchParams.get("page") ?? "1"
+  const search = url.searchParams.get("search") ?? ""
 
   try {
-    const response = await fetchPurchaseRequests({ status, page })
+    const response = await fetchPurchaseRequests({ status, page, search })
     return response.data as PurchaseRequestPagination
   } catch (error) {
     console.error(error)
@@ -25,12 +31,34 @@ export const purchaseRequestsLoader = async ({
 
 const Index = () => {
   const data = useLoaderData() as PurchaseRequestPagination | null
-  const [searchParams, setSearchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
 
   const activeTab = searchParams.get("status") ?? "pending"
+  const prSearchParam = searchParams.get("search") ?? ""
 
   const handleTabChange = (value: string) => {
-    setSearchParams({ status: value, page: "1" })
+    const params = new URLSearchParams(searchParams)
+    params.set("status", value)
+    params.set("page", "1")
+    // Reset search when switching tabs so the user sees the full list
+    params.delete("search")
+    navigate(`?${params.toString()}`)
+  }
+
+  const handleSearch = (term: string) => {
+    const params = new URLSearchParams(searchParams)
+
+    if (term) {
+      params.set("search", term)
+    } else {
+      params.delete("search")
+    }
+
+    // Reset to page 1 on every new search
+    params.delete("page")
+
+    navigate(`?${params.toString()}`, { replace: true })
   }
 
   return (
@@ -60,7 +88,11 @@ const Index = () => {
 
         <TabsContent value={activeTab}>
           {data ? (
-            <PRTable pagination={data} />
+            <PRTable
+              pagination={data}
+              onSearch={handleSearch}
+              initialSearch={prSearchParam}
+            />
           ) : (
             <div className="p-4 text-muted-foreground">No data</div>
           )}

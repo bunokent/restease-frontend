@@ -24,12 +24,16 @@ import {
 import { Link, useLocation } from "react-router-dom"
 import { useEffect, useMemo, useState } from "react"
 import { fetchItemsLowStockCount } from "@/services/inventory.service"
-import { fetchPendingRequestCount } from "@/services/purchasing.service"
+import {
+  fetchApprovedPOCount,
+  fetchPendingRequestCount,
+} from "@/services/purchasing.service"
 
 const PCSidebar = () => {
   const { pathname } = useLocation()
   const [inventoryNotif, setInventoryNotif] = useState<number | null>(null)
   const [purchaseReqNotif, setPurchaseReqNotif] = useState<number | null>(null)
+  const [pONotif, setPONotif] = useState<number | null>(null)
   const [now, setNow] = useState(new Date())
 
   useEffect(() => {
@@ -44,19 +48,19 @@ const PCSidebar = () => {
       try {
         const response = await fetchItemsLowStockCount()
 
-        setInventoryNotif(response.data)
+        if (!isCancelled) {
+          setInventoryNotif(response.data)
+        }
       } catch (error) {
         console.error(error)
-      } finally {
-        isCancelled = true
       }
     }
 
     getLowStockCount()
     return () => {
-      isCancelled = false
+      isCancelled = true
     }
-  })
+  }, [])
 
   useEffect(() => {
     let isCancelled = false
@@ -65,19 +69,40 @@ const PCSidebar = () => {
       try {
         const response = await fetchPendingRequestCount()
 
-        setPurchaseReqNotif(response.data)
+        if (!isCancelled) {
+          setPurchaseReqNotif(response.data)
+        }
       } catch (error) {
         console.error(error)
-      } finally {
-        isCancelled = true
       }
     }
 
     getPendingReqCount()
     return () => {
-      isCancelled = false
+      isCancelled = true
     }
-  })
+  }, [])
+
+  useEffect(() => {
+    let isCancelled = false
+
+    async function getApprovedPOCount() {
+      try {
+        const response = await fetchApprovedPOCount()
+
+        if (!isCancelled) {
+          setPONotif(response.data)
+        }
+      } catch (error) {
+        console.error(error)
+      }
+    }
+
+    getApprovedPOCount()
+    return () => {
+      isCancelled = true
+    }
+  }, [])
 
   const sidebarNavigations = useMemo(
     () => [
@@ -107,7 +132,7 @@ const PCSidebar = () => {
         url: "/pc/purchase-orders",
         icon: <ShoppingCart />,
         data: "purchase-orders",
-        notif: null as number | null,
+        notif: pONotif,
       },
       {
         name: "Item Inventory",
@@ -137,7 +162,7 @@ const PCSidebar = () => {
         notif: null as number | null,
       },
     ],
-    [inventoryNotif, purchaseReqNotif]
+    [inventoryNotif, purchaseReqNotif, pONotif]
   )
 
   const dateStr = now.toLocaleDateString("en-US", {
@@ -219,7 +244,9 @@ const PCSidebar = () => {
                                 title={
                                   nav.data === "purchase-requests"
                                     ? `${nav.notif} pending request${nav.notif === 1 ? "" : "s"}`
-                                    : `${nav.notif} low stock item${nav.notif === 1 ? "" : "s"}`
+                                    : nav.data === "purchase-orders"
+                                      ? `${nav.notif} approved purchase order${nav.notif === 1 ? "" : "s"}`
+                                      : `${nav.notif} low stock item${nav.notif === 1 ? "" : "s"}`
                                 }
                               >
                                 {nav.notif! > 99 ? "99+" : nav.notif}

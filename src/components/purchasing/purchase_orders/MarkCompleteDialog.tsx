@@ -1,10 +1,4 @@
-import {
-  useState,
-  useRef,
-  type DragEvent,
-  type ChangeEvent,
-  type SetStateAction,
-} from "react"
+import { useState, type SetStateAction } from "react"
 import {
   Dialog,
   DialogContent,
@@ -15,31 +9,23 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import {
-  Upload,
-  X,
-  FileImage,
-  File,
   Calendar,
   Building2,
   FileText,
+  ReceiptText,
+  AlertCircle,
+  Loader2,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
-import {
-  Attachment,
-  AttachmentActions,
-  AttachmentAction,
-  AttachmentContent,
-  AttachmentDescription,
-  AttachmentMedia,
-  AttachmentTitle,
-} from "@/components/ui/attachment"
 import { Badge } from "@/components/ui/badge"
 import type { PurchaseOrder } from "@/types/purchasing.type.ts"
 import { markAsCompleted } from "@/services/purchasing.service.ts"
 import * as React from "react"
 import type { AxiosError } from "axios"
+import { useRevalidator } from "react-router-dom"
 
 interface MarkCompleteDialogProps {
   open: boolean
@@ -48,9 +34,10 @@ interface MarkCompleteDialogProps {
   setPurchaseOrder: React.Dispatch<SetStateAction<PurchaseOrder>>
 }
 
-const ALLOWED_TYPES = ["image/jpeg", "image/png", "application/pdf"]
-const ALLOWED_EXTENSIONS = [".jpg", ".jpeg", ".png", ".pdf"]
-const maxSizeMB = 10
+interface ApiErrorResponse {
+  message: string
+  errors?: Record<string, string[]>
+}
 
 export function MarkCompleteDialog({
   open,
@@ -58,107 +45,61 @@ export function MarkCompleteDialog({
   purchaseOrder,
   setPurchaseOrder,
 }: MarkCompleteDialogProps) {
-  const [file, setFile] = useState<File | null>(null)
-  const [isDragging, setIsDragging] = useState(false)
-  const [isUploading, setIsUploading] = useState(false)
-  const fileInputRef = useRef<HTMLInputElement>(null)
+  const [receiptNumber, setReceiptNumber] = useState("")
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [errors, setErrors] = useState<Record<string, string[]> | null>(null)
+  const revalidate = useRevalidator()
 
-  const getFileExtension = (filename: string) => {
-    return `.${filename.split(".").pop()?.toLowerCase() || ""}`
+  const reset = () => {
+    setReceiptNumber("")
+    setErrors(null)
   }
 
-  const isFileAllowed = (file: File) => {
-    if (ALLOWED_TYPES.includes(file.type)) {
-      return true
-    }
-    const ext = getFileExtension(file.name)
-    return ALLOWED_EXTENSIONS.includes(ext)
-  }
-
-  const handleFileSelect = (selectedFile: File) => {
-    if (!isFileAllowed(selectedFile)) {
-      toast.error("Please select a valid file (JPG, PNG, or PDF).")
-      return
-    }
-    if (selectedFile.size > maxSizeMB * 1024 * 1024) {
-      toast.error(`File size exceeds ${maxSizeMB}MB limit.`)
-      return
-    }
-    setFile(selectedFile)
-  }
-
-  const handleInputChange = (e: ChangeEvent<HTMLInputElement>) => {
-    const selectedFile = e.target.files?.[0]
-    if (selectedFile) {
-      handleFileSelect(selectedFile)
-    }
-  }
-
-  const handleDragOver = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault()
-    setIsDragging(true)
-  }
-
-  const handleDragLeave = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault()
-    setIsDragging(false)
-  }
-
-  const handleDrop = (e: DragEvent<HTMLDivElement>) => {
-    e.preventDefault()
-    setIsDragging(false)
-    const droppedFile = e.dataTransfer.files?.[0]
-    if (droppedFile) {
-      handleFileSelect(droppedFile)
-    }
-  }
-
-  const handleRemoveFile = () => {
-    setFile(null)
-    if (fileInputRef.current) {
-      fileInputRef.current.value = ""
-    }
+  const handleClose = (v: boolean) => {
+    setOpen(v)
+    if (!v) reset()
   }
 
   async function handleSubmit() {
-    if (!file) {
-      toast.error("Please select a receipt file.")
-      return
-    }
+    const trimmed = receiptNumber.trim()
 
     try {
-      setIsUploading(true)
+      setIsSubmitting(true)
+      setErrors(null)
 
       const response = await markAsCompleted(purchaseOrder.id, {
-        receipt: file,
+        receipt_number: trimmed,
       })
 
-      toast.success(response.message)
-      setPurchaseOrder(response.data)
-      setOpen(false)
-      setFile(null)
-      if (fileInputRef.current) {
-        fileInputRef.current.value = ""
-      }
-    } catch (error) {
-      const axiosError = error as AxiosError
-      if (axiosError.response) {
-        if (axiosError.response.status >= 400) {
-          // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-          // @ts-expect-error
-          toast.error(axiosError.response.data.message)
-        }
-      }
-    } finally {
-      setIsUploading(false)
-    }
-  }
+      toast.success(response?.message ?? "Purchase order marked as completed.")
 
-  const getFileIcon = (file: File) => {
-    if (file.type === "application/pdf") {
-      return <File className="h-5 w-5 text-red-500" />
+      setPurchaseOrder((prev) => ({
+        ...prev,
+        status: "completed",
+        receipt_number: trimmed,
+      }))
+
+      handleClose(false)
+      revalidate.revalidate()
+    } catch (err) {
+      const axiosError = err as AxiosError<ApiErrorResponse>
+
+      if (axiosError.response?.status === 422) {
+        setErrors(axiosError.response.data.errors ?? null)
+        return
+      }
+
+      if (axiosError.response?.status && axiosError.response.status >= 400) {
+        toast.error(
+          axiosError.response.data?.message ?? "Something went wrong."
+        )
+        return
+      }
+
+      toast.error("Something went wrong. Please try again.")
+    } finally {
+      setIsSubmitting(false)
     }
-    return <FileImage className="h-5 w-5 text-blue-500" />
   }
 
   const formatDate = (dateString: string | null | undefined) => {
@@ -179,21 +120,21 @@ export function MarkCompleteDialog({
     `Supplier #${purchaseOrder.supplier_id?.slice(0, 8) ?? "N/A"}`
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Mark as Complete</DialogTitle>
           <DialogDescription>
-            Upload a receipt image (JPG, PNG, or PDF) to mark this purchase
-            order as completed.
+            Enter the receipt number to mark this purchase order as completed.
           </DialogDescription>
         </DialogHeader>
 
+        {/* PO summary strip */}
         <div className="space-y-1.5 rounded-md border bg-muted/30 p-3">
           <div className="flex items-center gap-2 text-sm">
             <FileText className="h-4 w-4 text-muted-foreground" />
             <span className="font-medium">{purchaseOrder.po_number}</span>
-            <Badge variant="outline" className="ml-auto text-xs">
+            <Badge variant="outline" className="ml-auto text-xs capitalize">
               {purchaseOrder.status}
             </Badge>
           </div>
@@ -207,67 +148,78 @@ export function MarkCompleteDialog({
           </div>
         </div>
 
-        <div className="space-y-4 py-2">
-          {!file ? (
-            <div
+        {/* Receipt number input */}
+        <div className="space-y-2 py-2">
+          <Label htmlFor="receipt_number">
+            Receipt Number <span className="text-destructive">*</span>
+          </Label>
+          <div className="relative">
+            <ReceiptText className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              id="receipt_number"
+              autoFocus
+              value={receiptNumber}
+              onChange={(e) => {
+                if (errors?.receipt_number) {
+                  setErrors((prev) => {
+                    if (!prev) return prev
+                    const next = { ...prev }
+                    delete next.receipt_number
+                    return Object.keys(next).length > 0 ? next : null
+                  })
+                }
+                setReceiptNumber(e.target.value)
+              }}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !isSubmitting) {
+                  e.preventDefault()
+                  handleSubmit()
+                }
+              }}
+              placeholder="e.g., OR-2026-00042"
               className={cn(
-                "relative flex flex-col items-center justify-center rounded-lg border-2 border-dashed p-6 transition-colors",
-                isDragging
-                  ? "border-primary bg-primary/5"
-                  : "border-muted-foreground/25 hover:bg-muted/50"
+                "pl-9",
+                errors?.receipt_number &&
+                  "border-destructive focus-visible:ring-destructive/30"
               )}
-              onDragOver={handleDragOver}
-              onDragLeave={handleDragLeave}
-              onDrop={handleDrop}
-            >
-              <Upload className="mb-2 h-10 w-10 text-muted-foreground" />
-              <p className="text-sm font-medium text-foreground">
-                Drag & drop your receipt here
-              </p>
-              <p className="text-xs text-muted-foreground">
-                or click to browse (JPG, PNG, PDF • max {maxSizeMB}MB)
-              </p>
-              <Input
-                ref={fileInputRef}
-                type="file"
-                accept={".jpg,.jpeg,.png,.pdf"}
-                className="absolute inset-0 cursor-pointer opacity-0"
-                onChange={handleInputChange}
-              />
-            </div>
+              aria-invalid={!!errors?.receipt_number}
+              disabled={isSubmitting}
+            />
+          </div>
+          {errors?.receipt_number ? (
+            <p className="flex items-center gap-1.5 text-[12px] text-destructive">
+              <AlertCircle className="h-3 w-3 shrink-0" />
+              {errors.receipt_number[0]}
+            </p>
           ) : (
-            <Attachment>
-              <AttachmentMedia>{getFileIcon(file)}</AttachmentMedia>
-              <AttachmentContent className="w-100">
-                <AttachmentTitle>{file.name}</AttachmentTitle>
-                <AttachmentDescription>
-                  {(file.size / 1024).toFixed(1)} KB •{" "}
-                  {file.type === "application/pdf" ? "PDF" : "Image"}
-                </AttachmentDescription>
-              </AttachmentContent>
-              <AttachmentActions>
-                <AttachmentAction
-                  aria-label="Remove receipt"
-                  onClick={handleRemoveFile}
-                >
-                  <X className="h-4 w-4" />
-                </AttachmentAction>
-              </AttachmentActions>
-            </Attachment>
+            <p className="text-[12px] text-muted-foreground">
+              The official receipt or invoice number tied to this purchase.
+            </p>
           )}
         </div>
 
         <DialogFooter>
           <div className="flex gap-2">
-            <Button variant="outline" onClick={() => setOpen(false)}>
+            <Button
+              variant="outline"
+              onClick={() => handleClose(false)}
+              disabled={isSubmitting}
+            >
               Cancel
             </Button>
             <Button
               onClick={handleSubmit}
-              disabled={!file || isUploading}
+              // disabled={isSubmitting || !receiptNumber.trim()}
               className="cursor-pointer"
             >
-              {isUploading ? "Uploading..." : "Upload Receipt"}
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Saving…
+                </>
+              ) : (
+                "Mark as Complete"
+              )}
             </Button>
           </div>
         </DialogFooter>

@@ -35,7 +35,9 @@ import ItemsInventoryDetails, {
 import BulkCreate, {
   bulkCreateLoader,
 } from "@/pages/roles/pc/purchase_orders/BulkCreate"
-import DeliveryIndex from "@/pages/roles/pc/deliveries/Index"
+import DeliveryIndex, {
+  deliveryIndexLoader,
+} from "@/pages/roles/pc/deliveries/Index"
 import CasketsInventoryIndex from "@/pages/roles/pc/inventory/caskets/Index"
 import AnnouncementsIndex from "@/pages/roles/pc/announcements/Index"
 import ConvertToPO, {
@@ -47,6 +49,9 @@ import CreatePOIndex, {
 import Restock, {
   restockLoader,
 } from "@/pages/roles/pc/inventory/items/Restock"
+import DeliveryDetails, {
+  deliveryDetailsLoader,
+} from "@/pages/roles/pc/deliveries/Details"
 
 export const pcRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["property_custodian"]} />,
@@ -183,6 +188,12 @@ export const pcRoutes: RouteObject = {
             {
               index: true,
               Component: DeliveryIndex,
+              loader: deliveryIndexLoader,
+            },
+            {
+              path: ":id",
+              Component: DeliveryDetails,
+              loader: deliveryDetailsLoader,
             },
           ],
         },
