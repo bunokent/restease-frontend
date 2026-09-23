@@ -96,7 +96,14 @@ export default function ConvertToPOTable({
           </TableRow>
         </TableHeader>
         <TableBody>
-          {itemsWithOptions.map((item, idx) => {
+          {itemsWithOptions.map((item) => {
+            // IMPORTANT: use the ORIGINAL index everywhere, not the array
+            // position. The parent sorts `itemsWithOptions` for display, but
+            // all state (`included`, `quantities`, `selectedItemId`, etc.) is
+            // keyed by the original `item.index`. Using the array position
+            // here would make rows read each other's state after sorting.
+            const idx = item.index
+
             const isIncluded = included[idx] ?? false
             const isRejected = !!rejectedItems[idx]
             const supplier = getCurrentSupplier(idx)
@@ -126,7 +133,7 @@ export default function ConvertToPOTable({
 
             return (
               <TableRow
-                key={idx}
+                key={item.index}
                 className={cn(
                   "transition-colors duration-150",
                   !isIncluded &&
