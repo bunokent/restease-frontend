@@ -16,7 +16,7 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
-import { AlertCircle, PlusCircle, RefreshCw, Trash2 } from "lucide-react"
+import { AlertCircle, RefreshCw, Trash2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type { ItemDetail, ItemOption, Supplier } from "@/types/purchasing.type"
 
@@ -72,7 +72,6 @@ export default function ConvertToPOTable({
   onItemChange,
   onDetailChange,
   onSupplierChange,
-  onAddSupplier,
   onReject,
   onUndoReject,
 }: ConvertToPOTableProps) {
@@ -165,14 +164,6 @@ export default function ConvertToPOTable({
                         <AlertCircle className="mr-1 h-3 w-3" />
                         No supplier for this item
                       </Badge>
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        className="h-6 gap-1 px-2 text-xs"
-                        onClick={() => onAddSupplier(idx)}
-                      >
-                        <PlusCircle className="h-3 w-3" /> Add Supplier
-                      </Button>
                     </div>
                   )}
                   {isRejected && (

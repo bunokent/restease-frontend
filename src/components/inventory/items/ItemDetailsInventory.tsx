@@ -335,15 +335,15 @@ export function ItemDetailsInventory({
                           </span>
                         </TableCell>
                         <TableCell>
-                          {type === "purchase" && log.purchase_order_id && (
+                          {type === "purchase" && log.delivery_id && (
                             <Link
-                              to={`/${user?.active_role === "property_custodian" ? "pc" : user?.active_role}/purchase-orders/${log.purchase_order_id}`}
+                              to={`/${user?.active_role === "property_custodian" ? "pc" : user?.active_role}/deliveries/${log.delivery_id}`}
                               className="cursor-pointer hover:underline"
                             >
                               <div className="flex items-center gap-1 text-sm">
                                 <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
                                 <span className="font-mono text-xs">
-                                  {log.purchase_order.po_number}
+                                  {log.delivery.delivery_number}
                                 </span>
                               </div>
                             </Link>
