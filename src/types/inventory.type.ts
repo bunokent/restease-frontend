@@ -1,4 +1,5 @@
 import type {
+  Delivery,
   Item,
   ItemDetail,
   PurchaseOrder,
@@ -35,15 +36,16 @@ export interface AdjustItemInventoryRequest {
 export interface ItemInventoryLog {
   id: number
   item_detail_id: ItemDetail["id"]
-  type: string
-  quantity_change: number
-  note?: string
-  created_at: string
-  purchase_order_id?: string
+  delivery_id: Delivery["id"]
   request_id: string
 
-  purchase_order: PurchaseOrder
+  type: string
+  quantity_change: number
+  note: string
+  created_at: string
+
   request: Request
+  delivery: Delivery
 }
 
 export interface ItemDetailPagination extends Pagination {
