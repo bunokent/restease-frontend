@@ -20,11 +20,17 @@ import { painterRoutes } from "@/routes/role_routes/painterRoutes.tsx"
 import { designerRoutes } from "@/routes/role_routes/designerRoutes.tsx"
 import AuthLayout from "@/layouts/AuthLayout"
 import AnnouncementsPage from "@/pages/announcements/Index"
+import ServicesPage from "@/pages/services/Index"
 
 export const router = createBrowserRouter([
   {
     path: "/announcements",
     Component: AnnouncementsPage,
+    hydrateFallbackElement: <LoadingAnimation />,
+  },
+  {
+    path: "/services",
+    Component: ServicesPage,
     hydrateFallbackElement: <LoadingAnimation />,
   },
   {

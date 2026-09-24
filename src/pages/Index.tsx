@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react"
-import { Link } from "react-router-dom"
+import { Link, useLocation } from "react-router-dom"
 import { motion } from "framer-motion"
 import {
   Phone,
@@ -37,7 +37,9 @@ import LightRays from "@/components/react_bits/LightRays"
 import AnnouncementsBanner from "@/components/announcements/AnnouncementsBanner"
 import { useAuth } from "@/contexts/AuthContext"
 import { ROLE_ROUTES } from "@/routes/roleroutes"
-import { LayoutDashboard } from "lucide-react"
+import ServicePackageSection from "@/components/plan/service_packages/ServicePackageSection"
+import { fetchServicePackages } from "@/services/service-package.service"
+import type { ServicePackage } from "@/types/plan.type"
 
 const Index = () => {
   const [isScrolled, setIsScrolled] = useState(false)
@@ -45,6 +47,43 @@ const Index = () => {
   const { theme, resolvedTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
   const { user } = useAuth()
+  const [servicePackages, setServicePackages] = useState<ServicePackage[]>([])
+  const [servicesLoading, setServicesLoading] = useState(true)
+
+  const location = useLocation()
+
+  /* ─────────── Hash scroll on mount / hash change ─────────── */
+
+  useEffect(() => {
+    if (!location.hash) return
+
+    const id = location.hash.replace("#", "")
+    // Wait for render + layout so the target element exists
+    const timer = setTimeout(() => {
+      const el = document.getElementById(id)
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" })
+      }
+    }, 150)
+
+    return () => clearTimeout(timer)
+  }, [location.hash])
+
+  /* ─────────── Fetch service packages ─────────── */
+
+  useEffect(() => {
+    const load = async () => {
+      try {
+        const res = await fetchServicePackages({ status: "active" })
+        setServicePackages(res?.data?.service_packages ?? [])
+      } catch (err) {
+        console.error("❌ Failed to load services:", err)
+      } finally {
+        setServicesLoading(false)
+      }
+    }
+    load()
+  }, [])
 
   useEffect(() => {
     setMounted(true)
@@ -278,7 +317,7 @@ const Index = () => {
         )}
       </nav>
 
-      {/* Hero Section with LightRays */}
+      {/* Hero Section */}
       <section className="relative flex min-h-screen items-center overflow-hidden">
         <div className="absolute inset-0 z-0">
           <LightRays
@@ -374,74 +413,22 @@ const Index = () => {
         </div>
       </section>
 
-      {/* Services Section */}
-      <section id="services" className="bg-muted/30 py-16 sm:py-20">
-        <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            whileInView={{ opacity: 1, y: 0 }}
-            viewport={{ once: true }}
-            className="mb-12 text-center sm:mb-16"
-          >
-            <Badge variant="secondary" className="mb-4">
-              Our Services
-            </Badge>
-            <h2 className="mb-4 text-3xl font-bold text-foreground sm:text-4xl md:text-5xl">
-              Compassionate Care for Every Need
-            </h2>
-            <p className="mx-auto max-w-2xl text-base text-muted-foreground sm:text-lg md:text-xl">
-              We offer comprehensive funeral services tailored to honor your
-              loved ones' unique lives
-            </p>
-          </motion.div>
+      {/* Service Packages — add scroll-mt so #services doesn't land under nav */}
+      <div id="services" className="scroll-mt-20">
+        <ServicePackageSection
+          servicePackages={servicePackages}
+          loading={servicesLoading}
+          title="Compassionate Care for Every Need"
+          subtitle="We offer comprehensive funeral services tailored to honor your loved ones' unique lives"
+          badgeText="Our Services"
+          limit={3}
+          showViewAll
+          viewAllHref="/services"
+        />
+      </div>
 
-          <div className="grid grid-cols-1 gap-6 sm:gap-8 md:grid-cols-2 lg:grid-cols-3">
-            {services.map((service, index) => (
-              <motion.div
-                key={index}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.1 }}
-              >
-                <Card className="group h-full transition-all duration-300 hover:-translate-y-1 hover:border-primary/20 hover:shadow-xl">
-                  <CardHeader>
-                    <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 transition-colors group-hover:bg-primary/20 sm:h-16 sm:w-16">
-                      <service.icon className="h-7 w-7 text-primary sm:h-8 sm:w-8" />
-                    </div>
-                    <CardTitle className="text-xl sm:text-2xl">
-                      {service.title}
-                    </CardTitle>
-                    <CardDescription className="text-sm sm:text-base">
-                      {service.description}
-                    </CardDescription>
-                  </CardHeader>
-                  <CardContent>
-                    <ul className="space-y-2">
-                      {service.features.map((feature, idx) => (
-                        <li
-                          key={idx}
-                          className="flex items-center text-sm text-muted-foreground sm:text-base"
-                        >
-                          <ChevronRight className="mr-2 h-4 w-4 flex-shrink-0 text-primary" />
-                          {feature}
-                        </li>
-                      ))}
-                    </ul>
-                    <Button variant="link" className="group mt-6 px-0">
-                      Learn More{" "}
-                      <ArrowRight className="ml-1 h-4 w-4 transition-transform group-hover:translate-x-1" />
-                    </Button>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* About Section */}
-      <section id="about" className="bg-background py-16 sm:py-20">
+      {/* About Section — add scroll-mt */}
+      <section id="about" className="scroll-mt-20 bg-background py-16 sm:py-20">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex flex-col items-center gap-8 md:gap-12 lg:flex-row">
             <motion.div
@@ -453,13 +440,13 @@ const Index = () => {
               <div className="relative">
                 <div className="overflow-hidden rounded-2xl shadow-2xl">
                   <img
-                    src="https://images.unsplash.com/photo-1587574293340-e0011a4d3d7b?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&q=80"
+                    src="https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQIFC_38d52HvTk0FiUd5KO05d_B3GJ_zZQXhqLcUbdYuQH_cK1Omk5crqE&s=10"
                     alt="St. William Funeral Homes"
-                    className="h-[300px] w-full object-cover sm:h-[400px]"
+                    className="h-[300px] w-full sm:h-[400px]"
                   />
                 </div>
                 <div className="absolute -right-4 -bottom-4 rounded-2xl bg-primary p-4 text-primary-foreground shadow-xl sm:-right-6 sm:-bottom-6 sm:p-6">
-                  <div className="text-2xl font-bold sm:text-3xl">45+</div>
+                  <div className="text-2xl font-bold sm:text-3xl">25+</div>
                   <div className="text-xs sm:text-sm">Years of Trust</div>
                 </div>
               </div>
@@ -503,8 +490,11 @@ const Index = () => {
         </div>
       </section>
 
-      {/* Testimonials */}
-      <section id="testimonials" className="bg-muted/30 py-16 sm:py-20">
+      {/* Testimonials — add scroll-mt */}
+      <section
+        id="testimonials"
+        className="scroll-mt-20 bg-muted/30 py-16 sm:py-20"
+      >
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
@@ -564,8 +554,11 @@ const Index = () => {
         </div>
       </section>
 
-      {/* Contact Section */}
-      <section id="contact" className="bg-background py-16 sm:py-20">
+      {/* Contact Section — add scroll-mt so /#contact lands here correctly */}
+      <section
+        id="contact"
+        className="scroll-mt-20 bg-background py-16 sm:py-20"
+      >
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <motion.div
             initial={{ opacity: 0, y: 20 }}
