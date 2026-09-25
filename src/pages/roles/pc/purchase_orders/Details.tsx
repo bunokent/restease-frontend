@@ -1,9 +1,22 @@
 import { PurchaseOrderDetails } from "@/components/purchasing/purchase_orders/PurchaseOrderDetails"
 import { Button } from "@/components/ui/button"
 import { useGoBack } from "@/hooks/useGoBack"
+import { fetchPO } from "@/services/purchasing.service"
 import type { PurchaseOrder } from "@/types/purchasing.type"
 import { ArrowLeftIcon } from "lucide-react"
-import { useLoaderData } from "react-router-dom"
+import { useLoaderData, type LoaderFunctionArgs } from "react-router-dom"
+
+export const PODetailLoader = async ({ params }: LoaderFunctionArgs) => {
+  try {
+    const id = params.id ?? ""
+
+    const response = await fetchPO(id)
+
+    return response.data
+  } catch (error) {
+    console.error(error)
+  }
+}
 
 const Details = () => {
   const data = useLoaderData<PurchaseOrder>()

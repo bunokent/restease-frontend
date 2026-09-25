@@ -296,6 +296,18 @@ export const fetchPO = async (id: string) => {
   }
 }
 
+export const fetchUpdatePO = async (id: string) => {
+  try {
+    const response = await api.get(`api/purchase-orders/${id}/update`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
 export const fetchAllPO = async ({
   status,
   page,
@@ -485,7 +497,23 @@ export const restockIndex = async () => {
 
 export const fetchApprovedPOCount = async () => {
   try {
-    const response = await api.get("api/purchase-orders/approved-count")
+    const response = await api.get(
+      "api/purchase-orders/status-count?status=approved"
+    )
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchPendingPOCount = async () => {
+  try {
+    const response = await api.get(
+      "api/purchase-orders/status-count?status=pending"
+    )
 
     if (response.status === 200) {
       return response.data

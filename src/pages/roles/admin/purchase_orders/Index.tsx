@@ -90,12 +90,6 @@ const Index = () => {
 
   return (
     <div className="space-y-5 p-5">
-      <div className="flex items-center justify-end">
-        <Link to="create">
-          <Button className="cursor-pointer">Create PO</Button>
-        </Link>
-      </div>
-
       <Tabs
         value={activeStatus}
         onValueChange={handleTabChange}
