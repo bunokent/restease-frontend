@@ -246,7 +246,7 @@ export interface PurchaseOrder {
   remarks?: string
   declined_reason?: string
   due_date: string
-  receipt: string
+  receipt_number: string
   po_date: string
   created_at: string
 

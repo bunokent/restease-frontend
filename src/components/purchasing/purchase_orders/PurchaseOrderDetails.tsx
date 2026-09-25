@@ -1,4 +1,3 @@
-// src/components/purchasing/purchase_orders/PurchaseOrderDetails.tsx
 import { useState, useEffect } from "react"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -22,11 +21,6 @@ import {
   Users as UsersIcon,
   CreditCard,
   FileText as FileTextIcon,
-  Eye,
-  Download,
-  Receipt as ReceiptIcon,
-  ReceiptText,
-  Loader2,
   ShieldCheck,
   ShieldX,
   PenLine,
@@ -47,7 +41,6 @@ import type { Employee } from "@/types/hris.type"
 import { useAuth } from "@/contexts/AuthContext.tsx"
 import { MarkCompleteDialog } from "@/components/purchasing/purchase_orders/MarkCompleteDialog.tsx"
 import { CreateDeliveryFormDialog } from "@/components/purchasing/deliveries/CreateDeliveryFormDialog"
-import { getReceipt } from "@/services/purchasing.service.ts"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 import { Link } from "react-router-dom"
@@ -127,44 +120,9 @@ export function PurchaseOrderDetails({
 
   const { user } = useAuth()
 
-  const [receiptUrl, setReceiptUrl] = useState<string | null>(null)
-  const [receiptContentType, setReceiptContentType] = useState<string | null>(
-    null
-  )
-  const [isReceiptLoading, setIsReceiptLoading] = useState<boolean>(false)
-  const [receiptError, setReceiptError] = useState<string | null>(null)
-
-  const hasReceipt = !!PO.receipt
-
   useEffect(() => {
     setPO(purchaseOrder)
   }, [purchaseOrder])
-
-  useEffect(() => {
-    if (!hasReceipt) {
-      setReceiptUrl(null)
-      setReceiptContentType(null)
-      return
-    }
-
-    const loadReceipt = async () => {
-      setIsReceiptLoading(true)
-      setReceiptError(null)
-
-      try {
-        const result = await getReceipt(PO.id)
-        setReceiptUrl(result.url)
-        setReceiptContentType(result.contentType)
-      } catch {
-        setReceiptError("Failed to load receipt")
-        setReceiptUrl(null)
-      } finally {
-        setIsReceiptLoading(false)
-      }
-    }
-
-    loadReceipt()
-  }, [PO.id, hasReceipt])
 
   if (!PO) {
     return (
@@ -289,31 +247,8 @@ export function PurchaseOrderDetails({
     return Array.from(uniqueRequests.values())
   }
 
-  const isPdf =
-    receiptContentType?.includes("pdf") ||
-    PO.receipt?.toLowerCase().endsWith(".pdf")
-
-  const handleDownload = () => {
-    if (!receiptUrl) return
-    const link = document.createElement("a")
-    link.href = receiptUrl
-    const ext = PO.receipt?.split(".").pop() || (isPdf ? "pdf" : "jpg")
-    link.download = `receipt-${PO.po_number}.${ext}`
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-  }
-
-  const handleOpenInNewTab = () => {
-    if (!receiptUrl) return
-    window.open(receiptUrl, "_blank")
-  }
-
   const isPending = status === "pending"
   const isRejected = status === "declined"
-  const isCompleted = status === "completed"
-  const hasReceiptNumber =
-    typeof PO.receipt_number === "string" && PO.receipt_number.trim().length > 0
 
   const accentColor =
     statusBadgeVariant === "destructive" ? "bg-destructive" : "bg-primary"
@@ -325,7 +260,8 @@ export function PurchaseOrderDetails({
     user?.active_role === "property_custodian" ? "pc" : user?.active_role
 
   const canCreateDelivery =
-    PO.status === "approved" || PO.status === "partially_delivered"
+    (PO.status === "approved" || PO.status === "partially_delivered") &&
+    user?.active_role === "property_custodian"
 
   return (
     <div className="space-y-6">
@@ -363,19 +299,6 @@ export function PurchaseOrderDetails({
               <h1 className="mt-1 font-mono text-3xl font-semibold tracking-tight sm:text-4xl">
                 {PO.po_number}
               </h1>
-
-              {/* Receipt number pill — below PO number, only when completed */}
-              {isCompleted && hasReceiptNumber && (
-                <div className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-xs">
-                  <ReceiptText className="h-3 w-3 text-emerald-600 dark:text-emerald-400" />
-                  <span className="text-[10px] font-semibold tracking-wider text-emerald-700 uppercase dark:text-emerald-400">
-                    Receipt
-                  </span>
-                  <span className="font-mono font-semibold text-emerald-700 dark:text-emerald-300">
-                    {PO.receipt_number}
-                  </span>
-                </div>
-              )}
             </div>
 
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
@@ -916,75 +839,6 @@ export function PurchaseOrderDetails({
           </Card>
         </div>
       </div>
-
-      {/* ─── Receipt ─── */}
-      {hasReceipt && (
-        <div>
-          <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-              <ReceiptIcon className="h-4 w-4 text-muted-foreground" />
-              Receipt
-            </h2>
-            <Badge variant="outline" className="text-xs">
-              {isPdf ? "PDF" : "Image"}
-            </Badge>
-          </div>
-
-          <Card className="gap-0 overflow-hidden py-0">
-            <CardContent className="p-5">
-              {isReceiptLoading ? (
-                <div className="flex h-[200px] w-full items-center justify-center rounded-lg border bg-muted/20">
-                  <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                </div>
-              ) : receiptError ? (
-                <div className="flex h-[200px] w-full items-center justify-center rounded-lg border bg-destructive/10 text-destructive">
-                  <p className="text-sm">{receiptError}</p>
-                </div>
-              ) : receiptUrl ? (
-                <div className="flex flex-col items-center gap-3">
-                  {isPdf ? (
-                    <div className="w-full rounded-lg border bg-muted/20 p-2">
-                      <iframe
-                        src={receiptUrl}
-                        className="h-[500px] w-full rounded"
-                        title="Receipt PDF"
-                      />
-                    </div>
-                  ) : (
-                    <img
-                      src={receiptUrl}
-                      alt="Receipt"
-                      className="max-h-[500px] rounded-lg border object-contain shadow-sm"
-                    />
-                  )}
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleOpenInNewTab}
-                    >
-                      <Eye className="mr-1 h-4 w-4" />
-                      Open in New Tab
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleDownload}
-                    >
-                      <Download className="mr-1 h-4 w-4" />
-                      Download
-                    </Button>
-                  </div>
-                </div>
-              ) : (
-                <div className="flex h-[200px] w-full items-center justify-center rounded-lg border bg-muted/20 text-muted-foreground">
-                  <p className="text-sm">No receipt available</p>
-                </div>
-              )}
-            </CardContent>
-          </Card>
-        </div>
-      )}
 
       <MarkCompleteDialog
         open={openMarkComplete}

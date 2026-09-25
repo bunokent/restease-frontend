@@ -45,6 +45,7 @@ import {
 
 import CaseIndex from "@/pages/roles/admin/case/Index.tsx"
 import { funeralCasesLoader } from "@/pages/roles/admin/case/Index.tsx"
+import { PODetailLoader } from "@/pages/roles/pc/purchase_orders/Details"
 
 // ✅ MANUFACTURING LOADER
 const manufacturingIndexLoader = async () => {
@@ -115,7 +116,7 @@ export const adminRoutes: RouteObject = {
             {
               path: ":id",
               Component: PurchaseOrderDetail,
-              loader: updatePurchaseOrderLoader,
+              loader: PODetailLoader,
             },
             {
               path: ":id/review",
@@ -211,19 +212,19 @@ export const adminRoutes: RouteObject = {
           ],
         },
         {
-        path: "cases",
-        children: [
-          {
-            index: true,
-            Component: CaseIndex,
-            loader: funeralCasesLoader,
-          },
-          {
-            path: "new",
-            Component: CaseIndex,          // same component; reads ?client
-            loader: funeralCasesLoader,
-        },
-        ],
+          path: "cases",
+          children: [
+            {
+              index: true,
+              Component: CaseIndex,
+              loader: funeralCasesLoader,
+            },
+            {
+              path: "new",
+              Component: CaseIndex, // same component; reads ?client
+              loader: funeralCasesLoader,
+            },
+          ],
         },
       ],
     },

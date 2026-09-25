@@ -317,19 +317,20 @@ export function PurchaseOrderTable({
                   const isDraft = order.status === "draft"
                   const isApproved = status === "approved"
 
-                  const createDeliveryButton = isApproved && (
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        setCurrentPO(order)
-                        setOpenDelivery(true)
-                      }}
-                      className="cursor-pointer gap-1.5 bg-blue-600 shadow-sm transition-all hover:bg-blue-700 hover:shadow-md active:scale-[0.98]"
-                    >
-                      <Truck className="h-4 w-4" />
-                      Create Delivery
-                    </Button>
-                  )
+                  const createDeliveryButton = isApproved &&
+                    user?.active_role === "property_custodian" && (
+                      <Button
+                        size="sm"
+                        onClick={() => {
+                          setCurrentPO(order)
+                          setOpenDelivery(true)
+                        }}
+                        className="cursor-pointer gap-1.5 bg-blue-600 shadow-sm transition-all hover:bg-blue-700 hover:shadow-md active:scale-[0.98]"
+                      >
+                        <Truck className="h-4 w-4" />
+                        Create Delivery
+                      </Button>
+                    )
 
                   return (
                     <TableRow

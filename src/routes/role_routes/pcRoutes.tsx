@@ -25,7 +25,9 @@ import PurchaseOrderIndex, {
 import PurchaseOrderUpdate, {
   updatePurchaseOrderLoader,
 } from "@/pages/roles/pc/purchase_orders/Update.tsx"
-import PurchaseOrderDetail from "@/pages/roles/pc/purchase_orders/Details.tsx"
+import PurchaseOrderDetail, {
+  PODetailLoader,
+} from "@/pages/roles/pc/purchase_orders/Details.tsx"
 import ItemsInventoryIndex, {
   inventoryItemsLoader,
 } from "@/pages/roles/pc/inventory/items/Index.tsx"
@@ -135,7 +137,7 @@ export const pcRoutes: RouteObject = {
             {
               path: ":id",
               Component: PurchaseOrderDetail,
-              loader: updatePurchaseOrderLoader,
+              loader: PODetailLoader,
             },
             {
               path: ":id/update",
