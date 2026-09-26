@@ -49,7 +49,7 @@ import NewPackageForm, {
 interface Props {
     open: boolean
     onClose: () => void
-    clientId: number | null
+    clientId: string | null
     clients?: Client[]
     onSuccess?: (newCase: FuneralCase) => void
 }
@@ -166,7 +166,7 @@ const CreateCaseModal = ({
     onSuccess,
 }: Props) => {
     const [submitting, setSubmitting] = React.useState(false)
-    const [selectedClientId, setSelectedClientId] = React.useState<number | null>(clientId)
+    const [selectedClientId, setSelectedClientId] = React.useState<string | null>(clientId)
     const [form, setForm] = React.useState<CreateFuneralCaseRequest>(DEFAULTS)
     const [errors, setErrors] = React.useState<Record<string, string>>({})
 

@@ -73,7 +73,7 @@ const capitalize = (s?: string) =>
 const getClientRowData = (client: Client) => {
   const age = calculateAge(client.dob)
   const totalPackages = client.packages?.length ?? 0
-  const activePackages = client.packages?.filter((p) => p.status === "active").length ?? 0
+  const activePackages = client.packages?.filter((p) => p.status === "active" || p.status === "ready_for_use").length ?? 0
   const fullName =
     `${client.f_name || ""} ${client.l_name || ""}`.trim() || "Unnamed Client"
 
@@ -105,7 +105,7 @@ const ClientTableList = ({
   )
 
   const goToCreateCase = React.useCallback(
-    (clientId: number) => {
+    (clientId: string) => {
       navigate(`${prefix}/cases/new?client=${clientId}`)
     },
     [navigate],
@@ -293,27 +293,25 @@ const ClientTableList = ({
 
                         {/* Create Case — disabled when no active package */}
                         <Tooltip>
-                          <TooltipTrigger
-                              render={
-                                  <Button
-                                      size="sm"
-                                      variant="default"
-                                      disabled={!hasActivePackage}
-                                      onClick={(e) => {
-                                          e.stopPropagation()
-                                          goToCreateCase(client.id)
-                                      }}
-                                      className="h-8 gap-1.5 text-xs"
-                                  />
-                              }
-                          >
+                          <TooltipTrigger>
+                            <Button
+                              size="sm"
+                              variant="default"
+                              disabled={!hasActivePackage}
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                goToCreateCase(client.id)
+                              }}
+                              className="h-8 gap-1.5 text-xs"
+                            >
                               <Archive className="h-3.5 w-3.5" />
                               Create Case
+                            </Button>
                           </TooltipTrigger>
                           <TooltipContent>
-                              {hasActivePackage
-                                  ? "File a funeral case for this client"
-                                  : "Client has no active package. Add a package first."}
+                            {hasActivePackage
+                              ? "File a funeral case for this client"
+                              : "Client has no active package. Add a package first."}
                           </TooltipContent>
                         </Tooltip>
                       </div>

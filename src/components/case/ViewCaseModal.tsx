@@ -510,11 +510,11 @@ const ViewFuneralCaseModal = ({
                                         valueClassName="text-emerald-600 dark:text-emerald-500"
                                     />
                                     <StatCard
-                                        label="Per Installment"
+                                        label="Per Payment"
                                         value={formatCurrency(
-                                            pkgDetail.amount_per_installment ?? 0,
+                                            pkgDetail.payment_amount ?? 0,
                                         )}
-                                        hint={humanize(pkgDetail.mode_of_payment)}
+                                        hint={humanize(pkgDetail.payment_frequency)}
                                     />
                                 </div>
 
@@ -546,8 +546,8 @@ const ViewFuneralCaseModal = ({
                                 {/* Meta */}
                                 <div className="rounded-lg border bg-card px-4">
                                     <InfoRow
-                                        label="Mode of Payment"
-                                        value={humanize(pkgDetail.mode_of_payment)}
+                                        label="Payment Frequency"
+                                        value={humanize(pkgDetail.payment_frequency)}
                                     />
                                     <Separator />
                                     <InfoRow

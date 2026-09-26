@@ -1,4 +1,3 @@
-// components/plan/AddPackageForm.tsx
 import * as React from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -11,15 +10,14 @@ import {
     SelectValue,
 } from "@/components/ui/select"
 import { toast } from "sonner"
-import { Loader2, Plus, X, Package, Heart, AlertCircle } from "lucide-react"
+import { Loader2, Plus, X, Package, Heart, AlertCircle, CalendarDays } from "lucide-react"
 import { addPackage, fetchServicePackages } from "@/services/plan.service"
 import type { ServicePackage, AddPackageRequest } from "@/types/plan.type"
 
 interface Props {
-    clientId: number
+    clientId: string
     onSuccess?: () => void
     onCancel?: () => void
-    /** When true, hides the outer padding/border so it can be embedded inline */
     embedded?: boolean
 }
 
@@ -35,7 +33,7 @@ const PAYMENT_MODE_LABELS: Record<string, string> = {
     monthly: "Monthly",
     quarterly: "Quarterly",
     annually: "Annually",
-    one_time_payment: "One-Time Payment",
+    one_time_payment: "One-time Payment",
 }
 
 const labelize = (v: string) =>
@@ -51,12 +49,18 @@ const DEFAULT_FORM_DATA: AddPackageRequest = {
     service_package_id: 0,
     quantity: 1,
     installment_term: null,
-    mode_of_payment: "monthly",
+    payment_frequency: "monthly",
     payment_start_date: "",
-    beneficiaries: [
-        { name: "", beneficiary_birthdate: "", beneficiary_relationship: "" },
-    ],
+    beneficiaries: [],
 }
+
+/**
+ * Single source of truth for control heights so Inputs and Selects always match.
+ * `box-border` + `py-0` keeps the browser from adding intrinsic padding to
+ * native controls (date/number inputs are the usual offenders).
+ */
+const FIELD_H = "h-10"
+const FIELD_BASE = `${FIELD_H} w-full box-border text-sm leading-none`
 
 const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
     const [loading, setLoading] = React.useState(false)
@@ -115,19 +119,19 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
                     return {
                         ...prev,
                         service_package_id: packageId,
-                        mode_of_payment: defaultFrequency,
+                        payment_frequency: defaultFrequency,
                         installment_term: installmentTerm,
                     }
                 }
                 return { ...prev, service_package_id: packageId }
             }
 
-            if (name === "mode_of_payment") {
-                const mode = value as AddPackageRequest["mode_of_payment"]
+            if (name === "payment_frequency") {
+                const mode = value as AddPackageRequest["payment_frequency"]
                 if (mode === "one_time_payment") {
-                    return { ...prev, mode_of_payment: mode, installment_term: null }
+                    return { ...prev, payment_frequency: mode, installment_term: null }
                 }
-                return { ...prev, mode_of_payment: mode }
+                return { ...prev, payment_frequency: mode }
             }
 
             if (name === "installment_term") {
@@ -145,7 +149,7 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
     ) => {
         clearFieldError(`beneficiaries.${index}.${field}`)
         setFormData((prev) => {
-            const updated = [...prev.beneficiaries]
+            const updated = [...(prev.beneficiaries ?? [])]
             updated[index] = { ...updated[index], [field]: value }
             return { ...prev, beneficiaries: updated }
         })
@@ -155,20 +159,16 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
         setFormData((prev) => ({
             ...prev,
             beneficiaries: [
-                ...prev.beneficiaries,
+                ...(prev.beneficiaries ?? []),
                 { name: "", beneficiary_birthdate: "", beneficiary_relationship: "" },
             ],
         }))
     }
 
     const removeBeneficiary = (index: number) => {
-        if (formData.beneficiaries.length <= 1) {
-            toast.warning("At least one beneficiary is required")
-            return
-        }
         setFormData((prev) => ({
             ...prev,
-            beneficiaries: prev.beneficiaries.filter((_, i) => i !== index),
+            beneficiaries: (prev.beneficiaries ?? []).filter((_, i) => i !== index),
         }))
         setBackendErrors((prev) => {
             const next: BackendErrors = {}
@@ -179,42 +179,100 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
         })
     }
 
-    const runClientValidation = (): string | null => {
-        if (formData.service_package_id === 0) return "Please select a service package"
-        if (!formData.payment_start_date) return "Please select payment start date"
-        if (formData.payment_start_date < todayISO()) {
-            return "Payment start date cannot be in the past"
+    const handleStartNow = () => {
+        clearFieldError("payment_start_date")
+        setFormData((prev) => ({ ...prev, payment_start_date: todayISO() }))
+    }
+
+    // Returns a map of field -> message[] so *all* problems surface at once.
+    const buildClientErrors = (): BackendErrors => {
+        const errors: BackendErrors = {}
+
+        if (formData.service_package_id === 0) {
+            errors.service_package_id = ["Please select a service package"]
         }
+
+        if (!formData.quantity || formData.quantity < 1) {
+            errors.quantity = ["Quantity must be at least 1"]
+        }
+
+        if (!formData.payment_start_date) {
+            errors.payment_start_date = ["Please select a payment start date"]
+        } else if (formData.payment_start_date < todayISO()) {
+            errors.payment_start_date = ["Payment start date cannot be in the past"]
+        }
+
         if (
-            formData.mode_of_payment !== "one_time_payment" &&
+            formData.payment_frequency !== "one_time_payment" &&
             !formData.installment_term
         ) {
-            return "Please select installment term"
+            errors.installment_term = ["Please select an installment term"]
         }
-        for (const b of formData.beneficiaries) {
-            if (!b.name || !b.beneficiary_birthdate || !b.beneficiary_relationship) {
-                return "Please fill in all beneficiary fields"
+
+        ;(formData.beneficiaries ?? []).forEach((b, index) => {
+            const hasAny = b.name || b.beneficiary_birthdate || b.beneficiary_relationship
+            if (!hasAny) return
+
+            if (!b.name) {
+                errors[`beneficiaries.${index}.name`] = ["Please enter the beneficiary's name"]
             }
-            if (b.beneficiary_birthdate > todayISO()) {
-                return "Beneficiary birthdate cannot be in the future"
+            if (!b.beneficiary_birthdate) {
+                errors[`beneficiaries.${index}.beneficiary_birthdate`] = [
+                    "Please enter the beneficiary's birthdate",
+                ]
+            } else if (b.beneficiary_birthdate > todayISO()) {
+                errors[`beneficiaries.${index}.beneficiary_birthdate`] = [
+                    "Beneficiary birthdate cannot be in the future",
+                ]
             }
-        }
-        return null
+            if (!b.beneficiary_relationship) {
+                errors[`beneficiaries.${index}.beneficiary_relationship`] = [
+                    "Please enter the beneficiary's relationship",
+                ]
+            }
+        })
+
+        return errors
+    }
+
+    // Scroll to the first error field so the user notices it.
+    const scrollToFirstError = (errors: BackendErrors) => {
+        const firstKey = Object.keys(errors)[0]
+        if (!firstKey) return
+        // For beneficiaries.* fields there is no `name` attribute — scroll to the section instead.
+        const selector = firstKey.startsWith("beneficiaries.")
+            ? "[data-beneficiaries-section]"
+            : `[name="${firstKey}"]`
+        const el = document.querySelector<HTMLElement>(selector)
+        el?.scrollIntoView({ behavior: "smooth", block: "center" })
+        el?.focus?.()
     }
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
         setBackendErrors({})
 
-        const clientError = runClientValidation()
-        if (clientError) {
-            toast.error(clientError)
+        const clientErrors = buildClientErrors()
+        if (Object.keys(clientErrors).length > 0) {
+            setBackendErrors(clientErrors)
+            toast.error("Please fix the highlighted fields")
+            scrollToFirstError(clientErrors)
             return
+        }
+
+        const cleanedBeneficiaries = (formData.beneficiaries ?? []).filter(
+            (b) => b.name || b.beneficiary_birthdate || b.beneficiary_relationship,
+        )
+
+        const payload: AddPackageRequest = {
+            ...formData,
+            beneficiaries:
+                cleanedBeneficiaries.length > 0 ? cleanedBeneficiaries : undefined,
         }
 
         try {
             setLoading(true)
-            await addPackage(clientId, formData)
+            await addPackage(clientId, payload)
             toast.success("Package added successfully")
             onSuccess?.()
         } catch (error: any) {
@@ -224,6 +282,7 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
             if (status === 422 && response?.errors) {
                 setBackendErrors(response.errors)
                 toast.error(response?.message || "Please fix the highlighted fields")
+                scrollToFirstError(response.errors)
             } else {
                 toast.error(
                     response?.message || error?.message || "Failed to add package",
@@ -237,12 +296,18 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
     const getAvailableFrequencies = () =>
         selectedPackage?.available_payment_frequencies || []
 
+    /** Red highlight + matching focus ring when a field has an error. */
+    const hasError = (name: string) => Boolean(backendErrors[name]?.length)
+
+    const fieldClass = (name: string, extra = "") =>
+        `${FIELD_BASE} ${hasError(name) ? "border-red-500 focus-visible:ring-red-500" : ""} ${extra}`
+
     const FieldError = ({ name }: { name: string }) => {
         const msg = backendErrors[name]?.[0]
         if (!msg) return null
         return (
-            <p className="mt-1 flex items-center gap-1 text-xs text-red-600">
-                <AlertCircle className="h-3 w-3 shrink-0" />
+            <p className="mt-1.5 flex items-start gap-1 text-xs text-red-600">
+                <AlertCircle className="mt-px h-3 w-3 shrink-0" />
                 {msg}
             </p>
         )
@@ -257,8 +322,9 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
                     Package Information
                 </h4>
 
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div className="space-y-2 sm:col-span-2">
+                <div className="grid grid-cols-1 gap-x-4 gap-y-5 sm:grid-cols-2">
+                    {/* Service Package */}
+                    <div className="space-y-1.5 sm:col-span-2">
                         <Label className="text-xs font-medium">
                             Service Package <span className="text-red-500">*</span>
                         </Label>
@@ -272,7 +338,10 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
                                 handleSelectChange("service_package_id", value || "")
                             }
                         >
-                            <SelectTrigger className="h-10 w-full">
+                            <SelectTrigger
+                                aria-invalid={hasError("service_package_id")}
+                                className={`h-10! ${fieldClass("service_package_id")}`}
+                            >
                                 <SelectValue placeholder="Select a service package">
                                     {selectedPackage
                                         ? `${selectedPackage.name} — ₱${selectedPackage.price.toLocaleString()}`
@@ -294,65 +363,74 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
                             </SelectContent>
                         </Select>
                         {selectedPackage && (
-                            <p className="mt-1 text-xs text-muted-foreground">
+                            <p className="text-xs leading-relaxed text-muted-foreground">
                                 {selectedPackage.description}
                             </p>
                         )}
                         <FieldError name="service_package_id" />
                     </div>
 
-                    <div className="space-y-2">
-                        <Label className="text-xs font-medium">
+                    {/* Quantity */}
+                    <div className="space-y-1.5">
+                        <Label htmlFor="quantity" className="text-xs font-medium">
                             Quantity <span className="text-red-500">*</span>
                         </Label>
                         <Input
+                            id="quantity"
                             name="quantity"
                             type="number"
                             min="1"
+                            inputMode="numeric"
                             value={formData.quantity}
                             onChange={handleInputChange}
-                            className="h-10"
+                            aria-invalid={hasError("quantity")}
+                            className={fieldClass("quantity")}
                         />
                         <FieldError name="quantity" />
                     </div>
 
-                    <div className="space-y-2">
+                    {/* Mode of Payment */}
+                    <div className="space-y-1.5">
                         <Label className="text-xs font-medium">
-                            Mode of Payment <span className="text-red-500">*</span>
+                            Payment Frequency <span className="text-red-500">*</span>
                         </Label>
                         <Select
-                            value={formData.mode_of_payment}
+                            value={formData.payment_frequency}
                             onValueChange={(value) =>
-                                handleSelectChange("mode_of_payment", value || "")
+                                handleSelectChange("payment_frequency", value || "")
                             }
                         >
-                            <SelectTrigger className="h-10 w-full">
-                                <SelectValue placeholder="Select payment mode" />
+                            <SelectTrigger
+                                aria-invalid={hasError("payment_frequency")}
+                                className={`h-10! ${fieldClass("payment_frequency")}`}
+                            >
+                                <SelectValue placeholder="Select payment frequency" />
                             </SelectTrigger>
                             <SelectContent>
                                 {getAvailableFrequencies().length > 0 ? (
                                     getAvailableFrequencies().map((freq) => (
-                                        <SelectItem key={freq} value={freq}>
-                                            {PAYMENT_MODE_LABELS[freq] ?? labelize(freq)}
+                                        <SelectItem key={freq} value={freq} className="uppercase">
+                                            {PAYMENT_MODE_LABELS[freq] ?? labelize(freq).toUpperCase()}
                                         </SelectItem>
                                     ))
                                 ) : (
                                     <>
-                                        <SelectItem value="monthly">Monthly</SelectItem>
-                                        <SelectItem value="quarterly">Quarterly</SelectItem>
-                                        <SelectItem value="annually">Annually</SelectItem>
+                                        <SelectItem value="monthly">MONTHLY</SelectItem>
+                                        <SelectItem value="quarterly">QUARTERLY</SelectItem>
+                                        <SelectItem value="annually">ANNUALLY</SelectItem>
                                         <SelectItem value="one_time_payment">
-                                            One-Time Payment
+                                            ONE-TIME PAYMENT
                                         </SelectItem>
                                     </>
                                 )}
                             </SelectContent>
                         </Select>
-                        <FieldError name="mode_of_payment" />
+                        <FieldError name="payment_frequency" />
                     </div>
 
-                    {formData.mode_of_payment !== "one_time_payment" && (
-                        <div className="space-y-2">
+                    {/* Installment Term */}
+                    {formData.payment_frequency !== "one_time_payment" && (
+                        <div className="space-y-1.5">
                             <Label className="text-xs font-medium">
                                 Installment Term <span className="text-red-500">*</span>
                             </Label>
@@ -366,7 +444,10 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
                                     handleSelectChange("installment_term", value || "")
                                 }
                             >
-                                <SelectTrigger className="h-10 w-full">
+                                <SelectTrigger
+                                    aria-invalid={hasError("installment_term")}
+                                    className={`h-10! w-full ${fieldClass("installment_term")}`}
+                                >
                                     <SelectValue placeholder="Select term" />
                                 </SelectTrigger>
                                 <SelectContent>
@@ -381,29 +462,51 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
                         </div>
                     )}
 
-                    <div className="space-y-2">
-                        <Label className="text-xs font-medium">
+                    {/* Payment Start Date — input + "Start today" button side by side */}
+                    <div className="space-y-1.5 sm:col-span-2">
+                        <Label htmlFor="payment_start_date" className="text-xs font-medium">
                             Payment Start Date <span className="text-red-500">*</span>
                         </Label>
-                        <Input
-                            name="payment_start_date"
-                            type="date"
-                            min={todayISO()}
-                            value={formData.payment_start_date}
-                            onChange={handleInputChange}
-                            className="h-10"
-                        />
+                        <div className="flex items-stretch gap-2">
+                            <Input
+                                id="payment_start_date"
+                                name="payment_start_date"
+                                type="date"
+                                min={todayISO()}
+                                value={formData.payment_start_date}
+                                onChange={handleInputChange}
+                                aria-invalid={hasError("payment_start_date")}
+                                className={fieldClass(
+                                    "payment_start_date",
+                                    "flex-1 min-w-0",
+                                )}
+                            />
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={handleStartNow}
+                                disabled={loading}
+                                title="Set payment start date to today"
+                                className={`${FIELD_H} shrink-0 gap-1.5 whitespace-nowrap px-3 text-xs font-medium`}
+                            >
+                                <CalendarDays className="h-3.5 w-3.5" />
+                                Start today
+                            </Button>
+                        </div>
                         <FieldError name="payment_start_date" />
                     </div>
                 </div>
             </div>
 
-            {/* Beneficiaries */}
-            <div className="space-y-4 border-t pt-4">
+            {/* Beneficiaries (optional) */}
+            <div className="space-y-4 border-t pt-5" data-beneficiaries-section>
                 <div className="flex items-center justify-between">
                     <h4 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
                         <Heart className="h-4 w-4" />
-                        Beneficiaries <span className="text-red-500">*</span>
+                        Beneficiaries{" "}
+                        <span className="text-xs font-normal text-muted-foreground">
+                            (optional)
+                        </span>
                     </h4>
                     <Button
                         type="button"
@@ -417,22 +520,26 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
                     </Button>
                 </div>
 
+                {(formData.beneficiaries ?? []).length === 0 && (
+                    <p className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">
+                        No beneficiaries added yet. You can add them now or later.
+                    </p>
+                )}
+
                 <div className="space-y-3">
-                    {formData.beneficiaries.map((beneficiary, index) => (
-                        <div key={index} className="relative rounded-lg border p-4">
-                            {formData.beneficiaries.length > 1 && (
-                                <Button
-                                    type="button"
-                                    variant="ghost"
-                                    size="icon"
-                                    className="absolute right-2 top-2 h-6 w-6"
-                                    onClick={() => removeBeneficiary(index)}
-                                    aria-label="Remove beneficiary"
-                                >
-                                    <X className="h-3.5 w-3.5" />
-                                </Button>
-                            )}
-                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {(formData.beneficiaries ?? []).map((beneficiary, index) => (
+                        <div key={index} className="relative rounded-lg border p-4 pt-5">
+                            <Button
+                                type="button"
+                                variant="ghost"
+                                size="icon"
+                                className="absolute right-2 top-2 h-7 w-7 text-muted-foreground hover:text-foreground"
+                                onClick={() => removeBeneficiary(index)}
+                                aria-label="Remove beneficiary"
+                            >
+                                <X className="h-3.5 w-3.5" />
+                            </Button>
+                            <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
                                 <div className="space-y-1.5">
                                     <Label className="text-xs">
                                         Name <span className="text-red-500">*</span>
@@ -443,7 +550,11 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
                                             handleBeneficiaryChange(index, "name", e.target.value)
                                         }
                                         placeholder="Enter full name"
-                                        className="h-9"
+                                        aria-invalid={hasError(`beneficiaries.${index}.name`)}
+                                        className={fieldClass(
+                                            `beneficiaries.${index}.name`,
+                                            "h-9",
+                                        )}
                                     />
                                     <FieldError name={`beneficiaries.${index}.name`} />
                                 </div>
@@ -463,7 +574,13 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
                                                 e.target.value,
                                             )
                                         }
-                                        className="h-9"
+                                        aria-invalid={hasError(
+                                            `beneficiaries.${index}.beneficiary_birthdate`,
+                                        )}
+                                        className={fieldClass(
+                                            `beneficiaries.${index}.beneficiary_birthdate`,
+                                            "h-9 [&::-webkit-calendar-picker-indicator]:cursor-pointer",
+                                        )}
                                     />
                                     <FieldError
                                         name={`beneficiaries.${index}.beneficiary_birthdate`}
@@ -484,7 +601,13 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
                                             )
                                         }
                                         placeholder="e.g., Spouse, Child, Parent"
-                                        className="h-9"
+                                        aria-invalid={hasError(
+                                            `beneficiaries.${index}.beneficiary_relationship`,
+                                        )}
+                                        className={fieldClass(
+                                            `beneficiaries.${index}.beneficiary_relationship`,
+                                            "h-9",
+                                        )}
                                     />
                                     <FieldError
                                         name={`beneficiaries.${index}.beneficiary_relationship`}
@@ -504,12 +627,16 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
                         variant="outline"
                         onClick={onCancel}
                         disabled={loading}
-                        className="w-full sm:w-auto"
+                        className="h-10 w-full sm:w-auto"
                     >
                         Cancel
                     </Button>
                 )}
-                <Button type="submit" disabled={loading} className="w-full sm:w-auto">
+                <Button
+                    type="submit"
+                    disabled={loading}
+                    className="h-10 w-full sm:w-auto"
+                >
                     {loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
                     Add Package
                 </Button>

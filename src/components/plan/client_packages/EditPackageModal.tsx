@@ -1,5 +1,3 @@
-// components/plan/EditPackageModal.tsx
-
 import React, { useState, useEffect } from "react"
 import {
   Dialog,
@@ -106,7 +104,7 @@ const EditPackageModal = ({ open, clientPackage, onClose, onSuccess }: Props) =>
   const [formData, setFormData] = useState<UpdateClientPackageRequest>({
     service_package_id: 0,
     quantity: 1,
-    mode_of_payment: 'monthly',
+    payment_frequency: 'monthly',
     payment_start_date: formatDateForInput(new Date().toISOString()),
     installment_term: null,
     beneficiaries: [],
@@ -147,7 +145,7 @@ const EditPackageModal = ({ open, clientPackage, onClose, onSuccess }: Props) =>
       setFormData({
         service_package_id: clientPackage.service_package?.id || 0,
         quantity: clientPackage.quantity || 1,
-        mode_of_payment: (toLower(detail?.mode_of_payment) as 'monthly' | 'annually' | 'quarterly' | 'one_time_payment') || 'monthly',
+        payment_frequency: (toLower(detail?.payment_frequency) as 'monthly' | 'annually' | 'quarterly' | 'one_time_payment') || 'monthly',
         payment_start_date: parseDateForInput(detail?.payment_start_date),
         installment_term: detail?.installment_term || null,
         beneficiaries: beneficiaries,
@@ -243,7 +241,7 @@ const EditPackageModal = ({ open, clientPackage, onClose, onSuccess }: Props) =>
     const submitData: UpdateClientPackageRequest = {
       service_package_id: formData.service_package_id,
       quantity: formData.quantity,
-      mode_of_payment: formData.mode_of_payment,
+      payment_frequency: formData.payment_frequency,
       payment_start_date: formData.payment_start_date,
       installment_term: formData.installment_term,
       beneficiaries: formData.beneficiaries?.filter(b => b.name && b.beneficiary_birthdate && b.beneficiary_relationship),
@@ -391,12 +389,12 @@ const EditPackageModal = ({ open, clientPackage, onClose, onSuccess }: Props) =>
                   </div>
 
                   <div className="space-y-2">
-                    <Label htmlFor="mode_of_payment" className="text-xs font-medium">
+                    <Label htmlFor="payment_frequency" className="text-xs font-medium">
                       Mode of Payment <span className="text-red-500">*</span>
                     </Label>
                     <Select
-                      value={formData.mode_of_payment}
-                      onValueChange={(value) => handlePackageChange("mode_of_payment", value)}
+                      value={formData.payment_frequency}
+                      onValueChange={(value) => handlePackageChange("payment_frequency", value)}
                     >
                       <SelectTrigger className="h-10 w-full">
                         <SelectValue placeholder="Select payment mode" />

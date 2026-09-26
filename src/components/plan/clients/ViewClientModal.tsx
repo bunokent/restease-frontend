@@ -34,6 +34,67 @@ interface Props {
   onSuccess?: () => void
 }
 
+type PackageStatus = ClientPackage["status"]
+
+const STATUS_CONFIG: Record<
+  PackageStatus,
+  {
+    label: string
+    badgeVariant: "default" | "secondary" | "destructive" | "outline"
+    cardClass: string
+    progressClass: string
+  }
+> = {
+  active: {
+    label: "Active",
+    badgeVariant: "default",
+    cardClass: "border-green-300 bg-green-50/50 dark:border-green-800 dark:bg-green-950/20",
+    progressClass: "bg-green-500",
+  },
+  suspended: {
+    label: "Suspended",
+    badgeVariant: "destructive",
+    cardClass: "border-amber-300 bg-amber-50/50 dark:border-amber-700 dark:bg-amber-950/20",
+    progressClass: "bg-amber-500",
+  },
+  transferred: {
+    label: "Transferred",
+    badgeVariant: "outline",
+    cardClass: "border-blue-300 bg-blue-50/50 dark:border-blue-800 dark:bg-blue-950/20",
+    progressClass: "bg-blue-500",
+  },
+  ready_for_use: {
+    label: "Ready for Use",
+    badgeVariant: "default",
+    cardClass: "border-emerald-300 bg-emerald-50/50 dark:border-emerald-800 dark:bg-emerald-950/20",
+    progressClass: "bg-emerald-500",
+  },
+  subject_for_approval: {
+    label: "Subject for Case Approval",
+    badgeVariant: "outline",
+    cardClass: "border-amber-300 bg-amber-50/50 dark:border-amber-700 dark:bg-amber-950/20",
+    progressClass: "bg-emerald-500",
+  },
+  used: {
+    label: "Used",
+    badgeVariant: "secondary",
+    cardClass: "border-slate-300 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-950/20",
+    progressClass: "bg-slate-500",
+  },
+}
+
+const getStatusConfig = (status: string | undefined | null) => {
+  const key = status?.toLowerCase() as PackageStatus
+  return (
+    STATUS_CONFIG[key] ?? {
+      label: status ? status.replace(/_/g, " ") : "Unknown",
+      badgeVariant: "secondary" as const,
+      cardClass: "border-muted bg-muted/5",
+      progressClass: "bg-muted-foreground",
+    }
+  )
+}
+
 const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) => {
   const [isUpdating, setIsUpdating] = useState(false)
 
@@ -82,7 +143,7 @@ const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) =>
 
     // Check if any package has status !== 'active'
     return clientWithPackages.packages.some(
-      (pkg: ClientPackage) => pkg.status?.toLowerCase() !== 'active'
+      (pkg: ClientPackage) => pkg.status?.toLowerCase() === 'suspended'
     )
   }
 
@@ -408,16 +469,13 @@ const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) =>
                   const paymentPercentage = detail ? getPaymentPercentage(detail) : 0
                   const totalPaid = detail ? getTotalPaid(detail) : 0
                   const remainingBalance = detail ? getRemainingBalance(detail) : 0
-                  const isPackageActive = pkg.status?.toLowerCase() === 'active'
-                  
+
+                  const statusConfig = getStatusConfig(pkg.status)
+
                   return (
-                    <div 
+                    <div
                       key={pkg.id || index}
-                      className={`rounded-lg border p-4 transition-all ${
-                        !isPackageActive 
-                          ? 'border-amber-300 bg-amber-50/50 dark:border-amber-700 dark:bg-amber-950/20' 
-                          : 'hover:border-primary/50 bg-muted/5'
-                      }`}
+                      className={`rounded-lg border p-4 transition-all ${statusConfig.cardClass}`}
                     >
                       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                         <div className="min-w-0">
@@ -426,28 +484,36 @@ const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) =>
                             <span className="font-medium truncate">
                               {pkg.service_package?.name || `Package ${index + 1}`}
                             </span>
-                            <Badge 
-                              variant={isPackageActive ? 'default' : 'destructive'} 
+                            <Badge
+                              variant={statusConfig.badgeVariant}
                               className="text-xs shrink-0"
                             >
-                              {pkg.status?.toUpperCase() || 'UNKNOWN'}
+                              {statusConfig.label}
                             </Badge>
                           </div>
+
                           {pkg.service_package?.description && (
                             <p className="text-xs text-muted-foreground mt-1 line-clamp-1">
                               {pkg.service_package.description}
                             </p>
                           )}
+
                           <div className="flex flex-wrap gap-3 mt-1 text-xs text-muted-foreground">
                             <span>Quantity: {pkg.quantity}</span>
                             {detail && (
                               <>
-                                <span>Payment: {detail.mode_of_payment?.replace(/_/g, ' ') || "N/A"}</span>
-                                <span>Service: {detail.service_status?.replace(/_/g, ' ') || "N/A"}</span>
+                                <span>
+                                  Payment Frequency:{" "}
+                                  {detail.payment_frequency?.replace(/_/g, " ") || "N/A"}
+                                </span>
+                                <span>
+                                  Service: {detail.service_status?.replace(/_/g, " ") || "N/A"}
+                                </span>
                               </>
                             )}
                           </div>
                         </div>
+
                         <div className="flex items-center gap-4 shrink-0">
                           {detail && (
                             <div className="text-right">
@@ -456,17 +522,19 @@ const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) =>
                                   {paymentPercentage}% Paid
                                 </span>
                                 <div className="w-20 h-2 bg-muted rounded-full overflow-hidden">
-                                  <div 
-                                    className={`h-full transition-all ${
-                                      !isPackageActive ? 'bg-amber-500' : 'bg-primary'
-                                    }`}
+                                  <div
+                                    className={`h-full transition-all ${statusConfig.progressClass}`}
                                     style={{ width: `${Math.min(paymentPercentage, 100)}%` }}
                                   />
                                 </div>
                               </div>
                               <div className="flex gap-2 text-xs mt-1">
-                                <span className="text-green-600">Paid: {formatCurrency(totalPaid)}</span>
-                                <span className="text-amber-600">Remaining: {formatCurrency(remainingBalance)}</span>
+                                <span className="text-green-600">
+                                  Paid: {formatCurrency(totalPaid)}
+                                </span>
+                                <span className="text-amber-600">
+                                  Remaining: {formatCurrency(remainingBalance)}
+                                </span>
                               </div>
                             </div>
                           )}

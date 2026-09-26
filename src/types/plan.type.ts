@@ -31,7 +31,7 @@ export interface Inclusion {
 
 // ============ CLIENTS ============
 export interface Client {
-    id: number;
+    id: string;
     f_name: string;
     l_name: string;
     m_name: string | null;
@@ -53,10 +53,10 @@ export interface Client {
 // ============ CLIENT PACKAGES ============
 export interface ClientPackage {
     id: number;
-    client_id: number;
+    client_id: string;
     service_package_id: number;
     quantity: number;
-    status: 'active' | 'suspended' | 'transferred';
+    status: 'active' | 'suspended' | 'transferred' | 'ready_for_use'| 'subject_for_approval' | 'used';
     service_package?: ServicePackage;
     details?: ClientPackageDetail[];
     created_at?: string;
@@ -68,10 +68,10 @@ export interface ClientPackageDetail {
     client_package_id: number;
     installment_term: number | null;
     total_amount: number;
-    amount_per_installment: number | null;
-    mode_of_payment: 'monthly' | 'annually' | 'quarterly' | 'one_time_payment';
+    payment_amount: number | null;
+    payment_frequency: 'monthly' | 'annually' | 'quarterly' | 'one_time_payment';
     payment_status: 'pending' | 'partial' | 'fully_paid' | 'overdue';
-    service_status: 'pending' | 'ready_for_use' | 'in_use' | 'completed' | 'cancelled';
+    service_status: 'pending' | 'ongoing' | 'completed' | 'cancelled';
     service_start_date: string | null;
     service_end_date: string | null;
     payment_start_date: string;
@@ -134,26 +134,28 @@ export interface CreateClientRequest {
     service_package_id: number;
     quantity: number;
     installment_term: number | null;
-    mode_of_payment: 'monthly' | 'annually' | 'quarterly' | 'one_time_payment';
+    payment_frequency: 'monthly' | 'annually' | 'quarterly' | 'one_time_payment';
     payment_start_date: string;
 
     // Beneficiaries
-    beneficiaries: {
-        name: string;
-        beneficiary_birthdate: string;
-        beneficiary_relationship: string;
-    }[];
+    beneficiaries:
+    | {
+            name: string;
+            beneficiary_birthdate: string;
+            beneficiary_relationship: string;
+        }[]
+    | null;
 }
 
 export interface AddPackageRequest {
     service_package_id: number;
     quantity: number;
     installment_term: number | null;
-    mode_of_payment: 'monthly' | 'annually' | 'quarterly' | 'one_time_payment';
+    payment_frequency: 'monthly' | 'annually' | 'quarterly' | 'one_time_payment';
     payment_start_date: string;
 
     // Beneficiaries
-    beneficiaries: {
+    beneficiaries?: {
         name: string;
         beneficiary_birthdate: string;
         beneficiary_relationship: string;
@@ -179,7 +181,7 @@ export interface UpdateClientPackageRequest {
     service_package_id: number;
     quantity: number;
     installment_term?: number | null;
-    mode_of_payment: 'monthly' | 'annually' | 'quarterly' | 'one_time_payment';
+    payment_frequency: 'monthly' | 'annually' | 'quarterly' | 'one_time_payment';
     payment_start_date: string;
 
     // Beneficiaries
