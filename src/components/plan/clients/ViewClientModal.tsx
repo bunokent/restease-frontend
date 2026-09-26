@@ -95,6 +95,42 @@ const getStatusConfig = (status: string | undefined | null) => {
   )
 }
 
+const STATUS_STYLES: Record<
+    string,
+    { label: string; className: string; dot: string }
+> = {
+    active: {
+        label: "Active",
+        className: "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-400 dark:border-emerald-900",
+        dot: "bg-emerald-500",
+    },
+    inactive: {
+        label: "Inactive",
+        className: "bg-zinc-50 text-zinc-600 border-zinc-200 dark:bg-zinc-900 dark:text-zinc-400 dark:border-zinc-800",
+        dot: "bg-zinc-400",
+    },
+    deceased: {
+        label: "Deceased",
+        className: "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950 dark:text-rose-400 dark:border-rose-900",
+        dot: "bg-rose-500",
+    },
+}
+
+const StatusBadge = ({ status }: { status: string }) => {
+    const s = STATUS_STYLES[status] ?? STATUS_STYLES.inactive
+    return (
+        <span
+            className={
+                "inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-medium " +
+                s.className
+            }
+        >
+            <span className={"h-1.5 w-1.5 rounded-full " + s.dot} />
+            {s.label}
+        </span>
+    )
+}
+
 const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) => {
   const [isUpdating, setIsUpdating] = useState(false)
 
@@ -428,20 +464,48 @@ const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) =>
           {/* Beneficiaries */}
           {beneficiaries.length > 0 && (
             <div className="space-y-3">
-              <h4 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
+              <h4 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
                 <Users className="h-4 w-4" />
-                Beneficiaries ({beneficiaries.length})
+                Beneficiaries
+                <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
+                  {beneficiaries.length}
+                </span>
               </h4>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {beneficiaries.map((beneficiary: Beneficiary) => (
-                  <div key={beneficiary.id} className="rounded-lg border p-3 bg-muted/20">
-                    <p className="font-medium text-sm">{beneficiary.name}</p>
-                    <div className="flex gap-3 mt-1 text-xs text-muted-foreground">
-                      <span>Relationship: {beneficiary.beneficiary_relationship}</span>
-                      <span>Birthdate: {formatDate(beneficiary.beneficiary_birthdate)}</span>
+
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {beneficiaries.map((beneficiary: Beneficiary) => {
+                  const status = beneficiary.status ?? "active"
+
+                  return (
+                    <div
+                      key={beneficiary.id}
+                      className="relative rounded-lg border bg-muted/20 p-3"
+                    >
+                      {/* Status badge */}
+                      <div className="absolute right-2 top-2">
+                        <StatusBadge status={status} />
+                      </div>
+
+                      <p
+                        className="truncate pr-16 text-sm font-medium"
+                        title={beneficiary.name}
+                      >
+                        {beneficiary.name}
+                      </p>
+
+                      <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                        <span className="truncate">
+                          <span className="text-muted-foreground/70">Relationship:</span>{" "}
+                          {beneficiary.beneficiary_relationship}
+                        </span>
+                        <span className="truncate">
+                          <span className="text-muted-foreground/70">Age:</span>{" "}
+                          {beneficiary.age}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             </div>
           )}

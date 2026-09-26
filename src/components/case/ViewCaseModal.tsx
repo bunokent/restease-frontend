@@ -1,3 +1,4 @@
+import { useState } from "react"
 import {
     Dialog,
     DialogContent,
@@ -7,6 +8,8 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
+import { toast } from "sonner"
+import type { AxiosError } from "axios"
 import {
     Archive,
     Box,
@@ -24,19 +27,13 @@ import {
     Users,
     Wallet,
 } from "lucide-react"
-import type { FuneralCase } from "@/types/case.type"
+import type { FuneralCase, PaymentMethod } from "@/types/case.type"
 import type { Casket } from "@/types/plan.type"
-
-/* ============================================================
- * PROPS
- * ============================================================ */
-
-interface Props {
-    open: boolean
-    funeralCase: FuneralCase | null
-    onClose: () => void
-    onEdit?: () => void
-}
+import { approveFuneralCase } from "@/services/case.service"
+import ApproveCaseDialog from "./ApproveCaseDialog"
+import ScrollbarStyle from "./ScrollbarStyle"
+import { cn } from "@/lib/utils"
+import { useAutoHideScrollbar } from "@/hooks/useAutoHideScrollbar"
 
 /* ============================================================
  * HELPERS
@@ -54,7 +51,7 @@ const formatDate = (value?: string | null) => {
     if (isNaN(d.getTime())) return value
     return d.toLocaleDateString(undefined, {
         year: "numeric",
-        month: "long",
+        month: "short",
         day: "numeric",
     })
 }
@@ -88,6 +85,7 @@ const statusVariant = (
         case "completed":
         case "active":
         case "fully_paid":
+        case "approved":
             return "default"
         case "ongoing":
         case "partial":
@@ -107,6 +105,8 @@ const statusVariant = (
 const statusDot = (status?: string) => {
     switch ((status || "").toLowerCase()) {
         case "completed":
+        case "approved":
+        case "fully_paid":
             return "bg-emerald-500"
         case "ongoing":
             return "bg-blue-500"
@@ -114,34 +114,53 @@ const statusDot = (status?: string) => {
             return "bg-amber-500"
         case "declined":
         case "cancelled":
+        case "overdue":
             return "bg-red-500"
         default:
             return "bg-muted-foreground"
     }
 }
 
+const getInitials = (first?: string | null, last?: string | null) => {
+    const f = (first || "").trim().charAt(0)
+    const l = (last || "").trim().charAt(0)
+    return `${f}${l}`.toUpperCase() || "?"
+}
+
 /* ============================================================
  * SUBCOMPONENTS
  * ============================================================ */
 
-const SectionHeader = ({
+const Section = ({
     icon: Icon,
     title,
-    right,
+    action,
+    children,
+    id,
 }: {
     icon: React.ElementType
     title: string
-    right?: React.ReactNode
+    action?: React.ReactNode
+    children: React.ReactNode
+    id?: string
 }) => (
-    <div className="mb-3 flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-            <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10">
-                <Icon className="h-3.5 w-3.5 text-primary" />
+    <section aria-labelledby={id} className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+                <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10">
+                    <Icon className="h-3.5 w-3.5 text-primary" />
+                </div>
+                <h3
+                    id={id}
+                    className="text-sm font-semibold tracking-tight"
+                >
+                    {title}
+                </h3>
             </div>
-            <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
+            {action}
         </div>
-        {right}
-    </div>
+        {children}
+    </section>
 )
 
 const Field = ({
@@ -153,12 +172,17 @@ const Field = ({
     value?: string | number | null
     icon?: React.ElementType
 }) => (
-    <div className="flex flex-col gap-0.5">
+    <div className="flex min-w-0 flex-col gap-1">
         <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
             {Icon && <Icon className="h-3 w-3" />}
             {label}
         </span>
-        <span className="text-sm text-foreground">{value || "—"}</span>
+        <span
+            className="truncate text-sm text-foreground"
+            title={String(value ?? "")}
+        >
+            {value || "—"}
+        </span>
     </div>
 )
 
@@ -178,13 +202,16 @@ const StatCard = ({
             {label}
         </p>
         <p
-            className={`mt-1 text-base font-semibold tabular-nums ${
-                valueClassName ?? ""
-            }`}
+            className={cn(
+                "mt-1 text-base font-semibold tabular-nums",
+                valueClassName,
+            )}
         >
             {value}
         </p>
-        {hint && <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>}
+        {hint && (
+            <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>
+        )}
     </div>
 )
 
@@ -195,9 +222,11 @@ const InfoRow = ({
     label: string
     value: React.ReactNode
 }) => (
-    <div className="flex items-center justify-between gap-3 py-2">
+    <div className="flex items-center justify-between gap-3 py-2.5">
         <span className="text-sm text-muted-foreground">{label}</span>
-        <span className="text-right text-sm font-medium">{value}</span>
+        <span className="text-right text-sm font-medium tabular-nums">
+            {value}
+        </span>
     </div>
 )
 
@@ -207,7 +236,10 @@ const CasketCard = ({ casket }: { casket: Casket }) => (
             <div className="min-w-0 flex-1">
                 <div className="flex items-center gap-2">
                     <Box className="h-4 w-4 shrink-0 text-muted-foreground" />
-                    <p className="truncate text-sm font-semibold" title={casket.type}>
+                    <p
+                        className="truncate text-sm font-semibold"
+                        title={casket.type}
+                    >
                         {casket.type}
                     </p>
                 </div>
@@ -238,30 +270,126 @@ const CasketCard = ({ casket }: { casket: Casket }) => (
     </div>
 )
 
+/* Progress ring for payment */
+const ProgressRing = ({
+    value,
+    size = 92,
+    stroke = 8,
+    tone = "primary",
+}: {
+    value: number
+    size?: number
+    stroke?: number
+    tone?: "primary" | "emerald"
+}) => {
+    const r = (size - stroke) / 2
+    const c = 2 * Math.PI * r
+    const offset = c - (Math.min(Math.max(value, 0), 100) / 100) * c
+    const color = tone === "emerald" ? "stroke-emerald-500" : "stroke-primary"
+    return (
+        <div className="relative" style={{ width: size, height: size }}>
+            <svg
+                width={size}
+                height={size}
+                className="-rotate-90"
+                aria-hidden="true"
+            >
+                <circle
+                    cx={size / 2}
+                    cy={size / 2}
+                    r={r}
+                    strokeWidth={stroke}
+                    className="fill-none stroke-muted"
+                />
+                <circle
+                    cx={size / 2}
+                    cy={size / 2}
+                    r={r}
+                    strokeWidth={stroke}
+                    strokeLinecap="round"
+                    strokeDasharray={c}
+                    strokeDashoffset={offset}
+                    className={cn(
+                        "fill-none transition-all duration-500",
+                        color,
+                    )}
+                />
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className="text-lg font-semibold tabular-nums">
+                    {Math.round(value)}%
+                </span>
+                <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+                    Paid
+                </span>
+            </div>
+        </div>
+    )
+}
+
 /* ============================================================
  * MAIN
  * ============================================================ */
+
+interface Props {
+    open: boolean
+    funeralCase: FuneralCase | null
+    onClose: () => void
+    onEdit?: () => void
+    onApproved?: (updated: FuneralCase) => void
+}
 
 const ViewFuneralCaseModal = ({
     open,
     funeralCase,
     onClose,
     onEdit,
+    onApproved,
 }: Props) => {
+    const [approveOpen, setApproveOpen] = useState(false)
+    const [approving, setApproving] = useState(false)
+
+    /* ---------- Auto-hide scrollbar ref ---------- */
+    const scrollRef = useAutoHideScrollbar<HTMLDivElement>()
+
+    const handleApprove = async (payload: {
+        payment_method: PaymentMethod
+        notes: string | null
+    }) => {
+        if (!funeralCase) return
+        setApproving(true)
+        try {
+            const result = await approveFuneralCase(funeralCase.id, payload)
+            if (result) {
+                toast.success(result.message || "Case approved successfully")
+                setApproveOpen(false)
+                onApproved?.(result.data)
+            } else {
+                toast.error("Failed to approve case")
+            }
+        } catch (error) {
+            const axiosError = error as AxiosError<{ message?: string }>
+            toast.error(
+                axiosError.response?.data?.message ?? "Failed to approve case",
+            )
+        } finally {
+            setApproving(false)
+        }
+    }
+
     if (!funeralCase) return null
 
     const profile = funeralCase.deceased_profile
     const fullName =
         `${profile?.f_name || ""} ${profile?.l_name || ""}`.trim() || "Unnamed"
     const status = funeralCase.status || "pending"
+    const initials = getInitials(profile?.f_name, profile?.l_name)
 
-    /* ---------- Package data ---------- */
     const clientPackage = funeralCase.client_package
     const servicePackage = clientPackage?.service_package
     const pkgDetail = clientPackage?.details?.[0]
     const casket = servicePackage?.casket
     const inclusions = servicePackage?.inclusions ?? []
-    const beneficiaries = pkgDetail?.beneficiaries ?? []
 
     const paymentProgress = Math.min(
         Math.max(pkgDetail?.payment_progress ?? 0, 0),
@@ -272,442 +400,571 @@ const ViewFuneralCaseModal = ({
     const IntermentIcon =
         funeralCase.interment_type === "cremation" ? Flame : Archive
 
-    console.log(funeralCase)
+    const canApprove = status.toLowerCase() === "pending"
 
     return (
-        <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
-            <DialogContent className="max-w-4xl! max-h-[92vh] overflow-y-auto p-0">
-                {/* ============================================================
-                 * HERO HEADER
-                 * ============================================================ */}
-                <DialogHeader className="border-b bg-muted/30 px-6 pb-5 pt-6">
-                    <div className="flex items-start justify-between gap-4">
-                        <div className="flex items-start gap-4">
-                            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-                                <User className="h-6 w-6" />
-                            </div>
-                            <div className="min-w-0">
-                                <DialogTitle className="text-lg font-semibold leading-tight">
-                                    {fullName}
-                                </DialogTitle>
-                                <p className="mt-0.5 text-xs text-muted-foreground">
-                                    {capitalize(profile?.sex)}
-                                    {profile?.dob &&
-                                        ` · Born ${formatDate(profile.dob)}`}
-                                </p>
-                            </div>
-                        </div>
+        <>
+            <ScrollbarStyle />
 
-                        <div className="flex flex-col items-end gap-2">
-                            <Badge
-                                variant="outline"
-                                className="font-mono text-xs font-normal"
-                            >
-                                {funeralCase.case_number}
-                            </Badge>
-                            <Badge
-                                variant={statusVariant(status)}
-                                className="gap-1.5 text-xs capitalize"
-                            >
-                                <span
-                                    className={`h-1.5 w-1.5 rounded-full ${statusDot(
-                                        status,
-                                    )}`}
-                                />
-                                {status}
-                            </Badge>
-                        </div>
-                    </div>
-                </DialogHeader>
-
-                <div className="space-y-6 px-6 py-6">
+            <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
+                <DialogContent className="flex max-h-[92vh] max-w-6xl! flex-col overflow-hidden p-0">
                     {/* ============================================================
-                     * INTERMENT DETAILS
+                     * HERO HEADER
                      * ============================================================ */}
-                    <section>
-                        <SectionHeader
-                            icon={IntermentIcon}
-                            title="Interment Details"
-                        />
-                        <div className="grid grid-cols-2 gap-4 rounded-lg border bg-card p-4 sm:grid-cols-4">
-                            <Field
-                                label="Date"
-                                value={formatDate(funeralCase.interment_date)}
-                                icon={CalendarDays}
-                            />
-                            <Field
-                                label="Time"
-                                value={formatTime(funeralCase.interment_time)}
-                                icon={Clock}
-                            />
-                            <Field
-                                label="Place"
-                                value={funeralCase.interment_place}
-                                icon={MapPin}
-                            />
-                            <Field
-                                label="Type"
-                                value={capitalize(funeralCase.interment_type)}
-                            />
-                        </div>
-                    </section>
+                    <DialogHeader className="shrink-0 border-b bg-muted/30 px-6 py-5">
+                        <div className="flex items-start justify-between gap-4">
+                            <div className="flex min-w-0 items-start gap-4">
+                                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+                                    {initials}
+                                </div>
+                                <div className="min-w-0">
+                                    <DialogTitle className="truncate text-lg font-semibold leading-tight">
+                                        {fullName}
+                                    </DialogTitle>
+                                    <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+                                        <span>
+                                            {capitalize(profile?.sex)}
+                                        </span>
+                                        {profile?.dob && (
+                                            <>
+                                                <span aria-hidden>·</span>
+                                                <span>
+                                                    Born{" "}
+                                                    {formatDate(profile.dob)}
+                                                </span>
+                                            </>
+                                        )}
+                                        <span aria-hidden>·</span>
+                                        <span className="font-mono">
+                                            {funeralCase.case_number}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
 
-                    {/* ============================================================
-                     * DECEASED PROFILE
-                     * ============================================================ */}
-                    <section>
-                        <SectionHeader icon={User} title="Deceased Profile" />
-                        <div className="rounded-lg border bg-card p-4">
-                            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-                                <Field label="First Name" value={profile?.f_name} />
-                                <Field label="Last Name" value={profile?.l_name} />
-                                <Field label="Middle Name" value={profile?.m_name} />
-                                <Field label="Sex" value={capitalize(profile?.sex)} />
-                                <Field
-                                    label="Date of Birth"
-                                    value={formatDate(profile?.dob)}
-                                />
-                                <Field
-                                    label="Civil Status"
-                                    value={capitalize(profile?.civil_status)}
-                                />
-                                <Field label="Nationality" value={profile?.nationality} />
-                                <Field label="Religion" value={profile?.religion} />
-                                <Field label="Occupation" value={profile?.occupation} />
-                                <Field
-                                    label="Place of Death"
-                                    value={profile?.place_of_death}
-                                />
-                                <Field
-                                    label="Father's Name"
-                                    value={profile?.name_of_father}
-                                />
-                                <Field
-                                    label="Mother's Maiden Name"
-                                    value={profile?.mother_maid_name}
-                                />
+                            <div className="flex shrink-0 flex-col items-end gap-2">
+                                <Badge
+                                    variant={statusVariant(status)}
+                                    className="gap-1.5 text-xs capitalize"
+                                >
+                                    <span
+                                        className={cn(
+                                            "h-1.5 w-1.5 rounded-full",
+                                            statusDot(status),
+                                        )}
+                                    />
+                                    {status}
+                                </Badge>
                             </div>
                         </div>
-                    </section>
+                    </DialogHeader>
 
                     {/* ============================================================
-                     * INFORMANT
+                     * BODY: split pane
                      * ============================================================ */}
-                    <section>
-                        <SectionHeader icon={Users} title="Informant" />
-                        <div className="rounded-lg border bg-card p-4">
-                            <div className="grid grid-cols-3 gap-4">
-                                <Field
-                                    label="Name"
-                                    value={profile?.informant_name}
-                                />
-                                <Field
-                                    label="Relationship"
-                                    value={capitalize(profile?.relationship)}
-                                />
-                                <Field
-                                    label="Phone"
-                                    value={profile?.phone_number}
-                                    icon={Phone}
-                                />
-                            </div>
-                        </div>
-                    </section>
-
-                    {/* ============================================================
-                     * CLIENT PACKAGE
-                     * ============================================================ */}
-                    {clientPackage && (
-                        <section>
-                            <SectionHeader
-                                icon={Box}
-                                title="Client Package"
-                                right={
-                                    <div className="flex items-center gap-2">
-                                        <Badge
-                                            variant={statusVariant(
-                                                clientPackage.status,
+                    <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+                        {/* -------- MAIN SCROLL AREA -------- */}
+                        <div
+                            ref={scrollRef}
+                            data-scrollbar="fancy"
+                            className="min-h-0 flex-1 overflow-y-auto px-6 py-6"
+                        >
+                            <div className="space-y-7">
+                                {/* Interment */}
+                                <Section
+                                    icon={IntermentIcon}
+                                    title="Interment Details"
+                                >
+                                    <div className="grid grid-cols-2 gap-4 rounded-lg border bg-card p-4 sm:grid-cols-4">
+                                        <Field
+                                            label="Date"
+                                            value={formatDate(
+                                                funeralCase.interment_date,
                                             )}
-                                            className="capitalize"
-                                        >
-                                            {clientPackage.status}
-                                        </Badge>
-                                    </div>
-                                }
-                            />
-
-                            <div className="space-y-3">
-                                {/* Package summary */}
-                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                    <StatCard
-                                        label="Package"
-                                        value={servicePackage?.name ?? "—"}
-                                    />
-                                    <StatCard
-                                        label="Quantity"
-                                        value={clientPackage.quantity}
-                                    />
-                                    <StatCard
-                                        label="Base Price"
-                                        value={formatCurrency(
-                                            servicePackage?.base_price,
-                                        )}
-                                    />
-                                </div>
-
-                                {/* Casket */}
-                                {casket && <CasketCard casket={casket} />}
-                            </div>
-                        </section>
-                    )}
-
-                    {/* ============================================================
-                     * PAYMENT
-                     * ============================================================ */}
-                    {pkgDetail && (
-                        <section>
-                            <SectionHeader
-                                icon={Wallet}
-                                title="Payment"
-                                right={
-                                    <Badge
-                                        variant={statusVariant(
-                                            pkgDetail.payment_status,
-                                        )}
-                                        className="capitalize"
-                                    >
-                                        {humanize(pkgDetail.payment_status)}
-                                    </Badge>
-                                }
-                            />
-
-                            <div className="space-y-3">
-                                {/* Hero stats */}
-                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                    <StatCard
-                                        label={
-                                            isFullyPaid
-                                                ? "Fully Paid"
-                                                : "Remaining"
-                                        }
-                                        value={formatCurrency(
-                                            pkgDetail.remaining_balance ?? 0,
-                                        )}
-                                        valueClassName={
-                                            isFullyPaid
-                                                ? "text-emerald-600 dark:text-emerald-500"
-                                                : "text-amber-600 dark:text-amber-500"
-                                        }
-                                        hint={`Total: ${formatCurrency(
-                                            pkgDetail.total_amount,
-                                        )}`}
-                                    />
-                                    <StatCard
-                                        label="Paid"
-                                        value={formatCurrency(
-                                            pkgDetail.total_paid ?? 0,
-                                        )}
-                                        valueClassName="text-emerald-600 dark:text-emerald-500"
-                                    />
-                                    <StatCard
-                                        label="Per Payment"
-                                        value={formatCurrency(
-                                            pkgDetail.payment_amount ?? 0,
-                                        )}
-                                        hint={humanize(pkgDetail.payment_frequency)}
-                                    />
-                                </div>
-
-                                {/* Progress bar */}
-                                <div className="space-y-1.5">
-                                    <div className="flex items-center justify-between text-xs">
-                                        <span className="text-muted-foreground">
-                                            Progress
-                                        </span>
-                                        <span className="font-medium tabular-nums">
-                                            {paymentProgress}%
-                                        </span>
-                                    </div>
-                                    <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                                        <div
-                                            className={
-                                                "h-full transition-all " +
-                                                (isFullyPaid
-                                                    ? "bg-emerald-500"
-                                                    : "bg-primary")
-                                            }
-                                            style={{
-                                                width: `${paymentProgress}%`,
-                                            }}
+                                            icon={CalendarDays}
+                                        />
+                                        <Field
+                                            label="Time"
+                                            value={formatTime(
+                                                funeralCase.interment_time,
+                                            )}
+                                            icon={Clock}
+                                        />
+                                        <Field
+                                            label="Place"
+                                            value={funeralCase.interment_place}
+                                            icon={MapPin}
+                                        />
+                                        <Field
+                                            label="Type"
+                                            value={capitalize(
+                                                funeralCase.interment_type,
+                                            )}
                                         />
                                     </div>
-                                </div>
+                                </Section>
 
-                                {/* Meta */}
-                                <div className="rounded-lg border bg-card px-4">
-                                    <InfoRow
-                                        label="Payment Frequency"
-                                        value={humanize(pkgDetail.payment_frequency)}
-                                    />
-                                    <Separator />
-                                    <InfoRow
-                                        label="Installment Term"
-                                        value={
-                                            pkgDetail.installment_term
-                                                ? `${pkgDetail.installment_term} ${
-                                                      pkgDetail.installment_term === 1
-                                                          ? "Year"
-                                                          : "Years"
-                                                  }`
-                                                : "—"
-                                        }
-                                    />
-                                    <Separator />
-                                    <InfoRow
-                                        label="Service Status"
-                                        value={
+                                {/* Deceased */}
+                                <Section icon={User} title="Deceased Profile">
+                                    <div className="rounded-lg border bg-card p-4">
+                                        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                                            <Field
+                                                label="First Name"
+                                                value={profile?.f_name}
+                                            />
+                                            <Field
+                                                label="Last Name"
+                                                value={profile?.l_name}
+                                            />
+                                            <Field
+                                                label="Middle Name"
+                                                value={profile?.m_name}
+                                            />
+                                            <Field
+                                                label="Sex"
+                                                value={capitalize(
+                                                    profile?.sex,
+                                                )}
+                                            />
+                                            <Field
+                                                label="Date of Birth"
+                                                value={formatDate(
+                                                    profile?.dob,
+                                                )}
+                                            />
+                                            <Field
+                                                label="Civil Status"
+                                                value={capitalize(
+                                                    profile?.civil_status,
+                                                )}
+                                            />
+                                            <Field
+                                                label="Nationality"
+                                                value={profile?.nationality}
+                                            />
+                                            <Field
+                                                label="Religion"
+                                                value={profile?.religion}
+                                            />
+                                            <Field
+                                                label="Occupation"
+                                                value={profile?.occupation}
+                                            />
+                                            <Field
+                                                label="Place of Death"
+                                                value={
+                                                    profile?.place_of_death
+                                                }
+                                            />
+                                            <Field
+                                                label="Father's Name"
+                                                value={
+                                                    profile?.name_of_father
+                                                }
+                                            />
+                                            <Field
+                                                label="Mother's Maiden Name"
+                                                value={
+                                                    profile?.mother_maid_name
+                                                }
+                                            />
+                                        </div>
+                                    </div>
+                                </Section>
+
+                                {/* Informant */}
+                                <Section icon={Users} title="Informant">
+                                    <div className="rounded-lg border bg-card p-4">
+                                        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                                            <Field
+                                                label="Name"
+                                                value={
+                                                    profile?.informant_name
+                                                }
+                                            />
+                                            <Field
+                                                label="Relationship"
+                                                value={capitalize(
+                                                    profile?.relationship,
+                                                )}
+                                            />
+                                            <Field
+                                                label="Phone"
+                                                value={profile?.phone_number}
+                                                icon={Phone}
+                                            />
+                                        </div>
+                                    </div>
+                                </Section>
+
+                                {/* Client Package */}
+                                {clientPackage && (
+                                    <Section
+                                        icon={Box}
+                                        title="Client Package"
+                                        action={
                                             <Badge
                                                 variant={statusVariant(
-                                                    pkgDetail.service_status,
+                                                    clientPackage.status,
+                                                )}
+                                                className="capitalize"
+                                            >
+                                                {clientPackage.status}
+                                            </Badge>
+                                        }
+                                    >
+                                        <div className="space-y-3">
+                                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                                <StatCard
+                                                    label="Package"
+                                                    value={
+                                                        servicePackage?.name ??
+                                                        "—"
+                                                    }
+                                                />
+                                                <StatCard
+                                                    label="Quantity"
+                                                    value={
+                                                        clientPackage.quantity
+                                                    }
+                                                />
+                                                <StatCard
+                                                    label="Base Price"
+                                                    value={formatCurrency(
+                                                        servicePackage?.base_price,
+                                                    )}
+                                                />
+                                            </div>
+                                            {casket && (
+                                                <CasketCard casket={casket} />
+                                            )}
+                                        </div>
+                                    </Section>
+                                )}
+
+                                {/* Payment */}
+                                {pkgDetail && (
+                                    <Section
+                                        icon={Wallet}
+                                        title="Payment"
+                                        action={
+                                            <Badge
+                                                variant={statusVariant(
+                                                    pkgDetail.payment_status,
                                                 )}
                                                 className="capitalize"
                                             >
                                                 {humanize(
-                                                    pkgDetail.service_status,
+                                                    pkgDetail.payment_status,
                                                 )}
                                             </Badge>
                                         }
-                                    />
-                                </div>
-                            </div>
-                        </section>
-                    )}
-
-                    {/* ============================================================
-                     * SCHEDULE
-                     * ============================================================ */}
-                    {pkgDetail && (
-                        <section>
-                            <SectionHeader icon={Calendar} title="Schedule" />
-                            <div className="rounded-lg border bg-card px-4">
-                                <InfoRow
-                                    label="Payment Start"
-                                    value={formatDate(pkgDetail.payment_start_date)}
-                                />
-                                <Separator />
-                                <InfoRow
-                                    label="Payment End"
-                                    value={formatDate(pkgDetail.payment_end_date)}
-                                />
-                                <Separator />
-                                <InfoRow
-                                    label="Service Start"
-                                    value={formatDate(pkgDetail.service_start_date)}
-                                />
-                                <Separator />
-                                <InfoRow
-                                    label="Service End"
-                                    value={formatDate(pkgDetail.service_end_date)}
-                                />
-                            </div>
-                        </section>
-                    )}
-
-                    {/* ============================================================
-                     * INCLUSIONS
-                     * ============================================================ */}
-                    {inclusions.length > 0 && (
-                        <section>
-                            <SectionHeader
-                                icon={CheckCircle2}
-                                title={`Inclusions (${inclusions.length})`}
-                            />
-                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                {inclusions.map((inclusion) => (
-                                    <div
-                                        key={inclusion.id}
-                                        className="rounded-lg border bg-card p-3"
                                     >
-                                        <div className="flex items-start gap-2">
-                                            <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-500" />
-                                            <div className="min-w-0">
-                                                <p className="text-sm font-medium">
-                                                    {inclusion.name}
-                                                </p>
-                                                {inclusion.description && (
-                                                    <p className="mt-0.5 text-xs text-muted-foreground">
-                                                        {inclusion.description}
-                                                    </p>
-                                                )}
+                                        <div className="space-y-4">
+                                            <div className="rounded-lg border bg-card p-4">
+                                                <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:gap-6">
+                                                    <ProgressRing
+                                                        value={paymentProgress}
+                                                        tone={
+                                                            isFullyPaid
+                                                                ? "emerald"
+                                                                : "primary"
+                                                        }
+                                                    />
+                                                    <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
+                                                        <StatCard
+                                                            label="Total"
+                                                            value={formatCurrency(
+                                                                pkgDetail.total_amount,
+                                                            )}
+                                                        />
+                                                        <StatCard
+                                                            label="Paid"
+                                                            value={formatCurrency(
+                                                                pkgDetail.total_paid ??
+                                                                    0,
+                                                            )}
+                                                            valueClassName="text-emerald-600 dark:text-emerald-500"
+                                                        />
+                                                        <StatCard
+                                                            label={
+                                                                isFullyPaid
+                                                                    ? "Fully Paid"
+                                                                    : "Remaining"
+                                                            }
+                                                            value={formatCurrency(
+                                                                pkgDetail.remaining_balance ??
+                                                                    0,
+                                                            )}
+                                                            valueClassName={
+                                                                isFullyPaid
+                                                                    ? "text-emerald-600 dark:text-emerald-500"
+                                                                    : "text-amber-600 dark:text-amber-500"
+                                                            }
+                                                        />
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                                                <StatCard
+                                                    label="Per Payment"
+                                                    value={formatCurrency(
+                                                        pkgDetail.payment_amount ??
+                                                            0,
+                                                    )}
+                                                    hint={humanize(
+                                                        pkgDetail.payment_frequency,
+                                                    )}
+                                                />
+                                                <StatCard
+                                                    label="Installment Term"
+                                                    value={
+                                                        pkgDetail.installment_term
+                                                            ? `${pkgDetail.installment_term} ${
+                                                                  pkgDetail.installment_term ===
+                                                                  1
+                                                                      ? "Year"
+                                                                      : "Years"
+                                                              }`
+                                                            : "—"
+                                                    }
+                                                />
+                                                <StatCard
+                                                    label="Service Status"
+                                                    value={
+                                                        <Badge
+                                                            variant={statusVariant(
+                                                                pkgDetail.service_status,
+                                                            )}
+                                                            className="capitalize"
+                                                        >
+                                                            {humanize(
+                                                                pkgDetail.service_status,
+                                                            )}
+                                                        </Badge>
+                                                    }
+                                                />
                                             </div>
                                         </div>
-                                    </div>
-                                ))}
-                            </div>
-                        </section>
-                    )}
+                                    </Section>
+                                )}
 
-                    {/* ============================================================
-                     * BENEFICIARIES
-                     * ============================================================ */}
-                    {beneficiaries.length > 0 && (
-                        <section>
-                            <SectionHeader
-                                icon={Users}
-                                title={`Beneficiaries (${beneficiaries.length})`}
-                            />
-                            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                                {beneficiaries.map((b) => (
-                                    <div
-                                        key={b.id}
-                                        className="rounded-lg border bg-card p-3"
-                                    >
-                                        <p className="text-sm font-medium">
-                                            {b.name}
-                                        </p>
-                                        <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
-                                            <p>
-                                                <span className="text-muted-foreground/70">
-                                                    Relationship:
-                                                </span>{" "}
-                                                <span className="text-foreground capitalize">
-                                                    {b.beneficiary_relationship}
-                                                </span>
-                                            </p>
-                                            <p>
-                                                <span className="text-muted-foreground/70">
-                                                    Birthdate:
-                                                </span>{" "}
-                                                <span className="text-foreground">
-                                                    {formatDate(
-                                                        b.beneficiary_birthdate,
+                                {/* Schedule */}
+                                {pkgDetail && (
+                                    <Section icon={Calendar} title="Schedule">
+                                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                                            <div className="rounded-lg border bg-card px-4">
+                                                <InfoRow
+                                                    label="Payment Start"
+                                                    value={formatDate(
+                                                        pkgDetail.payment_start_date,
                                                     )}
-                                                </span>
+                                                />
+                                                <Separator />
+                                                <InfoRow
+                                                    label="Payment End"
+                                                    value={formatDate(
+                                                        pkgDetail.payment_end_date,
+                                                    )}
+                                                />
+                                            </div>
+                                            <div className="rounded-lg border bg-card px-4">
+                                                <InfoRow
+                                                    label="Service Start"
+                                                    value={formatDate(
+                                                        pkgDetail.service_start_date,
+                                                    )}
+                                                />
+                                                <Separator />
+                                                <InfoRow
+                                                    label="Service End"
+                                                    value={formatDate(
+                                                        pkgDetail.service_end_date,
+                                                    )}
+                                                />
+                                            </div>
+                                        </div>
+                                    </Section>
+                                )}
+
+                                {/* Inclusions */}
+                                {inclusions.length > 0 && (
+                                    <Section
+                                        icon={CheckCircle2}
+                                        title={`Inclusions (${inclusions.length})`}
+                                    >
+                                        <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                            {inclusions.map((inclusion) => (
+                                                <li
+                                                    key={inclusion.id}
+                                                    className="flex items-start gap-2 rounded-lg border bg-card p-3"
+                                                >
+                                                    <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-500" />
+                                                    <div className="min-w-0">
+                                                        <p className="text-sm font-medium">
+                                                            {inclusion.name}
+                                                        </p>
+                                                        {inclusion.description && (
+                                                            <p className="mt-0.5 text-xs text-muted-foreground">
+                                                                {
+                                                                    inclusion.description
+                                                                }
+                                                            </p>
+                                                        )}
+                                                    </div>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    </Section>
+                                )}
+                            </div>
+                        </div>
+
+                        {/* -------- STICKY SIDEBAR (desktop) -------- */}
+                        <aside className="hidden w-72 shrink-0 border-l bg-muted/20 lg:flex lg:flex-col">
+                            <div
+                                data-scrollbar="fancy"
+                                className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5"
+                            >
+                                <div>
+                                    <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                                        Case Number
+                                    </p>
+                                    <p className="mt-1 font-mono text-sm">
+                                        {funeralCase.case_number}
+                                    </p>
+                                </div>
+
+                                <Separator />
+
+                                <div>
+                                    <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                                        Status
+                                    </p>
+                                    <Badge
+                                        variant={statusVariant(status)}
+                                        className="mt-1.5 gap-1.5 capitalize"
+                                    >
+                                        <span
+                                            className={cn(
+                                                "h-1.5 w-1.5 rounded-full",
+                                                statusDot(status),
+                                            )}
+                                        />
+                                        {status}
+                                    </Badge>
+                                </div>
+
+                                <Separator />
+
+                                <div>
+                                    <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                                        Interment
+                                    </p>
+                                    <p className="mt-1 text-sm font-medium">
+                                        {formatDate(
+                                            funeralCase.interment_date,
+                                        )}
+                                    </p>
+                                    <p className="text-xs text-muted-foreground">
+                                        {formatTime(
+                                            funeralCase.interment_time,
+                                        )}{" "}
+                                        · {funeralCase.interment_place || "—"}
+                                    </p>
+                                </div>
+
+                                {pkgDetail && (
+                                    <>
+                                        <Separator />
+                                        <div>
+                                            <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
+                                                Balance
+                                            </p>
+                                            <p
+                                                className={cn(
+                                                    "mt-1 text-lg font-semibold tabular-nums",
+                                                    isFullyPaid
+                                                        ? "text-emerald-600 dark:text-emerald-500"
+                                                        : "text-amber-600 dark:text-amber-500",
+                                                )}
+                                            >
+                                                {formatCurrency(
+                                                    pkgDetail.remaining_balance ??
+                                                        0,
+                                                )}
+                                            </p>
+                                            <p className="text-xs text-muted-foreground">
+                                                of{" "}
+                                                {formatCurrency(
+                                                    pkgDetail.total_amount,
+                                                )}
                                             </p>
                                         </div>
-                                    </div>
-                                ))}
+                                    </>
+                                )}
                             </div>
-                        </section>
-                    )}
-                </div>
 
-                {/* ============================================================
-                 * FOOTER
-                 * ============================================================ */}
-                <div className="sticky bottom-0 flex items-center justify-end gap-2 border-t bg-background/95 px-6 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/80">
-                    <Button variant="outline" onClick={onClose}>
-                        Close
-                    </Button>
-                    {onEdit && (
-                        <Button onClick={onEdit} className="gap-1.5">
-                            <Pencil className="h-3.5 w-3.5" />
-                            Edit Case
+                            {/* Sidebar actions */}
+                            <div className="mt-auto space-y-2 border-t p-5">
+                                {canApprove && (
+                                    <Button
+                                        onClick={() => setApproveOpen(true)}
+                                        className="w-full gap-1.5 bg-emerald-600 text-white shadow-sm hover:bg-emerald-700"
+                                    >
+                                        <CheckCircle2 className="h-3.5 w-3.5" />
+                                        Approve Case
+                                    </Button>
+                                )}
+                                {onEdit && (
+                                    <Button
+                                        variant="outline"
+                                        onClick={onEdit}
+                                        className="w-full gap-1.5"
+                                    >
+                                        <Pencil className="h-3.5 w-3.5" />
+                                        Edit Case
+                                    </Button>
+                                )}
+                            </div>
+                        </aside>
+                    </div>
+
+                    {/* ============================================================
+                     * MOBILE FOOTER (hidden on lg+)
+                     * ============================================================ */}
+                    <div className="flex shrink-0 items-center justify-end gap-2 border-t bg-background/95 px-6 py-4 backdrop-blur supports-[backdrop-filter]:bg-background/80 lg:hidden">
+                        <Button variant="outline" onClick={onClose}>
+                            Close
                         </Button>
-                    )}
-                </div>
-            </DialogContent>
-        </Dialog>
+                        {canApprove && (
+                            <Button
+                                onClick={() => setApproveOpen(true)}
+                                className="gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
+                            >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                Approve
+                            </Button>
+                        )}
+                        {onEdit && (
+                            <Button onClick={onEdit} className="gap-1.5">
+                                <Pencil className="h-3.5 w-3.5" />
+                                Edit
+                            </Button>
+                        )}
+                    </div>
+                </DialogContent>
+            </Dialog>
+
+            <ApproveCaseDialog
+                open={approveOpen}
+                onOpenChange={setApproveOpen}
+                caseNumber={funeralCase.case_number}
+                loading={approving}
+                onConfirm={handleApprove}
+            />
+        </>
     )
 }
 

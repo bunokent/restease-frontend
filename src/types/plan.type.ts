@@ -94,6 +94,8 @@ export interface Beneficiary {
     name: string;
     beneficiary_birthdate: string;
     beneficiary_relationship: string;
+    status: "active" | "inactive" | "deceased"
+    age?: number
     created_at?: string;
 }
 

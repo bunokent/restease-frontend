@@ -16,7 +16,7 @@ import type {
 
 export const fetchServicePackages = async (): Promise<ServicePackage[]> => {
     try {
-        const response = await api.get<ApiResponse<ServicePackage[]>>("/api/plan/service-package");
+        const response = await api.get<ApiResponse<ServicePackage[]>>("/api/plan/packages");
         return response.data.data;
     } catch (error) {
         throw error as AxiosError;

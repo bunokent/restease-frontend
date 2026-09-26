@@ -16,6 +16,13 @@ export type IntermentType = 'burial' | 'cremation';
 
 export type FuneralCaseStatus = 'pending' | 'ongoing' | 'completed';
 
+export type PaymentMethod =
+    | "cash"
+    | "gcash"
+    | "bank_transfer"
+    | "card"
+    | "check"
+
 /**
  *  =============== BASE TYPE =======================
  */
@@ -60,6 +67,16 @@ export interface FuneralCase {
 /**
  *  =============== REQUESTS =======================
  */
+export interface NewClientInline {
+    name: string;                 // "l_name, f_name, m_name" format
+    sex: Sex;
+    dob: string;
+    address: string;
+    contact_number: string;
+    civil_status: CivilStatus;
+    email?: string | null;
+}
+
 export interface NewPackageInline {
     /** ID of the ServicePackage to enroll */
     service_package_id: number
@@ -72,7 +89,7 @@ export interface CreateFuneralCaseRequest {
     f_name: string;
     l_name: string;
     sex: Sex;
-    dob: string;                 
+    dob: string;
 
     // Deceased Profile — optional
     m_name?: string | null;
@@ -89,12 +106,19 @@ export interface CreateFuneralCaseRequest {
     interment_type: IntermentType;
 
     // Funeral Case — optional
-    client_package_id?: number | null
-    interment_date?: string | null;  
-    interment_time?: string | null;   
+    interment_date?: string | null;
+    interment_time?: string | null;
     interment_place?: string | null;
 
-    new_package?: NewPackageInline
+    // Package — mutually exclusive with new_package
+    client_package_id?: number | null;
+    new_package?: NewPackageInline;
+
+    // Client — inline creation (mutually exclusive with route client)
+    new_client?: NewClientInline;
+
+    // which beneficiary this case is for (used to mark them deceased)
+    beneficiary_id?: number | null;
 }
 
 /* ============================================================
@@ -103,4 +127,9 @@ export interface CreateFuneralCaseRequest {
 
 export interface FuneralCaseRouteParams {
     client: number;                
+}
+
+export interface ApproveFuneralCasePayload {
+    payment_method: 'cash' | 'gcash' | 'bank_transfer' | 'card' | 'check'
+    notes?: string | null
 }

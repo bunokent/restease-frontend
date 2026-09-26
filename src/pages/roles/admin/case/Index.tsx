@@ -95,6 +95,14 @@ const Index = () => {
         setStatusFilter("all")
     }
 
+    const handleApproved = (updated: FuneralCase) => {
+        // Update the currently-viewed case in place so the modal shows
+        // the new status without a full reload…
+        setCurrentCase(updated)
+        // …then refetch the list so the table reflects the change too.
+        revalidate()
+    }
+
     if (isLoading && cases.length === 0) {
         return (
             <div className="flex h-full w-full items-center justify-center">
@@ -149,6 +157,7 @@ const Index = () => {
                     setOpenView(false)
                     setOpenEdit(true)
                 }}
+                onApproved={handleApproved}
             />
 
             <EditFuneralCaseModal

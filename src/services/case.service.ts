@@ -3,6 +3,7 @@ import { api } from "@/lib/axios";
 import type {
     FuneralCase,
     CreateFuneralCaseRequest,
+    ApproveFuneralCasePayload
 } from "@/types/case.type";
 
 /**
@@ -26,6 +27,7 @@ export const fetchCases = async () => {
  *  =============== POST =======================
  */
 
+// Existing client path: POST /api/case/store/${clientId}
 export const createFuneralCase = async (
     clientId: string,
     payload: CreateFuneralCaseRequest,
@@ -45,3 +47,25 @@ export const createFuneralCase = async (
         throw error as AxiosError;
     }
 };
+
+// Inline client path: POST /api/case/store/new-client (no client bound)
+export const createFuneralCaseWithNewClient = async (
+    payload: CreateFuneralCaseRequest,
+) => {
+    const { data } = await api.post(`/api/case/store/new-client`, payload)
+    return data
+}
+
+export const approveFuneralCase = async (
+    caseId: string,
+    payload: ApproveFuneralCasePayload,
+): Promise<{ data: FuneralCase; message: string } | null> => {
+    try {
+        const response = await api.post(`/api/case/${caseId}/approve`, payload)
+        return response.status === 200 || response.status === 201
+            ? response.data
+            : null
+    } catch (error) {
+        throw error as AxiosError
+    }
+}
