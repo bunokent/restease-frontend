@@ -26,7 +26,7 @@ import { useAuth } from "@/contexts/AuthContext";
 export const clientPackagesLoader = async ({ params }: any) => {
   try {
     const clientId = params.id
-    const client = await fetchClientById(Number(clientId))
+    const client = await fetchClientById(clientId)
 
     return client
   } catch (error) {

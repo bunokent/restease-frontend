@@ -27,7 +27,7 @@ export const fetchCases = async () => {
  */
 
 export const createFuneralCase = async (
-    clientId: number,
+    clientId: string,
     payload: CreateFuneralCaseRequest,
 ): Promise<{
     data: FuneralCase

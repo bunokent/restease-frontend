@@ -129,7 +129,7 @@ const Index = () => {
 
             <CreateCaseModal
                 open={openCreate}
-                clientId={prefillClientId ? Number(prefillClientId) : null}
+                clientId={prefillClientId ? String(prefillClientId) : null}
                 clients={clients}
                 onClose={handleCloseCreate}
                 onSuccess={() => {

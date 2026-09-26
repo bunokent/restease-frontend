@@ -166,6 +166,8 @@ const PackageDetailsModal = ({
   )
   const isFullyPaid = pkgDetail?.payment_status === "fully_paid"
 
+  console.log(pkgDetail)
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] overflow-y-auto max-w-4xl!">
@@ -224,9 +226,9 @@ const PackageDetailsModal = ({
                   valueClassName="text-green-600 dark:text-green-500"
                 />
                 <StatCard
-                  label="Per Installment"
-                  value={formatCurrency(pkgDetail.amount_per_installment ?? 0)}
-                  hint={humanize(pkgDetail.mode_of_payment)}
+                  label="Per Payment"
+                  value={formatCurrency(pkgDetail.payment_amount ?? 0)}
+                  hint={humanize(pkgDetail.payment_frequency)}
                 />
               </div>
 
@@ -259,21 +261,21 @@ const PackageDetailsModal = ({
                 />
                 <Separator />
                 <InfoRow
-                  label="Mode of Payment"
-                  value={humanize(pkgDetail.mode_of_payment)}
+                  label="Payment Frequency"
+                  value={humanize(pkgDetail.payment_frequency)}
                 />
                 <Separator />
-                <InfoRow
-                  label="Installment Term"
-                  value={
-                    pkgDetail.installment_term
-                      ? `${pkgDetail.installment_term} ${
-                          pkgDetail.installment_term === 1 ? "Year" : "Years"
-                        }`
-                      : "—"
-                  }
-                />
-                <Separator />
+                {pkgDetail.installment_term && (
+                  <>
+                    <InfoRow
+                      label="Installment Term"
+                      value={`${pkgDetail.installment_term} ${
+                        pkgDetail.installment_term === 1 ? "Year" : "Years"
+                      }`}
+                    />
+                    <Separator />
+                  </>
+                )}
                 <InfoRow
                   label="Service Status"
                   value={
@@ -291,6 +293,10 @@ const PackageDetailsModal = ({
             <Section title="Schedule" icon={Calendar}>
               <div className="rounded-lg border bg-card px-4">
                 <InfoRow
+                  label="Created At"
+                  value={formatDate(pkgDetail.created_at)}
+                />
+                <InfoRow
                   label="Payment Start"
                   value={formatDate(pkgDetail.payment_start_date)}
                 />
@@ -298,16 +304,6 @@ const PackageDetailsModal = ({
                 <InfoRow
                   label="Payment End"
                   value={formatDate(pkgDetail.payment_end_date)}
-                />
-                <Separator />
-                <InfoRow
-                  label="Service Start"
-                  value={formatDate(pkgDetail.service_start_date)}
-                />
-                <Separator />
-                <InfoRow
-                  label="Service End"
-                  value={formatDate(pkgDetail.service_end_date)}
                 />
               </div>
             </Section>

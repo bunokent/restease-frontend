@@ -28,13 +28,13 @@ import IntermentFields from "./IntermentFields"
 interface Props {
     open: boolean
     onClose: () => void
-    clientId: number | null
+    clientId: string | null
     clients?: Client[]
     onSuccess?: (newCase: FuneralCase) => void
 }
 
 /* ============================================================
- * DEFAULTS + HELPERS
+ * DEFAULTS
  * ============================================================ */
 
 const DEFAULTS: CreateFuneralCaseRequest = {
@@ -58,16 +58,6 @@ const DEFAULTS: CreateFuneralCaseRequest = {
     interment_place: "",
 }
 
-const to12Hour = (value: string): string => {
-    if (!value) return ""
-    const [hStr, mStr] = value.split(":")
-    const h = Number(hStr)
-    if (isNaN(h)) return value
-    const meridiem = h >= 12 ? "PM" : "AM"
-    const h12 = h % 12 === 0 ? 12 : h % 12
-    return `${String(h12).padStart(2, "0")}:${mStr} ${meridiem}`
-}
-
 /* ============================================================
  * MAIN
  * ============================================================ */
@@ -80,7 +70,7 @@ const CreateCaseModal = ({
     onSuccess,
 }: Props) => {
     const [submitting, setSubmitting] = React.useState(false)
-    const [selectedClientId, setSelectedClientId] = React.useState<number | null>(clientId)
+    const [selectedClientId, setSelectedClientId] = React.useState<string | null>(clientId)
     const [form, setForm] = React.useState<CreateFuneralCaseRequest>(DEFAULTS)
     const [errors, setErrors] = React.useState<Record<string, string>>({})
 
@@ -133,10 +123,7 @@ const CreateCaseModal = ({
             cancelled = true
         }
     }, [open, clientId, clientsProp.length])
-
-    const activeClient = clients.find((c) => c.id === selectedClientId)
-    const packages =
-        activeClient?.packages?.filter((p) => p.status === "active") ?? []
+    
 
     /* ---------- Clear package when client changes ---------- */
     React.useEffect(() => {
@@ -207,7 +194,7 @@ const CreateCaseModal = ({
 
                 interment_type: form.interment_type,
                 interment_date: form.interment_date ?? null,
-                interment_time: to12Hour(form.interment_time ?? ""),
+                interment_time: form.interment_time || null,
                 interment_place: form.interment_place ?? null,
 
                 ...(showNewPackage &&
@@ -253,7 +240,13 @@ const CreateCaseModal = ({
         }
     }
 
-    /* ---------- Derived text ---------- */
+    const activeClient = clients.find((c) => c.id === selectedClientId)
+
+    const packages =
+        activeClient?.packages?.filter((p) =>
+            p.status === "ready_for_use" || p.status === "active"
+        ) ?? []
+
     const headerDescription =
         clientId && activeClient
             ? `Filing a case for ${activeClient.f_name} ${activeClient.l_name}`
@@ -374,6 +367,7 @@ const CreateCaseModal = ({
                         </Button>
                         <Button
                             type="submit"
+                            onClick={handleSubmit}
                             disabled={submitting || !hasClient || !hasPackage}
                         >
                             {submitting ? (

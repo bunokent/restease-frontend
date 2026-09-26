@@ -214,7 +214,7 @@ const ProcessPaymentModal = ({
 
   const maxPaymentAmount = Math.min(
     Number(remainingBalance),
-    Number(pkgDetail.amount_per_installment) || Number(remainingBalance)
+    Number(pkgDetail.payment_amount) || Number(remainingBalance)
   )
   
   return (
@@ -250,7 +250,7 @@ const ProcessPaymentModal = ({
             </div>
             <div className="col-span-2">
               <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Installment Amount</p>
-              <p className="font-semibold text-sm mt-0.5">{formatCurrency(pkgDetail.amount_per_installment || 0)}</p>
+              <p className="font-semibold text-sm mt-0.5">{formatCurrency(pkgDetail.payment_amount || 0)}</p>
             </div>
           </div>
 

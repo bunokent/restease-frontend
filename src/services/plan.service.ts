@@ -33,7 +33,7 @@ export const fetchClients = async (): Promise<Client[]> => {
     }
 };
 
-export const fetchClientById = async (id: number): Promise<Client> => {
+export const fetchClientById = async (id: string): Promise<Client> => {
     try {
         const response = await api.get<ApiResponse<Client>>(`/api/plan/client/${id}`);
         return response.data.data;
@@ -52,7 +52,7 @@ export const createClient = async (data: CreateClientRequest): Promise<Client> =
 };
 
 export const updateClient = async (
-    id: number,
+    id: string,
     data: Partial<UpdateClientRequest>
 ): Promise<Client> => {
     try {
@@ -67,7 +67,7 @@ export const updateClient = async (
 };
 
 export const updateClientStatus = async (
-    id: number,
+    id: string,
     status: 'active' | 'inactive'
 ): Promise<Client> => {
     try {
@@ -81,7 +81,7 @@ export const updateClientStatus = async (
     }
 };
 
-export const addPackage = async (clientId: number, data: AddPackageRequest): Promise<any> => {
+export const addPackage = async (clientId: string, data: AddPackageRequest): Promise<any> => {
   try {
     const response = await api.post<ApiResponse<any>>(
       `/api/plan/client/${clientId}/add-package`,

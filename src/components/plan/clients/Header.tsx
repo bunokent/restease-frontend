@@ -14,7 +14,7 @@ interface Props {
     searchTerm: string
     onSearchChange: (value: string) => void
     statusFilter: string
-    onStatusFilterChange: (value: string | null) => void
+    onStatusFilterChange: (value: string) => void
     onRefresh: () => void
     onCreate?: () => void
     isLoading?: boolean
@@ -50,7 +50,7 @@ const Header = ({
 
                 <Select
                     value={statusFilter}
-                    onValueChange={onStatusFilterChange}
+                    onValueChange={(value) => onStatusFilterChange(value ?? "all")}
                 >
                     <SelectTrigger className="sm:w-[140px]">
                         <SelectValue

@@ -220,7 +220,7 @@ export const adminRoutes: RouteObject = {
           },
           {
             path: "new",
-            Component: CaseIndex,          // same component; reads ?client
+            Component: CaseIndex,          
             loader: funeralCasesLoader,
         },
         ],

@@ -198,7 +198,7 @@ const PackageCard = ({
               <div>
                 <p className="text-muted-foreground">Mode</p>
                 <p className="mt-0.5 font-medium capitalize">
-                  {detail.mode_of_payment?.replace(/_/g, " ") || "N/A"}
+                  {detail.payment_frequency?.replace(/_/g, " ") || "N/A"}
                 </p>
               </div>
               <div>

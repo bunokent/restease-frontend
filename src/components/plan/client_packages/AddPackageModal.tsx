@@ -11,7 +11,7 @@ import AddPackageForm from "./AddPackageForm"
 interface AddPackageModalProps {
     open: boolean
     onOpenChange: (open: boolean) => void
-    clientId: number
+    clientId: string
     clientName: string
     onSuccess?: () => void
 }

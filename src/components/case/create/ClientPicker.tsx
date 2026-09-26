@@ -6,10 +6,10 @@ import type { Client } from "@/types/plan.type"
 
 interface Props {
     /** When provided, the picker is locked to this client (from route param) */
-    lockedClientId: number | null
+    lockedClientId: string | null
     clients: Client[]
-    selectedClientId: number | null
-    onSelect: (id: number) => void
+    selectedClientId: string | null
+    onSelect: (id: string) => void
     loading?: boolean
     error?: string
 }
@@ -118,15 +118,6 @@ const ClientPicker = ({
                                     <p className="truncate text-xs text-muted-foreground">
                                         {c.contact_number || c.email || "No contact"}
                                     </p>
-                                </div>
-                                <div className="flex items-center gap-2">
-                                    <Badge
-                                        variant={activePkgs > 0 ? "default" : "outline"}
-                                        className="text-[10px]"
-                                    >
-                                        {activePkgs} pkg
-                                    </Badge>
-                                    {isActive && <Check className="h-4 w-4 text-primary" />}
                                 </div>
                             </button>
                         )

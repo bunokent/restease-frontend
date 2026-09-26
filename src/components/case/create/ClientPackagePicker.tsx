@@ -6,13 +6,14 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select"
-import { Package, X, AlertCircle } from "lucide-react"
+import { Package, X, AlertCircle, Loader2 } from "lucide-react"
 import type { ClientPackage } from "@/types/plan.type"
 import NewPackageForm, { type NewPackageValue } from "./NewPackageForm"
 
 interface Props {
     hasClient: boolean
     packages: ClientPackage[]
+    loadingPackages?: boolean 
     selectedPackageId: number | null
     onSelectPackage: (id: number | null) => void
 
@@ -28,6 +29,7 @@ interface Props {
 const ClientPackagePicker = ({
     hasClient,
     packages,
+    loadingPackages = false,
     selectedPackageId,
     onSelectPackage,
     showNewPackage,
@@ -40,7 +42,7 @@ const ClientPackagePicker = ({
        fallback works when nothing is selected. */
     const selectedPackage = packages.find((p) => p.id === selectedPackageId)
     const selectedLabel = selectedPackage
-        ? `${selectedPackage.service_package?.name ?? "Package"} — Qty ${selectedPackage.quantity}`
+        ? `${selectedPackage.service_package?.name ?? "Package"}`
         : null
 
     return (
@@ -53,6 +55,11 @@ const ClientPackagePicker = ({
                     <h3 className="text-sm font-semibold">
                         Client Package <span className="text-red-500">*</span>
                     </h3>
+                    {hasClient && !showNewPackage && !loadingPackages && (
+                        <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                            {packages.length} {packages.length === 1 ? "package" : "packages"}
+                        </span>
+                    )}
                 </div>
 
                 {hasClient && !showNewPackage && packages.length > 0 && (
@@ -95,6 +102,11 @@ const ClientPackagePicker = ({
                         errors={errors}
                     />
                 </div>
+            ) : loadingPackages ? (
+                <div className="flex items-center justify-center gap-2 rounded-md border border-dashed px-3 py-4 text-xs text-muted-foreground">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Loading packages…
+                </div>
             ) : packages.length === 0 ? (
                 <div className="rounded-md border border-dashed p-3 text-center">
                     <AlertCircle className="mx-auto mb-1.5 h-4 w-4 text-amber-500" />
@@ -124,8 +136,7 @@ const ClientPackagePicker = ({
                     <SelectContent>
                         {packages.map((p) => (
                             <SelectItem key={p.id} value={p.id}>
-                                {p.service_package?.name ?? "Package"} — Qty{" "}
-                                {p.quantity}
+                                {p.service_package?.name ?? "Package"}
                             </SelectItem>
                         ))}
                     </SelectContent>
