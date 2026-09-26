@@ -37,6 +37,7 @@ const ClientPicker = ({
         })
     }, [clients, search])
 
+
     /* ---------- Locked mode ---------- */
     if (lockedClientId) {
         const activeClient = clients.find((c) => c.id === lockedClientId)

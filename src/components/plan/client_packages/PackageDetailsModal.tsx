@@ -17,6 +17,8 @@ import {
   Wallet,
 } from "lucide-react"
 import type { ClientPackage, Casket } from "@/types/plan.type"
+import ScrollbarStyle from "@/components/case/ScrollbarStyle"
+import { useAutoHideScrollbar } from "@/hooks/useAutoHideScrollbar"
 
 interface PackageDetailsModalProps {
   open: boolean
@@ -98,6 +100,61 @@ const InfoRow = ({ label, value }: { label: string; value: React.ReactNode }) =>
   </div>
 )
 
+// ---------- Progress ring ----------
+
+const ProgressRing = ({
+  value,
+  size = 92,
+  stroke = 8,
+  tone = "primary",
+}: {
+  value: number
+  size?: number
+  stroke?: number
+  tone?: "primary" | "emerald"
+}) => {
+  const r = (size - stroke) / 2
+  const c = 2 * Math.PI * r
+  const offset = c - (Math.min(Math.max(value, 0), 100) / 100) * c
+  const color = tone === "emerald" ? "stroke-emerald-500" : "stroke-primary"
+  return (
+    <div className="relative" style={{ width: size, height: size }}>
+      <svg
+        width={size}
+        height={size}
+        className="-rotate-90"
+        aria-hidden="true"
+      >
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          strokeWidth={stroke}
+          className="fill-none stroke-muted"
+        />
+        <circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          strokeWidth={stroke}
+          strokeLinecap="round"
+          strokeDasharray={c}
+          strokeDashoffset={offset}
+          className={`fill-none transition-all duration-500 ${color}`}
+        />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">
+        <span className="text-lg font-semibold tabular-nums">
+          {Math.round(value)}%
+        </span>
+        <span className="text-[10px] uppercase tracking-wide text-muted-foreground">
+          Paid
+        </span>
+      </div>
+    </div>
+  )
+}
+
 // ---------- Casket card ----------
 
 const CasketCard = ({
@@ -143,6 +200,45 @@ const CasketCard = ({
   </div>
 )
 
+const STATUS_STYLES: Record<
+  string,
+  { label: string; className: string; dot: string }
+> = {
+  active: {
+    label: "Active",
+    className:
+      "bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-400 dark:border-emerald-900",
+    dot: "bg-emerald-500",
+  },
+  inactive: {
+    label: "Inactive",
+    className:
+      "bg-zinc-50 text-zinc-600 border-zinc-200 dark:bg-zinc-900 dark:text-zinc-400 dark:border-zinc-800",
+    dot: "bg-zinc-400",
+  },
+  deceased: {
+    label: "Deceased",
+    className:
+      "bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950 dark:text-rose-400 dark:border-rose-900",
+    dot: "bg-rose-500",
+  },
+}
+
+const StatusBadge = ({ status }: { status: string }) => {
+  const s = STATUS_STYLES[status] ?? STATUS_STYLES.inactive
+  return (
+    <span
+      className={
+        "inline-flex items-center gap-1 rounded-full border px-1.5 py-0.5 text-[10px] font-medium " +
+        s.className
+      }
+    >
+      <span className={"h-1.5 w-1.5 rounded-full " + s.dot} />
+      {s.label}
+    </span>
+  )
+}
+
 // ---------- Main component ----------
 
 const PackageDetailsModal = ({
@@ -152,6 +248,9 @@ const PackageDetailsModal = ({
   formatDate,
   formatCurrency,
 }: PackageDetailsModalProps) => {
+  /* ---------- Auto-hide scrollbar ref ---------- */
+  const scrollRef = useAutoHideScrollbar<HTMLDivElement>()
+
   if (!selectedPackage) return null
 
   const pkgDetail = selectedPackage.details?.[0]
@@ -166,207 +265,248 @@ const PackageDetailsModal = ({
   )
   const isFullyPaid = pkgDetail?.payment_status === "fully_paid"
 
-  console.log(pkgDetail)
-
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto max-w-4xl!">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            {servicePackage?.name ?? "Package Details"}
-            {selectedPackage.status && (
-              <Badge variant={statusVariant(selectedPackage.status)} className="capitalize">
-                {selectedPackage.status}
-              </Badge>
-            )}
-          </DialogTitle>
-          <DialogDescription>
-            {servicePackage?.description ?? "Package information"}
-          </DialogDescription>
-        </DialogHeader>
+    <>
+      <ScrollbarStyle />
 
-        <div className="space-y-6 py-2">
-          {/* ---------- Summary ---------- */}
-          <div className="grid grid-cols-2 gap-3">
-            <StatCard
-              label="Quantity"
-              value={selectedPackage.quantity}
-            />
-            <StatCard
-              label="Base Price"
-              value={formatCurrency(servicePackage?.base_price)}
-            />
-          </div>
-
-          {/* ---------- Casket ---------- */}
-          {casket && (
-            <Section title="Casket" icon={Box}>
-              <CasketCard casket={casket} formatCurrency={formatCurrency} />
-            </Section>
-          )}
-
-          {/* ---------- Payment ---------- */}
-          {pkgDetail && (
-            <Section title="Payment" icon={Wallet}>
-              {/* Hero row */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <StatCard
-                  label={isFullyPaid ? "Fully Paid" : "Remaining"}
-                  value={formatCurrency(pkgDetail.remaining_balance ?? 0)}
-                  valueClassName={
-                    isFullyPaid
-                      ? "text-green-600 dark:text-green-500"
-                      : "text-amber-600 dark:text-amber-500"
-                  }
-                  hint={`Total: ${formatCurrency(pkgDetail.total_amount)}`}
-                />
-                <StatCard
-                  label="Paid"
-                  value={formatCurrency(pkgDetail.total_paid ?? 0)}
-                  valueClassName="text-green-600 dark:text-green-500"
-                />
-                <StatCard
-                  label="Per Payment"
-                  value={formatCurrency(pkgDetail.payment_amount ?? 0)}
-                  hint={humanize(pkgDetail.payment_frequency)}
-                />
-              </div>
-
-              {/* Progress bar */}
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between text-xs">
-                  <span className="text-muted-foreground">Progress</span>
-                  <span className="font-medium tabular-nums">{paymentProgress}%</span>
-                </div>
-                <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-                  <div
-                    className={
-                      "h-full transition-all " +
-                      (isFullyPaid ? "bg-green-500" : "bg-primary")
-                    }
-                    style={{ width: `${paymentProgress}%` }}
-                  />
-                </div>
-              </div>
-
-              {/* Meta rows */}
-              <div className="rounded-lg border bg-card px-4">
-                <InfoRow
-                  label="Payment Status"
-                  value={
-                    <Badge variant={statusVariant(pkgDetail.payment_status)} className="capitalize">
-                      {humanize(pkgDetail.payment_status)}
-                    </Badge>
-                  }
-                />
-                <Separator />
-                <InfoRow
-                  label="Payment Frequency"
-                  value={humanize(pkgDetail.payment_frequency)}
-                />
-                <Separator />
-                {pkgDetail.installment_term && (
-                  <>
-                    <InfoRow
-                      label="Installment Term"
-                      value={`${pkgDetail.installment_term} ${
-                        pkgDetail.installment_term === 1 ? "Year" : "Years"
-                      }`}
-                    />
-                    <Separator />
-                  </>
-                )}
-                <InfoRow
-                  label="Service Status"
-                  value={
-                    <Badge variant={statusVariant(pkgDetail.service_status)} className="capitalize">
-                      {humanize(pkgDetail.service_status)}
-                    </Badge>
-                  }
-                />
-              </div>
-            </Section>
-          )}
-
-          {/* ---------- Schedule ---------- */}
-          {pkgDetail && (
-            <Section title="Schedule" icon={Calendar}>
-              <div className="rounded-lg border bg-card px-4">
-                <InfoRow
-                  label="Created At"
-                  value={formatDate(pkgDetail.created_at)}
-                />
-                <InfoRow
-                  label="Payment Start"
-                  value={formatDate(pkgDetail.payment_start_date)}
-                />
-                <Separator />
-                <InfoRow
-                  label="Payment End"
-                  value={formatDate(pkgDetail.payment_end_date)}
-                />
-              </div>
-            </Section>
-          )}
-
-          {/* ---------- Inclusions ---------- */}
-          {inclusions.length > 0 && (
-            <Section title={`Inclusions (${inclusions.length})`} icon={CheckCircle2}>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {inclusions.map((inclusion) => (
-                  <div
-                    key={inclusion.id}
-                    className="rounded-lg border bg-card p-3"
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="flex max-h-[90vh] max-w-4xl! flex-col overflow-hidden p-0">
+          {/* -------- Scrollable body -------- */}
+          <div
+            ref={scrollRef}
+            data-scrollbar="fancy"
+            className="min-h-0 flex-1 overflow-y-auto px-6 py-6"
+          >
+            <DialogHeader className="mb-6">
+              <DialogTitle className="flex items-center gap-2">
+                {servicePackage?.name ?? "Package Details"}
+                {selectedPackage.status && (
+                  <Badge
+                    variant={statusVariant(selectedPackage.status)}
+                    className="capitalize"
                   >
-                    <div className="flex items-start gap-2">
-                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 text-green-600 dark:text-green-500 shrink-0" />
-                      <div className="min-w-0">
-                        <p className="font-medium text-sm">{inclusion.name}</p>
-                        {inclusion.description && (
-                          <p className="mt-0.5 text-xs text-muted-foreground">
-                            {inclusion.description}
-                          </p>
-                        )}
+                    {selectedPackage.status}
+                  </Badge>
+                )}
+              </DialogTitle>
+              <DialogDescription>
+                {servicePackage?.description ?? "Package information"}
+              </DialogDescription>
+            </DialogHeader>
+
+            <div className="space-y-6 py-2">
+              {/* ---------- Summary ---------- */}
+              <div className="grid grid-cols-2 gap-3">
+                <StatCard
+                  label="Quantity"
+                  value={selectedPackage.quantity}
+                />
+                <StatCard
+                  label="Base Price"
+                  value={formatCurrency(servicePackage?.base_price)}
+                />
+              </div>
+
+              {/* ---------- Casket ---------- */}
+              {casket && (
+                <Section title="Casket" icon={Box}>
+                  <CasketCard casket={casket} formatCurrency={formatCurrency} />
+                </Section>
+              )}
+
+              {/* ---------- Payment ---------- */}
+              {pkgDetail && (
+                <Section title="Payment" icon={Wallet}>
+                  <div className="space-y-4">
+                    {/* Hero payment summary */}
+                    <div className="rounded-lg border bg-card p-4">
+                      <div className="flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:gap-6">
+                        <ProgressRing
+                          value={paymentProgress}
+                          tone={isFullyPaid ? "emerald" : "primary"}
+                        />
+                        <div className="grid flex-1 grid-cols-1 gap-3 sm:grid-cols-3">
+                          <StatCard
+                            label="Total"
+                            value={formatCurrency(pkgDetail.total_amount)}
+                          />
+                          <StatCard
+                            label="Paid"
+                            value={formatCurrency(pkgDetail.total_paid ?? 0)}
+                            valueClassName="text-emerald-600 dark:text-emerald-500"
+                          />
+                          <StatCard
+                            label={isFullyPaid ? "Fully Paid" : "Remaining"}
+                            value={formatCurrency(pkgDetail.remaining_balance ?? 0)}
+                            valueClassName={
+                              isFullyPaid
+                                ? "text-emerald-600 dark:text-emerald-500"
+                                : "text-amber-600 dark:text-amber-500"
+                            }
+                          />
+                        </div>
                       </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            </Section>
-          )}
 
-          {/* ---------- Beneficiaries ---------- */}
-          {beneficiaries.length > 0 && (
-            <Section title={`Beneficiaries (${beneficiaries.length})`} icon={Users}>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {beneficiaries.map((beneficiary) => (
-                  <div
-                    key={beneficiary.id}
-                    className="rounded-lg border bg-card p-3"
-                  >
-                    <p className="font-medium text-sm">{beneficiary.name}</p>
-                    <div className="mt-1 space-y-0.5 text-xs text-muted-foreground">
-                      <p>
-                        <span className="text-muted-foreground/70">Relationship:</span>{" "}
-                        <span className="text-foreground capitalize">
-                          {beneficiary.beneficiary_relationship}
-                        </span>
-                      </p>
-                      <p>
-                        <span className="text-muted-foreground/70">Birthdate:</span>{" "}
-                        <span className="text-foreground">
-                          {formatDate(beneficiary.beneficiary_birthdate)}
-                        </span>
-                      </p>
+                    {/* Secondary detail */}
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                      <StatCard
+                        label="Per Payment"
+                        value={formatCurrency(pkgDetail.payment_amount ?? 0)}
+                        hint={humanize(pkgDetail.payment_frequency)}
+                      />
+                      <StatCard
+                        label="Installment Term"
+                        value={
+                          pkgDetail.installment_term
+                            ? `${pkgDetail.installment_term} ${
+                                pkgDetail.installment_term === 1 ? "Year" : "Years"
+                              }`
+                            : "—"
+                        }
+                      />
+                      <StatCard
+                        label="Service Status"
+                        value={
+                          <Badge
+                            variant={statusVariant(pkgDetail.service_status)}
+                            className="capitalize"
+                          >
+                            {humanize(pkgDetail.service_status)}
+                          </Badge>
+                        }
+                      />
+                    </div>
+
+                    {/* Meta rows */}
+                    <div className="rounded-lg border bg-card px-4">
+                      <InfoRow
+                        label="Payment Status"
+                        value={
+                          <Badge
+                            variant={statusVariant(pkgDetail.payment_status)}
+                            className="capitalize"
+                          >
+                            {humanize(pkgDetail.payment_status)}
+                          </Badge>
+                        }
+                      />
+                      <Separator />
+                      <InfoRow
+                        label="Payment Frequency"
+                        value={humanize(pkgDetail.payment_frequency)}
+                      />
                     </div>
                   </div>
-                ))}
-              </div>
-            </Section>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
+                </Section>
+              )}
+
+              {/* ---------- Schedule ---------- */}
+              {pkgDetail && (
+                <Section title="Schedule" icon={Calendar}>
+                  <div className="rounded-lg border bg-card px-4">
+                    <InfoRow
+                      label="Created At"
+                      value={formatDate(pkgDetail.created_at)}
+                    />
+                    <InfoRow
+                      label="Payment Start"
+                      value={formatDate(pkgDetail.payment_start_date)}
+                    />
+                    <Separator />
+                    <InfoRow
+                      label="Payment End"
+                      value={formatDate(pkgDetail.payment_end_date)}
+                    />
+                  </div>
+                </Section>
+              )}
+
+              {/* ---------- Inclusions ---------- */}
+              {inclusions.length > 0 && (
+                <Section
+                  title={`Inclusions (${inclusions.length})`}
+                  icon={CheckCircle2}
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    {inclusions.map((inclusion) => (
+                      <div
+                        key={inclusion.id}
+                        className="rounded-lg border bg-card p-3"
+                      >
+                        <div className="flex items-start gap-2">
+                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 text-emerald-600 dark:text-emerald-500 shrink-0" />
+                          <div className="min-w-0">
+                            <p className="font-medium text-sm">{inclusion.name}</p>
+                            {inclusion.description && (
+                              <p className="mt-0.5 text-xs text-muted-foreground">
+                                {inclusion.description}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </Section>
+              )}
+
+              {/* ---------- Beneficiaries ---------- */}
+              {beneficiaries.length > 0 && (
+                <Section
+                  title={`Beneficiaries (${beneficiaries.length})`}
+                  icon={Users}
+                >
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                    {beneficiaries.map((beneficiary) => {
+                      const status = beneficiary.status ?? "active"
+
+                      return (
+                        <div
+                          key={beneficiary.id}
+                          className="relative rounded-lg border bg-card p-3"
+                        >
+                          {/* Status badge */}
+                          <div className="absolute right-2 top-2">
+                            <StatusBadge status={status} />
+                          </div>
+
+                          <p
+                            className="truncate pr-16 text-sm font-medium"
+                            title={beneficiary.name}
+                          >
+                            {beneficiary.name}
+                          </p>
+
+                          <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                            <span className="truncate">
+                              <span className="text-muted-foreground/70">
+                                Relationship:
+                              </span>{" "}
+                              <span className="text-foreground capitalize">
+                                {beneficiary.beneficiary_relationship}
+                              </span>
+                            </span>
+                            <span className="truncate">
+                              <span className="text-muted-foreground/70">
+                                Age:
+                              </span>{" "}
+                              <span className="text-foreground">
+                                {beneficiary.age}
+                              </span>
+                            </span>
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                </Section>
+              )}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
   )
 }
 

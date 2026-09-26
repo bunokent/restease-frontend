@@ -2,16 +2,20 @@ import * as React from "react"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
-import { Package, User, Loader2 } from "lucide-react"
+import { Package, User, Loader2, UserPlus } from "lucide-react"
 import { toast } from "sonner"
 import type { AxiosError } from "axios"
 
 import type {
     CreateFuneralCaseRequest,
     FuneralCase,
+    NewClientInline,
 } from "@/types/case.type"
-import type { Client } from "@/types/plan.type"
-import { createFuneralCase } from "@/services/case.service"
+import type { Client, Beneficiary } from "@/types/plan.type"
+import {
+    createFuneralCase,
+    createFuneralCaseWithNewClient,
+} from "@/services/case.service"
 import { fetchClients } from "@/services/plan.service"
 import type { NewPackageValue } from "@/components/case/create/NewPackageForm"
 
@@ -20,6 +24,7 @@ import ClientPicker from "./ClientPicker"
 import ClientPackagePicker from "./ClientPackagePicker"
 import DeceasedProfileFields from "./DeceasedProfileFields"
 import IntermentFields from "./IntermentFields"
+import NewClientFields from "./NewClientFields"
 
 /* ============================================================
  * PROPS
@@ -37,8 +42,19 @@ interface Props {
  * DEFAULTS
  * ============================================================ */
 
+type ClientMode = "existing" | "new"
+
+const DEFAULT_NEW_CLIENT: NewClientInline = {
+    name: "",
+    sex: "male",
+    dob: "",
+    address: "",
+    contact_number: "",
+    civil_status: "single",
+    email: "",
+}
+
 const DEFAULTS: CreateFuneralCaseRequest = {
-    client_package_id: null,
     f_name: "",
     l_name: "",
     m_name: "",
@@ -70,7 +86,12 @@ const CreateCaseModal = ({
     onSuccess,
 }: Props) => {
     const [submitting, setSubmitting] = React.useState(false)
+    const [clientMode, setClientMode] = React.useState<ClientMode>(
+        clientId ? "existing" : "existing",
+    )
     const [selectedClientId, setSelectedClientId] = React.useState<string | null>(clientId)
+    const [newClient, setNewClient] = React.useState<NewClientInline>(DEFAULT_NEW_CLIENT)
+
     const [form, setForm] = React.useState<CreateFuneralCaseRequest>(DEFAULTS)
     const [errors, setErrors] = React.useState<Record<string, string>>({})
 
@@ -83,28 +104,49 @@ const CreateCaseModal = ({
         service_start_date: "",
     })
 
+    /* ---------- Derived ---------- */
     const hasExistingPackage = Boolean(form.client_package_id)
     const hasNewPackage =
         showNewPackage &&
         Boolean(newPackage.service_package_id) &&
         Boolean(newPackage.service_start_date)
     const hasPackage = hasExistingPackage || hasNewPackage
-    const hasClient = Boolean(selectedClientId)
+
+    const hasClient =
+        clientMode === "existing"
+            ? Boolean(selectedClientId)
+            : Boolean(newClient.name.trim()) &&
+              Boolean(newClient.dob) &&
+              Boolean(newClient.address.trim()) &&
+              Boolean(newClient.contact_number.trim())
+
+    const activeClient = clients.find((c) => c.id === selectedClientId)
+    const [selectedBeneficiaryId, setSelectedBeneficiaryId] = React.useState<number | null>(null)
+
+    const packages =
+        clientMode === "existing" && activeClient?.packages
+            ? activeClient.packages.filter(
+                  (p) => p.status === "ready_for_use" || p.status === "active",
+              )
+            : []
 
     /* ---------- Reset on open ---------- */
     React.useEffect(() => {
         if (open) {
+            setClientMode("existing")
             setSelectedClientId(clientId)
+            setNewClient(DEFAULT_NEW_CLIENT)
             setForm(DEFAULTS)
             setErrors({})
             setShowNewPackage(false)
             setNewPackage({ service_package_id: null, service_start_date: "" })
+            setSelectedBeneficiaryId(null)
         }
     }, [open, clientId])
 
-    /* ---------- Lazy-fetch clients if picker is visible ---------- */
+    /* ---------- Lazy-fetch clients ---------- */
     React.useEffect(() => {
-        if (!open || clientId || clientsProp.length) return
+        if (!open || clientId || clientsProp.length || clientMode !== "existing") return
         let cancelled = false
         setLoadingClients(true)
         fetchClients()
@@ -122,16 +164,16 @@ const CreateCaseModal = ({
         return () => {
             cancelled = true
         }
-    }, [open, clientId, clientsProp.length])
-    
+    }, [open, clientId, clientsProp.length, clientMode])
 
-    /* ---------- Clear package when client changes ---------- */
+    /* ---------- Clear package when client context changes ---------- */
     React.useEffect(() => {
         setForm((prev) => ({ ...prev, client_package_id: null }))
         setShowNewPackage(false)
-    }, [selectedClientId])
+        setSelectedBeneficiaryId(null)
+    }, [selectedClientId, clientMode])
 
-    /* ---------- Field updater ---------- */
+    /* ---------- Field updaters ---------- */
     const setField = <K extends keyof CreateFuneralCaseRequest>(
         key: K,
         value: CreateFuneralCaseRequest[K],
@@ -145,12 +187,40 @@ const CreateCaseModal = ({
         })
     }
 
+    const setNewClientField = <K extends keyof NewClientInline>(
+        key: K,
+        value: NewClientInline[K],
+    ) => {
+        setNewClient((prev) => ({ ...prev, [key]: value }))
+        setErrors((prev) => {
+            const path = `new_client.${String(key)}`
+            if (!prev[path]) return prev
+            const next = { ...prev }
+            delete next[path]
+            return next
+        })
+    }
+
     /* ---------- Validation ---------- */
     const validate = (): boolean => {
         const next: Record<string, string> = {}
 
-        if (!selectedClientId) next.client = "Please select a client"
+        // Client side
+        if (clientMode === "existing") {
+            if (!selectedClientId) next.client = "Please select a client"
+        } else {
+            if (!newClient.name.trim()) next["new_client.name"] = "Full name is required"
+            if (!newClient.dob) next["new_client.dob"] = "Date of birth is required"
+            if (!newClient.address.trim())
+                next["new_client.address"] = "Address is required"
+            if (!newClient.contact_number.trim())
+                next["new_client.contact_number"] = "Contact number is required"
+            if (newClient.email && !/^\S+@\S+\.\S+$/.test(newClient.email)) {
+                next["new_client.email"] = "Invalid email address"
+            }
+        }
 
+        // Package side
         if (!form.client_package_id && !showNewPackage) {
             next.client_package_id = "Select a package or create a new one"
         }
@@ -161,6 +231,7 @@ const CreateCaseModal = ({
                 next["new_package.service_start_date"] = "Service start date is required"
         }
 
+        // Deceased
         if (!form.f_name.trim()) next.f_name = "First name is required"
         if (!form.l_name.trim()) next.l_name = "Last name is required"
         if (!form.sex) next.sex = "Sex is required"
@@ -171,13 +242,67 @@ const CreateCaseModal = ({
         return Object.keys(next).length === 0
     }
 
+    // Beneficiary Name Parser
+    const parseBeneficiaryName = (raw: string) => {
+        const [l_name = "", f_name = "", m_name = ""] = raw
+            .split(",")
+            .map((s) => s.trim())
+
+        return { f_name, l_name, m_name: m_name || null }
+    }
+
+    // Beneficiary Birthdate parser
+    const parseBirthdate = (display: string): string => {
+        if (!display) return ""
+        if (/^\d{4}-\d{2}-\d{2}$/.test(display)) return display
+
+        const d = new Date(display)
+        if (isNaN(d.getTime())) return ""
+
+        const yyyy = d.getFullYear()
+        const mm = String(d.getMonth() + 1).padStart(2, "0")
+        const dd = String(d.getDate()).padStart(2, "0")
+        return `${yyyy}-${mm}-${dd}`
+    }
+
+    /* ---------- Beneficiary autofill ---------- */
+    const handleBeneficiarySelect = (b: Beneficiary) => {
+        const { f_name, l_name, m_name } = parseBeneficiaryName(b.name)
+        const dob = parseBirthdate(b.beneficiary_birthdate)
+
+        setForm((prev) => ({
+            ...prev,
+            f_name,
+            l_name,
+            m_name: m_name ?? "",
+            dob: dob ?? prev.dob,
+            relationship: b.beneficiary_relationship || prev.relationship,
+        }))
+
+        setSelectedBeneficiaryId(b.id)
+
+        setErrors((prev) => {
+            const next = { ...prev }
+            delete next.f_name
+            delete next.l_name
+            delete next.m_name
+            delete next.dob
+            delete next.relationship
+            return next
+        })
+
+        toast.success(`Pre-filled from ${b.name}`)
+    }
+
     /* ---------- Submit ---------- */
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (!validate() || !selectedClientId) return
+        if (!validate()) return
         setSubmitting(true)
+
         try {
             const payload: CreateFuneralCaseRequest = {
+                // Deceased
                 f_name: form.f_name,
                 l_name: form.l_name,
                 m_name: form.m_name ?? null,
@@ -192,24 +317,50 @@ const CreateCaseModal = ({
                 mother_maid_name: form.mother_maid_name ?? null,
                 relationship: form.relationship ?? null,
 
+                // Interment
                 interment_type: form.interment_type,
                 interment_date: form.interment_date ?? null,
                 interment_time: form.interment_time || null,
                 interment_place: form.interment_place ?? null,
 
-                ...(showNewPackage &&
-                newPackage.service_package_id &&
-                newPackage.service_start_date
+                // Package — mutually exclusive
+                ...(hasNewPackage
                     ? {
                           new_package: {
-                              service_package_id: newPackage.service_package_id,
+                              service_package_id: newPackage.service_package_id!,
                               service_start_date: newPackage.service_start_date,
                           },
                       }
                     : { client_package_id: form.client_package_id }),
+
+                // Inline client — only when registering new
+                ...(clientMode === "new"
+                    ? {
+                          new_client: {
+                              name: newClient.name.trim(),
+                              sex: newClient.sex,
+                              dob: newClient.dob,
+                              address: newClient.address.trim(),
+                              contact_number: newClient.contact_number.trim(),
+                              civil_status: newClient.civil_status,
+                              email: newClient.email?.trim() || null,
+                          },
+                      }
+                    : {}),
+
+                // beneficiary (only when an existing package is used)
+                ...(selectedBeneficiaryId && !hasNewPackage
+                    ? { beneficiary_id: selectedBeneficiaryId }
+                    : {}),
             }
 
-            const result = await createFuneralCase(selectedClientId, payload)
+            // Existing client → route-bound endpoint
+            // New client     → inline endpoint (no client in route)
+            const result =
+                clientMode === "existing" && selectedClientId
+                    ? await createFuneralCase(selectedClientId, payload)
+                    : await createFuneralCaseWithNewClient(payload)
+
             if (result) {
                 toast.success(result.message || "Funeral case created")
                 onSuccess?.(result.data)
@@ -240,17 +391,16 @@ const CreateCaseModal = ({
         }
     }
 
-    const activeClient = clients.find((c) => c.id === selectedClientId)
-
-    const packages =
-        activeClient?.packages?.filter((p) =>
-            p.status === "ready_for_use" || p.status === "active"
-        ) ?? []
-
-    const headerDescription =
-        clientId && activeClient
-            ? `Filing a case for ${activeClient.f_name} ${activeClient.l_name}`
-            : "Pick a client, choose a package, then complete the deceased and interment details."
+    /* ---------- Copy ---------- */
+    const headerDescription = React.useMemo(() => {
+        if (clientMode === "new") {
+            return "Register a new client and file their first funeral case."
+        }
+        if (clientId && activeClient) {
+            return `Filing a case for ${activeClient.f_name} ${activeClient.l_name}`
+        }
+        return "Pick a client, choose a package, then complete the deceased and interment details."
+    }, [clientMode, clientId, activeClient])
 
     const footerHint =
         hasClient && hasPackage
@@ -277,14 +427,51 @@ const CreateCaseModal = ({
                 >
                     {/* ---------- LEFT ---------- */}
                     <aside className="flex w-full max-w-sm shrink-0 flex-col overflow-y-auto border-r bg-muted/10 p-6 sm:max-w-md">
-                        <ClientPicker
-                            lockedClientId={clientId}
-                            clients={clients}
-                            selectedClientId={selectedClientId}
-                            onSelect={setSelectedClientId}
-                            loading={loadingClients}
-                            error={errors.client}
-                        />
+                        {/* Mode toggle — hidden if a client is locked via props */}
+                        {!clientId && (
+                            <div className="mb-4 flex rounded-md border p-1">
+                                <button
+                                    type="button"
+                                    onClick={() => setClientMode("existing")}
+                                    className={`flex-1 rounded-sm px-3 py-1.5 text-xs font-medium transition ${
+                                        clientMode === "existing"
+                                            ? "bg-primary text-primary-foreground"
+                                            : "text-muted-foreground hover:bg-muted"
+                                    }`}
+                                >
+                                    Existing Client
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setClientMode("new")}
+                                    className={`flex flex-1 items-center justify-center gap-1 rounded-sm px-3 py-1.5 text-xs font-medium transition ${
+                                        clientMode === "new"
+                                            ? "bg-primary text-primary-foreground"
+                                            : "text-muted-foreground hover:bg-muted"
+                                    }`}
+                                >
+                                    <UserPlus className="h-3 w-3" />
+                                    New Client
+                                </button>
+                            </div>
+                        )}
+
+                        {clientMode === "existing" ? (
+                            <ClientPicker
+                                lockedClientId={clientId}
+                                clients={clients}
+                                selectedClientId={selectedClientId}
+                                onSelect={setSelectedClientId}
+                                loading={loadingClients}
+                                error={errors.client}
+                            />
+                        ) : (
+                            <NewClientFields
+                                values={newClient}
+                                onChange={setNewClientField}
+                                errors={errors}
+                            />
+                        )}
 
                         <Separator className="my-6" />
 
@@ -299,6 +486,7 @@ const CreateCaseModal = ({
                                     service_package_id: null,
                                     service_start_date: "",
                                 })
+                                setSelectedBeneficiaryId(null)
                             }}
                             showNewPackage={showNewPackage}
                             onToggleNewPackage={(next) => {
@@ -307,6 +495,8 @@ const CreateCaseModal = ({
                             }}
                             newPackage={newPackage}
                             onNewPackageChange={setNewPackage}
+                            onBeneficiarySelect={handleBeneficiarySelect}
+                            selectedBeneficiaryId={selectedBeneficiaryId}
                             errors={errors}
                         />
                     </aside>

@@ -6,23 +6,26 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select"
-import { Package, X, AlertCircle, Loader2 } from "lucide-react"
-import type { ClientPackage } from "@/types/plan.type"
+import { Package, X, AlertCircle, Loader2, Users, UserCheck } from "lucide-react"
+import type { Beneficiary, ClientPackage } from "@/types/plan.type"
 import NewPackageForm, { type NewPackageValue } from "./NewPackageForm"
 
 interface Props {
     hasClient: boolean
     packages: ClientPackage[]
-    loadingPackages?: boolean 
+    loadingPackages?: boolean
     selectedPackageId: number | null
     onSelectPackage: (id: number | null) => void
 
-    /* Inline new-package panel */
     showNewPackage: boolean
     onToggleNewPackage: (next: boolean) => void
     newPackage: NewPackageValue
     onNewPackageChange: (next: NewPackageValue) => void
 
+    /** NEW: fired when the user clicks a beneficiary row */
+    onBeneficiarySelect?: (beneficiary: Beneficiary) => void
+
+    selectedBeneficiaryId?: number | null
     errors?: Record<string, string>
 }
 
@@ -36,14 +39,20 @@ const ClientPackagePicker = ({
     onToggleNewPackage,
     newPackage,
     onNewPackageChange,
+    onBeneficiarySelect,
+    selectedBeneficiaryId,
     errors,
 }: Props) => {
-    /* Compute label for the trigger — plain string, so Base UI's placeholder
-       fallback works when nothing is selected. */
     const selectedPackage = packages.find((p) => p.id === selectedPackageId)
     const selectedLabel = selectedPackage
         ? `${selectedPackage.service_package?.name ?? "Package"}`
         : null
+
+    /* Flatten all beneficiaries across the package's details */
+    const beneficiaries: Beneficiary[] =
+        selectedPackage?.details
+            ?.flatMap((d) => d.beneficiaries ?? [])
+            .filter((b) => b.status === "active") ?? []
 
     return (
         <div className="space-y-3">
@@ -124,23 +133,79 @@ const ClientPackagePicker = ({
                     </Button>
                 </div>
             ) : (
-                <Select
-                    value={selectedPackageId}
-                    onValueChange={(v) => onSelectPackage(v)}
-                >
-                    <SelectTrigger className="h-10 w-full">
-                        <SelectValue placeholder="Select a client package">
-                            {selectedLabel}
-                        </SelectValue>
-                    </SelectTrigger>
-                    <SelectContent>
-                        {packages.map((p) => (
-                            <SelectItem key={p.id} value={p.id}>
-                                {p.service_package?.name ?? "Package"}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+                <>
+                    <Select
+                        value={selectedPackageId}
+                        onValueChange={(v) => onSelectPackage(v)}
+                    >
+                        <SelectTrigger className="h-10 w-full">
+                            <SelectValue placeholder="Select a client package">
+                                {selectedLabel}
+                            </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                            {packages.map((p) => (
+                                <SelectItem key={p.id} value={p.id}>
+                                    {p.service_package?.name ?? "Package"}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+
+                    {/* ---------- Beneficiaries of the selected package ---------- */}
+                    {selectedPackage && beneficiaries.length > 0 && (
+                        <div className="rounded-lg border bg-background p-3">
+                            <div className="mb-2 flex items-center gap-1.5">
+                                <Users className="h-3.5 w-3.5 text-muted-foreground" />
+                                <p className="text-xs font-semibold">
+                                    Beneficiaries
+                                </p>
+                                <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                                    {beneficiaries.length}
+                                </span>
+                            </div>
+                            <p className="mb-2 text-[11px] text-muted-foreground">
+                                Click one to pre-fill the deceased's details.
+                            </p>
+                            <ul className="space-y-1">
+                                {beneficiaries.map((b) => {
+                                    const isSelected = b.id === selectedBeneficiaryId
+                                    return (
+                                        <li key={b.id}>
+                                            <button
+                                                type="button"
+                                                onClick={() => onBeneficiarySelect?.(b)}
+                                                className={
+                                                    "group flex w-full items-center justify-between gap-2 rounded-md border px-2 py-1.5 text-left text-xs transition-colors " +
+                                                    (isSelected
+                                                        ? "border-primary/60 bg-primary/10"
+                                                        : "border-transparent hover:border-primary/30 hover:bg-primary/5")
+                                                }
+                                            >
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="truncate font-medium">{b.name}</p>
+                                                    <p className="truncate text-[11px] text-muted-foreground">
+                                                        {b.beneficiary_relationship}
+                                                        {b.beneficiary_birthdate &&
+                                                            ` • born ${b.beneficiary_birthdate}`}
+                                                    </p>
+                                                </div>
+                                                <UserCheck
+                                                    className={
+                                                        "h-3.5 w-3.5 shrink-0 transition-opacity " +
+                                                        (isSelected
+                                                            ? "text-primary opacity-100"
+                                                            : "text-muted-foreground opacity-0 group-hover:opacity-100")
+                                                    }
+                                                />
+                                            </button>
+                                        </li>
+                                    )
+                                })}
+                            </ul>
+                        </div>
+                    )}
+                </>
             )}
 
             {errors?.client_package_id && !showNewPackage && (
