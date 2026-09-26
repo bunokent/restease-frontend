@@ -1,7 +1,7 @@
 import { PurchaseOrderUpdateForm } from "@/components/purchasing/purchase_orders/PurchaseOrderUpdateForm.tsx"
 import { type LoaderFunctionArgs, useLoaderData } from "react-router-dom"
 import type { PurchaseOrder } from "@/types/purchasing.type.ts"
-import { fetchPO } from "@/services/purchasing.service"
+import { fetchPO, fetchUpdatePO } from "@/services/purchasing.service"
 import { Button } from "@/components/ui/button"
 import { ArrowLeftIcon } from "lucide-react"
 import { useGoBack } from "@/hooks/useGoBack"
@@ -13,7 +13,7 @@ export const updatePurchaseOrderLoader = async ({
   try {
     const id = params.id ?? ""
 
-    const response = await fetchPO(id)
+    const response = await fetchUpdatePO(id)
 
     return response.data
   } catch (error) {

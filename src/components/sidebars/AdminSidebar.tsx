@@ -25,11 +25,13 @@ import {
 import { Link, useLocation } from "react-router-dom"
 import { useEffect, useMemo, useState } from "react"
 import { fetchItemsLowStockCount } from "@/services/inventory.service"
+import { fetchPendingPOCount } from "@/services/purchasing.service"
 
 const AdminSidebar = () => {
   const { pathname } = useLocation()
   const [now, setNow] = useState(new Date())
   const [inventoryNotif, setInventoryNotif] = useState<number | null>(null)
+  const [PONotif, setPONotif] = useState<number | null>(null)
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 30_000)
@@ -37,24 +39,31 @@ const AdminSidebar = () => {
   }, [])
 
   useEffect(() => {
-    let isCancelled = false
-
     async function getStockCount() {
       try {
         const response = await fetchItemsLowStockCount()
 
-        if (!isCancelled) {
-          setInventoryNotif(response.data)
-        }
+        setInventoryNotif(response.data)
       } catch (error) {
         console.error(error)
       }
     }
 
     getStockCount()
-    return () => {
-      isCancelled = true
+  }, [])
+
+  useEffect(() => {
+    async function getPOCount() {
+      try {
+        const response = await fetchPendingPOCount()
+
+        setPONotif(response.data)
+      } catch (error) {
+        console.error(error)
+      }
     }
+
+    getPOCount()
   }, [])
 
   const sidebarNavigations = useMemo(
@@ -78,7 +87,7 @@ const AdminSidebar = () => {
         url: "/admin/purchase-orders",
         icon: <ShoppingCart />,
         data: "purchase-orders",
-        notif: null as number | null,
+        notif: PONotif,
       },
       {
         name: "Inventory",
@@ -130,7 +139,7 @@ const AdminSidebar = () => {
         notif: null as number | null,
       },
     ],
-    [inventoryNotif]
+    [inventoryNotif, PONotif]
   )
 
   const dateStr = now.toLocaleDateString("en-US", {
@@ -203,7 +212,7 @@ const AdminSidebar = () => {
                             {showBadge && (
                               <span
                                 className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] leading-none font-bold text-white shadow-sm"
-                                title={`${nav.notif} low stock item${nav.notif === 1 ? "" : "s"}`}
+                                title={`${nav.notif} notification${nav.notif === 1 ? "" : "s"}`}
                               >
                                 {nav.notif! > 99 ? "99+" : nav.notif}
                               </span>

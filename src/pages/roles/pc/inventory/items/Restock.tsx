@@ -1,6 +1,9 @@
 import RestockItemForm from "@/components/inventory/items/RestockItemForm"
+import { Button } from "@/components/ui/button"
+import { useGoBack } from "@/hooks/useGoBack"
 import { restockIndex } from "@/services/purchasing.service"
 import type { Item } from "@/types/purchasing.type"
+import { ArrowLeftIcon } from "lucide-react"
 import { useLoaderData } from "react-router-dom"
 
 export const restockLoader = async () => {
@@ -14,9 +17,18 @@ export const restockLoader = async () => {
 }
 const Restock = () => {
   const data = useLoaderData<Item[]>()
-  console.log(data)
+  const back = useGoBack()
+
   return (
     <div className="p-5">
+      <Button
+        size="icon"
+        className="w- mb-2 flex w-fit cursor-pointer gap-2 p-2 hover:border hover:border-border hover:bg-background hover:text-accent-foreground"
+        onClick={back}
+      >
+        <ArrowLeftIcon className="h-5 w-5" />
+        Return
+      </Button>
       <RestockItemForm items={data} />
     </div>
   )

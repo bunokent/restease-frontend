@@ -17,14 +17,8 @@ import { Input } from "@/components/ui/input"
 import { Separator } from "@/components/ui/separator"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import {
-  AlertCircle,
-  Link2,
-  Package,
-  Trash2,
-  ShoppingCart,
-  Info,
-} from "lucide-react"
+import { Checkbox } from "@/components/ui/checkbox"
+import { AlertCircle, Link2, Package, ShoppingCart, Info } from "lucide-react"
 import { toast } from "sonner"
 import type { AxiosError } from "axios"
 
@@ -66,6 +60,7 @@ interface RowState {
   detailId: string
   supplierId: string
   quantity: number
+  included: boolean
 }
 
 interface MergedLine {
@@ -97,6 +92,9 @@ function toInputDate(value: string | Date | null | undefined): string {
 /**
  * Pre-populate rows: one row per (item, item_detail) pair.
  * Cheapest supplier is auto-selected (same rule as the manual form).
+ * Default quantity is seeded from the detail's ROP; falls back to 1
+ * when ROP is missing or zero.
+ * Rows with no available supplier are auto-excluded.
  */
 function buildInitialRows(items: Item[]): RowState[] {
   const rows: RowState[] = []
@@ -105,17 +103,44 @@ function buildInitialRows(items: Item[]): RowState[] {
       const sups = ((detail.suppliers ?? []) as SupplierWithPivot[])
         .filter((s) => !!s.pivot)
         .sort((a, b) => Number(a.pivot.price) - Number(b.pivot.price))
+
+      const ropValue =
+        Number(
+          (detail as unknown as { rop?: number | string | null }).rop ?? 0
+        ) || 0
+      const initialQuantity = ropValue > 0 ? ropValue : 1
+
       rows.push({
         key: newRowKey(),
         itemId: item.id,
         detailId: detail.id,
         supplierId: sups[0]?.id ?? "",
-        quantity: 1,
+        quantity: initialQuantity,
+        // Auto-exclude when the detail has no suppliers to order from.
+        included: sups.length > 0,
       })
     }
   }
   return rows
 }
+
+// ── Sticky column geometry ──────────────────────────────────────
+const COL_INCLUDE_W = 72 // first column (Include checkbox)
+const COL_ITEM_W = 192 // w-48
+const COL_DESC_W = 288 // w-72
+const COL_SUP_W = 224 // w-56
+
+const STICKY_LEFT_ITEM = COL_INCLUDE_W
+const STICKY_LEFT_DESC = COL_INCLUDE_W + COL_ITEM_W
+const STICKY_LEFT_SUP = COL_INCLUDE_W + COL_ITEM_W + COL_DESC_W
+
+// ── Shared row backgrounds ──────────────────────────────────────
+// SOLID colors (no alpha) so scrolled content never bleeds through
+// the sticky cells.
+//   Light: red-900 @ ~10% over white  → #f2e8e8
+//   Dark:  red-900 @ ~15% over dark   → #1c0f0f
+const ROW_BG_ERROR = "bg-[#f2e8e8] dark:bg-[#1c0f0f]"
+const ROW_BG_NORMAL = "bg-card"
 
 // ── Component ──
 
@@ -136,11 +161,8 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
     string | null
   >(null)
 
-  // Rebuild rows whenever the incoming items payload changes.
   useEffect(() => {
     setRows(buildInitialRows(items))
-    // Reset per-supplier state too — these refer to suppliers that may no
-    // longer be present after the items change.
     setAttachedPos({})
     setTaxes({})
     setPaymentModes({})
@@ -193,12 +215,12 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
 
   // ── Row handlers ────────────────────────────────────────────────
 
-  function removeRow(key: string) {
-    setRows((prev) => prev.filter((r) => r.key !== key))
-  }
-
   function updateRow(key: string, patch: Partial<RowState>) {
     setRows((prev) => prev.map((r) => (r.key === key ? { ...r, ...patch } : r)))
+  }
+
+  function handleIncludeChange(key: string, included: boolean) {
+    updateRow(key, { included })
   }
 
   function handleSupplierChange(key: string, supplierId: string) {
@@ -234,11 +256,19 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
         ? suppliersForDetail(row.detailId).length > 0
         : false
 
+      const detailStockRop = detail as unknown as
+        | { stock?: number | string | null; rop?: number | string | null }
+        | undefined
+      const stock = Number(detailStockRop?.stock ?? 0) || 0
+      const rop = Number(detailStockRop?.rop ?? 0) || 0
+
       return {
         ...row,
         itemName: item?.name ?? "",
         unit: item?.unit ?? "",
         description: detail?.description ?? "",
+        stock,
+        rop,
         price,
         total,
         detailHasSuppliers,
@@ -246,12 +276,26 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
     })
   }, [rows, itemById, detailById, getPrice, suppliersForDetail])
 
-  // ── Derived: supplier groups (one per PO) ───────────────────────
+  // Display-only sorted view: by item name, then description.
+  // Everything else (line counts, supplier grouping, payload) still
+  // uses the unsorted `computedRows`.
+  const sortedComputedRows = useMemo(
+    () =>
+      [...computedRows].sort((a, b) => {
+        const byName = (a.itemName ?? "").localeCompare(b.itemName ?? "")
+        if (byName !== 0) return byName
+        return (a.description ?? "").localeCompare(b.description ?? "")
+      }),
+    [computedRows]
+  )
+
+  // ── Derived: supplier groups ────────────────────────────────────
 
   const supplierGroups = useMemo(() => {
     const groups: Record<string, SupplierGroup> = {}
 
     for (const row of computedRows) {
+      if (!row.included) continue
       if (!row.supplierId || !row.detailId || row.quantity <= 0) continue
       if (row.price <= 0) continue
 
@@ -386,7 +430,7 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
   // ── Counts ──────────────────────────────────────────────────────
 
   const lineCount = computedRows.filter(
-    (r) => r.detailId && r.supplierId && r.quantity > 0
+    (r) => r.included && r.detailId && r.supplierId && r.quantity > 0
   ).length
 
   const newPoCount = Object.keys(supplierGroups).filter(
@@ -482,59 +526,141 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
             <div className="flex items-start gap-3 rounded-md border bg-muted/30 p-4 text-sm">
               <Info className="mt-0.5 h-4 w-4 text-muted-foreground" />
               <span className="text-muted-foreground">
-                All low-stock rows have been removed.
+                No item details to reorder.
               </span>
             </div>
           ) : (
-            <div className="w-full overflow-x-auto rounded-md border">
-              <Table>
-                <TableHeader className="bg-muted/50">
+            <div className="relative w-full overflow-x-auto rounded-md border bg-card">
+              <Table className="min-w-[1472px] bg-card">
+                <TableHeader className="bg-muted">
                   <TableRow>
-                    <TableHead className="min-w-40">Item</TableHead>
-                    <TableHead className="min-w-64">Description</TableHead>
-                    <TableHead className="min-w-44">Supplier</TableHead>
-                    <TableHead className="text-center">Qty</TableHead>
-                    <TableHead className="text-center">Unit</TableHead>
-                    <TableHead className="text-right">Unit Price</TableHead>
-                    <TableHead className="text-right">Subtotal</TableHead>
-                    <TableHead className="text-right">Action</TableHead>
+                    <TableHead
+                      style={{ width: COL_INCLUDE_W, minWidth: COL_INCLUDE_W }}
+                      className="sticky left-0 z-30 bg-muted text-center"
+                    >
+                      Include
+                    </TableHead>
+                    <TableHead
+                      style={{ width: COL_ITEM_W, minWidth: COL_ITEM_W }}
+                      className="sticky z-30 bg-muted"
+                    >
+                      Item
+                    </TableHead>
+                    <TableHead
+                      style={{ width: COL_DESC_W, minWidth: COL_DESC_W }}
+                      className="sticky z-30 bg-muted"
+                    >
+                      Description
+                    </TableHead>
+                    <TableHead
+                      style={{ width: COL_SUP_W, minWidth: COL_SUP_W }}
+                      className="sticky z-30 bg-muted shadow-[2px_0_6px_-2px_rgba(0,0,0,0.15)]"
+                    >
+                      Supplier
+                    </TableHead>
+                    <TableHead style={{ minWidth: 96 }} className="text-center">
+                      Stock
+                    </TableHead>
+                    <TableHead style={{ minWidth: 96 }} className="text-center">
+                      ROP
+                    </TableHead>
+                    <TableHead style={{ minWidth: 96 }} className="text-center">
+                      Qty
+                    </TableHead>
+                    <TableHead style={{ minWidth: 96 }} className="text-center">
+                      Unit
+                    </TableHead>
+                    <TableHead style={{ minWidth: 112 }} className="text-right">
+                      Unit Price
+                    </TableHead>
+                    <TableHead style={{ minWidth: 112 }} className="text-right">
+                      Subtotal
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {computedRows.map((row) => {
+                  {sortedComputedRows.map((row) => {
                     const supplierOptions = row.detailId
                       ? suppliersForDetail(row.detailId)
                       : []
                     const hasDetailNoSupplier =
                       !!row.detailId && !row.detailHasSuppliers
 
+                    const isAtOrBelowRop = row.stock <= row.rop
+
+                    // Same solid class applied to the row AND every sticky
+                    // cell, so the frozen columns render the identical tint.
+                    const rowBg = hasDetailNoSupplier
+                      ? ROW_BG_ERROR
+                      : ROW_BG_NORMAL
+
                     return (
                       <TableRow
                         key={row.key}
-                        className={
-                          hasDetailNoSupplier
-                            ? "bg-red-50/60 dark:bg-red-950/20"
-                            : undefined
-                        }
+                        className={`${rowBg} ${
+                          row.included ? "" : "opacity-50"
+                        }`}
                       >
-                        {/* Item — fixed */}
-                        <TableCell>
+                        {/* Include — sticky, first column */}
+                        <TableCell
+                          style={{
+                            width: COL_INCLUDE_W,
+                            minWidth: COL_INCLUDE_W,
+                            left: 0,
+                          }}
+                          className={`sticky z-20 text-center align-middle ${rowBg}`}
+                        >
+                          <div className="flex items-center justify-center">
+                            <Checkbox
+                              checked={row.included}
+                              disabled={hasDetailNoSupplier}
+                              onCheckedChange={(checked) =>
+                                handleIncludeChange(row.key, checked === true)
+                              }
+                              aria-label={`Include ${row.itemName}`}
+                            />
+                          </div>
+                        </TableCell>
+
+                        {/* Item — sticky */}
+                        <TableCell
+                          style={{
+                            width: COL_ITEM_W,
+                            minWidth: COL_ITEM_W,
+                            left: STICKY_LEFT_ITEM,
+                          }}
+                          className={`sticky z-20 align-middle ${rowBg}`}
+                        >
                           <span className="text-sm font-medium">
                             {row.itemName}
                           </span>
                         </TableCell>
 
-                        {/* Description — fixed */}
-                        <TableCell>
+                        {/* Description — sticky */}
+                        <TableCell
+                          style={{
+                            width: COL_DESC_W,
+                            minWidth: COL_DESC_W,
+                            left: STICKY_LEFT_DESC,
+                          }}
+                          className={`sticky z-20 align-middle ${rowBg}`}
+                        >
                           <span className="text-sm text-muted-foreground">
                             {row.description || "—"}
                           </span>
                         </TableCell>
 
-                        {/* Supplier — selectable */}
-                        <TableCell>
+                        {/* Supplier — sticky (last frozen column) */}
+                        <TableCell
+                          style={{
+                            width: COL_SUP_W,
+                            minWidth: COL_SUP_W,
+                            left: STICKY_LEFT_SUP,
+                          }}
+                          className={`sticky z-20 align-middle shadow-[2px_0_6px_-2px_rgba(0,0,0,0.15)] ${rowBg}`}
+                        >
                           {hasDetailNoSupplier ? (
-                            <div className="flex items-center gap-1 text-sm font-medium text-red-600 dark:text-red-400">
+                            <div className="flex items-center gap-1 text-sm font-medium text-red-800 dark:text-red-400">
                               <AlertCircle className="h-3.5 w-3.5 shrink-0" />
                               No supplier for this item
                             </div>
@@ -570,13 +696,34 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
                           )}
                         </TableCell>
 
+                        {/* Stock — fixed */}
+                        <TableCell className="text-center align-middle">
+                          <span
+                            className={
+                              isAtOrBelowRop
+                                ? "text-sm font-medium text-red-800 tabular-nums dark:text-red-400"
+                                : "text-sm font-medium text-foreground tabular-nums"
+                            }
+                          >
+                            {row.stock}
+                          </span>
+                        </TableCell>
+
+                        {/* ROP — fixed */}
+                        <TableCell className="text-center align-middle">
+                          <span className="text-sm text-muted-foreground tabular-nums">
+                            {row.rop}
+                          </span>
+                        </TableCell>
+
                         {/* Quantity — editable */}
-                        <TableCell className="text-center">
+                        <TableCell className="text-center align-middle">
                           <Input
                             type="number"
                             min={0.01}
                             step="1"
                             value={row.quantity === 0 ? "" : row.quantity}
+                            disabled={!row.included}
                             onChange={(e) =>
                               handleQuantityChange(row.key, e.target.value)
                             }
@@ -584,13 +731,13 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
                           />
                         </TableCell>
 
-                        <TableCell className="text-center">
+                        <TableCell className="text-center align-middle">
                           <span className="text-sm text-muted-foreground">
                             {row.unit || "—"}
                           </span>
                         </TableCell>
 
-                        <TableCell className="text-right">
+                        <TableCell className="text-right align-middle">
                           {row.price > 0 ? (
                             `₱${row.price.toFixed(2)}`
                           ) : (
@@ -598,20 +745,8 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
                           )}
                         </TableCell>
 
-                        <TableCell className="text-right font-medium">
+                        <TableCell className="text-right align-middle font-medium">
                           {row.total > 0 ? `₱${row.total.toFixed(2)}` : "—"}
-                        </TableCell>
-
-                        <TableCell className="text-right">
-                          <Button
-                            type="button"
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => removeRow(row.key)}
-                            className="h-8 w-8 p-0 text-muted-foreground hover:text-red-500"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
                         </TableCell>
                       </TableRow>
                     )

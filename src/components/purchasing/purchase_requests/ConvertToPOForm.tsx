@@ -305,7 +305,6 @@ function AddSupplierDialog({
 
 export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
   const revalidator = useRevalidator()
-  const [req, setReq] = useState<Request>(request)
   const [included, setIncluded] = useState<Record<number, boolean>>({})
   const [quantities, setQuantities] = useState<Record<number, number>>({})
   const [selectedItemId, setSelectedItemId] = useState<Record<number, string>>(
@@ -335,16 +334,16 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
     string | null
   >(null)
   const [addSupplierIndex, setAddSupplierIndex] = useState<number | null>(null)
-  const initializedRef = useRef(false)
+  // Tracks WHICH request object we've already seeded row state from. We
+  // compare against the `request` prop itself (see seeding effect below).
+  const initializedRef = useRef<Request | null>(null)
 
-  // Sync local `req` with the freshly-loaded prop and re-arm the init effect
-  // so all row state is re-seeded from the revalidated data.
-  useEffect(() => {
-    setReq(request)
-    initializedRef.current = false
-  }, [request])
-
-  const groupedItems = useMemo(() => extractRequestItems(req), [req])
+  // Read the request prop directly. Do NOT mirror it into state — doing so
+  // introduces a render lag where `itemsWithOptions` (and therefore the
+  // `hasOriginalSupplier` check) is computed from a mix of stale request data
+  // and fresh supplier data. That mismatch is what caused items with no
+  // supplier to be auto-included after a revalidate.
+  const groupedItems = useMemo(() => extractRequestItems(request), [request])
   const allAvailableItems = useMemo(
     () =>
       suppliers
@@ -437,9 +436,35 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
       selectedSupplierId,
     ]
   )
+
+  // Display-only sorted view: by item name, then by selected item
+  // description. `item.index` still points at the original position, so all
+  // state lookups (`itemsWithOptions[index]`, handlers, etc.) stay correct.
+  const sortedItemsWithOptions = useMemo(
+    () =>
+      [...itemsWithOptions].sort((a, b) => {
+        const byName = (a.itemName ?? "").localeCompare(b.itemName ?? "")
+        if (byName !== 0) return byName
+        const aDesc =
+          a.itemOptions
+            .find((o) => o.id === a.selectedItem)
+            ?.details.find((d) => d.id === a.selectedDetail)?.description ?? ""
+        const bDesc =
+          b.itemOptions
+            .find((o) => o.id === b.selectedItem)
+            ?.details.find((d) => d.id === b.selectedDetail)?.description ?? ""
+        return aDesc.localeCompare(bDesc)
+      }),
+    [itemsWithOptions]
+  )
+
   useEffect(() => {
-    if (initializedRef.current || !itemsWithOptions.length) return
-    initializedRef.current = true
+    // Only re-seed when we get a NEW request object. This lets a revalidate
+    // wipe user edits and start fresh, without clobbering them on every
+    // suppliers refresh or re-render.
+    if (initializedRef.current === request) return
+    if (!itemsWithOptions.length) return
+    initializedRef.current = request
     const inc: Record<number, boolean> = {}
     const qty: Record<number, number> = {}
     const item: Record<number, string> = {}
@@ -468,7 +493,7 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
     setTaxes(tax)
     setPaymentModes(payment)
     setPoStatuses(status)
-  }, [itemsWithOptions, suppliers])
+  }, [itemsWithOptions, request, suppliers])
   const getQuantity = useCallback(
     (index: number) =>
       quantities[index] ?? groupedItems[index]?.totalQuantity ?? 0,
@@ -624,13 +649,13 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
               (_, index) =>
                 included[index] && selectedSupplierId[index] === supplierId
             ),
-            req
+            request
           )
       for (const supplierId of Object.keys(previous))
         if (!supplierGroups[supplierId]) delete next[supplierId]
       return JSON.stringify(next) === JSON.stringify(previous) ? previous : next
     })
-  }, [groupedItems, included, req, selectedSupplierId, supplierGroups])
+  }, [groupedItems, included, request, selectedSupplierId, supplierGroups])
   function handleAttach(supplierId: string, po: PurchaseOrder) {
     setAttachedPos((previous) => ({ ...previous, [supplierId]: po }))
     if (po.status === "draft" || po.status === "pending")
@@ -691,7 +716,7 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
                 (_, index) =>
                   included[index] && selectedSupplierId[index] === supplierId
               ),
-              req
+              request
             ),
           tax_percentage,
           tax_amount: (sub_total * tax_percentage) / 100,
@@ -723,8 +748,9 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
       setRejectReason("")
 
       // Re-run the parent loader so `request` and `suppliers` come back fresh.
-      // Items with a remaining quantity stay visible; fully-converted items
-      // disappear on their own.
+      // The seeding effect re-runs because it keys off the new `request`
+      // object identity — and because we now read `request` directly (no
+      // state lag), `hasOriginalSupplier` is computed from matching data.
       revalidator.revalidate()
 
       toast.success(response?.message)
@@ -734,7 +760,7 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
         toast.error((axiosError.response.data as { message?: string }).message)
     }
   }
-  if (!(req.request_items?.length ?? 0))
+  if (!(request.request_items?.length ?? 0))
     return (
       <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-gray-50/50 px-6 py-16 text-center dark:border-gray-700 dark:bg-gray-800/30">
         <div className="mb-5 rounded-full bg-blue-50 p-4 dark:bg-blue-900/20">
@@ -803,7 +829,7 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
         </div>
       </div>
       <ConvertToPOTable
-        itemsWithOptions={itemsWithOptions}
+        itemsWithOptions={sortedItemsWithOptions}
         suppliers={suppliers}
         included={included}
         quantities={quantities}

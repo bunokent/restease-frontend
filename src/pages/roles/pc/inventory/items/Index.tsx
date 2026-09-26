@@ -3,7 +3,13 @@ import { InventoryTable } from "@/components/inventory/items/InventoryTable.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 import type { ItemDetailPagination } from "@/types/inventory.type.ts"
-import { Link, type LoaderFunctionArgs, useLoaderData } from "react-router-dom"
+import {
+  Link,
+  type LoaderFunctionArgs,
+  useLoaderData,
+  useNavigate,
+  useSearchParams,
+} from "react-router-dom"
 import { useEffect, useState } from "react"
 import type { ItemDetail } from "@/types/purchasing.type"
 import { CreateItemInventory } from "@/components/inventory/items/CreateItemInventory.tsx"
@@ -24,11 +30,18 @@ import { cn } from "@/lib/utils"
 export const inventoryItemsLoader = async ({ request }: LoaderFunctionArgs) => {
   try {
     const url = new URL(request.url)
-    const page = url.searchParams.get("page") ?? 0
+    const page = url.searchParams.get("page") ?? 1
+    const search = url.searchParams.get("search") ?? ""
     const nameDir = url.searchParams.get("sort-name") ?? "asc"
     const descriptionDir = url.searchParams.get("sort-description") ?? "asc"
-    const params = `?page=${page}&sort-name=${nameDir}&sort-description=${descriptionDir}`
-    const response = await fetchItems(params)
+
+    const params = new URLSearchParams()
+    params.set("page", String(page))
+    params.set("sort-name", nameDir)
+    params.set("sort-description", descriptionDir)
+    if (search) params.set("search", search)
+
+    const response = await fetchItems(`?${params.toString()}`)
 
     return response.data
   } catch (error) {
@@ -38,6 +51,9 @@ export const inventoryItemsLoader = async ({ request }: LoaderFunctionArgs) => {
 
 const Index = () => {
   const data = useLoaderData<ItemDetailPagination>()
+  const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+
   const [items, setItems] = useState<ItemDetailPagination>(data)
   const [currentItem, setCurrentItem] = useState<ItemDetail | null>(null)
   const [openAdjust, setOpenAdjust] = useState<boolean>(false)
@@ -47,6 +63,23 @@ const Index = () => {
   useEffect(() => {
     if (data) setItems(data)
   }, [data])
+
+  const searchParam = searchParams.get("search") ?? ""
+
+  const handleSearch = (term: string) => {
+    const params = new URLSearchParams(searchParams)
+
+    if (term) {
+      params.set("search", term)
+    } else {
+      params.delete("search")
+    }
+
+    // Reset to page 1 on every new search
+    params.delete("page")
+
+    navigate(`?${params.toString()}`, { replace: true })
+  }
 
   const total = items?.total ?? 0
   const out = items?.stats?.out ?? 0
@@ -186,7 +219,6 @@ const Index = () => {
           />
         </div>
 
-        {/* Footnote — totals are now global, not page-limited */}
         <p className="relative mt-3 text-[11px] text-muted-foreground">
           Stock breakdown reflects all {total} items across the catalog.
         </p>
@@ -198,6 +230,8 @@ const Index = () => {
         setCurrentItem={setCurrentItem}
         setOpenAdjust={setOpenAdjust}
         setOpenUpdate={setOpenUpdate}
+        onSearch={handleSearch}
+        initialSearch={searchParam}
       />
 
       {currentItem && (

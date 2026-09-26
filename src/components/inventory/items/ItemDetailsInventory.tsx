@@ -55,7 +55,7 @@ export function ItemDetailsInventory({
 
   const filteredLogs = logs.filter((log) => {
     const type = log.type?.toLowerCase()
-    return type === "adjustment" || type === "purchase" || type === "request"
+    return type === "adjustment" || type === "delivery" || type === "request"
   })
 
   const sortedLogs = [...filteredLogs].sort(
@@ -65,7 +65,7 @@ export function ItemDetailsInventory({
 
   const getTypeBadgeVariant = (type: string) => {
     switch (type?.toLowerCase()) {
-      case "purchase":
+      case "delivery":
         return "default"
       case "adjustment":
         return "secondary"
@@ -78,7 +78,7 @@ export function ItemDetailsInventory({
 
   const getTypeIcon = (type: string) => {
     switch (type?.toLowerCase()) {
-      case "purchase":
+      case "delivery":
         return <ShoppingCart className="h-4 w-4" />
       case "adjustment":
         return <RefreshCw className="h-4 w-4" />
@@ -91,8 +91,8 @@ export function ItemDetailsInventory({
 
   const getTypeLabel = (type: string) => {
     switch (type?.toLowerCase()) {
-      case "purchase":
-        return "Purchase Order"
+      case "delivery":
+        return "Delivery"
       case "adjustment":
         return "Stock Adjustment"
       case "request":
@@ -122,8 +122,8 @@ export function ItemDetailsInventory({
     }
   }
 
-  const totalPurchases = sortedLogs
-    .filter((log) => log.type?.toLowerCase() === "purchase")
+  const totalDeliveries = sortedLogs
+    .filter((log) => log.type?.toLowerCase() === "delivery")
     .reduce((sum, log) => sum + Number(log.quantity_change), 0)
 
   const totalAdjustments = sortedLogs
@@ -245,8 +245,8 @@ export function ItemDetailsInventory({
             icon={History}
           />
           <Stat
-            label="Purchases"
-            value={`+${totalPurchases.toFixed(2)}`}
+            label="Deliveries"
+            value={`+${totalDeliveries.toFixed(2)}`}
             icon={ShoppingCart}
             valueClassName="text-green-600"
           />
@@ -335,15 +335,15 @@ export function ItemDetailsInventory({
                           </span>
                         </TableCell>
                         <TableCell>
-                          {type === "purchase" && log.purchase_order_id && (
+                          {type === "delivery" && log.delivery_id && (
                             <Link
-                              to={`/${user?.active_role === "property_custodian" ? "pc" : user?.active_role}/purchase-orders/${log.purchase_order_id}`}
+                              to={`/${user?.active_role === "property_custodian" ? "pc" : user?.active_role}/deliveries/${log.delivery_id}`}
                               className="cursor-pointer hover:underline"
                             >
                               <div className="flex items-center gap-1 text-sm">
                                 <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
                                 <span className="font-mono text-xs">
-                                  {log.purchase_order.po_number}
+                                  {log.delivery.delivery_number}
                                 </span>
                               </div>
                             </Link>
@@ -361,7 +361,7 @@ export function ItemDetailsInventory({
                               —
                             </span>
                           )}
-                          {type !== "purchase" &&
+                          {type !== "delivery" &&
                             type !== "request" &&
                             type !== "adjustment" && (
                               <span className="text-sm text-muted-foreground">
