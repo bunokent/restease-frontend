@@ -90,3 +90,17 @@ export const fetchItemsLowStockCount = async () => {
     throw error as AxiosError
   }
 }
+
+export const fetchCaskets = async (search: string, page: string) => {
+  try {
+    const response = await api.get("api/inventory/caskets", {
+      params: { search: search, page: page },
+    })
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}

@@ -40,7 +40,9 @@ import BulkCreate, {
 import DeliveryIndex, {
   deliveryIndexLoader,
 } from "@/pages/roles/pc/deliveries/Index"
-import CasketsInventoryIndex from "@/pages/roles/pc/inventory/caskets/Index"
+import CasketsInventoryIndex, {
+  casketsInventoryLoader,
+} from "@/pages/roles/pc/inventory/caskets/Index"
 import AnnouncementsIndex from "@/pages/roles/pc/announcements/Index"
 import ConvertToPO, {
   convertToPOLoader,
@@ -179,6 +181,7 @@ export const pcRoutes: RouteObject = {
                 {
                   index: true,
                   Component: CasketsInventoryIndex,
+                  loader: casketsInventoryLoader,
                 },
               ],
             },

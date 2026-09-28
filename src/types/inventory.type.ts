@@ -6,6 +6,7 @@ import type {
   Request,
 } from "@/types/purchasing.type.ts"
 import type { Pagination } from "./shared.types"
+import type { Casket } from "./manufacturing.type"
 
 export interface CreateItemRequest {
   items: {
@@ -53,6 +54,39 @@ export interface ItemDetailPagination extends Pagination {
   stats?: {
     out: number
     low: number
+    healthy: number
+  }
+}
+
+export interface CasketInventoryLog {
+  id: number
+  casket_id: Casket["id"]
+
+  type: string
+  quantity_change: number
+  note: string
+  created_at: string
+  casket?: Casket
+}
+
+export interface Casket {
+  id: number
+  type: string
+  color: string
+  size: string
+  price: number
+  rop: number
+  stock: number
+  created_at: string
+  updated_at: string | null
+  casket_inventory_logs?: CasketInventoryLog[]
+}
+
+export interface CasketPagination extends Pagination {
+  data: Casket[]
+  stats: {
+    low: number
+    out: number
     healthy: number
   }
 }
