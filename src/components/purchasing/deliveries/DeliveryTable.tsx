@@ -220,6 +220,13 @@ export function DeliveryTable({
                     delivery.delivery_items?.filter((item) => item.return_item)
                       .length ?? 0
 
+                  // Returns whose resolution is still pending (or unset)
+                  const pendingReturnCount =
+                    delivery.delivery_items?.filter((item) => {
+                      const r = item.return_item?.resolution
+                      return !!item.return_item && (!r || r === "pending")
+                    }).length ?? 0
+
                   return (
                     <TableRow
                       key={delivery.id}
@@ -294,17 +301,29 @@ export function DeliveryTable({
                             <Button
                               variant="ghost"
                               size="sm"
-                              className="cursor-pointer"
+                              className="relative cursor-pointer border border-border/60 bg-muted/60 hover:bg-muted dark:border-border dark:bg-muted/40 dark:hover:bg-muted/70"
                             >
-                              <Eye className="mr-1 h-4 w-4" />
-                              View
+                              <span className="relative inline-flex items-center">
+                                <Eye className="mr-1 h-4 w-4" />
+                                View
+                                {pendingReturnCount > 0 && (
+                                  <span
+                                    aria-label={`${pendingReturnCount} pending return${
+                                      pendingReturnCount > 1 ? "s" : ""
+                                    }`}
+                                    title={`${pendingReturnCount} pending return${
+                                      pendingReturnCount > 1 ? "s" : ""
+                                    }`}
+                                    className="absolute -top-1 -right-1.5 h-1.5 w-1.5 rounded-full bg-red-500 ring-2 ring-background"
+                                  />
+                                )}
+                              </span>
                             </Button>
                           </Link>
 
                           <Button
-                            variant="ghost"
                             size="sm"
-                            className="cursor-pointer text-blue-600 hover:bg-blue-50 hover:text-blue-700 dark:text-blue-400 dark:hover:bg-blue-950/40 dark:hover:text-blue-300"
+                            className="cursor-pointer"
                             onClick={() => handleOpenUpdate(delivery)}
                           >
                             <Pencil className="mr-1 h-4 w-4" />

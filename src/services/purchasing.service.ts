@@ -14,6 +14,7 @@ import type {
   CreatePORequest,
   PurchaseOrder,
   UpdateDeliveryRequest,
+  CreateReturnRequest,
 } from "@/types/purchasing.type.ts"
 
 // **********************************  SUPPLIERS ********************************
@@ -544,18 +545,6 @@ export const fetchDeliveryIndex = async ({
     throw error as AxiosError
   }
 }
-export const fetchCreateDeliveryIndex = async (id: string | null) => {
-  try {
-    const response = await api.get(`api/deliveries/create?id=${id}`)
-
-    if (response.status === 200) {
-      return response.data
-    }
-  } catch (error) {
-    throw error as AxiosError
-  }
-}
-
 export const fetchDelivery = async (id: string | null) => {
   try {
     const response = await api.get(`api/deliveries/${id}`)
@@ -568,13 +557,21 @@ export const fetchDelivery = async (id: string | null) => {
   }
 }
 
+export const fetchCreateDeliveryIndex = async (id: string | null) => {
+  try {
+    const response = await api.get(`api/deliveries/create?id=${id}`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
 export const createDelivery = async (data: CreateDeliveryRequest) => {
   try {
-    const response = await api.post("api/deliveries/create", data, {
-      headers: {
-        "Content-Type": "multipart/form-data",
-      },
-    })
+    const response = await api.post("api/deliveries/create", data)
 
     if (response.status === 201) {
       return response.data
@@ -600,6 +597,32 @@ export const updateDelivery = async (
   try {
     const response = await api.patch(`api/deliveries/${id}`, payload)
     if (response.status === 200) return response.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchDeliveriesByPo = async (purchaseOrderId: string) => {
+  try {
+    const response = await api.get("api/deliveries/get-ids", {
+      params: { "purchase-order-id": purchaseOrderId },
+    })
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchPendingDeliveriesReturnCount = async () => {
+  try {
+    const response = await api.get("api/deliveries/pending-returns-count")
+
+    if (response.status === 200) {
+      return response.data
+    }
   } catch (error) {
     throw error as AxiosError
   }

@@ -9,7 +9,9 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Building2,
   CalendarIcon,
@@ -26,8 +28,16 @@ import {
   AlertTriangle,
   ArrowUpRight,
   Pencil,
+  PackageCheck,
+  Receipt,
+  ExternalLink,
+  CircleDot,
 } from "lucide-react"
-import type { Delivery, PurchaseItem } from "@/types/purchasing.type"
+import type {
+  Delivery,
+  PurchaseItem,
+  ReturnItem,
+} from "@/types/purchasing.type"
 import type { Employee } from "@/types/hris.type"
 import { Link } from "react-router-dom"
 import { format } from "date-fns"
@@ -77,14 +87,41 @@ function initials(first?: string, last?: string): string {
   return (a + b).toUpperCase() || "?"
 }
 
+function shortId(id: string): string {
+  return id.slice(0, 8)
+}
+
+const resolutionStyles: Record<
+  string,
+  { badge: string; dot: string; label: string }
+> = {
+  pending: {
+    badge:
+      "border-amber-500/40 bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400",
+    dot: "bg-amber-500",
+    label: "Pending",
+  },
+  replaced: {
+    badge:
+      "border-violet-500/40 bg-violet-50 text-violet-700 dark:bg-violet-950/30 dark:text-violet-400",
+    dot: "bg-violet-500",
+    label: "Replaced",
+  },
+  refunded: {
+    badge:
+      "border-emerald-500/40 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400",
+    dot: "bg-emerald-500",
+    label: "Refunded",
+  },
+}
+
 export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
   const po = delivery.purchase_order
   const employee = delivery.employee as Employee | null | undefined
   const { user } = useAuth()
 
-  // ── Update dialog state ──────────────────────────────────────────────
   const [openUpdate, setOpenUpdate] = useState(false)
-  // ─────────────────────────────────────────────────────────────────────
+  const [tab, setTab] = useState<"delivered" | "returned">("delivered")
 
   const status = po?.status?.toLowerCase() || "draft"
   const statusBadgeVariant = statusVariant[status] || "outline"
@@ -97,6 +134,15 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
 
   const getPurchaseItem = (purchaseItemId: number | string) =>
     purchaseItemMap.get(Number(purchaseItemId))
+
+  const deliveryMap = new Map<string, Delivery>(
+    (po?.deliveries ?? []).map((d) => [d.id, d])
+  )
+
+  const rolePrefix =
+    user?.active_role === "property_custodian"
+      ? "pc"
+      : (user?.active_role ?? "admin")
 
   const totalItems = items.length
   const totalQuantity = items.reduce(
@@ -112,6 +158,12 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
     (sum, i) => sum + (Number(i.return_item?.quantity) || 0),
     0
   )
+
+  // Returns whose resolution is still pending (or unset)
+  const pendingReturnCount = returnedItems.filter((i) => {
+    const r = i.return_item?.resolution
+    return !r || r === "pending"
+  }).length
 
   const formatQuantity = (value: number) =>
     value % 1 === 0 ? value.toFixed(0) : String(value)
@@ -142,6 +194,12 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
 
   const accentColor =
     statusBadgeVariant === "destructive" ? "bg-destructive" : "bg-primary"
+
+  const itemHref = (itemId?: string | null) =>
+    itemId ? `/${rolePrefix}/inventory/items/${itemId}` : null
+
+  const deliveryHref = (deliveryId?: string | null) =>
+    deliveryId ? `/${rolePrefix}/deliveries/${deliveryId}` : null
 
   return (
     <>
@@ -189,7 +247,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
             <div className="flex w-full shrink-0 flex-col gap-2 lg:w-[300px]">
               {po?.id && (
                 <Link
-                  to={`/${user?.active_role == "property_custodian" ? "pc" : user?.active_role}/purchase-orders/${po.id}`}
+                  to={`/${rolePrefix}/purchase-orders/${po.id}`}
                   className="group"
                 >
                   <div className="flex items-center justify-between gap-3 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5 backdrop-blur transition-all hover:border-primary/40 hover:bg-primary/10">
@@ -236,19 +294,22 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                 </div>
               </div>
 
-              <button
-                type="button"
+              <Button
                 onClick={() => setOpenUpdate(true)}
-                className="group inline-flex cursor-pointer items-center gap-2 self-end rounded-lg border border-orange-500/30 bg-gradient-to-br from-orange-50 to-amber-50 px-4 py-2 text-sm font-semibold text-orange-700 shadow-sm transition-all hover:border-orange-500/50 hover:from-orange-100 hover:to-amber-100 hover:shadow-md active:scale-[0.98] dark:border-orange-500/30 dark:from-orange-950/40 dark:to-amber-950/40 dark:text-orange-400 dark:hover:from-orange-950/60 dark:hover:to-amber-950/60"
+                className={cn(
+                  "group h-11 w-full gap-2 self-end rounded-lg border-0 text-sm font-semibold shadow-md transition-all active:scale-[0.98]",
+                  "bg-gradient-to-br from-primary via-primary to-primary/90 text-primary-foreground",
+                  "hover:from-primary/95 hover:via-primary/90 hover:to-primary/80 hover:shadow-lg"
+                )}
               >
                 <Pencil className="h-4 w-4 transition-transform group-hover:-rotate-12" />
-                Update
-              </button>
+                Update Delivery
+              </Button>
             </div>
           </div>
 
           {/* Denial reason banner */}
-          {isRejected && po?.denial_reason && (
+          {isRejected && po?.declined_reason && (
             <div className="relative mt-6 flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/5 p-4">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-destructive/10">
                 <AlertTriangle className="h-4 w-4 text-destructive" />
@@ -258,7 +319,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                   Reason for Decline
                 </p>
                 <p className="mt-0.5 text-sm leading-relaxed break-words text-destructive/90">
-                  {po.denial_reason}
+                  {po.declined_reason}
                 </p>
               </div>
             </div>
@@ -274,11 +335,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
             />
             <Stat
               label="Returns"
-              value={
-                returnCount > 0
-                  ? `${returnCount} (${formatQuantity(totalReturnQty)})`
-                  : "0"
-              }
+              value={String(returnCount)}
               icon={RotateCcw}
               accent={returnCount > 0}
             />
@@ -384,198 +441,348 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
           </div>
         </div>
 
-        {/* ─── Delivered Items table ─── */}
-        <div>
-          <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="text-lg font-semibold tracking-tight">
-              Delivered Items
-            </h2>
-            <span className="text-xs text-muted-foreground">
-              {deliveredItems.length} line
-              {deliveredItems.length !== 1 ? "s" : ""}
-            </span>
+        {/* ─── Items (tabbed) ─── */}
+        <Tabs
+          value={tab}
+          onValueChange={(v) => setTab(v as "delivered" | "returned")}
+          className="gap-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight">
+                {tab === "delivered" ? "Delivered Items" : "Returned Items"}
+              </h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {tab === "delivered"
+                  ? `${deliveredItems.length} line${
+                      deliveredItems.length !== 1 ? "s" : ""
+                    }`
+                  : `${returnedItems.length} line${
+                      returnedItems.length !== 1 ? "s" : ""
+                    }`}
+              </p>
+            </div>
+
+            <TabsList>
+              <TabsTrigger value="delivered" className="gap-1.5">
+                <PackageCheck className="h-3.5 w-3.5" />
+                Delivered
+                <Badge
+                  variant="secondary"
+                  className="ml-1 h-4 px-1.5 text-[10px]"
+                >
+                  {deliveredItems.length}
+                </Badge>
+              </TabsTrigger>
+
+              {/* ─── Red badge background when there are pending returns ─── */}
+              <TabsTrigger value="returned" className="gap-1.5">
+                <RotateCcw className="h-3.5 w-3.5" />
+                Returned
+                <Badge
+                  variant="secondary"
+                  className={cn(
+                    "ml-1 h-4 px-1.5 text-[10px]",
+                    pendingReturnCount > 0 &&
+                      "border-transparent bg-red-500 text-white hover:bg-red-500"
+                  )}
+                >
+                  {returnedItems.length}
+                </Badge>
+              </TabsTrigger>
+            </TabsList>
           </div>
 
-          <Card className="gap-0 overflow-hidden py-0">
-            <CardContent className="p-0">
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-muted/50 hover:bg-muted/50">
-                      <TableHead className="w-[38%]">Item</TableHead>
-                      <TableHead className="w-[34%]">Description</TableHead>
-                      <TableHead className="w-[14%] text-right">
-                        Delivered Qty
-                      </TableHead>
-                      <TableHead className="w-[14%] text-right">
-                        Unit Price
-                      </TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {deliveredItems.map((item) => {
-                      const purchaseItem = getPurchaseItem(
-                        item.purchase_item_id
-                      )
-                      const itemDetail = purchaseItem?.item_detail
-                      const qty = parseFloat(String(item.quantity)) || 0
-                      const unitPrice =
-                        parseFloat(String(purchaseItem?.unit_price ?? 0)) || 0
+          {/* ── Delivered ── */}
+          <TabsContent value="delivered">
+            <Card className="gap-0 overflow-hidden py-0">
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/50 hover:bg-muted/50">
+                        <TableHead className="w-[38%]">Item</TableHead>
+                        <TableHead className="w-[34%]">Description</TableHead>
+                        <TableHead className="w-[14%] text-right">
+                          Delivered Qty
+                        </TableHead>
+                        <TableHead className="w-[14%] text-right">
+                          Unit Price
+                        </TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {deliveredItems.map((item) => {
+                        const purchaseItem = getPurchaseItem(
+                          item.purchase_item_id
+                        )
+                        const itemDetail = purchaseItem?.item_detail
+                        const qty = parseFloat(String(item.quantity)) || 0
+                        const unitPrice =
+                          parseFloat(String(purchaseItem?.unit_price ?? 0)) || 0
 
-                      return (
-                        <TableRow key={item.id}>
-                          <TableCell>
-                            <div className="leading-tight font-medium">
-                              {itemDetail?.item?.name || "—"}
+                        const itemId = itemDetail?.id
+                        const href = itemHref(itemId)
+
+                        return (
+                          <TableRow key={item.id}>
+                            <TableCell>
+                              {href ? (
+                                <Link
+                                  to={href}
+                                  className="leading-tight font-medium transition-colors hover:text-primary hover:underline"
+                                >
+                                  {itemDetail?.item?.name || "—"}
+                                </Link>
+                              ) : (
+                                <div className="leading-tight font-medium">
+                                  {itemDetail?.item?.name || "—"}
+                                </div>
+                              )}
+                              {itemDetail?.item?.unit && (
+                                <div className="mt-0.5 text-xs text-muted-foreground">
+                                  Unit: {itemDetail.item.unit}
+                                </div>
+                              )}
+                            </TableCell>
+
+                            <TableCell className="align-top">
+                              <span className="text-sm text-muted-foreground">
+                                {itemDetail?.description || "—"}
+                              </span>
+                            </TableCell>
+
+                            <TableCell className="text-right align-top font-mono tabular-nums">
+                              {formatQuantity(qty)}
+                            </TableCell>
+
+                            <TableCell className="text-right align-top font-mono tabular-nums">
+                              {formatCurrency(unitPrice)}
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+
+                      {deliveredItems.length === 0 && (
+                        <TableRow>
+                          <TableCell
+                            colSpan={4}
+                            className="h-32 text-center text-muted-foreground"
+                          >
+                            <div className="flex flex-col items-center justify-center gap-2">
+                              <PackageIcon className="h-8 w-8 text-muted-foreground/50" />
+                              <p className="text-sm font-medium">
+                                No delivered items
+                              </p>
+                              <p className="text-xs text-muted-foreground/70">
+                                Nothing has been delivered yet.
+                              </p>
                             </div>
-                            {itemDetail?.item?.unit && (
-                              <div className="mt-0.5 text-xs text-muted-foreground">
-                                Unit: {itemDetail.item.unit}
-                              </div>
-                            )}
-                          </TableCell>
-
-                          <TableCell className="align-top">
-                            <span className="text-sm text-muted-foreground">
-                              {itemDetail?.description || "—"}
-                            </span>
-                          </TableCell>
-
-                          <TableCell className="text-right align-top font-mono tabular-nums">
-                            {formatQuantity(qty)}
-                          </TableCell>
-
-                          <TableCell className="text-right align-top font-mono tabular-nums">
-                            {formatCurrency(unitPrice)}
                           </TableCell>
                         </TableRow>
-                      )
-                    })}
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
 
-                    {deliveredItems.length === 0 && (
-                      <TableRow>
-                        <TableCell
-                          colSpan={4}
-                          className="h-32 text-center text-muted-foreground"
-                        >
-                          No delivered items.
-                        </TableCell>
+          {/* ── Returned ── */}
+          <TabsContent value="returned">
+            <Card className="gap-0 overflow-hidden py-0">
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/50 hover:bg-muted/50">
+                        <TableHead className="w-[22%]">Item</TableHead>
+                        <TableHead className="w-[10%] text-right">
+                          Qty
+                        </TableHead>
+                        <TableHead className="w-[12%]">Resolution</TableHead>
+                        <TableHead className="w-[28%]">Details</TableHead>
+                        <TableHead className="w-[28%]">Reason</TableHead>
                       </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+                    </TableHeader>
+                    <TableBody>
+                      {returnedItems.map((item) => {
+                        const purchaseItem = getPurchaseItem(
+                          item.purchase_item_id
+                        )
+                        const itemDetail = purchaseItem?.item_detail
+                        const ret = item.return_item as ReturnItem | undefined
 
-        <div>
-          <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-              <RotateCcw className="h-4 w-4 text-muted-foreground" />
-              Returned Items
-            </h2>
-            <span className="text-xs text-muted-foreground">
-              {returnedItems.length} line
-              {returnedItems.length !== 1 ? "s" : ""}
-            </span>
-          </div>
+                        const returnQty = Number(ret?.quantity ?? 0)
+                        const resolution = ret?.resolution ?? null
+                        const styles = resolution
+                          ? resolutionStyles[resolution]
+                          : null
 
-          <Card className="gap-0 overflow-hidden py-0">
-            <CardContent className="p-0">
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-muted/50 hover:bg-muted/50">
-                      <TableHead className="w-[30%]">Item</TableHead>
-                      <TableHead className="w-[24%]">Description</TableHead>
-                      <TableHead className="w-[12%] text-right">
-                        Returned Qty
-                      </TableHead>
-                      <TableHead className="w-[16%]">Resolution</TableHead>
-                      <TableHead className="w-[18%]">Reason</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {returnedItems.map((item) => {
-                      const purchaseItem = getPurchaseItem(
-                        item.purchase_item_id
-                      )
-                      const itemDetail = purchaseItem?.item_detail
-                      const returnQty = Number(item.return_item?.quantity ?? 0)
+                        const itemId = itemDetail?.id
+                        const itemHrefValue = itemHref(itemId)
 
-                      return (
-                        <TableRow key={item.id}>
-                          <TableCell>
-                            <div className="leading-tight font-medium">
-                              {itemDetail?.item?.name || "—"}
+                        const replacementId = ret?.replacement_delivery_id
+                        const replacementDelivery = replacementId
+                          ? deliveryMap.get(replacementId)
+                          : null
+                        const replacementHref = deliveryHref(replacementId)
+
+                        return (
+                          <TableRow key={item.id}>
+                            <TableCell>
+                              {itemHrefValue ? (
+                                <Link
+                                  to={itemHrefValue}
+                                  className="leading-tight font-medium transition-colors hover:text-primary hover:underline"
+                                >
+                                  {itemDetail?.item?.name || "—"}
+                                </Link>
+                              ) : (
+                                <div className="leading-tight font-medium">
+                                  {itemDetail?.item?.name || "—"}
+                                </div>
+                              )}
+                              {itemDetail?.item?.unit && (
+                                <div className="mt-0.5 text-xs text-muted-foreground">
+                                  Unit: {itemDetail.item.unit}
+                                </div>
+                              )}
+                            </TableCell>
+
+                            <TableCell className="text-right align-top">
+                              <span className="inline-flex items-center gap-1 font-mono font-semibold text-rose-600 tabular-nums dark:text-rose-400">
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                {formatQuantity(returnQty)}
+                              </span>
+                            </TableCell>
+
+                            <TableCell className="align-top">
+                              {styles ? (
+                                <Badge
+                                  variant="outline"
+                                  className={cn(
+                                    "h-6 gap-1.5 px-2 text-xs font-medium",
+                                    styles.badge
+                                  )}
+                                >
+                                  <span
+                                    className={cn(
+                                      "h-1.5 w-1.5 rounded-full",
+                                      styles.dot
+                                    )}
+                                  />
+                                  {styles.label}
+                                </Badge>
+                              ) : (
+                                <Badge
+                                  variant="outline"
+                                  className="h-6 gap-1.5 px-2 text-xs text-muted-foreground"
+                                >
+                                  <CircleDot className="h-3 w-3" />—
+                                </Badge>
+                              )}
+                            </TableCell>
+
+                            <TableCell className="align-top">
+                              {resolution === "replaced" && replacementId && (
+                                <div className="space-y-0.5">
+                                  <p className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+                                    Replacement
+                                  </p>
+                                  {replacementHref ? (
+                                    <Link
+                                      to={replacementHref}
+                                      className="group inline-flex items-center gap-1.5 font-mono text-sm font-medium text-violet-700 hover:underline dark:text-violet-400"
+                                    >
+                                      {replacementDelivery
+                                        ? replacementDelivery.delivery_number
+                                        : shortId(replacementId)}
+                                      <ExternalLink className="h-3 w-3 shrink-0 opacity-60 transition-opacity group-hover:opacity-100" />
+                                    </Link>
+                                  ) : (
+                                    <span className="font-mono text-sm text-muted-foreground">
+                                      {shortId(replacementId)}
+                                    </span>
+                                  )}
+                                </div>
+                              )}
+
+                              {resolution === "refunded" && (
+                                <div className="space-y-1">
+                                  {ret?.refunded_amount != null && (
+                                    <div className="flex items-center gap-1.5">
+                                      <Wallet className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                                      <span className="font-mono text-sm font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
+                                        {formatCurrency(
+                                          Number(ret.refunded_amount)
+                                        )}
+                                      </span>
+                                    </div>
+                                  )}
+                                  {ret?.receipt_number && (
+                                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                                      <Receipt className="h-3.5 w-3.5 shrink-0" />
+                                      <span className="font-mono break-all">
+                                        {ret.receipt_number}
+                                      </span>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+
+                              {(!resolution ||
+                                resolution === "pending" ||
+                                (resolution === "replaced" && !replacementId) ||
+                                (resolution === "refunded" &&
+                                  !ret?.refunded_amount &&
+                                  !ret?.receipt_number)) && (
+                                <span className="text-xs text-muted-foreground">
+                                  —
+                                </span>
+                              )}
+                            </TableCell>
+
+                            <TableCell className="align-top">
+                              {ret?.reason ? (
+                                <span className="text-xs leading-relaxed break-words text-muted-foreground">
+                                  {ret.reason}
+                                </span>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">
+                                  —
+                                </span>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+
+                      {returnedItems.length === 0 && (
+                        <TableRow>
+                          <TableCell
+                            colSpan={5}
+                            className="h-32 text-center text-muted-foreground"
+                          >
+                            <div className="flex flex-col items-center justify-center gap-2">
+                              <RotateCcw className="h-8 w-8 text-muted-foreground/50" />
+                              <p className="text-sm font-medium">
+                                No returned items
+                              </p>
+                              <p className="text-xs text-muted-foreground/70">
+                                Nothing has been returned from this delivery.
+                              </p>
                             </div>
-                            {itemDetail?.item?.unit && (
-                              <div className="mt-0.5 text-xs text-muted-foreground">
-                                Unit: {itemDetail.item.unit}
-                              </div>
-                            )}
-                          </TableCell>
-
-                          <TableCell className="align-top">
-                            <span className="text-sm text-muted-foreground">
-                              {itemDetail?.description || "—"}
-                            </span>
-                          </TableCell>
-
-                          <TableCell className="text-right align-top">
-                            <span className="inline-flex items-center gap-1 font-mono font-semibold text-rose-600 tabular-nums dark:text-rose-400">
-                              <RotateCcw className="h-3.5 w-3.5" />
-                              {formatQuantity(returnQty)}
-                            </span>
-                          </TableCell>
-
-                          <TableCell className="align-top">
-                            {item.return_item?.resolution ? (
-                              <Badge
-                                variant="outline"
-                                className="text-xs capitalize"
-                              >
-                                {item.return_item.resolution}
-                              </Badge>
-                            ) : (
-                              <span className="text-xs text-muted-foreground">
-                                —
-                              </span>
-                            )}
-                          </TableCell>
-
-                          <TableCell className="align-top">
-                            {item.return_item?.reason ? (
-                              <span className="text-xs break-words text-muted-foreground">
-                                {item.return_item.reason}
-                              </span>
-                            ) : (
-                              <span className="text-xs text-muted-foreground">
-                                —
-                              </span>
-                            )}
                           </TableCell>
                         </TableRow>
-                      )
-                    })}
-
-                    {returnedItems.length === 0 && (
-                      <TableRow>
-                        <TableCell
-                          colSpan={5}
-                          className="h-32 text-center text-muted-foreground"
-                        >
-                          No return items.
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
 
       {/* ─── Update Delivery Dialog ─── */}
