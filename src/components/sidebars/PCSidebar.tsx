@@ -26,6 +26,7 @@ import { useEffect, useMemo, useState } from "react"
 import { fetchItemsLowStockCount } from "@/services/inventory.service"
 import {
   fetchApprovedPOCount,
+  fetchPendingDeliveriesReturnCount,
   fetchPendingRequestCount,
 } from "@/services/purchasing.service"
 
@@ -34,6 +35,7 @@ const PCSidebar = () => {
   const [inventoryNotif, setInventoryNotif] = useState<number | null>(null)
   const [purchaseReqNotif, setPurchaseReqNotif] = useState<number | null>(null)
   const [pONotif, setPONotif] = useState<number | null>(null)
+  const [deliveryNotif, setDeliveryNotif] = useState<number | null>(null)
   const [now, setNow] = useState(new Date())
 
   useEffect(() => {
@@ -104,6 +106,27 @@ const PCSidebar = () => {
     }
   }, [])
 
+  useEffect(() => {
+    let isCancelled = false
+
+    async function getDeliveryCount() {
+      try {
+        const response = await fetchPendingDeliveriesReturnCount()
+
+        if (!isCancelled) {
+          setDeliveryNotif(response.data)
+        }
+      } catch (error) {
+        console.error(error)
+      }
+    }
+
+    getDeliveryCount()
+    return () => {
+      isCancelled = true
+    }
+  }, [])
+
   const sidebarNavigations = useMemo(
     () => [
       {
@@ -153,7 +176,7 @@ const PCSidebar = () => {
         url: "/pc/deliveries",
         icon: <Truck />,
         data: "deliveries",
-        notif: null as number | null,
+        notif: deliveryNotif,
       },
       {
         name: "Announcements",
@@ -162,7 +185,7 @@ const PCSidebar = () => {
         notif: null as number | null,
       },
     ],
-    [inventoryNotif, purchaseReqNotif, pONotif]
+    [inventoryNotif, purchaseReqNotif, pONotif, deliveryNotif]
   )
 
   const dateStr = now.toLocaleDateString("en-US", {
@@ -246,7 +269,9 @@ const PCSidebar = () => {
                                     ? `${nav.notif} pending request${nav.notif === 1 ? "" : "s"}`
                                     : nav.data === "purchase-orders"
                                       ? `${nav.notif} approved purchase order${nav.notif === 1 ? "" : "s"}`
-                                      : `${nav.notif} low stock item${nav.notif === 1 ? "" : "s"}`
+                                      : nav.data === "deliveries"
+                                        ? `${nav.notif} delivery with pending return${nav.notif === 1 ? "" : "s"}`
+                                        : `${nav.notif} low stock item${nav.notif === 1 ? "" : "s"}`
                                 }
                               >
                                 {nav.notif! > 99 ? "99+" : nav.notif}

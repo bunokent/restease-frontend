@@ -328,7 +328,7 @@ export function PurchaseOrderTable({
                         className="cursor-pointer gap-1.5 bg-blue-600 shadow-sm transition-all hover:bg-blue-700 hover:shadow-md active:scale-[0.98]"
                       >
                         <Truck className="h-4 w-4" />
-                        Create Delivery
+                        Record Delivery
                       </Button>
                     )
 

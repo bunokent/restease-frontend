@@ -122,10 +122,16 @@ export interface CreateDeliveryRequest {
   delivery_person: string
   delivered_at: string
   delivery_number: string
-
   delivery_items: {
     purchase_item_id: PurchaseItem["id"]
     quantity: number
+    number_of_return: number
+    reason: string
+    resolution?: string | null
+    receipt_number?: string | null
+    refunded_amount?: number | null
+    returned_at?: string | null
+    replacement_delivery_id?: string | null
   }[]
 }
 
@@ -136,6 +142,32 @@ export interface UpdateDeliveryRequest {
   delivery_items: {
     purchase_item_id: PurchaseItem["id"]
     quantity: number
+    number_of_return: number
+    reason?: string | null
+    resolution?: string | null
+    receipt_number?: string | null
+    refunded_amount?: number | null
+    returned_at?: string | null
+    replacement_delivery_id?: string | null
+  }[]
+}
+
+export interface CreateReturnRequest {
+  return_items: {
+    delivery_item_id: string
+  }[]
+}
+
+export interface UpdateReturnRequest {
+  return_items: {
+    delivery_item_id: string
+    quantity: number
+    reason: string
+    resolution?: string | null
+    receipt_number?: string | null
+    refunded_amount?: number | null
+    returned_at?: string | null
+    replacement_delivery_id?: string | null
   }[]
 }
 
@@ -291,6 +323,7 @@ export interface DeliveryItem {
   delivery_id: Delivery["id"]
   purchase_item_id: PurchaseItem["id"]
   quantity: number
+  quantity_returned: number
 
   purchase_item?: PurchaseItem
   delivery?: Delivery
@@ -300,9 +333,13 @@ export interface DeliveryItem {
 export interface ReturnItem {
   id: string
   delivery_item_id: DeliveryItem["id"]
+  replacement_delivery_id: Delivery["id"]
   quantity: number
   resolution?: string
-  reason: string
+  receipt_number?: string
+  refunded_amount?: number
+  reason?: string
+  returned_at: string
   delivery_item?: DeliveryItem
 }
 
