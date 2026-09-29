@@ -440,12 +440,17 @@ export function ItemDetailsInventory({
                             type === "dispatch" ||
                             type === "dispatch_return") &&
                             log.request_id && (
-                            <div className="flex items-center gap-1 text-sm">
-                              <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
-                              <span className="font-mono text-xs">
-                                {log.request?.request_number ?? log.request_id}
-                              </span>
-                            </div>
+                            <Link
+                              to={`/${user?.active_role === "property_custodian" ? "pc" : user?.active_role}/purchase-requests/${log.request_id}`}
+                              className="cursor-pointer hover:underline"
+                            >
+                              <div className="flex items-center gap-1 text-sm">
+                                <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
+                                <span className="font-mono text-xs">
+                                  {log.request?.request_number ?? log.request_id}
+                                </span>
+                              </div>
+                            </Link>
                           )}
                           {type === "adjustment" && (
                             <span className="text-sm text-muted-foreground">
