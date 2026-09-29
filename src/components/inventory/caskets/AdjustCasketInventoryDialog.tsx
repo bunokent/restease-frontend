@@ -163,7 +163,7 @@ export function AdjustCasketInventoryDialog({
               value={data.quantity_change ?? ""}
               onChange={handleChange}
             />
-            {data.quantity_change !== null && data.quantity_change !== null && (
+            {data.quantity_change !== null && data.quantity_change !== "" && (
               <p className="text-sm text-muted-foreground">
                 New stock will be: <span className="font-semibold text-foreground">{newStock}</span>
               </p>
