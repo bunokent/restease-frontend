@@ -35,6 +35,7 @@ import {
   Ban,
   CheckCircle2,
   PackageCheck,
+  MessageSquareText,
 } from "lucide-react"
 import type { PurchaseOrder, PurchaseItem } from "@/types/purchasing.type"
 import type { Employee } from "@/types/hris.type"
@@ -473,6 +474,28 @@ export function PurchaseOrderDetails({
             icon={Wallet}
           />
         </div>
+
+        {/* ─── Remarks (shown only when present) ─── */}
+        {PO.remarks && PO.remarks.trim() !== "" && (
+          <div className="relative mt-6 overflow-hidden rounded-xl border bg-background/70 backdrop-blur">
+            <div className="flex items-stretch">
+              <div className="flex w-1 shrink-0 bg-primary/60" />
+              <div className="flex flex-1 items-start gap-3 p-4">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+                  <MessageSquareText className="h-4 w-4 text-primary" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                    Remarks
+                  </p>
+                  <p className="mt-1 text-sm leading-relaxed break-words whitespace-pre-wrap">
+                    {PO.remarks}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="relative mt-6 border-t" />
 
