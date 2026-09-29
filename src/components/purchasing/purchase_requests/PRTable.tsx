@@ -17,7 +17,7 @@ import type {
   PurchaseRequest,
   PurchaseRequestPagination,
 } from "@/types/purchasing.type.ts"
-import { Link, useSearchParams } from "react-router-dom"
+import { Link, useSearchParams, useRevalidator } from "react-router-dom"
 import {
   Table,
   TableBody,
@@ -29,7 +29,6 @@ import {
 
 import type { DispatchableRequest } from "@/types/transport.type"
 import { AssignRiderDialog } from "@/components/transport/AssignRiderDialog"
-import { useRevalidator } from "react-router-dom"
 
 interface RequestCardListProps {
   pagination: PurchaseRequestPagination
@@ -53,7 +52,7 @@ export function PRTable({
   const inputRef = useRef<HTMLInputElement>(null)
   const wantsFocusRef = useRef(true)
 
-  // =========== 6ab ==============
+  // ── Dispatch state ──
   const [assignDialogOpen, setAssignDialogOpen] = useState(false)
   const [activeRequest, setActiveRequest] =
     useState<DispatchableRequest | null>(null)
@@ -63,8 +62,6 @@ export function PRTable({
     setActiveRequest(request)
     setAssignDialogOpen(true)
   }
-
-  // ===============================
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -282,6 +279,17 @@ export function PRTable({
                   const isSelected = selectedIds.has(request.id)
                   const canCreatePO = request.status === "pending"
 
+                  // ✅ Cast to DispatchableRequest — it has the extra fields
+                  const dispatchInfo = request as DispatchableRequest
+                  const canDispatch = dispatchInfo.dispatchable === true
+                  const reason = dispatchInfo.dispatch_reason
+
+                  // ✅ Partial if any line has stock but not enough to fully cover
+                  const isPartial =
+                    dispatchInfo.stock_check?.some(
+                      (line) => !line.fully_covered && line.can_dispatch
+                    ) ?? false
+
                   return (
                     <TableRow
                       key={request.id}
@@ -325,29 +333,25 @@ export function PRTable({
 
                       <TableCell>
                         <div className="mr-2 flex items-center justify-end gap-2">
-                          {(() => {
-                            const dispatchInfo = request as DispatchableRequest
-                            const canDispatch = request.dispatchable === true
-                            const reason = request.dispatch_reason
-
-                            return (
-                              <Button
-                                size="sm"
-                                disabled={!canDispatch}
-                                title={
-                                  !canDispatch
-                                    ? (reason ?? "Not ready for dispatch")
-                                    : undefined
-                                }
-                                onClick={() =>
-                                  openAssignDialog(dispatchInfo)
-                                }
-                              >
-                                <Truck className="mr-1 h-4 w-4" />
-                                Dispatch
-                              </Button>
-                            )
-                          })()}
+                          <Button
+                            size="sm"
+                            disabled={!canDispatch}
+                            title={
+                              !canDispatch
+                                ? (reason ?? "Not ready for dispatch")
+                                : undefined
+                            }
+                            onClick={() => openAssignDialog(dispatchInfo)}
+                            className="relative"
+                          >
+                            <Truck className="mr-1 h-4 w-4" />
+                            Dispatch
+                            {isPartial && canDispatch && (
+                              <span className="ml-1 rounded-full bg-amber-500/20 px-1.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                                Partial
+                              </span>
+                            )}
+                          </Button>
 
                           {canCreatePO && (
                             <Link to={`./convert-to-po?id=${request.id}`}>
@@ -377,7 +381,7 @@ export function PRTable({
           </Table>
         </CardContent>
 
-        {/* Pagination footer — only show when there is data */}
+        {/* Pagination footer */}
         {!isEmpty && (
           <div className="flex items-center justify-between border-t px-6 py-3 text-sm">
             <span className="text-muted-foreground">
@@ -411,6 +415,7 @@ export function PRTable({
           </div>
         )}
       </Card>
+
       <AssignRiderDialog
         open={assignDialogOpen}
         onOpenChange={setAssignDialogOpen}

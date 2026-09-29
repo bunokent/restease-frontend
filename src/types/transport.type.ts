@@ -30,6 +30,7 @@ export interface TransportDelivery {
   item_name: string
   item_unit: string | null
   quantity: number
+  quantity_received: number | null
   notes: string | null
   created_at?: string
   updated_at?: string
@@ -94,7 +95,9 @@ export interface StockCheckLine {
   item_unit: string | null
   requested: number
   in_stock: number
-  sufficient: boolean
+  dispatchable_qty: number
+  can_dispatch: boolean
+  fully_covered: boolean
 }
 
 export interface DispatchableEmployee {

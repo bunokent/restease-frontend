@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import { Separator } from "@/components/ui/separator"
 import { handOverTransport } from "@/services/transport.service"
 import type { Transport } from "@/types/transport.type"
 
@@ -28,6 +29,7 @@ export function HandOverDialog({ open, onOpenChange, trip, onSuccess }: Props) {
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  // Reset when dialog opens/closes
   useEffect(() => {
     if (!open) {
       setReceivedBy("")
@@ -52,6 +54,7 @@ export function HandOverDialog({ open, onOpenChange, trip, onSuccess }: Props) {
         received_by_name: receivedBy.trim(),
         rider_notes: notes.trim() || null,
       })
+
       onSuccess?.()
     } catch (err: any) {
       setError(err?.response?.data?.message ?? "Failed to complete delivery.")
@@ -62,13 +65,16 @@ export function HandOverDialog({ open, onOpenChange, trip, onSuccess }: Props) {
 
   if (!trip) return null
 
+  const itemsCount = trip.items?.length ?? 0
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Mark as Delivered</DialogTitle>
           <DialogDescription>
-            Confirm who received {trip.transport_number}.
+            Confirm delivery of {trip.transport_number} to {trip.recipient_name}
+            .
           </DialogDescription>
         </DialogHeader>
 
@@ -80,6 +86,32 @@ export function HandOverDialog({ open, onOpenChange, trip, onSuccess }: Props) {
             </div>
           )}
 
+          {/* Items summary — read-only */}
+          {itemsCount > 0 && (
+            <div className="rounded-lg border bg-muted/30 p-3">
+              <p className="mb-2 text-xs font-medium text-muted-foreground">
+                Delivering {itemsCount} item{itemsCount !== 1 ? "s" : ""}
+              </p>
+              <ul className="space-y-1 text-xs">
+                {trip.items!.map((line) => (
+                  <li
+                    key={line.id}
+                    className="flex items-center justify-between"
+                  >
+                    <span className="truncate text-muted-foreground">
+                      {line.item_name}
+                    </span>
+                    <span className="font-medium tabular-nums">
+                      × {line.quantity}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+
+          <Separator />
+
           <div className="space-y-2">
             <Label htmlFor="received_by">
               Received by <span className="text-destructive">*</span>
@@ -87,7 +119,10 @@ export function HandOverDialog({ open, onOpenChange, trip, onSuccess }: Props) {
             <Input
               id="received_by"
               value={receivedBy}
-              onChange={(e) => setReceivedBy(e.target.value)}
+              onChange={(e) => {
+                setReceivedBy(e.target.value)
+                if (error) setError(null)
+              }}
               placeholder="Full name of who received it"
             />
           </div>
