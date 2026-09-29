@@ -2,11 +2,9 @@ import type {
   Delivery,
   Item,
   ItemDetail,
-  PurchaseOrder,
   Request,
 } from "@/types/purchasing.type.ts"
 import type { Pagination } from "./shared.types"
-import type { Casket } from "./manufacturing.type"
 
 export interface CreateItemRequest {
   items: {
@@ -32,6 +30,12 @@ export interface AdjustItemInventoryRequest {
   item_detail_id: ItemDetail["id"] | null
   quantity_change: ItemInventoryLog["quantity_change"] | null
   note: ItemInventoryLog["note"] | null
+}
+
+export interface AdjustCasketInventoryRequest {
+  casket_id: Casket["id"] | null
+  quantity_change: CasketInventoryLog["quantity_change"] | null
+  note: CasketInventoryLog["note"] | null
 }
 
 export interface ItemInventoryLog {

@@ -15,11 +15,12 @@ import {
   CardTitle,
 } from "@/components/ui/card.tsx"
 import { Input } from "@/components/ui/input.tsx"
-import { Boxes, Eye, Search, X } from "lucide-react"
-import type { CasketPagination } from "@/types/inventory.type.ts"
+import { Boxes, Eye, RefreshCw, Search, X } from "lucide-react"
+import type { Casket, CasketPagination } from "@/types/inventory.type.ts"
 import { AxiosError } from "axios"
 import { toast } from "sonner"
 import { fetchCaskets } from "@/services/inventory.service.ts"
+import { AdjustCasketInventoryDialog } from "./AdjustCasketInventoryDialog"
 import React, {
   useEffect,
   useLayoutEffect,
@@ -47,6 +48,8 @@ export function CasketInventoryTable({
   const [page, setPage] = useState<number>(
     Number(searchParams.get("page") || 1)
   )
+  const [openAdjust, setOpenAdjust] = useState(false)
+  const [selectedCasket, setSelectedCasket] = useState<Casket | null>(null)
 
   // ── Search state (local) ──
   const [search, setSearch] = useState(initialSearch)
@@ -323,6 +326,18 @@ export function CasketInventoryTable({
                               View
                             </Button>
                           </Link>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="cursor-pointer"
+                            onClick={() => {
+                              setSelectedCasket(casket)
+                              setOpenAdjust(true)
+                            }}
+                          >
+                            <RefreshCw className="mr-1 h-3.5 w-3.5" />
+                            Adjust
+                          </Button>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -368,6 +383,12 @@ export function CasketInventoryTable({
           </div>
         )}
       </Card>
+
+      <AdjustCasketInventoryDialog
+        open={openAdjust}
+        setOpen={setOpenAdjust}
+        currentCasket={selectedCasket}
+      />
     </div>
   )
 }
