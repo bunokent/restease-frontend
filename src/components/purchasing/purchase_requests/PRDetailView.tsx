@@ -25,12 +25,17 @@ import { format } from "date-fns"
 import type { PurchaseRequestDetail } from "@/pages/roles/pc/purchase_requests/Details.tsx"
 import { Link } from "react-router-dom"
 import { cn } from "@/lib/utils"
+import { useAuth } from "@/contexts/AuthContext"
 
 interface PRDetailViewProps {
   request: PurchaseRequestDetail
 }
 
 export function PRDetailView({ request }: PRDetailViewProps) {
+  const { user } = useAuth()
+  const roleSegment =
+    user?.active_role === "property_custodian" ? "pc" : user?.active_role
+
   const formatDate = (dateString: string) => {
     try {
       return format(new Date(dateString), "MMM d, yyyy")
@@ -313,7 +318,16 @@ export function PRDetailView({ request }: PRDetailViewProps) {
                           {/* Item + unit + purpose reason */}
                           <TableCell>
                             <div className="leading-tight font-medium">
-                              {item.item_detail?.item?.name || "Unnamed item"}
+                              {item.item_detail?.id && roleSegment ? (
+                                <Link
+                                  to={`/${roleSegment}/inventory/items/${item.item_detail.id}`}
+                                  className="hover:text-primary hover:underline"
+                                >
+                                  {item.item_detail.item?.name || "Unnamed item"}
+                                </Link>
+                              ) : (
+                                item.item_detail?.item?.name || "Unnamed item"
+                              )}
                             </div>
                             {item.item_detail?.item?.unit && (
                               <div className="mt-0.5 text-xs text-muted-foreground">

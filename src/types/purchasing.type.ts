@@ -244,6 +244,17 @@ export interface Request {
 
   // relationship count
   request_items_count?: number
+  earliest_needed_at?: string | null
+  dispatchable?: boolean
+  dispatch_reason?: string | null
+  stock_check?: {
+    request_item_id: number
+    item_name: string
+    item_unit: string | null
+    requested: number
+    in_stock: number
+    sufficient: boolean
+  }[]
 }
 
 export interface RequestItem {

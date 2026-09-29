@@ -14,9 +14,10 @@ export const purchaseRequestLoader = async ({ params }: LoaderFunctionArgs) => {
   try {
     const response = await fetchPurchaseRequest(id)
 
-    return response.data
+    return response?.data ?? null
   } catch (error) {
-    console.log(error)
+    console.error("Failed to load purchase request", error)
+    return null
   }
 }
 
@@ -25,7 +26,7 @@ export interface PurchaseRequestDetail extends Request {
   request_items: RequestItem[]
 }
 const Details = () => {
-  const data = useLoaderData<PurchaseRequestDetail>()
+  const data = useLoaderData<PurchaseRequestDetail | null>()
   const back = useGoBack()
 
   return (
@@ -39,7 +40,16 @@ const Details = () => {
         Return
       </Button>
       <div>
-        <PRDetailView request={data} />
+        {data ? (
+          <PRDetailView request={data} />
+        ) : (
+          <div className="container mx-auto max-w-2xl py-16 text-center">
+            <h1 className="text-xl font-semibold">Purchase request unavailable</h1>
+            <p className="mt-2 text-sm text-muted-foreground">
+              This purchase request could not be found or loaded.
+            </p>
+          </div>
+        )}
       </div>
     </div>
   )
