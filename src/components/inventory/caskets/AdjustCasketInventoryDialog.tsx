@@ -60,6 +60,13 @@ export function AdjustCasketInventoryDialog({
       return
     }
 
+    if (newStock < 0) {
+      setErrors({
+        quantity_change: ["The quantity change cannot reduce stock below zero."],
+      })
+      return
+    }
+
     const payload: AdjustCasketInventoryRequest = {
       ...data,
       casket_id: currentCasket.id,
@@ -159,6 +166,7 @@ export function AdjustCasketInventoryDialog({
               name="quantity_change"
               id="casket-quantity-change"
               type="number"
+              min={-currentStock}
               placeholder="Enter quantity change"
               value={data.quantity_change ?? ""}
               onChange={handleChange}
