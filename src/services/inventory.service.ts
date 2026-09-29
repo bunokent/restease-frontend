@@ -1,6 +1,7 @@
 import type { AxiosError } from "axios"
 import { api } from "@/lib/axios.ts"
 import type {
+  AdjustCasketInventoryRequest,
   AdjustItemInventoryRequest,
   CreateItemRequest,
   UpdateItemRequest,
@@ -108,6 +109,18 @@ export const fetchCaskets = async (search: string, page: string) => {
 export const fetchCasket = async (id: string) => {
   try {
     const response = await api.get(`api/inventory/caskets/${id}`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const adjustCasket = async (data: AdjustCasketInventoryRequest) => {
+  try {
+    const response = await api.patch("api/inventory/caskets/adjust", data)
 
     if (response.status === 200) {
       return response.data

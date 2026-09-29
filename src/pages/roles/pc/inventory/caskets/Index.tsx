@@ -1,10 +1,8 @@
 import { fetchCaskets } from "@/services/inventory.service"
 import { CasketInventoryTable } from "@/components/inventory/caskets/CasketInventoryTable.tsx"
-import { Button } from "@/components/ui/button.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 import type { CasketPagination } from "@/types/inventory.type.ts"
 import {
-  Link,
   type LoaderFunctionArgs,
   useLoaderData,
   useNavigate,
@@ -17,7 +15,6 @@ import {
   XCircle,
   CheckCircle2,
   PackageSearch,
-  ShoppingCart,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 

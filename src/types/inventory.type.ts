@@ -34,6 +34,12 @@ export interface AdjustItemInventoryRequest {
   note: ItemInventoryLog["note"] | null
 }
 
+export interface AdjustCasketInventoryRequest {
+  casket_id: Casket["id"] | null
+  quantity_change: CasketInventoryLog["quantity_change"] | null
+  note: CasketInventoryLog["note"] | null
+}
+
 export interface ItemInventoryLog {
   id: number
   item_detail_id: ItemDetail["id"]

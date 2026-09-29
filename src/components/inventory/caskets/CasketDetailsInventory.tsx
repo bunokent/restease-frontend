@@ -1,4 +1,6 @@
 import { Link } from "react-router-dom"
+import { useState } from "react"
+import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import {
@@ -23,10 +25,11 @@ import {
   Ruler,
   Factory,
 } from "lucide-react"
-import type { Casket } from "@/types/purchasing.type.ts"
+import type { Casket } from "@/types/inventory.type.ts"
 import { format } from "date-fns"
 import { useAuth } from "@/contexts/AuthContext"
 import { cn } from "@/lib/utils"
+import { AdjustCasketInventoryDialog } from "./AdjustCasketInventoryDialog"
 
 interface CasketDetailsInventoryProps {
   casket: Casket | null
@@ -43,6 +46,9 @@ function formatQty(value: number): string {
 export function CasketDetailsInventory({
   casket,
 }: CasketDetailsInventoryProps) {
+  const [openAdjust, setOpenAdjust] = useState(false)
+  const [currentCasket, setCurrentCasket] = useState<Casket | null>(casket)
+  const selectedCasket = currentCasket ?? casket
   const logs = casket?.casket_inventory_logs || []
   const { user } = useAuth()
 
@@ -212,6 +218,20 @@ export function CasketDetailsInventory({
               )}
             </div>
           </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            className="relative w-full sm:w-auto"
+            onClick={() => {
+              setCurrentCasket(casket)
+              setOpenAdjust(true)
+            }}
+            disabled={!casket}
+          >
+            <RefreshCw className="mr-2 h-4 w-4" />
+            Adjust Stock
+          </Button>
         </div>
 
         {/* Stock strip — primary info */}
@@ -391,6 +411,12 @@ export function CasketDetailsInventory({
           )}
         </CardContent>
       </Card>
+
+      <AdjustCasketInventoryDialog
+        open={openAdjust}
+        setOpen={setOpenAdjust}
+        currentCasket={selectedCasket}
+      />
     </>
   )
 }
