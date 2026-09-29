@@ -57,6 +57,7 @@ export function ItemDetailsInventory({
   const filteredLogs = logs.filter((log) => {
     const type = log.type?.toLowerCase()
     return (
+      type === "purchase" ||
       type === "adjustment" ||
       type === "delivery" ||
       type === "request" ||
@@ -71,6 +72,8 @@ export function ItemDetailsInventory({
 
   const getTypeBadgeVariant = (type: string) => {
     switch (type?.toLowerCase()) {
+      case "purchase":
+        return "default"
       case "delivery":
         return "default"
       case "adjustment":
@@ -86,6 +89,8 @@ export function ItemDetailsInventory({
 
   const getTypeIcon = (type: string) => {
     switch (type?.toLowerCase()) {
+      case "purchase":
+        return <ShoppingCart className="h-4 w-4" />
       case "delivery":
         return <ShoppingCart className="h-4 w-4" />
       case "adjustment":
@@ -101,6 +106,8 @@ export function ItemDetailsInventory({
 
   const getTypeLabel = (type: string) => {
     switch (type?.toLowerCase()) {
+      case "purchase":
+        return "Purchase"
       case "delivery":
         return "Delivery"
       case "adjustment":
@@ -136,6 +143,10 @@ export function ItemDetailsInventory({
 
   const totalDeliveries = sortedLogs
     .filter((log) => log.type?.toLowerCase() === "delivery")
+    .reduce((sum, log) => sum + Number(log.quantity_change), 0)
+
+  const totalPurchases = sortedLogs
+    .filter((log) => log.type?.toLowerCase() === "purchase")
     .reduce((sum, log) => sum + Number(log.quantity_change), 0)
 
   const totalAdjustments = sortedLogs
@@ -254,7 +265,7 @@ export function ItemDetailsInventory({
         </div>
 
         {/* Transaction summary strip — secondary */}
-        <div className="relative mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-5">
+        <div className="relative mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-6">
           <Stat
             label="Transactions"
             value={String(sortedLogs.length)}
@@ -265,6 +276,12 @@ export function ItemDetailsInventory({
             value={`+${totalDeliveries.toFixed(2)}`}
             icon={ShoppingCart}
             valueClassName="text-green-600"
+          />
+          <Stat
+            label="Purchases"
+            value={`+${totalPurchases.toFixed(2)}`}
+            icon={ShoppingCart}
+            valueClassName="text-emerald-600"
           />
           <Stat
             label="Adjustments"
@@ -371,6 +388,19 @@ export function ItemDetailsInventory({
                               </div>
                             </Link>
                           )}
+                          {type === "purchase" && log.purchase_order_id && (
+                            <Link
+                              to={`/${user?.active_role === "property_custodian" ? "pc" : user?.active_role}/purchase-orders/${log.purchase_order_id}`}
+                              className="cursor-pointer hover:underline"
+                            >
+                              <div className="flex items-center gap-1 text-sm">
+                                <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
+                                <span className="font-mono text-xs">
+                                  {log.purchase_order?.po_number ?? log.purchase_order_id}
+                                </span>
+                              </div>
+                            </Link>
+                          )}
                           {type === "request" && log.request_id && (
                             <div className="flex items-center gap-1 text-sm">
                               <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
@@ -384,7 +414,8 @@ export function ItemDetailsInventory({
                               —
                             </span>
                           )}
-                          {type !== "delivery" &&
+                          {type !== "purchase" &&
+                            type !== "delivery" &&
                             type !== "request" &&
                             type !== "adjustment" &&
                             type !== "return" && (

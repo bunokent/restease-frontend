@@ -26,6 +26,7 @@ import {
   Search,
   Send,
   Truck,
+  CheckCircle2,
   X,
 } from "lucide-react"
 import { Link } from "react-router-dom"
@@ -43,6 +44,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { CreateDeliveryFormDialog } from "../deliveries/CreateDeliveryFormDialog"
+import { MarkCompleteDialog } from "./MarkCompleteDialog"
 
 interface PurchaseOrderTableProps {
   purchaseOrders: PurchaseOrderPagination
@@ -75,6 +77,8 @@ export function PurchaseOrderTable({
   // ── Delivery dialog ──
   const [openDelivery, setOpenDelivery] = useState(false)
   const [currentPO, setCurrentPO] = useState<PurchaseOrder | null>(null)
+  const [openMarkComplete, setOpenMarkComplete] = useState(false)
+  const [completePO, setCompletePO] = useState<PurchaseOrder | null>(null)
 
   const { user } = useAuth()
 
@@ -315,9 +319,13 @@ export function PurchaseOrderTable({
 
                   const isDraft = order.status === "draft"
                   const isApproved = status === "approved"
+                  const paymentMethod = order.mode_of_payment?.toLowerCase()
+                  const isPropertyCustodian =
+                    user?.active_role === "property_custodian"
 
                   const createDeliveryButton = isApproved &&
-                    user?.active_role === "property_custodian" && (
+                    paymentMethod === "cod" &&
+                    isPropertyCustodian && (
                       <Button
                         size="sm"
                         onClick={() => {
@@ -328,6 +336,23 @@ export function PurchaseOrderTable({
                       >
                         <Truck className="h-4 w-4" />
                         Record Delivery
+                      </Button>
+                    )
+
+                  const markCompleteButton = isApproved &&
+                    paymentMethod === "cash" &&
+                    isPropertyCustodian && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setCompletePO(order)
+                          setOpenMarkComplete(true)
+                        }}
+                        className="cursor-pointer gap-1.5"
+                      >
+                        <CheckCircle2 className="h-4 w-4" />
+                        Mark Complete
                       </Button>
                     )
 
@@ -419,6 +444,7 @@ export function PurchaseOrderTable({
                             </Link>
 
                             {createDeliveryButton}
+                            {markCompleteButton}
 
                             {isDraft && (
                               <>
@@ -507,6 +533,24 @@ export function PurchaseOrderTable({
           purchase_order_id={currentPO.id}
           open={openDelivery}
           setOpen={setOpenDelivery}
+        />
+      )}
+
+      {completePO && (
+        <MarkCompleteDialog
+          open={openMarkComplete}
+          setOpen={setOpenMarkComplete}
+          purchaseOrder={completePO}
+          setPurchaseOrder={(updatedPO) => {
+            setPO((previous) =>
+              previous.map((order) =>
+                order.id === completePO.id ? updatedPO(order) : order
+              )
+            )
+            setCompletePO((previous) =>
+              previous ? updatedPO(previous) : previous
+            )
+          }}
         />
       )}
 

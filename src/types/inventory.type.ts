@@ -2,6 +2,7 @@ import type {
   Delivery,
   Item,
   ItemDetail,
+  PurchaseOrder,
   Request,
 } from "@/types/purchasing.type.ts"
 import type { Pagination } from "./shared.types"
@@ -41,6 +42,7 @@ export interface AdjustCasketInventoryRequest {
 export interface ItemInventoryLog {
   id: number
   item_detail_id: ItemDetail["id"]
+  purchase_order_id: PurchaseOrder["id"] | null
   delivery_id: Delivery["id"]
   request_id: string
 
@@ -51,6 +53,7 @@ export interface ItemInventoryLog {
 
   request: Request
   delivery: Delivery
+  purchase_order?: PurchaseOrder
 }
 
 export interface ItemDetailPagination extends Pagination {

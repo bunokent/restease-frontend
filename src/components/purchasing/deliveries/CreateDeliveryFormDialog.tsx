@@ -53,6 +53,7 @@ import {
   fetchDeliveriesByPo,
 } from "@/services/purchasing.service"
 import { cn } from "@/lib/utils"
+import { useRevalidator } from "react-router-dom"
 
 interface Props {
   purchase_order_id: string
@@ -119,6 +120,7 @@ export function CreateDeliveryFormDialog({
   const [deliveredAt, setDeliveredAt] = useState("")
   const [deliveryNumber, setDeliveryNumber] = useState("")
   const [rows, setRows] = useState<DeliveryItemRow[]>([])
+  const revalidator = useRevalidator()
 
   useEffect(() => {
     if (!open || !purchase_order_id) return
@@ -284,6 +286,7 @@ export function CreateDeliveryFormDialog({
       const res = await createDelivery(payload)
       toast.success(res?.message ?? "Delivery created successfully.")
       setErrors(null)
+      revalidator.revalidate()
       close(false)
     } catch (error) {
       const axiosError = error as AxiosError<ApiErrorResponse>
