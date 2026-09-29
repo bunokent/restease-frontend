@@ -16,6 +16,7 @@ import {
   History,
   ShoppingCart,
   FileText,
+  RotateCcw,
   RefreshCw,
   ArrowUp,
   ArrowDown,
@@ -55,7 +56,12 @@ export function ItemDetailsInventory({
 
   const filteredLogs = logs.filter((log) => {
     const type = log.type?.toLowerCase()
-    return type === "adjustment" || type === "delivery" || type === "request"
+    return (
+      type === "adjustment" ||
+      type === "delivery" ||
+      type === "request" ||
+      type === "return"
+    )
   })
 
   const sortedLogs = [...filteredLogs].sort(
@@ -71,6 +77,8 @@ export function ItemDetailsInventory({
         return "secondary"
       case "request":
         return "destructive"
+      case "return":
+        return "outline"
       default:
         return "outline"
     }
@@ -84,6 +92,8 @@ export function ItemDetailsInventory({
         return <RefreshCw className="h-4 w-4" />
       case "request":
         return <FileText className="h-4 w-4" />
+      case "return":
+        return <RotateCcw className="h-4 w-4" />
       default:
         return <History className="h-4 w-4" />
     }
@@ -97,6 +107,8 @@ export function ItemDetailsInventory({
         return "Stock Adjustment"
       case "request":
         return "Request"
+      case "return":
+        return "Return"
       default:
         return type || "N/A"
     }
@@ -132,6 +144,10 @@ export function ItemDetailsInventory({
 
   const totalRequests = sortedLogs
     .filter((log) => log.type?.toLowerCase() === "request")
+    .reduce((sum, log) => sum + Number(log.quantity_change), 0)
+
+  const totalReturns = sortedLogs
+    .filter((log) => log.type?.toLowerCase() === "return")
     .reduce((sum, log) => sum + Number(log.quantity_change), 0)
 
   const isLowStock =
@@ -238,7 +254,7 @@ export function ItemDetailsInventory({
         </div>
 
         {/* Transaction summary strip — secondary */}
-        <div className="relative mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
+        <div className="relative mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-5">
           <Stat
             label="Transactions"
             value={String(sortedLogs.length)}
@@ -261,6 +277,12 @@ export function ItemDetailsInventory({
             value={`${totalRequests >= 0 ? "+" : ""}${totalRequests.toFixed(2)}`}
             icon={FileText}
             valueClassName="text-yellow-600"
+          />
+          <Stat
+            label="Returns"
+            value={`${totalReturns >= 0 ? "+" : ""}${totalReturns.toFixed(2)}`}
+            icon={RotateCcw}
+            valueClassName="text-red-600"
           />
         </div>
       </div>
@@ -356,14 +378,17 @@ export function ItemDetailsInventory({
                               </span>
                             </div>
                           )}
-                          {type === "adjustment" && (
+                          {(type === "adjustment" || type === "return") && (
                             <span className="text-sm text-muted-foreground">
-                              —
+                              {type === "return" && log.delivery_id
+                                ? log.delivery.delivery_number
+                                : "—"}
                             </span>
                           )}
                           {type !== "delivery" &&
                             type !== "request" &&
-                            type !== "adjustment" && (
+                            type !== "adjustment" &&
+                            type !== "return" && (
                               <span className="text-sm text-muted-foreground">
                                 —
                               </span>
