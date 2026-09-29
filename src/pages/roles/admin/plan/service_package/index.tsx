@@ -126,7 +126,7 @@ const ServicePackageIndex = () => {
     setError(null)
     try {
       const res = await fetchServicePackages(filters)
-      setServicePackages(res?.data ?? [])
+      setServicePackages(res?.data?.service_packages ?? [])
       setPagination(res?.meta ?? null)
     } catch (err: any) {
       setError(err.response?.data?.message ?? "Failed to load service packages")
