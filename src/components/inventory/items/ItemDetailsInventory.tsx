@@ -357,7 +357,8 @@ export function ItemDetailsInventory({
                           </span>
                         </TableCell>
                         <TableCell>
-                          {type === "delivery" && log.delivery_id && (
+                          {(type === "delivery" || type === "return") &&
+                            log.delivery_id && (
                             <Link
                               to={`/${user?.active_role === "property_custodian" ? "pc" : user?.active_role}/deliveries/${log.delivery_id}`}
                               className="cursor-pointer hover:underline"
@@ -378,11 +379,9 @@ export function ItemDetailsInventory({
                               </span>
                             </div>
                           )}
-                          {(type === "adjustment" || type === "return") && (
+                          {type === "adjustment" && (
                             <span className="text-sm text-muted-foreground">
-                              {type === "return" && log.delivery_id
-                                ? log.delivery.delivery_number
-                                : "—"}
+                              —
                             </span>
                           )}
                           {type !== "delivery" &&
