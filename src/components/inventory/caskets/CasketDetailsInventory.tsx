@@ -25,7 +25,7 @@ import {
   Ruler,
   Factory,
 } from "lucide-react"
-import type { Casket } from "@/types/inventory.type.ts"
+import type { Casket } from "@/types/purchasing.type.ts"
 import { format } from "date-fns"
 import { useAuth } from "@/contexts/AuthContext"
 import { cn } from "@/lib/utils"
@@ -47,8 +47,6 @@ export function CasketDetailsInventory({
   casket,
 }: CasketDetailsInventoryProps) {
   const [openAdjust, setOpenAdjust] = useState(false)
-  const [currentCasket, setCurrentCasket] = useState<Casket | null>(casket)
-  const selectedCasket = currentCasket ?? casket
   const logs = casket?.casket_inventory_logs || []
   const { user } = useAuth()
 
@@ -223,10 +221,7 @@ export function CasketDetailsInventory({
             type="button"
             variant="outline"
             className="relative w-full sm:w-auto"
-            onClick={() => {
-              setCurrentCasket(casket)
-              setOpenAdjust(true)
-            }}
+            onClick={() => setOpenAdjust(true)}
             disabled={!casket}
           >
             <RefreshCw className="mr-2 h-4 w-4" />
@@ -415,7 +410,7 @@ export function CasketDetailsInventory({
       <AdjustCasketInventoryDialog
         open={openAdjust}
         setOpen={setOpenAdjust}
-        currentCasket={selectedCasket}
+        currentCasket={casket}
       />
     </>
   )

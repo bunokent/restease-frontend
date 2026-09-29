@@ -2,11 +2,9 @@ import type {
   Delivery,
   Item,
   ItemDetail,
-  PurchaseOrder,
   Request,
 } from "@/types/purchasing.type.ts"
 import type { Pagination } from "./shared.types"
-import type { Casket } from "./manufacturing.type"
 
 export interface CreateItemRequest {
   items: {

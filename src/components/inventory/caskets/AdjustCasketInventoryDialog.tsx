@@ -55,7 +55,6 @@ export function AdjustCasketInventoryDialog({
     : currentStock
 
   async function handleSubmit() {
-
     if (currentCasket?.id == null) {
       toast.error("No casket was selected.")
       return
@@ -65,8 +64,6 @@ export function AdjustCasketInventoryDialog({
       ...data,
       casket_id: currentCasket.id,
     }
-
-    console.log(payload)
 
     try {
       const response = await adjustCasket(payload)
