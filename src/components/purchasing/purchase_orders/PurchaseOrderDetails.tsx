@@ -139,6 +139,7 @@ export function PurchaseOrderDetails({
 
   const supplier = PO.supplier
   const status = PO.status?.toLowerCase() || "draft"
+  const paymentMethod = PO.mode_of_payment?.toLowerCase()
   const statusBadgeVariant = statusVariant[status] || "outline"
 
   const formatDate = (dateString?: string | null) => {
@@ -261,7 +262,13 @@ export function PurchaseOrderDetails({
     user?.active_role === "property_custodian" ? "pc" : user?.active_role
 
   const canCreateDelivery =
-    (PO.status === "approved" || PO.status === "partially_delivered") &&
+    (status === "approved" || status === "partially_delivered") &&
+    paymentMethod === "cod" &&
+    user?.active_role === "property_custodian"
+
+  const canMarkComplete =
+    status === "approved" &&
+    paymentMethod === "cash" &&
     user?.active_role === "property_custodian"
 
   return (
@@ -318,8 +325,7 @@ export function PurchaseOrderDetails({
 
           <div className="flex shrink-0 flex-col items-stretch gap-3 sm:flex-row sm:items-start lg:flex-col lg:items-end">
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end lg:w-[300px] lg:justify-end">
-              {PO.status === "approved" &&
-                user?.active_role === "property_custodian" && (
+              {canMarkComplete && (
                   <Button
                     size="sm"
                     className="cursor-pointer gap-1.5 shadow-sm"
@@ -765,7 +771,16 @@ export function PurchaseOrderDetails({
                         <TableRow key={item.id}>
                           <TableCell>
                             <div className="leading-tight font-medium">
-                              {itemDetail?.item?.name || "—"}
+                              {itemDetail?.id && roleSegment ? (
+                                <Link
+                                  to={`/${roleSegment}/inventory/items/${itemDetail.id}`}
+                                  className="hover:text-primary hover:underline"
+                                >
+                                  {itemDetail.item?.name || "—"}
+                                </Link>
+                              ) : (
+                                itemDetail?.item?.name || "—"
+                              )}
                             </div>
                             {itemDetail?.item?.unit && (
                               <div className="mt-0.5 text-xs text-muted-foreground">
