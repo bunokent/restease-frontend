@@ -43,9 +43,9 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     title: "Inclusions",
     subtitle: "Manage service package inclusions",
   },
-  // ✅ MANUFACTURING
+  
   manufacturing: {
-    title: "Manufacturing",
+    title: "Caskets",
     subtitle: "Manage caskets and production",
   },
   cases: {
