@@ -128,6 +128,11 @@ export function AssignRiderDialog({
 
   if (!request) return null
 
+  // ✅ Partial detection for the header
+  const hasPartial = request.stock_check?.some(
+    (line) => !line.fully_covered && line.can_dispatch
+  )
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
@@ -147,10 +152,20 @@ export function AssignRiderDialog({
               <span className="text-sm font-semibold">
                 {request.request_number}
               </span>
-              <Badge variant="outline" className="text-[10px]">
-                {request.total_request_items ?? 0} item
-                {(request.total_request_items ?? 0) !== 1 ? "s" : ""}
-              </Badge>
+              <div className="flex items-center gap-1.5">
+                {hasPartial && (
+                  <Badge
+                    variant="outline"
+                    className="border-amber-500/30 bg-amber-500/10 text-[10px] text-amber-700 dark:text-amber-300"
+                  >
+                    Partial
+                  </Badge>
+                )}
+                <Badge variant="outline" className="text-[10px]">
+                  {request.total_request_items ?? 0} item
+                  {(request.total_request_items ?? 0) !== 1 ? "s" : ""}
+                </Badge>
+              </div>
             </div>
 
             {request.employee && (
@@ -159,21 +174,57 @@ export function AssignRiderDialog({
               </p>
             )}
 
+            {/* Stock check with dispatchable quantities */}
             {request.stock_check.length > 0 && (
               <>
                 <Separator className="my-3" />
-                <ul className="space-y-1 text-xs">
-                  {request.stock_check.map((line) => (
-                    <li
-                      key={line.request_item_id}
-                      className="flex items-center justify-between"
-                    >
-                      <span className="text-muted-foreground">
-                        {line.item_name}
-                      </span>
-                      <span className="tabular-nums">× {line.requested}</span>
-                    </li>
-                  ))}
+                <ul className="space-y-2 text-xs">
+                  {request.stock_check.map((line) => {
+                    const isLinePartial =
+                      !line.fully_covered && line.can_dispatch
+                    const nothingInStock = line.dispatchable_qty <= 0
+
+                    return (
+                      <li key={line.request_item_id} className="space-y-0.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={
+                              nothingInStock
+                                ? "text-muted-foreground/60 line-through"
+                                : "text-muted-foreground"
+                            }
+                          >
+                            {line.item_name}
+                          </span>
+                          <span
+                            className={
+                              "tabular-nums " +
+                              (isLinePartial
+                                ? "font-semibold text-amber-700 dark:text-amber-400"
+                                : nothingInStock
+                                  ? "text-muted-foreground/60"
+                                  : "")
+                            }
+                          >
+                            {line.dispatchable_qty} / {line.requested}
+                          </span>
+                        </div>
+
+                        {isLinePartial && (
+                          <p className="text-[10px] text-amber-600 dark:text-amber-400">
+                            Only {line.dispatchable_qty} of {line.requested} in
+                            stock — the rest will stay pending.
+                          </p>
+                        )}
+
+                        {nothingInStock && (
+                          <p className="text-[10px] text-muted-foreground/60">
+                            Out of stock — will not be dispatched.
+                          </p>
+                        )}
+                      </li>
+                    )
+                  })}
                 </ul>
               </>
             )}
