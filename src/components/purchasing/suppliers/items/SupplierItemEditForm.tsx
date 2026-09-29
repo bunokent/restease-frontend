@@ -9,7 +9,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Loader2, Package, RotateCcw, Save, Trash2 } from "lucide-react"
 import { Input } from "@/components/ui/input.tsx"
-import type { SupplierItems } from "@/pages/roles/pc/supplier/items/Index.tsx"
+import type { SupplierItem } from "@/types/purchasing.type.ts"
 import { useState } from "react"
 import type { CreateSupplierItemRequest } from "@/types/purchasing.type.ts"
 import type { AxiosError } from "axios"
@@ -18,28 +18,34 @@ import { bulkUpdateSupplierItemPrice } from "@/services/purchasing.service.ts"
 import { useParams } from "react-router-dom"
 
 interface SupplierItemsTableProps {
-  apiItems: SupplierItems[]
-  onDelete?: (item: SupplierItems) => void
+  apiItems: SupplierItem[]
+  onDelete?: (item: SupplierItem) => void
 }
 
-export function SupplierItemsTable({
-  apiItems,
-}: SupplierItemsTableProps) {
-
-  const [items, setItems] = useState<SupplierItems[]>(apiItems)
-  const [itemsDisplay, setItemsDisplay] = useState<SupplierItems[]>(items)
-  const oldData: CreateSupplierItemRequest = {items: items.map((item) => ({item_detail_id: item.id, price: parseFloat(item.supplier_item.price)}))}
+export function SupplierItemsTable({ apiItems }: SupplierItemsTableProps) {
+  const [items, setItems] = useState<SupplierItem[]>(apiItems)
+  const [itemsDisplay, setItemsDisplay] = useState<SupplierItem[]>(items)
+  const oldData: CreateSupplierItemRequest = {
+    items: items.map((item) => ({
+      item_detail_id: item.id,
+      price: parseFloat(item.supplier_item.price),
+    })),
+  }
   const [data, setData] = useState<CreateSupplierItemRequest>(oldData)
   const [loading, setLoading] = useState<boolean>(false)
   const params = useParams()
 
-
-  function hasChanged(previousData: CreateSupplierItemRequest, newData: CreateSupplierItemRequest) {
+  function hasChanged(
+    previousData: CreateSupplierItemRequest,
+    newData: CreateSupplierItemRequest
+  ) {
     if (previousData.items.length !== newData.items.length) return true
 
-    return previousData.items.some((item, index) =>
-      item.item_detail_id !== newData.items[index].item_detail_id ||
-      item.price !== newData.items[index].price)
+    return previousData.items.some(
+      (item, index) =>
+        item.item_detail_id !== newData.items[index].item_detail_id ||
+        item.price !== newData.items[index].price
+    )
   }
 
   function handleReset() {
@@ -50,7 +56,7 @@ export function SupplierItemsTable({
   async function saveChanges() {
     setLoading(true)
     try {
-      const response = await bulkUpdateSupplierItemPrice(params.id ?? "", data);
+      const response = await bulkUpdateSupplierItemPrice(params.id ?? "", data)
 
       toast.success(response?.message)
       setItems(response?.data)
@@ -69,7 +75,6 @@ export function SupplierItemsTable({
     }
   }
 
-
   return (
     <div className="overflow-hidden rounded-xl border bg-background shadow-sm">
       <div className="border-b bg-muted/30 px-6 py-4">
@@ -82,7 +87,7 @@ export function SupplierItemsTable({
           </div>
           <div className="flex gap-2">
             <Button
-              className="cursor-pointer bg-green-700 flex gap-2 items-center w-35"
+              className="flex w-35 cursor-pointer items-center gap-2 bg-green-700"
               onClick={handleReset}
               disabled={loading || !hasChanged(oldData, data)}
             >
@@ -90,7 +95,7 @@ export function SupplierItemsTable({
               Reset Defaults
             </Button>
             <Button
-              className="cursor-pointer w-35"
+              className="w-35 cursor-pointer"
               onClick={saveChanges}
               disabled={loading || !hasChanged(oldData, data)}
             >
@@ -99,7 +104,9 @@ export function SupplierItemsTable({
                   <Loader2 className="animate-spin" />
                 </span>
               ) : (
-                <span className="flex gap-2 items-center"><Save /> Save Changes</span>
+                <span className="flex items-center gap-2">
+                  <Save /> Save Changes
+                </span>
               )}
             </Button>
           </div>

@@ -189,7 +189,7 @@ export interface Supplier {
   item_details?: ItemDetail[]
 
   // pivot
-  supplier_item?: SupplierItem
+  pivot?: SupplierItem
 
   // relationship count
   total_items?: number
@@ -214,7 +214,7 @@ export interface ItemDetail {
 
   item?: Item
   suppliers?: Supplier[]
-  supplier_item?: SupplierItem
+  pivot?: SupplierItem
   item_inventory_logs?: ItemInventoryLog[]
 }
 
@@ -223,6 +223,11 @@ export interface SupplierItem {
   supplier_id: Supplier["id"]
   item_detail_id: ItemDetail["id"]
   price: string
+}
+
+export interface SuplierItemPagination extends Pagination {
+  data: ItemDetail[]
+  supplier: Supplier
 }
 
 export interface Request {

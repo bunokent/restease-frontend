@@ -1,4 +1,3 @@
-// src/components/purchasing/purchase_orders/PurchaseOrderTable.tsx
 import type {
   PurchaseOrder,
   PurchaseOrderPagination,

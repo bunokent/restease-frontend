@@ -16,6 +16,7 @@ import type {
   UpdateDeliveryRequest,
   CreateReturnRequest,
 } from "@/types/purchasing.type.ts"
+import { Search } from "lucide-react"
 
 // **********************************  SUPPLIERS ********************************
 
@@ -93,9 +94,15 @@ export const fetchRemainingItems = async (id: string) => {
   }
 }
 
-export const fetchSupplierItem = async (id: string) => {
+export const fetchSupplierItem = async (params: {
+  id: string
+  search: string
+  page: string
+}) => {
   try {
-    const response = await api.get(`api/suppliers/${id}/items`)
+    const response = await api.get(`api/suppliers/${params.id}/items`, {
+      params: { search: params.search, page: params.page },
+    })
 
     if (response.status === 200) {
       return response.data
