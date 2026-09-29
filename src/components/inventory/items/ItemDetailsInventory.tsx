@@ -21,6 +21,7 @@ import {
   ArrowUp,
   ArrowDown,
   Link2,
+  Truck,
   Pencil,
   Edit,
   Boxes,
@@ -61,7 +62,9 @@ export function ItemDetailsInventory({
       type === "adjustment" ||
       type === "delivery" ||
       type === "request" ||
-      type === "return"
+      type === "return" ||
+      type === "dispatch" ||
+      type === "dispatch_return"
     )
   })
 
@@ -82,6 +85,10 @@ export function ItemDetailsInventory({
         return "destructive"
       case "return":
         return "outline"
+      case "dispatch":
+        return "destructive"
+      case "dispatch_return":
+        return "secondary"
       default:
         return "outline"
     }
@@ -98,6 +105,10 @@ export function ItemDetailsInventory({
       case "request":
         return <FileText className="h-4 w-4" />
       case "return":
+        return <RotateCcw className="h-4 w-4" />
+      case "dispatch":
+        return <Truck className="h-4 w-4" />
+      case "dispatch_return":
         return <RotateCcw className="h-4 w-4" />
       default:
         return <History className="h-4 w-4" />
@@ -116,6 +127,10 @@ export function ItemDetailsInventory({
         return "Request"
       case "return":
         return "Return"
+      case "dispatch":
+        return "Dispatch"
+      case "dispatch_return":
+        return "Dispatch Return"
       default:
         return type || "N/A"
     }
@@ -159,6 +174,14 @@ export function ItemDetailsInventory({
 
   const totalReturns = sortedLogs
     .filter((log) => log.type?.toLowerCase() === "return")
+    .reduce((sum, log) => sum + Number(log.quantity_change), 0)
+
+  const totalDispatches = sortedLogs
+    .filter((log) => log.type?.toLowerCase() === "dispatch")
+    .reduce((sum, log) => sum + Number(log.quantity_change), 0)
+
+  const totalDispatchReturns = sortedLogs
+    .filter((log) => log.type?.toLowerCase() === "dispatch_return")
     .reduce((sum, log) => sum + Number(log.quantity_change), 0)
 
   const isLowStock =
@@ -264,8 +287,8 @@ export function ItemDetailsInventory({
           />
         </div>
 
-        {/* Transaction summary strip — secondary */}
-        <div className="relative mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-6">
+        {/* Transaction summary strip — secondary (4 cols × 2 rows) */}
+        <div className="relative mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
           <Stat
             label="Transactions"
             value={String(sortedLogs.length)}
@@ -300,6 +323,18 @@ export function ItemDetailsInventory({
             value={`${totalReturns >= 0 ? "+" : ""}${totalReturns.toFixed(2)}`}
             icon={RotateCcw}
             valueClassName="text-red-600"
+          />
+          <Stat
+            label="Dispatches"
+            value={`${totalDispatches >= 0 ? "+" : ""}${totalDispatches.toFixed(2)}`}
+            icon={Truck}
+            valueClassName="text-orange-600"
+          />
+          <Stat
+            label="Dispatch Returns"
+            value={`${totalDispatchReturns >= 0 ? "+" : ""}${totalDispatchReturns.toFixed(2)}`}
+            icon={RotateCcw}
+            valueClassName="text-violet-600"
           />
         </div>
       </div>
@@ -401,11 +436,14 @@ export function ItemDetailsInventory({
                               </div>
                             </Link>
                           )}
-                          {type === "request" && log.request_id && (
+                          {(type === "request" ||
+                            type === "dispatch" ||
+                            type === "dispatch_return") &&
+                            log.request_id && (
                             <div className="flex items-center gap-1 text-sm">
                               <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
                               <span className="font-mono text-xs">
-                                {log.request.request_number}
+                                {log.request?.request_number ?? log.request_id}
                               </span>
                             </div>
                           )}
@@ -418,7 +456,9 @@ export function ItemDetailsInventory({
                             type !== "delivery" &&
                             type !== "request" &&
                             type !== "adjustment" &&
-                            type !== "return" && (
+                            type !== "return" &&
+                            type !== "dispatch" &&
+                            type !== "dispatch_return" && (
                               <span className="text-sm text-muted-foreground">
                                 —
                               </span>
