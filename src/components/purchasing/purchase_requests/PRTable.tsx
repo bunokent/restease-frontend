@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -27,9 +27,9 @@ import {
   TableRow,
 } from "@/components/ui/table"
 
-import { fetchDispatchBoard } from "@/services/transport.service"
 import type { DispatchableRequest } from "@/types/transport.type"
 import { AssignRiderDialog } from "@/components/transport/AssignRiderDialog"
+import { useRevalidator } from "react-router-dom"
 
 interface RequestCardListProps {
   pagination: PurchaseRequestPagination
@@ -54,32 +54,10 @@ export function PRTable({
   const wantsFocusRef = useRef(true)
 
   // =========== 6ab ==============
-  const [dispatchBoard, setDispatchBoard] = useState<DispatchableRequest[]>([])
   const [assignDialogOpen, setAssignDialogOpen] = useState(false)
   const [activeRequest, setActiveRequest] =
     useState<DispatchableRequest | null>(null)
-
-  useEffect(() => {
-    let cancelled = false
-    fetchDispatchBoard()
-      .then((res) => {
-        if (cancelled) return
-        setDispatchBoard(res?.data ?? [])
-      })
-      .catch(() => {
-        if (cancelled) return
-        setDispatchBoard([])
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
-
-  const dispatchMap = useMemo(() => {
-    const map = new Map<string, DispatchableRequest>()
-    dispatchBoard.forEach((r) => map.set(r.id, r))
-    return map
-  }, [dispatchBoard])
+  const revalidator = useRevalidator()
 
   const openAssignDialog = (request: DispatchableRequest) => {
     setActiveRequest(request)
@@ -348,12 +326,9 @@ export function PRTable({
                       <TableCell>
                         <div className="mr-2 flex items-center justify-end gap-2">
                           {(() => {
-                            const dispatchInfo = dispatchMap.get(request.id)
-                            const canDispatch =
-                              dispatchInfo?.dispatchable === true
-                            const reason = dispatchInfo?.dispatch_reason
-
-                            if (!dispatchInfo) return null
+                            const dispatchInfo = request as DispatchableRequest
+                            const canDispatch = request.dispatchable === true
+                            const reason = request.dispatch_reason
 
                             return (
                               <Button
@@ -365,7 +340,7 @@ export function PRTable({
                                     : undefined
                                 }
                                 onClick={() =>
-                                  dispatchInfo && openAssignDialog(dispatchInfo)
+                                  openAssignDialog(dispatchInfo)
                                 }
                               >
                                 <Truck className="mr-1 h-4 w-4" />
@@ -443,8 +418,7 @@ export function PRTable({
         onSuccess={() => {
           setAssignDialogOpen(false)
           setActiveRequest(null)
-          // Refresh the dispatch board so button state updates
-          fetchDispatchBoard().then((res) => setDispatchBoard(res?.data ?? []))
+          revalidator.revalidate()
         }}
       />
     </div>

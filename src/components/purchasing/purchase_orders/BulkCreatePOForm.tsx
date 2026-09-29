@@ -1208,7 +1208,6 @@ export function BulkCreatePOForm({
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="cash">Cash</SelectItem>
-                            <SelectItem value="credit">Credit</SelectItem>
                             <SelectItem value="cod">COD</SelectItem>
                           </SelectContent>
                         </Select>
