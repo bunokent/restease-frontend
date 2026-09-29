@@ -10,9 +10,6 @@ import SupplierItemIndex, {
   supplierItemsLoader,
 } from "@/pages/roles/pc/supplier/items/Index.tsx"
 import SupplierItemUpdate from "@/pages/roles/pc/supplier/items/Update.tsx"
-import SupplierItemCreate, {
-  itemsLoader,
-} from "@/pages/roles/pc/supplier/items/Create.tsx"
 import PurchaseRequestIndex, {
   purchaseRequestsLoader,
 } from "@/pages/roles/pc/purchase_requests/Index.tsx"
@@ -40,7 +37,9 @@ import BulkCreate, {
 import DeliveryIndex, {
   deliveryIndexLoader,
 } from "@/pages/roles/pc/deliveries/Index"
-import CasketsInventoryIndex from "@/pages/roles/pc/inventory/caskets/Index"
+import CasketsInventoryIndex, {
+  casketsInventoryLoader,
+} from "@/pages/roles/pc/inventory/caskets/Index"
 import AnnouncementsIndex from "@/pages/roles/pc/announcements/Index"
 import ConvertToPO, {
   convertToPOLoader,
@@ -54,6 +53,9 @@ import Restock, {
 import DeliveryDetails, {
   deliveryDetailsLoader,
 } from "@/pages/roles/pc/deliveries/Details"
+import CasketsInventoryDetails, {
+  inventoryCasketLoader,
+} from "@/pages/roles/pc/inventory/caskets/Details"
 
 export const pcRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["property_custodian"]} />,
@@ -83,11 +85,6 @@ export const pcRoutes: RouteObject = {
               path: ":id/items",
               Component: SupplierItemIndex,
               loader: supplierItemsLoader,
-            },
-            {
-              path: ":id/items/create",
-              Component: SupplierItemCreate,
-              loader: itemsLoader,
             },
             {
               path: ":id/items/update",
@@ -179,6 +176,12 @@ export const pcRoutes: RouteObject = {
                 {
                   index: true,
                   Component: CasketsInventoryIndex,
+                  loader: casketsInventoryLoader,
+                },
+                {
+                  path: ":id",
+                  Component: CasketsInventoryDetails,
+                  loader: inventoryCasketLoader,
                 },
               ],
             },

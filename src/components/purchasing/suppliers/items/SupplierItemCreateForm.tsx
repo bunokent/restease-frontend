@@ -1,11 +1,12 @@
 import * as React from "react"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { useParams, useRevalidator } from "react-router-dom"
 import type {
   CreateSupplierItemRequest,
   Item,
   ItemDetail,
 } from "@/types/purchasing.type"
-import type { ApiItems } from "@/pages/roles/pc/supplier/items/Create"
+import type { ApiItems } from "@/pages/roles/pc/supplier/items/Index"
 
 import {
   Select,
@@ -15,6 +16,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Label } from "@/components/ui/label"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -32,11 +40,11 @@ import {
   createSupplierItem,
   fetchRemainingItems,
 } from "@/services/purchasing.service.ts"
-import { useParams } from "react-router-dom"
 import type { AxiosError } from "axios"
 
 interface Props {
-  apiItems: ApiItems[]
+  open: boolean
+  setOpen: React.Dispatch<React.SetStateAction<boolean>>
 }
 
 interface SelectedItem {
@@ -46,8 +54,15 @@ interface SelectedItem {
   price: number
 }
 
-const SupplierItemCreateForm = ({ apiItems }: Props) => {
-  const [itemStorage, setItemStorage] = useState<ApiItems[]>(apiItems)
+const SupplierItemCreateForm = ({ open, setOpen }: Props) => {
+  const [itemStorage, setItemStorage] = useState<ApiItems[]>([])
+
+  const [resetKey, setResetKey] = useState(0)
+
+  const params = useParams()
+  const revalidator = useRevalidator()
+  const [selectedItems, setSelectedItems] = useState<SelectedItem[]>([])
+
   const [data, setData] = useState<{
     items: {
       item_id: Item["id"]
@@ -57,29 +72,6 @@ const SupplierItemCreateForm = ({ apiItems }: Props) => {
   }>({
     items: [],
   })
-
-  const items = useMemo<ApiItems[]>(() => {
-    if (data.items.length === 0)
-      return itemStorage.sort((a, b) => a.name.localeCompare(b.name))
-
-    return itemStorage
-      .map((item) => {
-        const itemDetailIds = new Set(
-          data.items.map((datum) => datum.item_detail_id)
-        )
-
-        return {
-          ...item,
-          details: item.item_details.filter(
-            (detail) => !itemDetailIds.has(detail.id)
-          ),
-        }
-      })
-      .sort((a, b) => a.name.localeCompare(b.name))
-  }, [itemStorage, data])
-
-  const params = useParams()
-  const [selectedItems, setSelectedItems] = useState<SelectedItem[]>([])
 
   const [currentInput, setCurrentInput] = useState<{
     item_id: Item["id"]
@@ -91,19 +83,49 @@ const SupplierItemCreateForm = ({ apiItems }: Props) => {
     price: undefined,
   })
 
-  const selectedItemName = useMemo(() => {
-    if (!currentInput.item_id) return ""
-    return items.find((item) => item.id === currentInput.item_id)?.name ?? ""
-  }, [items, currentInput.item_id])
+  // ── Fetch remaining items when dialog opens ──
+  useEffect(() => {
+    if (!open) return
 
-  const selectedDetailDescription = useMemo(() => {
-    if (!currentInput.item_detail_id) return ""
-    const item = items.find((i) => i.id === currentInput.item_id)
-    return (
-      item?.item_details?.find((d) => d.id === currentInput.item_detail_id)
-        ?.description ?? ""
-    )
-  }, [items, currentInput.item_id, currentInput.item_detail_id])
+    let cancelled = false
+
+    const load = async () => {
+      try {
+        const response = await fetchRemainingItems(params.id ?? "")
+        if (!cancelled) {
+          setItemStorage((response?.data ?? []) as ApiItems[])
+        }
+      } catch (error) {
+        console.error(error)
+      }
+    }
+
+    load()
+
+    return () => {
+      cancelled = true
+    }
+  }, [open, params.id])
+
+  const items = useMemo<ApiItems[]>(() => {
+    if (data.items.length === 0)
+      return [...itemStorage].sort((a, b) => a.name.localeCompare(b.name))
+
+    return [...itemStorage]
+      .map((item) => {
+        const itemDetailIds = new Set(
+          data.items.map((datum) => datum.item_detail_id)
+        )
+
+        return {
+          ...item,
+          item_details: item.item_details.filter(
+            (detail) => !itemDetailIds.has(detail.id)
+          ),
+        }
+      })
+      .sort((a, b) => a.name.localeCompare(b.name))
+  }, [itemStorage, data])
 
   const itemDetailsList: ItemDetail[] = useMemo(() => {
     if (currentInput.item_id === "") return []
@@ -111,6 +133,20 @@ const SupplierItemCreateForm = ({ apiItems }: Props) => {
       items.find((item) => item.id === currentInput.item_id)?.item_details ?? []
     )
   }, [items, currentInput.item_id])
+
+  // Resolved display text for the triggers
+  const selectedItemName = useMemo(() => {
+    if (!currentInput.item_id) return undefined
+    return items.find((item) => item.id === currentInput.item_id)?.name
+  }, [items, currentInput.item_id])
+
+  const selectedDetailDescription = useMemo(() => {
+    if (!currentInput.item_detail_id) return undefined
+    return items
+      .find((item) => item.id === currentInput.item_id)
+      ?.item_details.find((detail) => detail.id === currentInput.item_detail_id)
+      ?.description
+  }, [items, currentInput.item_id, currentInput.item_detail_id])
 
   const isItemSelected = currentInput.item_id !== ""
 
@@ -123,7 +159,7 @@ const SupplierItemCreateForm = ({ apiItems }: Props) => {
     }
 
     if (!currentInput.item_detail_id) {
-      toast.info("Please select a detail")
+      toast.info("Please select a description")
       return
     }
 
@@ -160,11 +196,15 @@ const SupplierItemCreateForm = ({ apiItems }: Props) => {
       ])
     }
 
+    // Reset the form fields
     setCurrentInput({
       item_id: "",
       item_detail_id: "",
       price: undefined,
     })
+
+    // Force both Selects to remount so they show the placeholder again
+    setResetKey((k) => k + 1)
   }
 
   function handleRemoveItem(index: number) {
@@ -207,13 +247,26 @@ const SupplierItemCreateForm = ({ apiItems }: Props) => {
       }
 
       const response = await createSupplierItem(params.id ?? "", formData)
-      const itemsResponse = await fetchRemainingItems(params.id ?? "")
 
+      // Refetch remaining items
+      const remaining = await fetchRemainingItems(params.id ?? "")
+      setItemStorage((remaining?.data ?? []) as ApiItems[])
+
+      // Reset local form state
       setData({ items: [] })
       setSelectedItems([])
-      setItemStorage(itemsResponse?.data)
+      setCurrentInput({
+        item_id: "",
+        item_detail_id: "",
+        price: undefined,
+      })
+      setResetKey((k) => k + 1)
 
-      toast.message(response.message ?? "")
+      toast.success(response.message ?? "Items added successfully.")
+      setOpen(false)
+
+      // Refresh the parent page loader
+      revalidator.revalidate()
     } catch (error) {
       const axiosError = error as AxiosError
 
@@ -224,206 +277,226 @@ const SupplierItemCreateForm = ({ apiItems }: Props) => {
       }
     }
   }
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-6">
-      {/* Responsive grid: 1 column on small, 2 columns on md+ */}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
-        {/* Main Form Card - spans full width when no items added */}
-        <div>
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-xl">
-                <Package className="h-5 w-5 text-primary" />
-                Add Supplier Items
-              </CardTitle>
-              <p className="text-sm text-muted-foreground">
-                Select items, add details, and set prices
-              </p>
-            </CardHeader>
-            <CardContent className="space-y-5">
-              {/* Item Selection */}
-              <div className="space-y-2">
-                <Label className="text-sm font-medium">
-                  Item <span className="text-destructive">*</span>
-                </Label>
-                <Select
-                  value={selectedItemName}
-                  onValueChange={handleSelectedItem}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select an item" />
-                  </SelectTrigger>
-                  <SelectContent className="w-full">
-                    <SelectGroup>
-                      {items?.map((item) => (
-                        <SelectItem key={item.id} value={item.id}>
-                          {item.name}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-              </div>
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent className="flex max-h-[90vh] flex-col gap-0 p-0 sm:max-w-5xl">
+        <DialogHeader className="border-b px-6 py-5">
+          <DialogTitle className="flex items-center gap-2 text-lg">
+            <Package className="h-5 w-5 text-primary" />
+            Add Supplier Items
+          </DialogTitle>
+          <DialogDescription>
+            Select items, add details, and set prices. You can add multiple
+            items before saving.
+          </DialogDescription>
+        </DialogHeader>
 
-              {/* Detail Selection */}
-              <div className="space-y-2">
-                <Label className="flex items-center gap-1.5 text-sm font-medium">
-                  <Layers className="h-3.5 w-3.5 text-muted-foreground" />
-                  Detail <span className="text-destructive">*</span>
-                </Label>
-                <Select
-                  value={selectedDetailDescription}
-                  onValueChange={handleSelectedDetail}
-                  disabled={!isItemSelected}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue
-                      placeholder={
-                        !isItemSelected
-                          ? "Select an item first"
-                          : "Select a detail"
-                      }
-                    />
-                  </SelectTrigger>
-                  <SelectContent className="w-full">
-                    <SelectGroup>
-                      {itemDetailsList.map((detail) => (
-                        <SelectItem key={detail.id} value={detail.id}>
-                          {detail.description}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
-                  </SelectContent>
-                </Select>
-                {!isItemSelected && (
-                  <p className="text-xs text-muted-foreground">
-                    Please select an item first
-                  </p>
-                )}
-              </div>
-
-              {/* Price Input */}
-              <div className="space-y-2">
-                <Label className="flex items-center gap-1.5 text-sm font-medium">
-                  <PhilippinePeso className="h-3.5 w-3.5 text-muted-foreground" />
-                  Price <span className="text-destructive">*</span>
-                </Label>
-                <div className="relative">
-                  <span className="absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground">
-                    ₱
-                  </span>
-                  <Input
-                    type="number"
-                    value={currentInput.price ?? ""}
-                    onChange={handlePriceChange}
-                    disabled={!isItemSelected}
-                    placeholder={
-                      isItemSelected ? "0.00" : "Select an item first"
-                    }
-                    className="w-full pl-7"
-                    step="0.01"
-                    min="0"
-                  />
-                </div>
-                {!isItemSelected && (
-                  <p className="text-xs text-muted-foreground">
-                    Please select an item first
-                  </p>
-                )}
-              </div>
-
-              {/* Add Button */}
-              <Button
-                type="button"
-                onClick={handleAddBtn}
-                disabled={
-                  !isItemSelected ||
-                  !currentInput.item_detail_id ||
-                  !currentInput.price
-                }
-                className="w-full gap-2"
-                size="lg"
-              >
-                <Plus className="h-4 w-4" />
-                Add Item
-              </Button>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Added Items Card - only visible when items exist */}
-        {data.items.length > 0 ? (
-          <div>
-            <Card>
-              <CardHeader className="pb-3">
-                <div className="flex items-center justify-between">
-                  <CardTitle className="flex items-center gap-2 text-lg">
-                    Added Items
-                    <Badge variant="secondary" className="ml-2">
-                      {data.items.length}
-                    </Badge>
+        <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 py-6">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+              {/* ── Left: Form ── */}
+              <Card className="gap-0 py-0">
+                <CardHeader className="border-b px-5 py-4">
+                  <CardTitle className="text-base font-semibold">
+                    Item Details
                   </CardTitle>
-                </div>
-              </CardHeader>
-              <CardContent className="space-y-3">
-                {selectedItems?.map((item, index) => (
-                  <div
-                    key={index}
-                    className="flex items-center justify-between rounded-lg border bg-card p-3 transition-colors hover:bg-accent/50"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <p className="truncate text-sm font-medium">
-                          {item.name}
-                        </p>
-                        <Badge
-                          variant="outline"
-                          className="text-xs font-normal"
+                  <p className="text-sm text-muted-foreground">
+                    Fill in the fields below to add an item
+                  </p>
+                </CardHeader>
+
+                <CardContent className="space-y-5 p-5">
+                  {/* Item Selection */}
+                  <div className="space-y-2">
+                    <Label className="text-sm font-medium">
+                      Item <span className="text-destructive">*</span>
+                    </Label>
+                    <Select
+                      key={`item-${resetKey}`}
+                      value={currentInput.item_id || undefined}
+                      onValueChange={handleSelectedItem}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue placeholder="Select an item">
+                          {selectedItemName}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {items?.map((item) => (
+                            <SelectItem key={item.id} value={item.id}>
+                              {item.name}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* Description Selection */}
+                  <div className="space-y-2">
+                    <Label className="flex items-center gap-1.5 text-sm font-medium">
+                      <Layers className="h-3.5 w-3.5 text-muted-foreground" />
+                      Description <span className="text-destructive">*</span>
+                    </Label>
+                    <Select
+                      key={`detail-${resetKey}`}
+                      value={currentInput.item_detail_id || undefined}
+                      onValueChange={handleSelectedDetail}
+                      disabled={!isItemSelected}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue
+                          placeholder={
+                            !isItemSelected
+                              ? "Select an item first"
+                              : "Select a description"
+                          }
                         >
-                          {item.detail}
-                        </Badge>
+                          {selectedDetailDescription}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectGroup>
+                          {itemDetailsList.map((detail) => (
+                            <SelectItem key={detail.id} value={detail.id}>
+                              {detail.description}
+                            </SelectItem>
+                          ))}
+                        </SelectGroup>
+                      </SelectContent>
+                    </Select>
+                    {!isItemSelected && (
+                      <p className="text-xs text-muted-foreground">
+                        Please select an item first
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Price Input */}
+                  <div className="space-y-2">
+                    <Label className="flex items-center gap-1.5 text-sm font-medium">
+                      <PhilippinePeso className="h-3.5 w-3.5 text-muted-foreground" />
+                      Price <span className="text-destructive">*</span>
+                    </Label>
+                    <div className="relative">
+                      <span className="absolute top-1/2 left-3 -translate-y-1/2 text-muted-foreground">
+                        ₱
+                      </span>
+                      <Input
+                        type="number"
+                        value={currentInput.price ?? ""}
+                        onChange={handlePriceChange}
+                        disabled={!isItemSelected}
+                        placeholder={
+                          isItemSelected ? "0.00" : "Select an item first"
+                        }
+                        className="w-full pl-7"
+                        step="0.01"
+                        min="0"
+                      />
+                    </div>
+                    {!isItemSelected && (
+                      <p className="text-xs text-muted-foreground">
+                        Please select an item first
+                      </p>
+                    )}
+                  </div>
+
+                  <Button
+                    type="button"
+                    onClick={handleAddBtn}
+                    disabled={
+                      !isItemSelected ||
+                      !currentInput.item_detail_id ||
+                      !currentInput.price
+                    }
+                    className="w-full cursor-pointer gap-2"
+                    size="lg"
+                  >
+                    <Plus className="h-4 w-4" />
+                    Add to List
+                  </Button>
+                </CardContent>
+              </Card>
+
+              {/* ── Right: Added items / empty state ── */}
+              {data.items.length > 0 ? (
+                <Card className="flex flex-col gap-0 py-0">
+                  <CardHeader className="border-b px-5 py-4">
+                    <CardTitle className="flex items-center gap-2 text-base font-semibold">
+                      Added Items
+                      <Badge variant="secondary">{data.items.length}</Badge>
+                    </CardTitle>
+                  </CardHeader>
+
+                  <CardContent className="min-h-0 flex-1 space-y-3 overflow-y-auto p-5">
+                    {selectedItems?.map((item, index) => (
+                      <div
+                        key={index}
+                        className="flex items-start justify-between gap-3 rounded-lg border bg-card p-3 transition-colors hover:bg-accent/40"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <p className="truncate text-sm font-medium">
+                            {item.name}
+                          </p>
+                          <Badge
+                            variant="outline"
+                            className="mt-1 max-w-full truncate text-xs font-normal"
+                          >
+                            {item.detail}
+                          </Badge>
+                          <p className="mt-1.5 font-mono text-sm font-semibold text-primary tabular-nums">
+                            ₱{item.price?.toFixed(2)}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleRemoveItem(index)}
+                          className="h-8 w-8 shrink-0 cursor-pointer text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
                       </div>
-                      <p className="mt-0.5 text-sm text-muted-foreground">
-                        ₱{item.price?.toFixed(2)}
+                    ))}
+                  </CardContent>
+
+                  <CardFooter className="border-t px-5 py-4">
+                    <Button
+                      type="submit"
+                      className="w-full cursor-pointer gap-2"
+                      size="lg"
+                    >
+                      Create {data.items.length} Supplier Item
+                      {data.items.length > 1 ? "s" : ""}
+                    </Button>
+                  </CardFooter>
+                </Card>
+              ) : (
+                <Card className="flex h-full min-h-[280px] flex-col items-center justify-center gap-0 border-dashed py-0">
+                  <CardContent className="flex flex-col items-center justify-center gap-3 p-8 text-center">
+                    <div className="rounded-full bg-muted p-3">
+                      <Package className="h-6 w-6 text-muted-foreground/60" />
+                    </div>
+                    <div>
+                      <p className="text-sm font-medium text-foreground">
+                        No items added yet
+                      </p>
+                      <p className="mt-0.5 text-xs text-muted-foreground">
+                        Fill out the form on the left and click "Add to List".
                       </p>
                     </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => handleRemoveItem(index)}
-                      className="h-8 w-8 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                    >
-                      <X className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ))}
-              </CardContent>
-              <CardFooter>
-                <Button type="submit" className="w-full gap-2" size="lg">
-                  Create {data.items.length} Supplier Item
-                  {data.items.length > 1 ? "s" : ""}
-                </Button>
-              </CardFooter>
-            </Card>
+                  </CardContent>
+                </Card>
+              )}
+            </div>
           </div>
-        ) : (
-          <Card className="flex h-full flex-col items-center justify-center border-dashed text-center">
-            <CardHeader className="w-full">
-              <Package className="mx-auto h-12 w-12 text-muted-foreground/50" />
-              <CardTitle className="text-lg text-muted-foreground">
-                No Items Added
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm text-muted-foreground">
-                Use the form on the left to add items.
-              </p>
-            </CardContent>
-          </Card>
-        )}
-      </div>
-    </form>
+        </form>
+      </DialogContent>
+    </Dialog>
   )
 }
 

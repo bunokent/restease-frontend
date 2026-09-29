@@ -1,6 +1,14 @@
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
 import {
   Dialog,
   DialogContent,
@@ -12,10 +20,10 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Separator } from "@/components/ui/separator"
-import { Edit, Inbox, Plus, Trash2 } from "lucide-react"
-import type { SupplierItems } from "@/pages/roles/pc/supplier/items/Index.tsx"
+import { Edit, Inbox, Plus, Search, Trash2, X } from "lucide-react"
 import type {
-  SupplierItem,
+  ItemDetail,
+  SuplierItemPagination,
   UpdateSupplierItemRequest,
 } from "@/types/purchasing.type.ts"
 import { type AxiosError } from "axios"
@@ -23,18 +31,37 @@ import {
   destroySupplierItem,
   updateSupplierItemPrice,
 } from "@/services/purchasing.service.ts"
-import { Link, useParams } from "react-router-dom"
+import { Link, useParams, useRevalidator } from "react-router-dom"
+import { useAuth } from "@/contexts/AuthContext.tsx"
 import { toast } from "sonner"
-import { useState } from "react"
-import * as React from "react"
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+} from "react"
+
+interface SupplierItemCardListProps {
+  pagination: SuplierItemPagination
+  onPageChange?: (page: number) => void
+  onSearch?: (term: string) => void
+  initialSearch?: string
+}
 
 export function SupplierItemCardList({
-  apiItems,
-}: {
-  apiItems: SupplierItems[]
-}) {
+  pagination,
+  onPageChange,
+  onSearch,
+  initialSearch = "",
+}: SupplierItemCardListProps) {
   const params = useParams()
-  const [items, setItems] = useState<SupplierItems[]>(apiItems)
+  const { user } = useAuth()
+  const [items, setItems] = useState<ItemDetail[]>(pagination.data)
+
+  useEffect(() => {
+    setItems(pagination.data)
+  }, [pagination.data])
 
   const [data, setData] = useState<UpdateSupplierItemRequest>({
     supplier_item_id: "",
@@ -44,24 +71,80 @@ export function SupplierItemCardList({
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState<boolean>(false)
   const [deleteIndex, setDeleteIndex] = useState<number>(0)
   const [errors, setErrors] = useState<Record<string, string[]> | null>()
+  const revalidator = useRevalidator()
 
-  async function handleDelete(supplierItemId: SupplierItem["id"]) {
+  // ── Search state + debounce + focus preservation ──
+  const [search, setSearch] = useState(initialSearch)
+  const lastSubmittedRef = useRef(initialSearch)
+  const inputRef = useRef<HTMLInputElement>(null)
+  const wantsFocusRef = useRef(true)
+
+  useEffect(() => {
+    inputRef.current?.focus()
+  }, [])
+
+  useLayoutEffect(() => {
+    const el = inputRef.current
+    if (!el) return
+    if (wantsFocusRef.current && document.activeElement !== el) {
+      const pos = el.selectionStart ?? el.value.length
+      el.focus()
+      try {
+        el.setSelectionRange(pos, pos)
+      } catch {
+        // ignore
+      }
+    }
+  })
+
+  const handleFocus = () => {
+    wantsFocusRef.current = true
+  }
+
+  const handleBlur = () => {
+    wantsFocusRef.current = false
+  }
+
+  useEffect(() => {
+    if (search === lastSubmittedRef.current) return
+
+    const timeout = setTimeout(() => {
+      const value = search.trim()
+      lastSubmittedRef.current = value
+      onSearch?.(value)
+    }, 400)
+
+    return () => clearTimeout(timeout)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search])
+
+  // Keep input in sync when parent (URL) changes — e.g. back/forward nav
+  useEffect(() => {
+    setSearch(initialSearch)
+    lastSubmittedRef.current = initialSearch
+  }, [initialSearch])
+
+  const handleClearSearch = () => {
+    setSearch("")
+    lastSubmittedRef.current = ""
+    onSearch?.("")
+    wantsFocusRef.current = true
+    inputRef.current?.focus()
+  }
+
+  async function handleDelete(supplierItemId: string) {
     try {
       const response = await destroySupplierItem(
         params.id ?? "",
         supplierItemId
       )
-
       toast.success(response.message ?? "Success.")
     } catch (error) {
       const axiosError = error as AxiosError
-
-      if (axiosError.response) {
-        if (axiosError.response.status >= 400) {
-          // eslint-disable-next-line @typescript-eslint/ban-ts-comment
-          // @ts-expect-error
-          toast.error(axiosError.response?.data.messsage)
-        }
+      if (axiosError.response && axiosError.response.status >= 400) {
+        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+        // @ts-expect-error
+        toast.error(axiosError.response?.data.messsage)
       }
     }
   }
@@ -72,23 +155,21 @@ export function SupplierItemCardList({
     setErrors(null)
   }
 
-  function handlePriceInput(e: React.ChangeEvent<HTMLInputElement>) {
+  function handlePriceInput(e: ChangeEvent<HTMLInputElement>) {
     const { name, value } = e.target
-
     setData((prev) => ({ ...prev, [name]: value }))
   }
 
   async function handleSave() {
     try {
       const response = await updateSupplierItemPrice(params.id ?? "", data)
-
       toast.success(response.message ?? "Success.")
       setItems(response.data)
       setErrors(null)
       setIsEditDialogOpen(false)
+      revalidator.revalidate()
     } catch (error) {
       const axiosError = error as AxiosError
-
       if (axiosError.response) {
         if (axiosError.response.status === 404) {
           toast.error(
@@ -97,7 +178,6 @@ export function SupplierItemCardList({
             axiosError.response?.data.messsage ?? "Something went wrong."
           )
         }
-
         if (axiosError.response.status === 422) {
           // eslint-disable-next-line @typescript-eslint/ban-ts-comment
           // @ts-expect-error
@@ -108,120 +188,254 @@ export function SupplierItemCardList({
   }
 
   const currentItem = items.find(
-    (item) => item.supplier_item.id === data.supplier_item_id
+    (item) => item.pivot?.id === data.supplier_item_id
   )
   const currentItemDelete = items.find((_, index) => index === deleteIndex)
 
-  if (items.length <= 0)
+  const isEmpty = items.length === 0
+  const showPagination = pagination.total > 0
+
+  const roleSegment =
+    user?.active_role === "property_custodian" ? "pc" : user?.active_role
+
+  // ── Search input (reused in header + empty state) ──
+  const searchInput = (
+    <div className="relative w-full sm:max-w-xs">
+      <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <Input
+        ref={inputRef}
+        value={search}
+        onChange={(e) => setSearch(e.target.value)}
+        onFocus={handleFocus}
+        onBlur={handleBlur}
+        placeholder="Search item name..."
+        className="h-9 pr-9 pl-9"
+      />
+      {search && (
+        <button
+          type="button"
+          onClick={handleClearSearch}
+          className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
+          aria-label="Clear search"
+        >
+          <X className="h-4 w-4" />
+        </button>
+      )}
+    </div>
+  )
+
+  // ── Empty state ──
+  if (isEmpty) {
     return (
-      <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-gray-50/50 px-6 py-16 text-center dark:border-gray-700 dark:bg-gray-800/30">
-        <div className="mb-5 rounded-full bg-blue-50 p-4 dark:bg-blue-900/20">
-          <Inbox
-            className="h-12 w-12 text-blue-500 dark:text-blue-400"
-            strokeWidth={1.5}
-          />
-        </div>
-        <h3 className="mb-2 text-lg font-semibold text-gray-900 dark:text-white">
-          No items found
-        </h3>
+      <Card className="gap-0 overflow-hidden py-0">
+        <CardHeader className="flex flex-col gap-4 border-b px-6 sm:flex-row sm:items-center sm:justify-between">
+          <CardTitle className="text-base font-semibold">
+            Supplier Items
+          </CardTitle>
+          {searchInput}
+        </CardHeader>
 
-        <p className="mb-6 text-sm text-gray-500 dark:text-gray-400">
-          Get started by adding your first item
-        </p>
-
-        <Link to="create">
-          <Button className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition-all hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none dark:focus:ring-offset-gray-900">
-            <Plus className="h-4 w-4" />
-            Add New Item
-          </Button>
-        </Link>
-      </div>
+        <CardContent className="p-0">
+          <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+            <div className="mb-5 rounded-full bg-blue-50 p-4 dark:bg-blue-900/20">
+              <Inbox
+                className="h-12 w-12 text-blue-500 dark:text-blue-400"
+                strokeWidth={1.5}
+              />
+            </div>
+            <h3 className="mb-2 text-lg font-semibold text-gray-900 dark:text-white">
+              {search ? "No items match your search" : "No items found"}
+            </h3>
+            <p className="mb-6 text-sm text-gray-500 dark:text-gray-400">
+              {search
+                ? `Nothing matches "${search}".`
+                : "Get started by adding your first item"}
+            </p>
+            {!search && (
+              <Link to="create">
+                <Button className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition-all hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none dark:focus:ring-offset-gray-900">
+                  <Plus className="h-4 w-4" />
+                  Add New Item
+                </Button>
+              </Link>
+            )}
+          </div>
+        </CardContent>
+      </Card>
     )
+  }
 
   return (
     <>
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {items &&
-          items.map((itemData, index) => {
-            const { item, supplier_item, description, id } = itemData
+      <Card className="gap-0 overflow-hidden py-4">
+        <CardHeader className="flex flex-col gap-4 border-b px-6 sm:flex-row sm:items-center sm:justify-between">
+          <CardTitle className="text-base font-semibold">
+            Supplier Items
+          </CardTitle>
+          {searchInput}
+        </CardHeader>
 
-            return (
-              <Card
-                key={id}
-                className="group flex flex-col overflow-hidden border bg-card text-card-foreground transition-all duration-200 hover:-translate-y-1 hover:border-primary/50 hover:shadow-lg"
+        <CardContent className="p-0">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/50 hover:bg-muted/50">
+                <TableHead className="pl-6">
+                  <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
+                    Item Name
+                  </span>
+                </TableHead>
+                <TableHead>
+                  <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
+                    Type
+                  </span>
+                </TableHead>
+                <TableHead>
+                  <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
+                    Unit
+                  </span>
+                </TableHead>
+                <TableHead>
+                  <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
+                    Description
+                  </span>
+                </TableHead>
+                <TableHead className="text-right">
+                  <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
+                    Price
+                  </span>
+                </TableHead>
+                <TableHead className="pr-6 text-right">
+                  <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
+                    Actions
+                  </span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {items.map((itemData, index) => {
+                const { item, pivot, description, id } = itemData
+
+                return (
+                  <TableRow
+                    key={id}
+                    className="group transition-colors hover:bg-muted/40"
+                  >
+                    <TableCell className="pl-6">
+                      <Link
+                        to={`/${roleSegment}/inventory/items/${id}`}
+                        className="font-medium hover:text-primary hover:underline"
+                      >
+                        {item?.name ?? "—"}
+                      </Link>
+                    </TableCell>
+
+                    <TableCell>
+                      <Badge
+                        variant={
+                          item?.type === "consumable" ? "default" : "secondary"
+                        }
+                        className="capitalize"
+                      >
+                        {item?.type ?? "—"}
+                      </Badge>
+                    </TableCell>
+
+                    <TableCell className="text-sm text-muted-foreground capitalize">
+                      {item?.unit ?? "—"}
+                    </TableCell>
+
+                    <TableCell className="max-w-xs">
+                      <span className="line-clamp-1 text-sm text-muted-foreground">
+                        {description || "No description"}
+                      </span>
+                    </TableCell>
+
+                    <TableCell className="text-right">
+                      <span className="font-mono text-sm font-semibold tabular-nums">
+                        ₱{pivot?.price ?? "—"}
+                      </span>
+                      {item?.unit && (
+                        <span className="ml-1 text-xs text-muted-foreground">
+                          / {item.unit}
+                        </span>
+                      )}
+                    </TableCell>
+
+                    <TableCell className="pr-6">
+                      <div className="flex items-center justify-end gap-2">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="cursor-pointer text-muted-foreground hover:text-orange-500"
+                          onClick={() =>
+                            handleEditClick(
+                              String(pivot?.id ?? ""),
+                              parseFloat(pivot?.price ?? "0")
+                            )
+                          }
+                        >
+                          <Edit className="mr-1 h-3.5 w-3.5" />
+                          Edit Price
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          className="cursor-pointer text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => {
+                            setIsDeleteDialogOpen(true)
+                            setDeleteIndex(index)
+                          }}
+                        >
+                          <Trash2 className="mr-1 h-3.5 w-3.5" />
+                          Delete
+                        </Button>
+                      </div>
+                    </TableCell>
+                  </TableRow>
+                )
+              })}
+            </TableBody>
+          </Table>
+        </CardContent>
+
+        {/* ── Pagination footer ── */}
+        {showPagination && (
+          <div className="flex items-center justify-between border-t px-6 py-3 text-sm">
+            <span className="text-muted-foreground">
+              Showing {pagination.from ?? 0}–{pagination.to ?? 0} of{" "}
+              {pagination.total}
+            </span>
+
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                className="cursor-pointer"
+                disabled={!pagination.prev_page_url}
+                onClick={() => onPageChange?.(pagination.current_page - 1)}
               >
-                <CardHeader className="space-y-2 p-4 pb-0">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="flex flex-col">
-                      <span className="text-base leading-tight font-semibold">
-                        {item.name}
-                      </span>
-                    </div>
-                    <div className="text-right">
-                      <span className="text-lg font-bold text-primary">
-                        ₱{supplier_item.price}
-                      </span>
-                      <span className="ml-1 text-xs text-muted-foreground">
-                        / {item.unit}
-                      </span>
-                    </div>
-                  </div>
+                Previous
+              </Button>
 
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge
-                      variant={
-                        item.type === "consumable" ? "default" : "secondary"
-                      }
-                      className="capitalize"
-                    >
-                      {item.type}
-                    </Badge>
-                    <Badge variant="outline" className="text-xs">
-                      Unit: {item.unit}
-                    </Badge>
-                  </div>
-                </CardHeader>
+              <span className="text-muted-foreground">
+                Page {pagination.current_page} of {pagination.last_page}
+              </span>
 
-                <CardContent className="flex-1 p-4 pt-3">
-                  <p className="line-clamp-2 text-sm text-muted-foreground">
-                    {description || "No description"}
-                  </p>
-                </CardContent>
+              <Button
+                size="sm"
+                variant="outline"
+                className="cursor-pointer"
+                disabled={!pagination.next_page_url}
+                onClick={() => onPageChange?.(pagination.current_page + 1)}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        )}
+      </Card>
 
-                <CardFooter className="flex justify-end gap-2 p-3">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="cursor-pointer text-muted-foreground hover:text-orange-500"
-                    onClick={() =>
-                      handleEditClick(
-                        supplier_item.id,
-                        parseFloat(supplier_item.price)
-                      )
-                    }
-                  >
-                    <Edit className="mr-1 h-3.5 w-3.5" />
-                    Edit Price
-                  </Button>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="cursor-pointer text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                    onClick={() => {
-                      setIsDeleteDialogOpen(true)
-                      setDeleteIndex(index)
-                      // setItems((item) => item.filter((_, i) => i !== index))
-                    }}
-                  >
-                    <Trash2 className="mr-1 h-3.5 w-3.5" />
-                    Delete
-                  </Button>
-                </CardFooter>
-              </Card>
-            )
-          })}
-      </div>
-
+      {/* ── Edit Price Dialog ── */}
       <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>
         <DialogContent className="sm:max-w-106.25">
           <DialogHeader>
@@ -234,9 +448,9 @@ export function SupplierItemCardList({
           {currentItem && (
             <div className="my-2 rounded-md border bg-muted/50 p-4">
               <div className="flex items-center justify-between">
-                <span className="font-medium">{currentItem.item.name}</span>
+                <span className="font-medium">{currentItem.item?.name}</span>
                 <span className="text-sm text-muted-foreground">
-                  ₱{currentItem.supplier_item.price}
+                  ₱{currentItem.pivot?.price}
                 </span>
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -261,7 +475,7 @@ export function SupplierItemCardList({
                 type="number"
                 step="0.01"
                 min="0"
-                value={data.price}
+                value={data.price ?? ""}
                 onChange={handlePriceInput}
                 className="col-span-3"
               />
@@ -277,7 +491,7 @@ export function SupplierItemCardList({
             </Button>
             <Button
               onClick={handleSave}
-              disabled={currentItem?.supplier_item.price == data.price}
+              disabled={currentItem?.pivot?.price === String(data.price ?? "")}
             >
               Save changes
             </Button>
@@ -285,6 +499,7 @@ export function SupplierItemCardList({
         </DialogContent>
       </Dialog>
 
+      {/* ── Delete Confirmation ── */}
       <Dialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <DialogContent className="sm:max-w-106.25">
           <DialogHeader>
@@ -293,14 +508,15 @@ export function SupplierItemCardList({
               Are you sure you want to delete this item?
             </DialogDescription>
           </DialogHeader>
+
           {currentItemDelete && (
             <div className="my-2 rounded-md border bg-muted/50 p-4">
               <div className="flex items-center justify-between">
                 <span className="font-medium">
-                  {currentItemDelete.item.name}
+                  {currentItemDelete.item?.name}
                 </span>
                 <span className="text-sm text-muted-foreground">
-                  ₱{currentItemDelete.supplier_item.price}
+                  ₱{currentItemDelete.pivot?.price}
                 </span>
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
@@ -308,22 +524,23 @@ export function SupplierItemCardList({
               </p>
             </div>
           )}
+
           <DialogFooter>
             <div className="flex gap-4">
               <Button
                 variant="outline"
                 className="cursor-pointer"
-                onClick={() => setIsEditDialogOpen(false)}
+                onClick={() => setIsDeleteDialogOpen(false)}
               >
                 Cancel
               </Button>
               <Button
                 className="cursor-pointer"
                 onClick={() => {
-                  setItems((item) =>
-                    item.filter((_, index) => index !== deleteIndex)
+                  setItems((prev) =>
+                    prev.filter((_, index) => index !== deleteIndex)
                   )
-                  handleDelete(currentItemDelete?.supplier_item.id ?? "")
+                  handleDelete(String(currentItemDelete?.pivot?.id ?? ""))
                   setIsDeleteDialogOpen(false)
                 }}
               >
