@@ -53,6 +53,9 @@ import Restock, {
 import DeliveryDetails, {
   deliveryDetailsLoader,
 } from "@/pages/roles/pc/deliveries/Details"
+import CasketsInventoryDetails, {
+  inventoryCasketLoader,
+} from "@/pages/roles/pc/inventory/caskets/Details"
 
 export const pcRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["property_custodian"]} />,
@@ -174,6 +177,11 @@ export const pcRoutes: RouteObject = {
                   index: true,
                   Component: CasketsInventoryIndex,
                   loader: casketsInventoryLoader,
+                },
+                {
+                  path: ":id",
+                  Component: CasketsInventoryDetails,
+                  loader: inventoryCasketLoader,
                 },
               ],
             },
