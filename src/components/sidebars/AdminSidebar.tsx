@@ -97,7 +97,7 @@ const AdminSidebar = () => {
         notif: inventoryNotif,
       },
       {
-        name: "Manufacturing",
+        name: "Casktets",
         url: "/admin/manufacturing",
         icon: <Factory />,
         data: "manufacturing",
