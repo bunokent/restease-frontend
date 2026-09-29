@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState, useMemo } from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
@@ -10,6 +10,7 @@ import {
   PackageIcon,
   Search,
   X,
+  Truck,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import type {
@@ -25,6 +26,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+
+import { fetchDispatchBoard } from "@/services/transport.service"
+import type { DispatchableRequest } from "@/types/transport.type"
+import { AssignRiderDialog } from "@/components/transport/AssignRiderDialog"
 
 interface RequestCardListProps {
   pagination: PurchaseRequestPagination
@@ -47,6 +52,41 @@ export function PRTable({
 
   const inputRef = useRef<HTMLInputElement>(null)
   const wantsFocusRef = useRef(true)
+
+  // =========== 6ab ==============
+  const [dispatchBoard, setDispatchBoard] = useState<DispatchableRequest[]>([])
+  const [assignDialogOpen, setAssignDialogOpen] = useState(false)
+  const [activeRequest, setActiveRequest] =
+    useState<DispatchableRequest | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    fetchDispatchBoard()
+      .then((res) => {
+        if (cancelled) return
+        setDispatchBoard(res?.data ?? [])
+      })
+      .catch(() => {
+        if (cancelled) return
+        setDispatchBoard([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  const dispatchMap = useMemo(() => {
+    const map = new Map<string, DispatchableRequest>()
+    dispatchBoard.forEach((r) => map.set(r.id, r))
+    return map
+  }, [dispatchBoard])
+
+  const openAssignDialog = (request: DispatchableRequest) => {
+    setActiveRequest(request)
+    setAssignDialogOpen(true)
+  }
+
+  // ===============================
 
   useEffect(() => {
     inputRef.current?.focus()
@@ -307,6 +347,33 @@ export function PRTable({
 
                       <TableCell>
                         <div className="mr-2 flex items-center justify-end gap-2">
+                          {(() => {
+                            const dispatchInfo = dispatchMap.get(request.id)
+                            const canDispatch =
+                              dispatchInfo?.dispatchable === true
+                            const reason = dispatchInfo?.dispatch_reason
+
+                            if (!dispatchInfo) return null
+
+                            return (
+                              <Button
+                                size="sm"
+                                disabled={!canDispatch}
+                                title={
+                                  !canDispatch
+                                    ? (reason ?? "Not ready for dispatch")
+                                    : undefined
+                                }
+                                onClick={() =>
+                                  dispatchInfo && openAssignDialog(dispatchInfo)
+                                }
+                              >
+                                <Truck className="mr-1 h-4 w-4" />
+                                Dispatch
+                              </Button>
+                            )
+                          })()}
+
                           {canCreatePO && (
                             <Link to={`./convert-to-po?id=${request.id}`}>
                               <Button size="sm" className="cursor-pointer">
@@ -369,6 +436,17 @@ export function PRTable({
           </div>
         )}
       </Card>
+      <AssignRiderDialog
+        open={assignDialogOpen}
+        onOpenChange={setAssignDialogOpen}
+        request={activeRequest}
+        onSuccess={() => {
+          setAssignDialogOpen(false)
+          setActiveRequest(null)
+          // Refresh the dispatch board so button state updates
+          fetchDispatchBoard().then((res) => setDispatchBoard(res?.data ?? []))
+        }}
+      />
     </div>
   )
 }
