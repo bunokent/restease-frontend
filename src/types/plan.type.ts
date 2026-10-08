@@ -224,6 +224,15 @@ export interface ApiResponse<T> {
     message: string;
 }
 
+export interface ClientStats {
+  total: number
+  active: number
+  inactive: number
+  deceased: number
+}
+
+
 export interface ClientPagination extends Pagination {
   data: Client[]
+  stats?: ClientStats
 }

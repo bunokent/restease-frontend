@@ -109,6 +109,7 @@ const Index = () => {
         onStatusFilterChange={setStatus}
         onRefresh={handleRefresh}
         isLoading={isLoading}
+        stats={clients.stats}
       />
 
       <ClientTableList
