@@ -119,6 +119,7 @@ export interface CreateFuneralCaseRequest {
 
     // which beneficiary this case is for (used to mark them deceased)
     beneficiary_id?: number | null;
+    is_plan_holder?: boolean
 }
 
 /* ============================================================
@@ -129,7 +130,16 @@ export interface FuneralCaseRouteParams {
     client: number;                
 }
 
+export type CardType = "visa" | "mastercard" | "jcb" | "other"
+
 export interface ApproveFuneralCasePayload {
-    payment_method: 'cash' | 'gcash' | 'bank_transfer' | 'card' | 'check'
-    notes?: string | null
+    payment_method: PaymentMethod
+    payment_date: string | null
+    account_name: string | null
+    reference_number: string | null
+    bank_name: string | null
+    card_type: CardType | null
+    check_number: string | null
+    check_date: string | null
+    notes: string | null
 }

@@ -1,4 +1,4 @@
-import { Search, RefreshCw, Plus } from "lucide-react"
+import { Search, RefreshCw, Plus, X } from "lucide-react"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import {
@@ -13,16 +13,19 @@ import { Link } from "react-router-dom"
 interface Props {
     searchTerm: string
     onSearchChange: (value: string) => void
+    onSearchSubmit: () => void
+    onSearchClear: () => void
     statusFilter: string
     onStatusFilterChange: (value: string) => void
     onRefresh: () => void
-    onCreate?: () => void
     isLoading?: boolean
 }
 
 const Header = ({
     searchTerm,
     onSearchChange,
+    onSearchSubmit,
+    onSearchClear,
     statusFilter,
     onStatusFilterChange,
     onRefresh,
@@ -38,29 +41,51 @@ const Header = ({
             </div>
 
             <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                <div className="relative">
-                    <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                        placeholder="Search name, phone, email…"
-                        value={searchTerm}
-                        onChange={(e) => onSearchChange(e.target.value)}
-                        className="pl-8 sm:w-[240px]"
-                    />
-                </div>
+                <form
+                    className="flex items-center gap-2"
+                    onSubmit={(e) => {
+                        e.preventDefault()
+                        onSearchSubmit()
+                    }}
+                >
+                    <div className="relative">
+                        <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                            placeholder="Search name, phone, email…"
+                            value={searchTerm}
+                            onChange={(e) => onSearchChange(e.target.value)}
+                            className="pl-8 pr-8 sm:w-[240px]"
+                        />
+                        {searchTerm && (
+                            <button
+                                type="button"
+                                onClick={onSearchClear}
+                                aria-label="Clear search"
+                                className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted-foreground transition hover:text-foreground"
+                            >
+                                <X className="h-3.5 w-3.5" />
+                            </button>
+                        )}
+                    </div>
+
+                    <Button type="submit" variant="outline" size="sm">
+                        Search
+                    </Button>
+                </form>
 
                 <Select
                     value={statusFilter}
-                    onValueChange={(value) => onStatusFilterChange(value ?? "all")}
+                    onValueChange={(value) =>
+                        onStatusFilterChange(value ?? "all")
+                    }
                 >
                     <SelectTrigger className="sm:w-[140px]">
-                        <SelectValue
-                            placeholder="Status"
-                            className="capitalize"
-                        />
+                        <SelectValue placeholder="Status" className="capitalize" />
                     </SelectTrigger>
                     <SelectContent>
                         <SelectItem value="all">All Status</SelectItem>
                         <SelectItem value="active">Active</SelectItem>
+                        <SelectItem value="deceased">Deceased</SelectItem>
                         <SelectItem value="inactive">Inactive</SelectItem>
                     </SelectContent>
                 </Select>

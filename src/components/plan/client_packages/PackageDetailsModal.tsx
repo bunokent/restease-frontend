@@ -257,7 +257,7 @@ const PackageDetailsModal = ({
   const servicePackage = selectedPackage.service_package
   const casket = servicePackage?.casket
   const inclusions = servicePackage?.inclusions ?? []
-  const beneficiaries = pkgDetail?.beneficiaries ?? []
+  const beneficiary = pkgDetail?.beneficiary ?? null
 
   const paymentProgress = Math.min(
     Math.max(pkgDetail?.payment_progress ?? 0, 0),
@@ -451,54 +451,38 @@ const PackageDetailsModal = ({
                 </Section>
               )}
 
-              {/* ---------- Beneficiaries ---------- */}
-              {beneficiaries.length > 0 && (
-                <Section
-                  title={`Beneficiaries (${beneficiaries.length})`}
-                  icon={Users}
-                >
+              {/* ---------- Beneficiary ---------- */}
+              {beneficiary && (
+                <Section title="Beneficiary" icon={Users}>
                   <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                    {beneficiaries.map((beneficiary) => {
-                      const status = beneficiary.status ?? "active"
+                    <div className="relative rounded-lg border bg-card p-3">
+                      {/* Status badge */}
+                      <div className="absolute right-2 top-2">
+                        <StatusBadge status={beneficiary.status ?? "active"} />
+                      </div>
 
-                      return (
-                        <div
-                          key={beneficiary.id}
-                          className="relative rounded-lg border bg-card p-3"
-                        >
-                          {/* Status badge */}
-                          <div className="absolute right-2 top-2">
-                            <StatusBadge status={status} />
-                          </div>
+                      <p
+                        className="truncate pr-16 text-sm font-medium"
+                        title={beneficiary.name}
+                      >
+                        {beneficiary.name}
+                      </p>
 
-                          <p
-                            className="truncate pr-16 text-sm font-medium"
-                            title={beneficiary.name}
-                          >
-                            {beneficiary.name}
-                          </p>
-
-                          <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                            <span className="truncate">
-                              <span className="text-muted-foreground/70">
-                                Relationship:
-                              </span>{" "}
-                              <span className="text-foreground capitalize">
-                                {beneficiary.beneficiary_relationship}
-                              </span>
-                            </span>
-                            <span className="truncate">
-                              <span className="text-muted-foreground/70">
-                                Age:
-                              </span>{" "}
-                              <span className="text-foreground">
-                                {beneficiary.age}
-                              </span>
-                            </span>
-                          </div>
-                        </div>
-                      )
-                    })}
+                      <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                        <span className="truncate">
+                          <span className="text-muted-foreground/70">Relationship:</span>{" "}
+                          <span className="text-foreground capitalize">
+                            {beneficiary.beneficiary_relationship}
+                          </span>
+                        </span>
+                        {beneficiary.age !== undefined && (
+                          <span className="truncate">
+                            <span className="text-muted-foreground/70">Age:</span>{" "}
+                            <span className="text-foreground">{beneficiary.age}</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </div>
                 </Section>
               )}

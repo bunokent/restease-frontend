@@ -7,11 +7,15 @@ import {
     SelectValue,
 } from "@/components/ui/select"
 import { Package, X, AlertCircle, Loader2, Users, UserCheck } from "lucide-react"
-import type { Beneficiary, ClientPackage } from "@/types/plan.type"
+import type { Beneficiary, Client, ClientPackage } from "@/types/plan.type"
 import NewPackageForm, { type NewPackageValue } from "./NewPackageForm"
+
+/** A synthetic Beneficiary built from the plan holder (client) */
+export type BeneficiaryOption = Beneficiary & { isPlanHolder?: boolean }
 
 interface Props {
     hasClient: boolean
+    client?: Client | null
     packages: ClientPackage[]
     loadingPackages?: boolean
     selectedPackageId: number | null
@@ -22,8 +26,7 @@ interface Props {
     newPackage: NewPackageValue
     onNewPackageChange: (next: NewPackageValue) => void
 
-    /** NEW: fired when the user clicks a beneficiary row */
-    onBeneficiarySelect?: (beneficiary: Beneficiary) => void
+    onBeneficiarySelect?: (beneficiary: BeneficiaryOption) => void
 
     selectedBeneficiaryId?: number | null
     errors?: Record<string, string>
@@ -31,6 +34,7 @@ interface Props {
 
 const ClientPackagePicker = ({
     hasClient,
+    client,
     packages,
     loadingPackages = false,
     selectedPackageId,
@@ -48,11 +52,35 @@ const ClientPackagePicker = ({
         ? `${selectedPackage.service_package?.name ?? "Package"}`
         : null
 
-    /* Flatten all beneficiaries across the package's details */
-    const beneficiaries: Beneficiary[] =
+    /* One beneficiary per package detail — collect active ones */
+    const packageBeneficiaries: BeneficiaryOption[] =
         selectedPackage?.details
-            ?.flatMap((d) => d.beneficiaries ?? [])
-            .filter((b) => b.status === "active") ?? []
+            ?.map((d) => d.beneficiary)
+            .filter((b): b is Beneficiary => !!b && b.status === "active") ?? []
+
+    /* Always include the plan holder as a selectable option */
+    const planHolderAsBeneficiary: BeneficiaryOption | null = client
+        ? {
+            id: -client.id,
+            name: [
+                client.l_name ?? "",
+                client.f_name ?? "", 
+                client.m_name ?? ""]
+            
+                .filter(Boolean)
+                .join(", ")
+                .trim() || "Plan Holder",
+            beneficiary_birthdate: client.dob ?? "",
+            beneficiary_relationship: "Plan Holder",
+            status: "active",
+            isPlanHolder: true,
+            client_package_detail_id: 0,
+        }
+        : null
+
+    const beneficiaries: BeneficiaryOption[] = planHolderAsBeneficiary
+        ? [planHolderAsBeneficiary, ...packageBeneficiaries]
+        : packageBeneficiaries
 
     return (
         <div className="space-y-3">
@@ -157,9 +185,7 @@ const ClientPackagePicker = ({
                         <div className="rounded-lg border bg-background p-3">
                             <div className="mb-2 flex items-center gap-1.5">
                                 <Users className="h-3.5 w-3.5 text-muted-foreground" />
-                                <p className="text-xs font-semibold">
-                                    Beneficiaries
-                                </p>
+                                <p className="text-xs font-semibold">Beneficiaries</p>
                                 <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                                     {beneficiaries.length}
                                 </span>
@@ -183,7 +209,14 @@ const ClientPackagePicker = ({
                                                 }
                                             >
                                                 <div className="min-w-0 flex-1">
-                                                    <p className="truncate font-medium">{b.name}</p>
+                                                    <div className="flex items-center gap-1.5">
+                                                        <p className="truncate font-medium">{b.name}</p>
+                                                        {b.isPlanHolder && (
+                                                            <span className="shrink-0 rounded-full border border-rose-200 bg-rose-50 px-1.5 py-0.5 text-[9px] font-medium text-rose-700 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-400">
+                                                                Plan Holder
+                                                            </span>
+                                                        )}
+                                                    </div>
                                                     <p className="truncate text-[11px] text-muted-foreground">
                                                         {b.beneficiary_relationship}
                                                         {b.beneficiary_birthdate &&
