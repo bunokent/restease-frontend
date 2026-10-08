@@ -20,11 +20,11 @@ export const funeralCasesLoader = async () => {
     try {
         const [casesRes, clientsRes] = await Promise.all([
             fetchCases(),
-            fetchClients(),
+            fetchClients(""),
         ])
         return {
             cases: casesRes.data ?? [],
-            clients: clientsRes ?? [],
+            clients: clientsRes?.data ?? [],  
         }
     } catch (error) {
         console.error("Failed to load funeral cases:", error)

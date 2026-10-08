@@ -82,6 +82,12 @@ const todayISO = () => {
   return new Date(d.getTime() - tzOffset).toISOString().split("T")[0]
 }
 
+const EMPTY_BENEFICIARY: BeneficiaryInput = {
+  name: "",
+  beneficiary_birthdate: "",
+  beneficiary_relationship: "",
+}
+
 const DEFAULT_FORM_DATA: CreateClientRequest = {
   f_name: "",
   l_name: "",
@@ -97,8 +103,7 @@ const DEFAULT_FORM_DATA: CreateClientRequest = {
   installment_term: null,
   payment_frequency: "monthly",
   payment_start_date: "",
-  // Beneficiaries now default to empty array (fully optional)
-  beneficiaries: [],
+  beneficiary: null,
 }
 
 const Create = () => {
@@ -112,13 +117,14 @@ const Create = () => {
 
   const [backendErrors, setBackendErrors] = useState<BackendErrors>({})
 
-  // Snapshot of what's currently persisted in storage (null = nothing saved yet)
   const [savedSnapshot, setSavedSnapshot] = useState<string | null>(() =>
     sessionStorage.getItem(STORAGE_KEY)
   )
 
   const [showLeaveDialog, setShowLeaveDialog] = useState(false)
   const [pendingNavigate, setPendingNavigate] = useState<string | null>(null)
+
+  const [hasBeneficiary, setHasBeneficiary] = useState(false)
 
   // ---- Init form from draft or defaults ----
   const [formData, setFormData] = useState<CreateClientRequest>(() => {
@@ -129,9 +135,7 @@ const Create = () => {
         return {
           ...DEFAULT_FORM_DATA,
           ...parsed,
-          beneficiaries: Array.isArray(parsed.beneficiaries)
-            ? parsed.beneficiaries
-            : [],
+          beneficiary: parsed.beneficiary ?? null,
         }
       } catch {
         return DEFAULT_FORM_DATA
@@ -140,7 +144,10 @@ const Create = () => {
     return DEFAULT_FORM_DATA
   })
 
-  // Fetch service packages
+  useEffect(() => {
+    if (formData.beneficiary) setHasBeneficiary(true)
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     fetchServicePackagesData()
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -166,7 +173,6 @@ const Create = () => {
   const currentSnapshot = useMemo(() => JSON.stringify(formData), [formData])
   const isDirty = currentSnapshot !== (savedSnapshot ?? JSON.stringify(DEFAULT_FORM_DATA))
 
-  // Warn on browser refresh/close
   useEffect(() => {
     const handler = (e: BeforeUnloadEvent) => {
       if (isDirty && !loading) {
@@ -243,81 +249,107 @@ const Create = () => {
     })
   }
 
+  // ---- Beneficiary handlers (single) ----
   const handleBeneficiaryChange = (
-    index: number,
     field: keyof BeneficiaryInput,
     value: string
   ) => {
-    clearFieldError(`beneficiaries.${index}.${field}`)
+    clearFieldError(`beneficiary.${field}`)
     setFormData((prev) => {
-      const list = prev.beneficiaries ?? []   
-      const updated = [...list]
-      updated[index] = { ...updated[index], [field]: value }
-      return { ...prev, beneficiaries: updated }
+      const current = prev.beneficiary ?? { ...EMPTY_BENEFICIARY }
+      return {
+        ...prev,
+        beneficiary: { ...current, [field]: value },
+      }
     })
   }
 
   const addBeneficiary = () => {
+    setHasBeneficiary(true)
     setFormData((prev) => ({
       ...prev,
-      beneficiaries: [
-        ...prev.beneficiaries ?? [],
-        { name: "", beneficiary_birthdate: "", beneficiary_relationship: "" },
-      ],
+      beneficiary: prev.beneficiary ?? { ...EMPTY_BENEFICIARY },
     }))
   }
 
-  const removeBeneficiary = (index: number) => {
-    setFormData((prev) => ({
-      ...prev,
-      beneficiaries: (prev.beneficiaries ?? []).filter((_, i) => i !== index),
-    }))
-    // Clear any errors under this index (indices shift, so wipe them all)
+  const removeBeneficiary = () => {
+    setHasBeneficiary(false)
+    setFormData((prev) => ({ ...prev, beneficiary: null }))
     setBackendErrors((prev) => {
       const next: BackendErrors = {}
       Object.entries(prev).forEach(([k, v]) => {
-        if (!k.startsWith("beneficiaries.")) next[k] = v
+        if (!k.startsWith("beneficiary")) next[k] = v
       })
       return next
     })
   }
 
-  // ---- Client-side validation ----
-  const validateForm = (): string | null => {
-    if (
-      !formData.f_name ||
-      !formData.l_name ||
-      !formData.dob ||
-      !formData.address ||
-      !formData.contact_number
-    ) {
-      return "Please fill in all required client fields"
+  // ---- Client-side validation (returns a field->messages map, like backend) ----
+  const buildClientErrors = (): BackendErrors => {
+    const errors: BackendErrors = {}
+
+    if (!formData.f_name) errors.f_name = ["First name is required"]
+    if (!formData.l_name) errors.l_name = ["Last name is required"]
+    if (!formData.dob) errors.dob = ["Date of birth is required"]
+    if (!formData.address) errors.address = ["Address is required"]
+    if (!formData.contact_number) errors.contact_number = ["Contact number is required"]
+
+    if (formData.service_package_id === 0) {
+      errors.service_package_id = ["Please select a service package"]
     }
-    if (formData.service_package_id === 0) return "Please select a service package"
-    if (!formData.payment_start_date) return "Please select payment start date"
-    if (formData.payment_start_date < todayISO()) {
-      return "Payment start date cannot be in the past"
+    if (!formData.quantity || formData.quantity < 1) {
+      errors.quantity = ["Quantity must be at least 1"]
+    }
+    if (!formData.payment_start_date) {
+      errors.payment_start_date = ["Please select payment start date"]
+    } else if (formData.payment_start_date < todayISO()) {
+      errors.payment_start_date = ["Payment start date cannot be in the past"]
     }
     if (
       formData.payment_frequency !== "one_time_payment" &&
       !formData.installment_term
     ) {
-      return "Please select installment term"
+      errors.installment_term = ["Please select installment term"]
     }
-    // Beneficiaries are now OPTIONAL — only validate if any were added
-    for (const b of formData.beneficiaries ?? []) {
-      if (!b.name || !b.beneficiary_birthdate || !b.beneficiary_relationship) {
-        return "Please complete all beneficiary fields, or remove empty rows"
+
+    const b = formData.beneficiary
+    if (b && (b.name || b.beneficiary_birthdate || b.beneficiary_relationship)) {
+      if (!b.name) errors["beneficiary.name"] = ["Beneficiary name is required"]
+      if (!b.beneficiary_birthdate) {
+        errors["beneficiary.beneficiary_birthdate"] = [
+          "Beneficiary birthdate is required",
+        ]
+      } else if (b.beneficiary_birthdate > todayISO()) {
+        errors["beneficiary.beneficiary_birthdate"] = [
+          "Birthdate cannot be in the future",
+        ]
+      }
+      if (!b.beneficiary_relationship) {
+        errors["beneficiary.beneficiary_relationship"] = [
+          "Beneficiary relationship is required",
+        ]
       }
     }
-    return null
+
+    return errors
   }
 
-  // ---- Draft save (functional) ----
+  // Scroll to the first field with an error
+  const scrollToFirstError = (errors: BackendErrors) => {
+    const firstKey = Object.keys(errors)[0]
+    if (!firstKey) return
+    const selector = firstKey.startsWith("beneficiary")
+      ? "[data-beneficiary-section]"
+      : `[name="${firstKey}"]`
+    const el = document.querySelector<HTMLElement>(selector)
+    el?.scrollIntoView({ behavior: "smooth", block: "center" })
+    el?.focus?.()
+  }
+
+  // ---- Draft save ----
   const handleSaveDraft = useCallback(() => {
     setIsSaving(true)
     try {
-      // Persist a normalized snapshot (beneficiaries always an array)
       const snapshot = JSON.stringify(formData)
       sessionStorage.setItem(STORAGE_KEY, snapshot)
       setSavedSnapshot(snapshot)
@@ -331,13 +363,13 @@ const Create = () => {
     }
   }, [formData])
 
-  // Manual clear draft (useful for testing / starting over)
   const handleClearDraft = () => {
     sessionStorage.removeItem(STORAGE_KEY)
     setSavedSnapshot(null)
     setFormData(DEFAULT_FORM_DATA)
     setSelectedPackage(null)
     setBackendErrors({})
+    setHasBeneficiary(false)
     toast.success("Draft cleared")
   }
 
@@ -346,18 +378,22 @@ const Create = () => {
     e.preventDefault()
     setBackendErrors({})
 
-    const err = validateForm()
-    if (err) {
-      toast.error(err)
+    const clientErrors = buildClientErrors()
+    if (Object.keys(clientErrors).length > 0) {
+      setBackendErrors(clientErrors)
+      toast.error("Please fix the highlighted fields")
+      scrollToFirstError(clientErrors)
       return
     }
 
     try {
       setLoading(true)
-      // Only send beneficiaries if there are any (nullable)
       const payload: CreateClientRequest = {
         ...formData,
-        beneficiaries: (formData.beneficiaries?.length ?? 0) > 0 ? formData.beneficiaries : null,
+        beneficiary:
+          formData.beneficiary && formData.beneficiary.name
+            ? formData.beneficiary
+            : null,
       }
       await createClient(payload)
       sessionStorage.removeItem(STORAGE_KEY)
@@ -371,6 +407,7 @@ const Create = () => {
         const errors: BackendErrors = response.errors
         setBackendErrors(errors)
         toast.error(response?.message || "Please fix the highlighted fields")
+        scrollToFirstError(errors)
       } else {
         const message =
           response?.message || error?.message || "Failed to enroll client"
@@ -384,7 +421,6 @@ const Create = () => {
   // ---- Guarded navigation ----
   const requestNavigate = (to: string) => {
     if (!isDirty) {
-      // sessionStorage.removeItem(STORAGE_KEY)
       navigate(to)
       return
     }
@@ -397,8 +433,7 @@ const Create = () => {
       sessionStorage.setItem(STORAGE_KEY, currentSnapshot)
       setSavedSnapshot(currentSnapshot)
     } else if (action === "discard-edits") {
-      // Throw away only the unsaved edits; keep whatever draft already existed
-      // (nothing to do to storage — just leave it as-is)
+      // Nothing to do — leave storage as-is
     } else if (action === "discard-draft") {
       sessionStorage.removeItem(STORAGE_KEY)
       setSavedSnapshot(null)
@@ -413,16 +448,27 @@ const Create = () => {
   const getAvailableFrequencies = () =>
     selectedPackage?.available_payment_frequencies || []
 
+  // ---- Error helpers ----
+  const hasError = (name: string) => Boolean(backendErrors[name]?.length)
+
+  const fieldClass = (name: string, extra = "") =>
+    `h-10 ${hasError(name) ? "border-red-500 focus-visible:ring-red-500" : ""} ${extra}`
+
+  const selectClass = (name: string, extra = "") =>
+    `h-10! w-full ${hasError(name) ? "border-red-500 focus-visible:ring-red-500" : ""} ${extra}`
+
   const FieldError = ({ name }: { name: string }) => {
     const msg = backendErrors[name]?.[0]
     if (!msg) return null
     return (
-      <p className="flex items-center gap-1 text-xs text-red-600 mt-1">
-        <AlertCircle className="h-3 w-3 shrink-0" />
-        {msg}
+      <p className="flex items-start gap-1 text-xs text-red-600 mt-1">
+        <AlertCircle className="h-3 w-3 shrink-0 mt-px" />
+        <span>{msg}</span>
       </p>
     )
   }
+
+  const beneficiary = formData.beneficiary ?? EMPTY_BENEFICIARY
 
   return (
     <div className="container mx-auto py-6 px-8 space-y-6">
@@ -445,7 +491,7 @@ const Create = () => {
               Create New Client
             </h1>
             <p className="text-sm text-muted-foreground mt-1">
-              Fill in the details below. Beneficiaries are optional.
+              Fill in the details below. Beneficiary is optional.
             </p>
           </div>
         </div>
@@ -512,7 +558,8 @@ const Create = () => {
                   value={formData.f_name}
                   onChange={handleInputChange}
                   placeholder="Enter first name"
-                  className="h-10"
+                  aria-invalid={hasError("f_name")}
+                  className={fieldClass("f_name")}
                 />
                 <FieldError name="f_name" />
               </div>
@@ -526,7 +573,8 @@ const Create = () => {
                   value={formData.l_name}
                   onChange={handleInputChange}
                   placeholder="Enter last name"
-                  className="h-10"
+                  aria-invalid={hasError("l_name")}
+                  className={fieldClass("l_name")}
                 />
                 <FieldError name="l_name" />
               </div>
@@ -540,7 +588,8 @@ const Create = () => {
                   value={formData.m_name || ""}
                   onChange={handleInputChange}
                   placeholder="Optional"
-                  className="h-10"
+                  aria-invalid={hasError("m_name")}
+                  className={fieldClass("m_name")}
                 />
                 <FieldError name="m_name" />
               </div>
@@ -552,7 +601,10 @@ const Create = () => {
                   value={formData.sex}
                   onValueChange={(value) => handleSelectChange("sex", value || "")}
                 >
-                  <SelectTrigger className="h-10! w-full">
+                  <SelectTrigger
+                    aria-invalid={hasError("sex")}
+                    className={selectClass("sex")}
+                  >
                     <SelectValue placeholder="Select sex">
                       {formData.sex ? SEX_LABELS[formData.sex] : null}
                     </SelectValue>
@@ -574,7 +626,8 @@ const Create = () => {
                   type="date"
                   value={formData.dob}
                   onChange={handleInputChange}
-                  className="h-10"
+                  aria-invalid={hasError("dob")}
+                  className={fieldClass("dob")}
                 />
                 <FieldError name="dob" />
               </div>
@@ -586,7 +639,10 @@ const Create = () => {
                   value={formData.civil_status}
                   onValueChange={(value) => handleSelectChange("civil_status", value || "")}
                 >
-                  <SelectTrigger className="h-10! w-full">
+                  <SelectTrigger
+                    aria-invalid={hasError("civil_status")}
+                    className={selectClass("civil_status")}
+                  >
                     <SelectValue placeholder="Select civil status">
                       {formData.civil_status
                         ? CIVIL_STATUS_LABELS[formData.civil_status]
@@ -611,7 +667,8 @@ const Create = () => {
                   value={formData.address}
                   onChange={handleInputChange}
                   placeholder="Enter complete address"
-                  className="h-10"
+                  aria-invalid={hasError("address")}
+                  className={fieldClass("address")}
                 />
                 <FieldError name="address" />
               </div>
@@ -625,7 +682,8 @@ const Create = () => {
                   value={formData.contact_number}
                   onChange={handleInputChange}
                   placeholder="Enter contact number"
-                  className="h-10"
+                  aria-invalid={hasError("contact_number")}
+                  className={fieldClass("contact_number")}
                 />
                 <FieldError name="contact_number" />
               </div>
@@ -640,7 +698,8 @@ const Create = () => {
                   value={formData.email || ""}
                   onChange={handleInputChange}
                   placeholder="Enter email address (optional)"
-                  className="h-10"
+                  aria-invalid={hasError("email")}
+                  className={fieldClass("email")}
                 />
                 <FieldError name="email" />
               </div>
@@ -674,7 +733,10 @@ const Create = () => {
                   handleSelectChange("service_package_id", value || "")
                 }
               >
-                <SelectTrigger className="h-10! w-full">
+                <SelectTrigger
+                  aria-invalid={hasError("service_package_id")}
+                  className={selectClass("service_package_id")}
+                >
                   <SelectValue placeholder="Select a service package">
                     {selectedPackage
                       ? `${selectedPackage.name} - ₱${selectedPackage.price.toLocaleString()}`
@@ -695,7 +757,7 @@ const Create = () => {
                   )}
                 </SelectContent>
               </Select>
-              {selectedPackage && (
+              {selectedPackage && !hasError("service_package_id") && (
                 <p className="text-xs text-muted-foreground mt-1">
                   {selectedPackage.description}
                 </p>
@@ -715,7 +777,8 @@ const Create = () => {
                   min="1"
                   value={formData.quantity}
                   onChange={handleInputChange}
-                  className="h-10"
+                  aria-invalid={hasError("quantity")}
+                  className={fieldClass("quantity")}
                 />
                 <FieldError name="quantity" />
               </div>
@@ -729,7 +792,10 @@ const Create = () => {
                     handleSelectChange("payment_frequency", value || "")
                   }
                 >
-                  <SelectTrigger className="h-10! w-full">
+                  <SelectTrigger
+                    aria-invalid={hasError("payment_frequency")}
+                    className={selectClass("payment_frequency")}
+                  >
                     <SelectValue placeholder="Select payment mode">
                       {formData.payment_frequency
                         ? PAYMENT_MODE_LABELS[formData.payment_frequency] ??
@@ -774,7 +840,10 @@ const Create = () => {
                       handleSelectChange("installment_term", value || "")
                     }
                   >
-                    <SelectTrigger className="h-10! w-full">
+                    <SelectTrigger
+                      aria-invalid={hasError("installment_term")}
+                      className={selectClass("installment_term")}
+                    >
                       <SelectValue placeholder="Select term">
                         {formData.installment_term
                           ? `${formData.installment_term} ${
@@ -809,7 +878,8 @@ const Create = () => {
                   min={todayISO()}
                   value={formData.payment_start_date}
                   onChange={handleInputChange}
-                  className="h-10"
+                  aria-invalid={hasError("payment_start_date")}
+                  className={fieldClass("payment_start_date")}
                 />
                 <FieldError name="payment_start_date" />
               </div>
@@ -817,40 +887,42 @@ const Create = () => {
           </CardContent>
         </Card>
 
-        {/* ============== SECTION 3: BENEFICIARIES (OPTIONAL) ============== */}
-        <Card>
+        {/* ============== SECTION 3: BENEFICIARY (OPTIONAL, SINGLE) ============== */}
+        <Card data-beneficiary-section>
           <CardHeader>
             <div className="flex items-center justify-between flex-wrap gap-3">
               <div>
                 <CardTitle className="flex items-center gap-2">
                   <Heart className="h-5 w-5 text-red-500" />
-                  Beneficiaries
+                  Beneficiary
                   <span className="text-xs font-normal text-muted-foreground ml-1">
                     (optional)
                   </span>
                 </CardTitle>
                 <CardDescription>
-                  Add beneficiaries for this package. You can skip this entirely.
+                  Add a single beneficiary for this package. You can skip this entirely.
                 </CardDescription>
               </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={addBeneficiary}
-                className="h-8 gap-1"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Add Beneficiary
-              </Button>
+              {!hasBeneficiary && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={addBeneficiary}
+                  className="h-8 gap-1"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add Beneficiary
+                </Button>
+              )}
             </div>
           </CardHeader>
           <CardContent>
-            {formData.beneficiaries?.length === 0 ? (
+            {!hasBeneficiary ? (
               <div className="rounded-lg border border-dashed p-8 text-center">
                 <Heart className="h-8 w-8 mx-auto text-muted-foreground/40 mb-2" />
                 <p className="text-sm text-muted-foreground">
-                  No beneficiaries added. This is optional.
+                  No beneficiary added. This is optional.
                 </p>
                 <Button
                   type="button"
@@ -864,80 +936,76 @@ const Create = () => {
                 </Button>
               </div>
             ) : (
-              <div className="space-y-3">
-                {formData.beneficiaries?.map((beneficiary, index) => (
-                  <div key={index} className="relative rounded-lg border p-4">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="absolute right-2 top-2 h-6 w-6"
-                      onClick={() => removeBeneficiary(index)}
-                      aria-label="Remove beneficiary"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </Button>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-medium">
-                          Name <span className="text-red-500">*</span>
-                        </Label>
-                        <Input
-                          value={beneficiary.name}
-                          onChange={(e) =>
-                            handleBeneficiaryChange(index, "name", e.target.value)
-                          }
-                          placeholder="e.g., Dela Cruz, Juan, Santos"
-                          className="h-9"
-                        />
-                        <p className="text-[10px] text-muted-foreground">
-                          Format: <span className="font-medium">Lastname, Firstname, Middlename</span>
-                        </p>
-                        <FieldError name={`beneficiaries.${index}.name`} />
-                      </div>
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-medium">
-                          Birthdate <span className="text-red-500">*</span>
-                        </Label>
-                        <Input
-                          type="date"
-                          value={beneficiary.beneficiary_birthdate}
-                          onChange={(e) =>
-                            handleBeneficiaryChange(
-                              index,
-                              "beneficiary_birthdate",
-                              e.target.value
-                            )
-                          }
-                          className="h-9"
-                        />
-                        <FieldError
-                          name={`beneficiaries.${index}.beneficiary_birthdate`}
-                        />
-                      </div>
-                      <div className="space-y-1.5 sm:col-span-2">
-                        <Label className="text-xs font-medium">
-                          Relationship <span className="text-red-500">*</span>
-                        </Label>
-                        <Input
-                          value={beneficiary.beneficiary_relationship}
-                          onChange={(e) =>
-                            handleBeneficiaryChange(
-                              index,
-                              "beneficiary_relationship",
-                              e.target.value
-                            )
-                          }
-                          placeholder="e.g., Spouse, Child, Parent"
-                          className="h-9"
-                        />
-                        <FieldError
-                          name={`beneficiaries.${index}.beneficiary_relationship`}
-                        />
-                      </div>
-                    </div>
+              <div className="relative rounded-lg border p-4">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="absolute right-2 top-2 h-6 w-6"
+                  onClick={removeBeneficiary}
+                  aria-label="Remove beneficiary"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </Button>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium">
+                      Name <span className="text-red-500">*</span>
+                    </Label>
+                    <Input
+                      value={beneficiary.name}
+                      onChange={(e) =>
+                        handleBeneficiaryChange("name", e.target.value)
+                      }
+                      placeholder="e.g., Dela Cruz, Juan, Santos"
+                      aria-invalid={hasError("beneficiary.name")}
+                      className={`h-9 ${hasError("beneficiary.name") ? "border-red-500 focus-visible:ring-red-500" : ""}`}
+                    />
+                    <p className="text-[10px] text-muted-foreground">
+                      Format:{" "}
+                      <span className="font-medium">
+                        Lastname, Firstname, Middlename
+                      </span>
+                    </p>
+                    <FieldError name="beneficiary.name" />
                   </div>
-                ))}
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-medium">
+                      Birthdate <span className="text-red-500">*</span>
+                    </Label>
+                    <Input
+                      type="date"
+                      value={beneficiary.beneficiary_birthdate}
+                      onChange={(e) =>
+                        handleBeneficiaryChange(
+                          "beneficiary_birthdate",
+                          e.target.value
+                        )
+                      }
+                      aria-invalid={hasError("beneficiary.beneficiary_birthdate")}
+                      className={`h-9 ${hasError("beneficiary.beneficiary_birthdate") ? "border-red-500 focus-visible:ring-red-500" : ""}`}
+                    />
+                    <FieldError name="beneficiary.beneficiary_birthdate" />
+                  </div>
+                  <div className="space-y-1.5 sm:col-span-2">
+                    <Label className="text-xs font-medium">
+                      Relationship <span className="text-red-500">*</span>
+                    </Label>
+                    <Input
+                      value={beneficiary.beneficiary_relationship}
+                      onChange={(e) =>
+                        handleBeneficiaryChange(
+                          "beneficiary_relationship",
+                          e.target.value
+                        )
+                      }
+                      placeholder="e.g., Spouse, Child, Parent"
+                      aria-invalid={hasError("beneficiary.beneficiary_relationship")}
+                      className={`h-9 ${hasError("beneficiary.beneficiary_relationship") ? "border-red-500 focus-visible:ring-red-500" : ""}`}
+                    />
+                    <FieldError name="beneficiary.beneficiary_relationship" />
+                  </div>
+                </div>
               </div>
             )}
           </CardContent>
@@ -1007,11 +1075,15 @@ const Create = () => {
             <Button
               variant="outline"
               onClick={() => handleConfirmLeave("discard-edits")}
-              disabled={!savedSnapshot}   // only makes sense if a draft exists
+              disabled={!savedSnapshot}
             >
               Discard new edits
             </Button>
-            <Button variant="outline" onClick={() => handleConfirmLeave("discard-draft")} className="text-red-600 hover:text-red-700">
+            <Button
+              variant="outline"
+              onClick={() => handleConfirmLeave("discard-draft")}
+              className="text-red-600 hover:text-red-700"
+            >
               Discard draft
             </Button>
             <AlertDialogAction onClick={() => handleConfirmLeave("save")}>

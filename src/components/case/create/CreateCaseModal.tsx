@@ -1,4 +1,4 @@
-import * as React from "react"
+import { useState, useEffect, useMemo } from "react"
 import { Dialog, DialogContent } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
@@ -21,7 +21,7 @@ import type { NewPackageValue } from "@/components/case/create/NewPackageForm"
 
 import Header from "./Header"
 import ClientPicker from "./ClientPicker"
-import ClientPackagePicker from "./ClientPackagePicker"
+import ClientPackagePicker, { type BeneficiaryOption } from "./ClientPackagePicker"
 import DeceasedProfileFields from "./DeceasedProfileFields"
 import IntermentFields from "./IntermentFields"
 import NewClientFields from "./NewClientFields"
@@ -85,24 +85,26 @@ const CreateCaseModal = ({
     clients: clientsProp = [],
     onSuccess,
 }: Props) => {
-    const [submitting, setSubmitting] = React.useState(false)
-    const [clientMode, setClientMode] = React.useState<ClientMode>(
+    const [submitting, setSubmitting] = useState(false)
+    const [clientMode, setClientMode] = useState<ClientMode>(
         clientId ? "existing" : "existing",
     )
-    const [selectedClientId, setSelectedClientId] = React.useState<string | null>(clientId)
-    const [newClient, setNewClient] = React.useState<NewClientInline>(DEFAULT_NEW_CLIENT)
+    const [selectedClientId, setSelectedClientId] = useState<string | null>(clientId)
+    const [newClient, setNewClient] = useState<NewClientInline>(DEFAULT_NEW_CLIENT)
 
-    const [form, setForm] = React.useState<CreateFuneralCaseRequest>(DEFAULTS)
-    const [errors, setErrors] = React.useState<Record<string, string>>({})
+    const [form, setForm] = useState<CreateFuneralCaseRequest>(DEFAULTS)
+    const [errors, setErrors] = useState<Record<string, string>>({})
 
-    const [clients, setClients] = React.useState<Client[]>(clientsProp)
-    const [loadingClients, setLoadingClients] = React.useState(false)
+    const [clients, setClients] = useState<Client[]>(clientsProp)
+    const [loadingClients, setLoadingClients] = useState(false)
 
-    const [showNewPackage, setShowNewPackage] = React.useState(false)
-    const [newPackage, setNewPackage] = React.useState<NewPackageValue>({
+    const [showNewPackage, setShowNewPackage] = useState(false)
+    const [newPackage, setNewPackage] = useState<NewPackageValue>({
         service_package_id: null,
         service_start_date: "",
     })
+
+    const [isPlanHolderDeceased, setIsPlanHolderDeceased] = useState(false)
 
     /* ---------- Derived ---------- */
     const hasExistingPackage = Boolean(form.client_package_id)
@@ -121,7 +123,7 @@ const CreateCaseModal = ({
               Boolean(newClient.contact_number.trim())
 
     const activeClient = clients.find((c) => c.id === selectedClientId)
-    const [selectedBeneficiaryId, setSelectedBeneficiaryId] = React.useState<number | null>(null)
+    const [selectedBeneficiaryId, setSelectedBeneficiaryId] = useState<number | null>(null)
 
     const packages =
         clientMode === "existing" && activeClient?.packages
@@ -131,7 +133,7 @@ const CreateCaseModal = ({
             : []
 
     /* ---------- Reset on open ---------- */
-    React.useEffect(() => {
+    useEffect(() => {
         if (open) {
             setClientMode("existing")
             setSelectedClientId(clientId)
@@ -141,15 +143,16 @@ const CreateCaseModal = ({
             setShowNewPackage(false)
             setNewPackage({ service_package_id: null, service_start_date: "" })
             setSelectedBeneficiaryId(null)
+            setIsPlanHolderDeceased(false)
         }
     }, [open, clientId])
 
     /* ---------- Lazy-fetch clients ---------- */
-    React.useEffect(() => {
+    useEffect(() => {
         if (!open || clientId || clientsProp.length || clientMode !== "existing") return
         let cancelled = false
         setLoadingClients(true)
-        fetchClients()
+        fetchClients("")
             .then((res: any) => {
                 if (cancelled) return
                 setClients(Array.isArray(res) ? res : res.data ?? [])
@@ -167,10 +170,11 @@ const CreateCaseModal = ({
     }, [open, clientId, clientsProp.length, clientMode])
 
     /* ---------- Clear package when client context changes ---------- */
-    React.useEffect(() => {
+    useEffect(() => {
         setForm((prev) => ({ ...prev, client_package_id: null }))
         setShowNewPackage(false)
         setSelectedBeneficiaryId(null)
+        setIsPlanHolderDeceased(false)
     }, [selectedClientId, clientMode])
 
     /* ---------- Field updaters ---------- */
@@ -266,7 +270,7 @@ const CreateCaseModal = ({
     }
 
     /* ---------- Beneficiary autofill ---------- */
-    const handleBeneficiarySelect = (b: Beneficiary) => {
+    const handleBeneficiarySelect = (b: BeneficiaryOption) => {
         const { f_name, l_name, m_name } = parseBeneficiaryName(b.name)
         const dob = parseBirthdate(b.beneficiary_birthdate)
 
@@ -279,7 +283,9 @@ const CreateCaseModal = ({
             relationship: b.beneficiary_relationship || prev.relationship,
         }))
 
-        setSelectedBeneficiaryId(b.id)
+        // Only track an ID for real beneficiaries — not the synthetic plan holder
+        setSelectedBeneficiaryId(b.isPlanHolder ? null : b.id)
+        setIsPlanHolderDeceased(Boolean(b.isPlanHolder))
 
         setErrors((prev) => {
             const next = { ...prev }
@@ -291,7 +297,11 @@ const CreateCaseModal = ({
             return next
         })
 
-        toast.success(`Pre-filled from ${b.name}`)
+        toast.success(
+            b.isPlanHolder
+                ? `Pre-filled from plan holder: ${b.name}`
+                : `Pre-filled from ${b.name}`
+        )
     }
 
     /* ---------- Submit ---------- */
@@ -352,6 +362,11 @@ const CreateCaseModal = ({
                 ...(selectedBeneficiaryId && !hasNewPackage
                     ? { beneficiary_id: selectedBeneficiaryId }
                     : {}),
+                
+                 // Plan holder as the deceased
+                ...(isPlanHolderDeceased && !hasNewPackage
+                    ? { is_plan_holder: true }
+                    : {}),
             }
 
             // Existing client → route-bound endpoint
@@ -392,7 +407,7 @@ const CreateCaseModal = ({
     }
 
     /* ---------- Copy ---------- */
-    const headerDescription = React.useMemo(() => {
+    const headerDescription = useMemo(() => {
         if (clientMode === "new") {
             return "Register a new client and file their first funeral case."
         }
@@ -477,6 +492,7 @@ const CreateCaseModal = ({
 
                         <ClientPackagePicker
                             hasClient={hasClient}
+                            client={activeClient} 
                             packages={packages}
                             selectedPackageId={form.client_package_id ?? null}
                             onSelectPackage={(id) => {

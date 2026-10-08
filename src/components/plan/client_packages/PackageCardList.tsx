@@ -214,9 +214,9 @@ const PackageCard = ({
                 <p className="mt-0.5 font-medium tabular-nums">{pkg.quantity}</p>
               </div>
               <div>
-                <p className="text-muted-foreground">Beneficiaries</p>
+                <p className="text-muted-foreground">Beneficiary</p>
                 <p className="mt-0.5 font-medium tabular-nums">
-                  {detail.beneficiaries?.length ?? 0}
+                  {detail.beneficiary ? detail.beneficiary.name : "None"}
                 </p>
               </div>
             </div>

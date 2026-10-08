@@ -1,3 +1,5 @@
+import type { Pagination } from "./shared.types"
+
 // ============ SERVICE PACKAGES ============
 export interface ServicePackage {
     id: number;
@@ -78,7 +80,7 @@ export interface ClientPackageDetail {
     payment_end_date: string;
     created_at?: string;
     client_package?: ClientPackage;
-    beneficiaries?: Beneficiary[];
+    beneficiary?: Beneficiary | null;
     payment_invoices?: PaymentInvoice[];
 
     // Derived fields from backend
@@ -139,14 +141,12 @@ export interface CreateClientRequest {
     payment_frequency: 'monthly' | 'annually' | 'quarterly' | 'one_time_payment';
     payment_start_date: string;
 
-    // Beneficiaries
-    beneficiaries:
-    | {
-            name: string;
-            beneficiary_birthdate: string;
-            beneficiary_relationship: string;
-        }[]
-    | null;
+    // Beneficiary
+    beneficiary: {
+        name: string;
+        beneficiary_birthdate: string;
+        beneficiary_relationship: string;
+    } | null;
 }
 
 export interface AddPackageRequest {
@@ -156,12 +156,12 @@ export interface AddPackageRequest {
     payment_frequency: 'monthly' | 'annually' | 'quarterly' | 'one_time_payment';
     payment_start_date: string;
 
-    // Beneficiaries
-    beneficiaries?: {
+    // Beneficiary
+   beneficiary?: {
         name: string;
         beneficiary_birthdate: string;
         beneficiary_relationship: string;
-    }[];
+    } | null;
 
 }
 
@@ -186,13 +186,13 @@ export interface UpdateClientPackageRequest {
     payment_frequency: 'monthly' | 'annually' | 'quarterly' | 'one_time_payment';
     payment_start_date: string;
 
-    // Beneficiaries
-    beneficiaries?: {
+    // Beneficiary
+    beneficiary?: {
         id?: number
         name: string
         beneficiary_birthdate: string
         beneficiary_relationship: string
-    }[]
+    } | null;
 }
 
 // ============ PAYMENT INVOICE REQUEST TYPES ============
@@ -222,4 +222,8 @@ export interface InvoiceSummary {
 export interface ApiResponse<T> {
     data: T;
     message: string;
+}
+
+export interface ClientPagination extends Pagination {
+  data: Client[]
 }
