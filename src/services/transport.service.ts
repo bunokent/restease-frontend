@@ -207,3 +207,61 @@ export const fetchMyTrips = async () => {
     throw error as AxiosError
   }
 }
+
+export const downloadTransportReceipt = async (
+  id: number | string,
+  transportNumber: string
+) => {
+  const response = await api.get(`/api/transports/${id}/receipt`, {
+    responseType: "blob",
+  })
+
+  // Trigger download
+  const blob = new Blob([response.data], { type: "application/pdf" })
+  const url = window.URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.href = url
+  link.download = `${transportNumber}.pdf`
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  window.URL.revokeObjectURL(url)
+}
+
+/* ─────────────────────────────────────────────
+   Transport list — PC view
+   ───────────────────────────────────────────── */
+export interface TransportListMeta {
+  current_page: number
+  last_page: number
+  per_page: number
+  total: number
+  from: number | null
+  to: number | null
+}
+
+export interface TransportListResponse {
+  data: {
+    transports: Transport[]
+    meta: TransportListMeta
+  }
+  message: string
+}
+
+export const fetchTransports = async (filters?: {
+  status?: string
+  rider_id?: string
+  search?: string
+  page?: number
+  limit?: number
+}) => {
+  const response = await api.get<TransportListResponse>("/api/transports", {
+    params: filters,
+  })
+  return response.data
+}
+
+export const fetchTransportById = async (id: number | string) => {
+  const response = await api.get<TransportResponse>(`/api/transports/${id}`)
+  return response.data
+}
