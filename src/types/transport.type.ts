@@ -88,16 +88,23 @@ export interface Transport {
 /* ─────────────────────────────────────────────
    Request with dispatch fields
    ───────────────────────────────────────────── */
+export interface DispatchItemOverride {
+  request_item_id: number
+  quantity: number
+}
 
 export interface StockCheckLine {
   request_item_id: number
   item_name: string
   item_unit: string | null
+  quantity: number
+  quantity_received: number
   requested: number
   in_stock: number
   dispatchable_qty: number
   can_dispatch: boolean
   fully_covered: boolean
+  is_completed: boolean
 }
 
 export interface DispatchableEmployee {
@@ -154,6 +161,7 @@ export interface DispatchRequestPayload {
   rider_id: string
   scheduled_at: string // "YYYY-MM-DD HH:mm:ss"
   notes?: string | null
+  items?: DispatchItemOverride[]
 }
 
 export interface HandOverPayload {

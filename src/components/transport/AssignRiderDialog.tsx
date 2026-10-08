@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react"
-import { AlertCircle, Loader2, Truck } from "lucide-react"
+import { useEffect, useMemo, useState } from "react"
+import { AlertCircle, Loader2, Minus, Plus, Truck } from "lucide-react"
 import {
   Dialog,
   DialogContent,
@@ -15,7 +15,12 @@ import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { dispatchRequest, fetchRiders } from "@/services/transport.service"
-import type { DispatchableRequest, RiderOption } from "@/types/transport.type"
+import type {
+  DispatchableRequest,
+  DispatchItemOverride,
+  RiderOption,
+  StockCheckLine,
+} from "@/types/transport.type"
 
 interface AssignRiderDialogProps {
   open: boolean
@@ -35,7 +40,19 @@ const emptyForm: FormState = {
   scheduled_at: "",
   notes: "",
 }
+function getDefaultScheduledAt(offsetMinutes = 5): string {
+  const d = new Date()
+  d.setMinutes(d.getMinutes() + offsetMinutes)
 
+  const pad = (n: number) => String(n).padStart(2, "0")
+  const yyyy = d.getFullYear()
+  const mm = pad(d.getMonth() + 1)
+  const dd = pad(d.getDate())
+  const hh = pad(d.getHours())
+  const min = pad(d.getMinutes())
+
+  return `${yyyy}-${mm}-${dd}T${hh}:${min}`
+}
 export function AssignRiderDialog({
   open,
   onOpenChange,
@@ -49,6 +66,10 @@ export function AssignRiderDialog({
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [submitError, setSubmitError] = useState<string | null>(null)
 
+  //  Per-line dispatch quantity — keyed by request_item_id
+  const [quantities, setQuantities] = useState<Record<number, number>>({})
+
+  /* ─────────── Load riders ─────────── */
   useEffect(() => {
     if (!open) return
 
@@ -73,12 +94,32 @@ export function AssignRiderDialog({
     }
   }, [open])
 
+  /* ─────────── Seed quantities when request changes ─────────── */
   useEffect(() => {
-    if (!open) {
+    if (!open || !request) return
+
+    const defaults: Record<number, number> = {}
+    request.stock_check.forEach((line) => {
+      if (line.is_completed) return
+      // default to the max dispatchable
+      defaults[line.request_item_id] = line.dispatchable_qty
+    })
+    setQuantities(defaults)
+  }, [open, request])
+
+  /* ─────────── Reset when closed ─────────── */
+  useEffect(() => {
+    if (open) {
+      setForm((prev) => ({
+        ...prev,
+        scheduled_at: prev.scheduled_at || getDefaultScheduledAt(5),
+      }))
+    } else {
       setForm(emptyForm)
       setErrors({})
       setSubmitting(false)
       setSubmitError(null)
+      setQuantities({})
     }
   }, [open])
 
@@ -90,14 +131,53 @@ export function AssignRiderDialog({
     if (submitError) setSubmitError(null)
   }
 
+  /* ─────────── Quantity helpers ─────────── */
+  const setQty = (line: StockCheckLine, value: number) => {
+    const clamped = Math.max(0, Math.min(value, line.dispatchable_qty))
+    setQuantities((prev) => ({ ...prev, [line.request_item_id]: clamped }))
+    if (submitError) setSubmitError(null)
+  }
+
+  const bumpQty = (line: StockCheckLine, delta: number) => {
+    const current = quantities[line.request_item_id] ?? 0
+    setQty(line, current + delta)
+  }
+
+  /* ─────────── Derived totals ─────────── */
+  const pendingLines = useMemo(
+    () => request?.stock_check.filter((l) => !l.is_completed) ?? [],
+    [request]
+  )
+
+  const totalDispatchQty = useMemo(
+    () =>
+      pendingLines.reduce(
+        (sum, line) => sum + (quantities[line.request_item_id] ?? 0),
+        0
+      ),
+    [pendingLines, quantities]
+  )
+
+  const totalAvailable = useMemo(
+    () => pendingLines.reduce((sum, line) => sum + line.dispatchable_qty, 0),
+    [pendingLines]
+  )
+
+  const anyQtySelected = totalDispatchQty > 0
+
+  /* ─────────── Validation ─────────── */
   const validate = () => {
     const next: Record<string, string> = {}
     if (!form.rider_id) next.rider_id = "Please select a rider."
     if (!form.scheduled_at) next.scheduled_at = "Please pick a date and time."
+    if (!anyQtySelected) {
+      next.quantities = "Set at least one item quantity above zero."
+    }
     setErrors(next)
     return Object.keys(next).length === 0
   }
 
+  /* ─────────── Submit ─────────── */
   const handleSubmit = async () => {
     if (!request) return
     if (!validate()) return
@@ -108,10 +188,19 @@ export function AssignRiderDialog({
     try {
       const scheduled_at = form.scheduled_at.replace("T", " ") + ":00"
 
+      // Only send lines the PC actually wants to dispatch
+      const items: DispatchItemOverride[] = pendingLines
+        .filter((line) => (quantities[line.request_item_id] ?? 0) > 0)
+        .map((line) => ({
+          request_item_id: line.request_item_id,
+          quantity: quantities[line.request_item_id] ?? 0,
+        }))
+
       await dispatchRequest(request.id, {
         rider_id: form.rider_id,
         scheduled_at,
         notes: form.notes.trim() || null,
+        items,
       })
 
       onSuccess?.()
@@ -128,14 +217,13 @@ export function AssignRiderDialog({
 
   if (!request) return null
 
-  // ✅ Partial detection for the header
-  const hasPartial = request.stock_check?.some(
-    (line) => !line.fully_covered && line.can_dispatch
+  const hasPartial = pendingLines.some(
+    (l) => !l.fully_covered && l.can_dispatch
   )
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      <DialogContent className="max-h-[90vh] sm:max-w-lg">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Truck className="h-5 w-5 text-primary" />
@@ -146,7 +234,8 @@ export function AssignRiderDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-5 py-2">
+        <div className="max-h-[65vh] space-y-5 overflow-y-auto py-2 pr-1">
+          {/* Request summary */}
           <div className="rounded-lg border bg-muted/30 p-4">
             <div className="flex items-center justify-between">
               <span className="text-sm font-semibold">
@@ -174,61 +263,184 @@ export function AssignRiderDialog({
               </p>
             )}
 
-            {/* Stock check with dispatchable quantities */}
+            {/* Items — with editable quantities */}
             {request.stock_check.length > 0 && (
               <>
                 <Separator className="my-3" />
-                <ul className="space-y-2 text-xs">
+                <ul className="space-y-3 text-xs">
                   {request.stock_check.map((line) => {
+                    const isCompleted = line.is_completed
+                    const nothingInStock =
+                      !isCompleted && line.dispatchable_qty <= 0
                     const isLinePartial =
-                      !line.fully_covered && line.can_dispatch
-                    const nothingInStock = line.dispatchable_qty <= 0
+                      !isCompleted && !line.fully_covered && line.can_dispatch
+
+                    // ── Completed line — read-only ──
+                    if (isCompleted) {
+                      return (
+                        <li
+                          key={line.request_item_id}
+                          className="flex items-center justify-between gap-2 rounded-md bg-emerald-500/5 px-2 py-1.5"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="text-emerald-600 dark:text-emerald-400">
+                              ✓
+                            </span>
+                            <span className="text-muted-foreground line-through">
+                              {line.item_name}
+                            </span>
+                          </div>
+                          <span className="text-[10px] font-medium text-emerald-600 dark:text-emerald-400">
+                            Already delivered
+                          </span>
+                        </li>
+                      )
+                    }
+
+                    // ── Out of stock — read-only ──
+                    if (nothingInStock) {
+                      return (
+                        <li
+                          key={line.request_item_id}
+                          className="flex items-center justify-between gap-2 rounded-md bg-muted/40 px-2 py-1.5"
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className="text-muted-foreground">
+                              {line.item_name}
+                            </span>
+                          </div>
+                          <span className="text-[10px] text-muted-foreground">
+                            Out of stock — skipped
+                          </span>
+                        </li>
+                      )
+                    }
+
+                    // ── Pending line — editable ──
+                    const qty = quantities[line.request_item_id] ?? 0
+                    const unit = line.item_unit ?? ""
+                    const hasPartialHistory = line.quantity_received > 0
+                    const isPartialStock =
+                      line.dispatchable_qty < line.requested
 
                     return (
-                      <li key={line.request_item_id} className="space-y-0.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <span
-                            className={
-                              nothingInStock
-                                ? "text-muted-foreground/60 line-through"
-                                : "text-muted-foreground"
-                            }
-                          >
+                      <li
+                        key={line.request_item_id}
+                        className="space-y-2 rounded-md border bg-card p-2.5"
+                      >
+                        {/* Header row: name + requested context */}
+                        <div className="flex items-baseline justify-between gap-2">
+                          <span className="truncate text-xs font-medium text-foreground">
                             {line.item_name}
                           </span>
-                          <span
-                            className={
-                              "tabular-nums " +
-                              (isLinePartial
-                                ? "font-semibold text-amber-700 dark:text-amber-400"
-                                : nothingInStock
-                                  ? "text-muted-foreground/60"
-                                  : "")
-                            }
-                          >
-                            {line.dispatchable_qty} / {line.requested}
+                          <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">
+                            {line.requested} {unit} requested
+                            {hasPartialHistory && (
+                              <span className="ml-1 text-muted-foreground/60">
+                                ({line.quantity_received} already delivered)
+                              </span>
+                            )}
                           </span>
                         </div>
 
-                        {isLinePartial && (
+                        {/* Controls row */}
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-1.5">
+                            {/* Decrement */}
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              className="h-7 w-7 shrink-0"
+                              disabled={qty <= 0}
+                              onClick={() => bumpQty(line, -Math.min(1, qty))}
+                            >
+                              <Minus className="h-3 w-3" />
+                            </Button>
+
+                            {/* Number input */}
+                            <Input
+                              type="number"
+                              min={0}
+                              max={line.dispatchable_qty}
+                              step="0.01"
+                              value={qty}
+                              onChange={(e) =>
+                                setQty(line, Number(e.target.value))
+                              }
+                              className="h-7 w-20 text-center text-xs tabular-nums"
+                            />
+
+                            {/* Increment */}
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="icon"
+                              className="h-7 w-7 shrink-0"
+                              disabled={qty >= line.dispatchable_qty}
+                              onClick={() =>
+                                bumpQty(
+                                  line,
+                                  Math.min(1, line.dispatchable_qty - qty)
+                                )
+                              }
+                            >
+                              <Plus className="h-3 w-3" />
+                            </Button>
+
+                            {/* Max button */}
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 px-2 text-[10px]"
+                              onClick={() =>
+                                setQty(line, line.dispatchable_qty)
+                              }
+                            >
+                              Max ({line.dispatchable_qty})
+                            </Button>
+                          </div>
+                        </div>
+
+                        {/* Context notes */}
+                        {isPartialStock && (
                           <p className="text-[10px] text-amber-600 dark:text-amber-400">
-                            Only {line.dispatchable_qty} of {line.requested} in
-                            stock — the rest will stay pending.
+                            Only {line.dispatchable_qty} of {line.requested}{" "}
+                            {unit} in stock — the rest will stay pending.
                           </p>
                         )}
 
-                        {nothingInStock && (
-                          <p className="text-[10px] text-muted-foreground/60">
-                            Out of stock — will not be dispatched.
+                        {hasPartialHistory && !isPartialStock && (
+                          <p className="text-[10px] text-muted-foreground">
+                            {line.quantity_received} {unit} already delivered;{" "}
+                            {line.requested} {unit} still needed.
                           </p>
                         )}
                       </li>
                     )
                   })}
                 </ul>
+
+                {/* Totals */}
+                <div className="mt-4 flex items-center justify-between border-t pt-3 text-xs">
+                  <span className="text-muted-foreground">
+                    Total to dispatch
+                  </span>
+                  <span className="font-medium tabular-nums">
+                    {totalDispatchQty} / {totalAvailable}
+                  </span>
+                </div>
               </>
             )}
           </div>
+
+          {errors.quantities && (
+            <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>{errors.quantities}</span>
+            </div>
+          )}
 
           {submitError && (
             <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
@@ -237,6 +449,7 @@ export function AssignRiderDialog({
             </div>
           )}
 
+          {/* Rider */}
           <div className="space-y-2">
             <Label htmlFor="rider_id">
               Rider <span className="text-destructive">*</span>
@@ -275,6 +488,7 @@ export function AssignRiderDialog({
             )}
           </div>
 
+          {/* Scheduled */}
           <div className="space-y-2">
             <Label htmlFor="scheduled_at">
               Scheduled date & time <span className="text-destructive">*</span>
@@ -290,6 +504,7 @@ export function AssignRiderDialog({
             )}
           </div>
 
+          {/* Notes */}
           <div className="space-y-2">
             <Label htmlFor="notes">Notes (optional)</Label>
             <Textarea
