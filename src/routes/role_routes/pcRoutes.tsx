@@ -56,7 +56,8 @@ import DeliveryDetails, {
 import CasketsInventoryDetails, {
   inventoryCasketLoader,
 } from "@/pages/roles/pc/inventory/caskets/Details"
-
+import TransportListPage from "@/pages/roles/pc/transports/Index"
+import TransportDetailsPage from "@/pages/roles/pc/transports/Details"
 export const pcRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["property_custodian"]} />,
   hydrateFallbackElement: <LoadingAnimation />,
@@ -113,6 +114,20 @@ export const pcRoutes: RouteObject = {
             },
           ],
         },
+        {
+          path: "transports",
+          children: [
+            {
+              index: true,
+              Component: TransportListPage,
+            },
+            {
+              path: ":id",
+              Component: TransportDetailsPage,
+            },
+          ],
+        },
+
         {
           path: "purchase-orders",
           children: [

@@ -151,6 +151,13 @@ const PCSidebar = () => {
         notif: purchaseReqNotif,
       },
       {
+        name: "Transports",
+        url: "/pc/transports",
+        icon: <Truck />,
+        data: "transports",
+        notif: null as number | null,
+      },
+      {
         name: "Purchase Orders",
         url: "/pc/purchase-orders",
         icon: <ShoppingCart />,
