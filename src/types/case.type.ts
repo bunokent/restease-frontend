@@ -1,4 +1,6 @@
 import type { Client, ClientPackage } from "@/types/plan.type.ts"
+import type { Pagination } from "./shared.types"
+
 
 /**
  *  =============== ENUMS =======================
@@ -142,4 +144,16 @@ export interface ApproveFuneralCasePayload {
     check_number: string | null
     check_date: string | null
     notes: string | null
+}
+
+export interface FuneralCaseStats {
+  total: number
+  completed: number
+  ongoing: number
+  pending: number
+}
+
+export interface FuneralCasePagination extends Pagination {
+  data: FuneralCase[]
+  stats?: FuneralCaseStats
 }

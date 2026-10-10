@@ -236,3 +236,30 @@ export interface ClientPagination extends Pagination {
   data: Client[]
   stats?: ClientStats
 }
+
+
+export interface TransferNewClientPayload {
+  f_name: string
+  l_name: string
+  m_name?: string | null
+  sex: "male" | "female"
+  dob: string          // YYYY-MM-DD
+  address: string
+  contact_number: string
+  email?: string | null
+  civil_status: "single" | "married" | "widowed"
+}
+
+export interface TransferPackagePayload {
+  beneficiary_id: number
+  new_client: TransferNewClientPayload
+  notes?: string | null
+}
+
+export interface TransferPackageResponse {
+  message: string
+  data: {
+    new_package: ClientPackage
+    new_client_id: string
+  }
+}

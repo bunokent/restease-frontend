@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useLoaderData, useRevalidator, useSearchParams } from "react-router-dom"
 import { LoaderPinwheel } from "lucide-react"
 import { toast } from "sonner"
@@ -7,7 +7,7 @@ import FuneralCaseTableList from "@/components/case/CaseTableList"
 import ViewFuneralCaseModal from "@/components/case/ViewCaseModal"
 import EditFuneralCaseModal from "@/components/case/EditCaseModal"
 import CreateCaseModal from "@/components/case/create/CreateCaseModal"
-import type { FuneralCase } from "@/types/case.type"
+import type { FuneralCase, FuneralCasePagination } from "@/types/case.type"
 import type { Client } from "@/types/plan.type"
 import { fetchCases } from "@/services/case.service"
 import { fetchClients } from "@/services/plan.service"
@@ -17,19 +17,21 @@ import { fetchClients } from "@/services/plan.service"
  * ============================================================ */
 
 export const funeralCasesLoader = async () => {
-    try {
-        const [casesRes, clientsRes] = await Promise.all([
-            fetchCases(),
-            fetchClients(""),
-        ])
-        return {
-            cases: casesRes.data ?? [],
-            clients: clientsRes?.data ?? [],  
-        }
-    } catch (error) {
-        console.error("Failed to load funeral cases:", error)
-        throw new Error("Failed to load funeral cases")
+  try {
+    const [casesRes, clientsRes] = await Promise.all([
+      fetchCases(""),
+      fetchClients(""),
+    ])
+    return {
+      // casesRes is already the paginator (fetchCases unwraps to response.data.data)
+      cases: casesRes,
+      // clientsRes is also the paginator; we only need the array for the modal
+      clients: clientsRes?.data ?? [],
     }
+  } catch (error) {
+    console.error("Failed to load funeral cases:", error)
+    throw new Error("Failed to load funeral cases")
+  }
 }
 
 /* ============================================================
@@ -37,144 +39,159 @@ export const funeralCasesLoader = async () => {
  * ============================================================ */
 
 const Index = () => {
-    const { cases, clients } = useLoaderData() as {
-        cases: FuneralCase[]
-        clients: Client[]
+  const loaded = useLoaderData() as {
+    cases: FuneralCasePagination
+    clients: Client[]
+  }
+  const { revalidate, state } = useRevalidator()
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  // Paginator lives in state; table fetches update it
+  const [cases, setCases] = useState<FuneralCasePagination>(loaded.cases)
+  const clients = loaded.clients
+
+  // Committed filters (from URL)
+  const searchTerm = searchParams.get("search") ?? ""
+  const statusFilter = searchParams.get("status") ?? "all"
+
+  // Draft input (doesn't touch URL until Enter/click)
+  const [inputValue, setInputValue] = useState(searchTerm)
+  useEffect(() => { setInputValue(searchTerm) }, [searchTerm])
+
+  // Keep state in sync when the loader re-runs (e.g. after revalidate())
+  useEffect(() => { setCases(loaded.cases) }, [loaded.cases])
+
+  const [openView, setOpenView] = useState(false)
+  const [openEdit, setOpenEdit] = useState(false)
+  const [currentCase, setCurrentCase] = useState<FuneralCase | null>(null)
+
+  const prefillClientId = searchParams.get("client")
+  const [openCreate, setOpenCreate] = useState(Boolean(prefillClientId))
+
+  const isLoading = state === "loading"
+
+  /* ---------- Filter helpers ---------- */
+  const commitSearch = (value: string) => {
+    const next = new URLSearchParams(searchParams)
+    next.delete("page")
+    const trimmed = value.trim()
+    if (trimmed) next.set("search", trimmed)
+    else next.delete("search")
+    setSearchParams(next, { replace: true })
+  }
+
+  const handleSearchSubmit = () => {
+    if (inputValue.trim() === searchTerm) return
+    commitSearch(inputValue)
+  }
+
+  const handleSearchClear = () => {
+    setInputValue("")
+    if (searchTerm) commitSearch("")
+  }
+
+  const setStatus = (value: string) => {
+    const next = new URLSearchParams(searchParams)
+    next.delete("page")
+    if (value && value !== "all") next.set("status", value)
+    else next.delete("status")
+    setSearchParams(next, { replace: true })
+  }
+
+  const handleClearFilters = () => {
+    const next = new URLSearchParams(searchParams)
+    next.delete("search")
+    next.delete("status")
+    next.delete("page")
+    setSearchParams(next, { replace: true })
+    setInputValue("")
+  }
+
+  const handleRefresh = async () => {
+    await revalidate()
+    toast.success("Funeral cases refreshed")
+  }
+
+  const handleCloseCreate = () => {
+    setOpenCreate(false)
+    if (prefillClientId) {
+      const next = new URLSearchParams(searchParams)
+      next.delete("client")
+      setSearchParams(next, { replace: true })
     }
-    const { revalidate, state } = useRevalidator()
+  }
 
-    const [searchTerm, setSearchTerm] = useState("")
-    const [statusFilter, setStatusFilter] = useState<string>("all")
-    const [openView, setOpenView] = useState(false)
-    const [openEdit, setOpenEdit] = useState(false)
-    const [currentCase, setCurrentCase] = useState<FuneralCase | null>(null)
-    const [searchParams, setSearchParams] = useSearchParams()
-    const prefillClientId = searchParams.get("client")
+  const handleApproved = (updated: FuneralCase) => {
+    setCurrentCase(updated)
+    revalidate()
+  }
 
-    const [openCreate, setOpenCreate] = useState(Boolean(prefillClientId))
+  return (
+    <div className="p-5 h-full">
+      <Header
+        searchTerm={inputValue}
+        onSearchChange={setInputValue}
+        onSearchSubmit={handleSearchSubmit}
+        onSearchClear={handleSearchClear}
+        statusFilter={statusFilter}
+        onStatusFilterChange={(value) => setStatus(value ?? "all")}
+        onRefresh={handleRefresh}
+        onCreate={() => setOpenCreate(true)}
+        isLoading={isLoading}
+        stats={cases.stats}
+      />
 
-    const handleCloseCreate = () => {
-        setOpenCreate(false)
-        if (prefillClientId) {
-            const next = new URLSearchParams(searchParams)
-            next.delete("client")
-            setSearchParams(next, { replace: true })
-        }
-    }
+      <FuneralCaseTableList
+        cases={cases}
+        setCases={setCases}
+        setOpenView={setOpenView}
+        setCurrentCase={setCurrentCase}
+        searchTerm={searchTerm}
+        statusFilter={statusFilter}
+        onClearFilters={handleClearFilters}
+        onCreate={() => setOpenCreate(true)}
+      />
 
-    const isLoading = state === "loading"
+      <CreateCaseModal
+        open={openCreate}
+        clientId={prefillClientId ? String(prefillClientId) : null}
+        clients={clients}
+        onClose={handleCloseCreate}
+        onSuccess={() => {
+          handleCloseCreate()
+          revalidate()
+        }}
+      />
 
-    const filteredCases = cases.filter((funeralCase) => {
-        const term = searchTerm.toLowerCase().trim()
-        const profile = funeralCase.deceased_profile
+      <ViewFuneralCaseModal
+        open={openView}
+        funeralCase={currentCase}
+        onClose={() => {
+          setOpenView(false)
+          setCurrentCase(null)
+        }}
+        onEdit={() => {
+          setOpenView(false)
+          setOpenEdit(true)
+        }}
+        onApproved={handleApproved}
+      />
 
-        const matchesSearch =
-            !term ||
-            funeralCase.case_number?.toLowerCase().includes(term) ||
-            profile?.f_name?.toLowerCase().includes(term) ||
-            profile?.l_name?.toLowerCase().includes(term) ||
-            `${profile?.f_name ?? ""} ${profile?.l_name ?? ""}`
-                .toLowerCase()
-                .includes(term) ||
-            funeralCase.interment_place?.toLowerCase().includes(term)
-
-        const matchesStatus =
-            statusFilter === "all" ||
-            funeralCase.status?.toLowerCase() === statusFilter.toLowerCase()
-
-        return matchesSearch && matchesStatus
-    })
-
-    const handleRefresh = async () => {
-        await revalidate()
-        toast.success("Funeral cases refreshed")
-    }
-
-    const handleClearFilters = () => {
-        setSearchTerm("")
-        setStatusFilter("all")
-    }
-
-    const handleApproved = (updated: FuneralCase) => {
-        // Update the currently-viewed case in place so the modal shows
-        // the new status without a full reload…
-        setCurrentCase(updated)
-        // …then refetch the list so the table reflects the change too.
-        revalidate()
-    }
-
-    if (isLoading && cases.length === 0) {
-        return (
-            <div className="flex h-full w-full items-center justify-center">
-                <LoaderPinwheel className="animate-spin" />
-            </div>
-        )
-    }
-
-    console.log(cases)
-
-    return (
-        <div className="p-5 h-full">
-            <Header
-                searchTerm={searchTerm}
-                onSearchChange={setSearchTerm}
-                statusFilter={statusFilter}
-                onStatusFilterChange={(value) => setStatusFilter(value ?? "all")}
-                onRefresh={handleRefresh}
-                onCreate={() => setOpenCreate(true)}
-                isLoading={isLoading}
-            />
-
-            <FuneralCaseTableList
-                cases={filteredCases}
-                setOpenView={setOpenView}
-                setCurrentCase={setCurrentCase}
-                onRefresh={revalidate}
-                searchTerm={searchTerm}
-                statusFilter={statusFilter}
-                onClearFilters={handleClearFilters}
-            />
-
-            <CreateCaseModal
-                open={openCreate}
-                clientId={prefillClientId ? String(prefillClientId) : null}
-                clients={clients}
-                onClose={handleCloseCreate}
-                onSuccess={() => {
-                    handleCloseCreate()
-                    revalidate()
-                }}
-            />
-
-            <ViewFuneralCaseModal
-                open={openView}
-                funeralCase={currentCase}
-                onClose={() => {
-                    setOpenView(false)
-                    setCurrentCase(null)
-                }}
-                onEdit={() => {
-                    setOpenView(false)
-                    setOpenEdit(true)
-                }}
-                onApproved={handleApproved}
-            />
-
-            <EditFuneralCaseModal
-                open={openEdit}
-                funeralCase={currentCase}
-                onClose={() => {
-                    setOpenEdit(false)
-                    setCurrentCase(null)
-                }}
-                onSuccess={() => {
-                    setOpenEdit(false)
-                    setCurrentCase(null)
-                    revalidate()
-                }}
-            />
-        </div>
-    )
+      <EditFuneralCaseModal
+        open={openEdit}
+        funeralCase={currentCase}
+        onClose={() => {
+          setOpenEdit(false)
+          setCurrentCase(null)
+        }}
+        onSuccess={() => {
+          setOpenEdit(false)
+          setCurrentCase(null)
+          revalidate()
+        }}
+      />
+    </div>
+  )
 }
 
 export default Index

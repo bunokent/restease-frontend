@@ -12,7 +12,9 @@ import type {
     AddPackageRequest,
     UpdateClientPackageRequest,
     ApiResponse, 
-    ClientPagination
+    ClientPagination,
+    TransferPackagePayload,
+    TransferPackageResponse,
 } from "@/types/plan.type";
 
 export const fetchServicePackages = async (): Promise<ServicePackage[]> => {
@@ -113,6 +115,38 @@ export const updateClientPackage = async (
         throw error as AxiosError;
     }
 };
+
+
+export const transferClientPackage = async (
+  clientId: string,
+  packageId: number,
+  payload: TransferPackagePayload
+): Promise<TransferPackageResponse> => {
+  try {
+    const response = await api.post<TransferPackageResponse>(
+      `/api/plan/client/${clientId}/packages/${packageId}/transfer`,
+      payload
+    )
+    return response.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const downloadTransferForm = async (
+  clientId: string,
+  packageId: number
+): Promise<Blob> => {
+  try {
+    const response = await api.get(
+      `/api/plan/client/${clientId}/package/${packageId}/transfer-form`,
+      { responseType: "blob" }
+    )
+    return response.data as Blob
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
 
 // ============ PAYMENT INVOICES ============
 export const createPaymentInvoice = async (data: CreatePaymentInvoiceRequest): Promise<PaymentInvoice> => {
