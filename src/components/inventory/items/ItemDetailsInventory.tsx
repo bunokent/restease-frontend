@@ -55,6 +55,9 @@ export function ItemDetailsInventory({
   const logs = item?.item_inventory_logs || []
   const { user } = useAuth()
 
+  const rolePath =
+    user?.active_role === "property_custodian" ? "pc" : user?.active_role
+
   const filteredLogs = logs.filter((log) => {
     const type = log.type?.toLowerCase()
     return (
@@ -190,7 +193,6 @@ export function ItemDetailsInventory({
 
   return (
     <div className="container mx-auto max-w-6xl px-4 py-8">
-      {/* Hero header — item identity + all stats, no separate cards */}
       <div className="relative mb-6 overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 via-background to-background p-6 sm:p-8">
         <div
           aria-hidden
@@ -262,7 +264,6 @@ export function ItemDetailsInventory({
           </div>
         </div>
 
-        {/* Stock strip — primary info */}
         <div className="relative mt-8 grid grid-cols-3 gap-px overflow-hidden rounded-xl border bg-border">
           <Stat
             label="Current Stock"
@@ -287,7 +288,6 @@ export function ItemDetailsInventory({
           />
         </div>
 
-        {/* Transaction summary strip — secondary (4 cols × 2 rows) */}
         <div className="relative mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
           <Stat
             label="Transactions"
@@ -339,7 +339,6 @@ export function ItemDetailsInventory({
         </div>
       </div>
 
-      {/* Transaction History — full width */}
       <div className="mb-4 flex items-baseline justify-between">
         <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
           <History className="h-4 w-4 text-muted-foreground" />
@@ -409,65 +408,86 @@ export function ItemDetailsInventory({
                           </span>
                         </TableCell>
                         <TableCell>
-                          {(type === "delivery" || type === "return") &&
-                            log.delivery_id && (
+                          {/* Delivery — link to delivery */}
+                          {type === "delivery" && log.delivery_id && (
                             <Link
-                              to={`/${user?.active_role === "property_custodian" ? "pc" : user?.active_role}/deliveries/${log.delivery_id}`}
+                              to={`/${rolePath}/deliveries/${log.delivery_id}`}
                               className="cursor-pointer hover:underline"
                             >
                               <div className="flex items-center gap-1 text-sm">
                                 <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
                                 <span className="font-mono text-xs">
-                                  {log.delivery.delivery_number}
+                                  {log.delivery?.delivery_number ??
+                                    log.delivery_id}
                                 </span>
                               </div>
                             </Link>
                           )}
+
+                          {/* Return — link to the return slip, showing its return number */}
+                          {type === "return" && log.return_slip_id && (
+                            <Link
+                              to={`/${rolePath}/returns/${log.return_slip_id}`}
+                              className="cursor-pointer hover:underline"
+                            >
+                              <div className="flex items-center gap-1 text-sm">
+                                <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
+                                <span className="font-mono text-xs">
+                                  {log.return_slip?.return_number ??
+                                    log.return_slip_id}
+                                </span>
+                              </div>
+                            </Link>
+                          )}
+
+                          {/* Purchase order */}
                           {type === "purchase" && log.purchase_order_id && (
                             <Link
-                              to={`/${user?.active_role === "property_custodian" ? "pc" : user?.active_role}/purchase-orders/${log.purchase_order_id}`}
+                              to={`/${rolePath}/purchase-orders/${log.purchase_order_id}`}
                               className="cursor-pointer hover:underline"
                             >
                               <div className="flex items-center gap-1 text-sm">
                                 <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
                                 <span className="font-mono text-xs">
-                                  {log.purchase_order?.po_number ?? log.purchase_order_id}
+                                  {log.purchase_order?.po_number ??
+                                    log.purchase_order_id}
                                 </span>
                               </div>
                             </Link>
                           )}
+
+                          {/* Request / dispatch / dispatch return */}
                           {(type === "request" ||
                             type === "dispatch" ||
                             type === "dispatch_return") &&
                             log.request_id && (
-                            <Link
-                              to={`/${user?.active_role === "property_custodian" ? "pc" : user?.active_role}/purchase-requests/${log.request_id}`}
-                              className="cursor-pointer hover:underline"
-                            >
-                              <div className="flex items-center gap-1 text-sm">
-                                <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
-                                <span className="font-mono text-xs">
-                                  {log.request?.request_number ?? log.request_id}
-                                </span>
-                              </div>
-                            </Link>
-                          )}
-                          {type === "adjustment" && (
+                              <Link
+                                to={`/${rolePath}/purchase-requests/${log.request_id}`}
+                                className="cursor-pointer hover:underline"
+                              >
+                                <div className="flex items-center gap-1 text-sm">
+                                  <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
+                                  <span className="font-mono text-xs">
+                                    {log.request?.request_number ??
+                                      log.request_id}
+                                  </span>
+                                </div>
+                              </Link>
+                            )}
+
+                          {/* Adjustment and anything else */}
+                          {(type === "adjustment" ||
+                            (type !== "purchase" &&
+                              type !== "delivery" &&
+                              type !== "request" &&
+                              type !== "adjustment" &&
+                              type !== "return" &&
+                              type !== "dispatch" &&
+                              type !== "dispatch_return")) && (
                             <span className="text-sm text-muted-foreground">
                               —
                             </span>
                           )}
-                          {type !== "purchase" &&
-                            type !== "delivery" &&
-                            type !== "request" &&
-                            type !== "adjustment" &&
-                            type !== "return" &&
-                            type !== "dispatch" &&
-                            type !== "dispatch_return" && (
-                              <span className="text-sm text-muted-foreground">
-                                —
-                              </span>
-                            )}
                         </TableCell>
                         <TableCell>
                           {log.note ? (

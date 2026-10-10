@@ -26,7 +26,7 @@ import {
 import { UpdateDeliveryFormDialog } from "./UpdateDeliveryFormDialog"
 
 interface DeliveryTableProps {
-  deliveries: DeliveryPagination
+  deliveries?: DeliveryPagination | null
   onPageChange?: (page: number) => void
   onSearch?: (term: string) => void
   onUpdated?: () => void
@@ -50,6 +50,15 @@ export function DeliveryTable({
   initialSearch = "",
 }: DeliveryTableProps) {
   const rows = deliveries?.data ?? []
+  const pagination = deliveries ?? {
+    current_page: 1,
+    from: 0,
+    to: 0,
+    total: 0,
+    last_page: 1,
+    prev_page_url: null,
+    next_page_url: null,
+  }
 
   const [search, setSearch] = useState(initialSearch)
   const lastSubmittedRef = useRef(initialSearch)
@@ -341,8 +350,8 @@ export function DeliveryTable({
 
         <div className="flex items-center justify-between border-t px-6 py-3 text-sm">
           <span className="text-muted-foreground">
-            Showing {deliveries.from ?? 0}–{deliveries.to ?? 0} of{" "}
-            {deliveries.total}
+            Showing {pagination.from ?? 0}–{pagination.to ?? 0} of{" "}
+            {pagination.total ?? 0}
           </span>
 
           <div className="flex items-center gap-2">
@@ -350,22 +359,22 @@ export function DeliveryTable({
               size="sm"
               variant="outline"
               className="cursor-pointer"
-              disabled={!deliveries.prev_page_url}
-              onClick={() => onPageChange?.(deliveries.current_page - 1)}
+              disabled={!pagination.prev_page_url}
+              onClick={() => onPageChange?.(pagination.current_page - 1)}
             >
               Previous
             </Button>
 
             <span className="text-muted-foreground">
-              Page {deliveries.current_page} of {deliveries.last_page}
+              Page {pagination.current_page} of {pagination.last_page}
             </span>
 
             <Button
               size="sm"
               variant="outline"
               className="cursor-pointer"
-              disabled={!deliveries.next_page_url}
-              onClick={() => onPageChange?.(deliveries.current_page + 1)}
+              disabled={!pagination.next_page_url}
+              onClick={() => onPageChange?.(pagination.current_page + 1)}
             >
               Next
             </Button>

@@ -29,14 +29,11 @@ import {
   ArrowUpRight,
   Pencil,
   PackageCheck,
-  Receipt,
-  ExternalLink,
-  CircleDot,
 } from "lucide-react"
 import type {
   Delivery,
   PurchaseItem,
-  ReturnItem,
+  ReturnSlip,
 } from "@/types/purchasing.type"
 import type { Employee } from "@/types/hris.type"
 import { Link } from "react-router-dom"
@@ -44,6 +41,7 @@ import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/contexts/AuthContext"
 import { UpdateDeliveryFormDialog } from "./UpdateDeliveryFormDialog"
+import { CreateReturnSlipFormDialog } from "../returns/CreateReturnSlipFormDialog"
 
 interface DeliveryDetailsProps {
   delivery: Delivery
@@ -87,40 +85,13 @@ function initials(first?: string, last?: string): string {
   return (a + b).toUpperCase() || "?"
 }
 
-function shortId(id: string): string {
-  return id.slice(0, 8)
-}
-
-const resolutionStyles: Record<
-  string,
-  { badge: string; dot: string; label: string }
-> = {
-  pending: {
-    badge:
-      "border-amber-500/40 bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400",
-    dot: "bg-amber-500",
-    label: "Pending",
-  },
-  replaced: {
-    badge:
-      "border-violet-500/40 bg-violet-50 text-violet-700 dark:bg-violet-950/30 dark:text-violet-400",
-    dot: "bg-violet-500",
-    label: "Replaced",
-  },
-  refunded: {
-    badge:
-      "border-emerald-500/40 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400",
-    dot: "bg-emerald-500",
-    label: "Refunded",
-  },
-}
-
 export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
   const po = delivery.purchase_order
   const employee = delivery.employee as Employee | null | undefined
   const { user } = useAuth()
 
   const [openUpdate, setOpenUpdate] = useState(false)
+  const [openReturn, setOpenReturn] = useState(false)
   const [tab, setTab] = useState<"delivered" | "returned">("delivered")
 
   const status = po?.status?.toLowerCase() || "draft"
@@ -135,10 +106,6 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
   const getPurchaseItem = (purchaseItemId: number | string) =>
     purchaseItemMap.get(Number(purchaseItemId))
 
-  const deliveryMap = new Map<string, Delivery>(
-    (po?.deliveries ?? []).map((d) => [d.id, d])
-  )
-
   const rolePrefix =
     user?.active_role === "property_custodian"
       ? "pc"
@@ -151,19 +118,12 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
   )
 
   const deliveredItems = items
-  const returnedItems = items.filter((i) => i.return_item)
 
-  const returnCount = returnedItems.length
-  const totalReturnQty = returnedItems.reduce(
-    (sum, i) => sum + (Number(i.return_item?.quantity) || 0),
-    0
-  )
+  // Return slips attached to this delivery.
+  const returnSlips =
+    (delivery as Delivery & { return_slips?: ReturnSlip[] }).return_slips ?? []
 
-  // Returns whose resolution is still pending (or unset)
-  const pendingReturnCount = returnedItems.filter((i) => {
-    const r = i.return_item?.resolution
-    return !r || r === "pending"
-  }).length
+  const returnSlipCount = returnSlips.length
 
   const formatQuantity = (value: number) =>
     value % 1 === 0 ? value.toFixed(0) : String(value)
@@ -198,8 +158,24 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
   const itemHref = (itemId?: string | null) =>
     itemId ? `/${rolePrefix}/inventory/items/${itemId}` : null
 
-  const deliveryHref = (deliveryId?: string | null) =>
-    deliveryId ? `/${rolePrefix}/deliveries/${deliveryId}` : null
+  const returnSlipHref = (returnSlipId: string) =>
+    `/${rolePrefix}/returns/${returnSlipId}`
+
+  const formatReturnedAt = (value?: string | null) =>
+    value
+      ? format(new Date(value.replace(" ", "T")), "MMM d, yyyy · h:mm a")
+      : "—"
+
+  const preparedByName = (slip: ReturnSlip) => {
+    const preparedBy = slip.prepared_by as Employee | undefined
+    if (preparedBy) {
+      const name = [preparedBy.f_name, preparedBy.l_name]
+        .filter(Boolean)
+        .join(" ")
+      if (name) return name
+    }
+    return "—"
+  }
 
   return (
     <>
@@ -294,17 +270,27 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                 </div>
               </div>
 
-              <Button
-                onClick={() => setOpenUpdate(true)}
-                className={cn(
-                  "group h-11 w-full gap-2 self-end rounded-lg border-0 text-sm font-semibold shadow-md transition-all active:scale-[0.98]",
-                  "bg-gradient-to-br from-primary via-primary to-primary/90 text-primary-foreground",
-                  "hover:from-primary/95 hover:via-primary/90 hover:to-primary/80 hover:shadow-lg"
-                )}
-              >
-                <Pencil className="h-4 w-4 transition-transform group-hover:-rotate-12" />
-                Update Delivery
-              </Button>
+              <div className="flex gap-2">
+                <Button
+                  onClick={() => setOpenReturn(true)}
+                  variant="outline"
+                  className="h-11 flex-1 gap-2 text-sm font-semibold"
+                >
+                  <RotateCcw className="h-4 w-4 shrink-0" />
+                  <span className="truncate">Create Return</span>
+                </Button>
+                <Button
+                  onClick={() => setOpenUpdate(true)}
+                  className={cn(
+                    "group h-11 flex-1 gap-2 rounded-lg border-0 text-sm font-semibold shadow-md transition-all active:scale-[0.98]",
+                    "bg-gradient-to-br from-primary via-primary to-primary/90 text-primary-foreground",
+                    "hover:from-primary/95 hover:via-primary/90 hover:to-primary/80 hover:shadow-lg"
+                  )}
+                >
+                  <Pencil className="h-4 w-4 shrink-0 transition-transform group-hover:-rotate-12" />
+                  <span className="truncate">Update Delivery</span>
+                </Button>
+              </div>
             </div>
           </div>
 
@@ -335,9 +321,9 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
             />
             <Stat
               label="Returns"
-              value={String(returnCount)}
+              value={String(returnSlipCount)}
               icon={RotateCcw}
-              accent={returnCount > 0}
+              accent={returnSlipCount > 0}
             />
             <Stat
               label="Subtotal"
@@ -450,15 +436,15 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-lg font-semibold tracking-tight">
-                {tab === "delivered" ? "Delivered Items" : "Returned Items"}
+                {tab === "delivered" ? "Delivered Items" : "Return Slips"}
               </h2>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {tab === "delivered"
                   ? `${deliveredItems.length} line${
                       deliveredItems.length !== 1 ? "s" : ""
                     }`
-                  : `${returnedItems.length} line${
-                      returnedItems.length !== 1 ? "s" : ""
+                  : `${returnSlipCount} slip${
+                      returnSlipCount !== 1 ? "s" : ""
                     }`}
               </p>
             </div>
@@ -475,7 +461,6 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                 </Badge>
               </TabsTrigger>
 
-              {/* ─── Red badge background when there are pending returns ─── */}
               <TabsTrigger value="returned" className="gap-1.5">
                 <RotateCcw className="h-3.5 w-3.5" />
                 Returned
@@ -483,11 +468,11 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                   variant="secondary"
                   className={cn(
                     "ml-1 h-4 px-1.5 text-[10px]",
-                    pendingReturnCount > 0 &&
+                    returnSlipCount > 0 &&
                       "border-transparent bg-red-500 text-white hover:bg-red-500"
                   )}
                 >
-                  {returnedItems.length}
+                  {returnSlipCount}
                 </Badge>
               </TabsTrigger>
             </TabsList>
@@ -588,7 +573,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
             </Card>
           </TabsContent>
 
-          {/* ── Returned ── */}
+          {/* ── Returned (return slips) ── */}
           <TabsContent value="returned">
             <Card className="gap-0 overflow-hidden py-0">
               <CardContent className="p-0">
@@ -596,157 +581,47 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                   <Table>
                     <TableHeader>
                       <TableRow className="bg-muted/50 hover:bg-muted/50">
-                        <TableHead className="w-[22%]">Item</TableHead>
-                        <TableHead className="w-[10%] text-right">
-                          Qty
+                        <TableHead className="w-[22%]">Return Number</TableHead>
+                        <TableHead className="w-[22%]">Returned At</TableHead>
+                        <TableHead className="w-[12%] text-right">
+                          Items
                         </TableHead>
-                        <TableHead className="w-[12%]">Resolution</TableHead>
-                        <TableHead className="w-[28%]">Details</TableHead>
-                        <TableHead className="w-[28%]">Reason</TableHead>
+                        <TableHead className="w-[20%]">Prepared By</TableHead>
+                        <TableHead className="w-[24%]">Note</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {returnedItems.map((item) => {
-                        const purchaseItem = getPurchaseItem(
-                          item.purchase_item_id
-                        )
-                        const itemDetail = purchaseItem?.item_detail
-                        const ret = item.return_item as ReturnItem | undefined
-
-                        const returnQty = Number(ret?.quantity ?? 0)
-                        const resolution = ret?.resolution ?? null
-                        const styles = resolution
-                          ? resolutionStyles[resolution]
-                          : null
-
-                        const itemId = itemDetail?.id
-                        const itemHrefValue = itemHref(itemId)
-
-                        const replacementId = ret?.replacement_delivery_id
-                        const replacementDelivery = replacementId
-                          ? deliveryMap.get(replacementId)
-                          : null
-                        const replacementHref = deliveryHref(replacementId)
+                      {returnSlips.map((slip) => {
+                        const href = returnSlipHref(slip.id)
+                        const itemCount = slip?.return_items_count ?? 0
 
                         return (
-                          <TableRow key={item.id}>
+                          <TableRow key={slip.id}>
                             <TableCell>
-                              {itemHrefValue ? (
-                                <Link
-                                  to={itemHrefValue}
-                                  className="leading-tight font-medium transition-colors hover:text-primary hover:underline"
-                                >
-                                  {itemDetail?.item?.name || "—"}
-                                </Link>
-                              ) : (
-                                <div className="leading-tight font-medium">
-                                  {itemDetail?.item?.name || "—"}
-                                </div>
-                              )}
-                              {itemDetail?.item?.unit && (
-                                <div className="mt-0.5 text-xs text-muted-foreground">
-                                  Unit: {itemDetail.item.unit}
-                                </div>
-                              )}
+                              <Link
+                                to={href}
+                                className="font-mono text-sm leading-tight font-bold transition-colors hover:text-primary hover:underline"
+                              >
+                                {slip.return_number}
+                              </Link>
                             </TableCell>
 
-                            <TableCell className="text-right align-top">
-                              <span className="inline-flex items-center gap-1 font-mono font-semibold text-rose-600 tabular-nums dark:text-rose-400">
-                                <RotateCcw className="h-3.5 w-3.5" />
-                                {formatQuantity(returnQty)}
-                              </span>
+                            <TableCell className="align-top text-sm text-muted-foreground">
+                              {formatReturnedAt(slip.returned_at)}
+                            </TableCell>
+
+                            <TableCell className="text-right align-top font-mono tabular-nums">
+                              {itemCount}
+                            </TableCell>
+
+                            <TableCell className="align-top text-sm">
+                              {preparedByName(slip)}
                             </TableCell>
 
                             <TableCell className="align-top">
-                              {styles ? (
-                                <Badge
-                                  variant="outline"
-                                  className={cn(
-                                    "h-6 gap-1.5 px-2 text-xs font-medium",
-                                    styles.badge
-                                  )}
-                                >
-                                  <span
-                                    className={cn(
-                                      "h-1.5 w-1.5 rounded-full",
-                                      styles.dot
-                                    )}
-                                  />
-                                  {styles.label}
-                                </Badge>
-                              ) : (
-                                <Badge
-                                  variant="outline"
-                                  className="h-6 gap-1.5 px-2 text-xs text-muted-foreground"
-                                >
-                                  <CircleDot className="h-3 w-3" />—
-                                </Badge>
-                              )}
-                            </TableCell>
-
-                            <TableCell className="align-top">
-                              {resolution === "replaced" && replacementId && (
-                                <div className="space-y-0.5">
-                                  <p className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
-                                    Replacement
-                                  </p>
-                                  {replacementHref ? (
-                                    <Link
-                                      to={replacementHref}
-                                      className="group inline-flex items-center gap-1.5 font-mono text-sm font-medium text-violet-700 hover:underline dark:text-violet-400"
-                                    >
-                                      {replacementDelivery
-                                        ? replacementDelivery.delivery_number
-                                        : shortId(replacementId)}
-                                      <ExternalLink className="h-3 w-3 shrink-0 opacity-60 transition-opacity group-hover:opacity-100" />
-                                    </Link>
-                                  ) : (
-                                    <span className="font-mono text-sm text-muted-foreground">
-                                      {shortId(replacementId)}
-                                    </span>
-                                  )}
-                                </div>
-                              )}
-
-                              {resolution === "refunded" && (
-                                <div className="space-y-1">
-                                  {ret?.refunded_amount != null && (
-                                    <div className="flex items-center gap-1.5">
-                                      <Wallet className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                                      <span className="font-mono text-sm font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
-                                        {formatCurrency(
-                                          Number(ret.refunded_amount)
-                                        )}
-                                      </span>
-                                    </div>
-                                  )}
-                                  {ret?.receipt_number && (
-                                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                      <Receipt className="h-3.5 w-3.5 shrink-0" />
-                                      <span className="font-mono break-all">
-                                        {ret.receipt_number}
-                                      </span>
-                                    </div>
-                                  )}
-                                </div>
-                              )}
-
-                              {(!resolution ||
-                                resolution === "pending" ||
-                                (resolution === "replaced" && !replacementId) ||
-                                (resolution === "refunded" &&
-                                  !ret?.refunded_amount &&
-                                  !ret?.receipt_number)) && (
-                                <span className="text-xs text-muted-foreground">
-                                  —
-                                </span>
-                              )}
-                            </TableCell>
-
-                            <TableCell className="align-top">
-                              {ret?.reason ? (
+                              {slip.note ? (
                                 <span className="text-xs leading-relaxed break-words text-muted-foreground">
-                                  {ret.reason}
+                                  {slip.note}
                                 </span>
                               ) : (
                                 <span className="text-xs text-muted-foreground">
@@ -758,7 +633,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                         )
                       })}
 
-                      {returnedItems.length === 0 && (
+                      {returnSlips.length === 0 && (
                         <TableRow>
                           <TableCell
                             colSpan={5}
@@ -767,7 +642,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                             <div className="flex flex-col items-center justify-center gap-2">
                               <RotateCcw className="h-8 w-8 text-muted-foreground/50" />
                               <p className="text-sm font-medium">
-                                No returned items
+                                No return slips
                               </p>
                               <p className="text-xs text-muted-foreground/70">
                                 Nothing has been returned from this delivery.
@@ -793,6 +668,11 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
           setOpenUpdate(v)
           if (!v) onUpdated?.()
         }}
+      />
+      <CreateReturnSlipFormDialog
+        deliveryNumber={delivery.delivery_number}
+        open={openReturn}
+        onOpenChange={setOpenReturn}
       />
     </>
   )
