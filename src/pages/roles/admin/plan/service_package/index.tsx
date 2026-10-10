@@ -1,22 +1,11 @@
 // pages/roles/admin/plan/service_package/Index.tsx
 import { useEffect, useState, useCallback } from "react"
+import { useNavigate } from "react-router-dom"
 import { motion } from "framer-motion"
-import {
-  Plus,
-  Search,
-  X,
-  Filter,
-  Package,
-  AlertCircle,
-  Users,
-  Wallet,
-} from "lucide-react"
+import { Plus, Search, X, Filter, Package, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { Card, CardContent } from "@/components/ui/card"
-import { Separator } from "@/components/ui/separator"
-import { Skeleton } from "@/components/ui/skeleton"
 import ServicePackageGrid from "@/components/plan/service_packages/ServicePackageGrid"
 import {
   Select,
@@ -30,7 +19,6 @@ import {
   fetchServicePackages,
   fetchInclusions,
   createServicePackage,
-  updateServicePackage,
   fetchCaskets,
 } from "@/services/service-package.service"
 import type {
@@ -41,18 +29,6 @@ import type {
   CreateServicePackageRequest,
   UpdateServicePackageRequest,
 } from "@/types/plan.type"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import { deleteServicePackage } from "@/services/service-package.service"
-import { cn } from "@/lib/utils"
 
 /* ─────────────────────────────────────────────
    Defaults
@@ -83,6 +59,8 @@ function useDebouncedValue<T>(value: T, delay = 400): T {
    ───────────────────────────────────────────── */
 
 const ServicePackageIndex = () => {
+  const navigate = useNavigate()
+
   /* ─── List state ─── */
   const [servicePackages, setServicePackages] = useState<ServicePackage[]>([])
   const [loading, setLoading] = useState(true)
@@ -96,13 +74,7 @@ const ServicePackageIndex = () => {
 
   /* ─── Form dialog state ─── */
   const [formOpen, setFormOpen] = useState(false)
-  const [editingPackage, setEditingPackage] = useState<ServicePackage | null>(
-    null
-  )
   const [submitting, setSubmitting] = useState(false)
-  const [deletingPackage, setDeletingPackage] = useState<ServicePackage | null>(
-    null
-  )
 
   /* ─── Form options (caskets + inclusions) ─── */
   const [caskets, setCaskets] = useState<Casket[]>([])
@@ -184,19 +156,14 @@ const ServicePackageIndex = () => {
   const hasActiveFilters =
     !!searchInput || filters.status !== undefined || !!filters.casket_id
 
-  /* ─────────── Form handlers ─────────── */
+  /* ─────────── Handlers ─────────── */
 
   const handleCreateClick = () => {
-    setEditingPackage(null)
     setFormOpen(true)
-  }
-  const handleDeleteClick = (sp: ServicePackage) => {
-    setDeletingPackage(sp)
   }
 
-  const handleEditClick = (sp: ServicePackage) => {
-    setEditingPackage(sp)
-    setFormOpen(true)
+  const handleCardClick = (sp: ServicePackage) => {
+    navigate(`${sp.id}`)
   }
 
   const handleSubmit = async (
@@ -204,13 +171,8 @@ const ServicePackageIndex = () => {
   ) => {
     setSubmitting(true)
     try {
-      if (editingPackage) {
-        await updateServicePackage(editingPackage.id, data)
-      } else {
-        await createServicePackage(data as CreateServicePackageRequest)
-      }
+      await createServicePackage(data as CreateServicePackageRequest)
       setFormOpen(false)
-      setEditingPackage(null)
       await load()
     } catch (err: any) {
       console.error("Failed to save service package:", {
@@ -362,8 +324,7 @@ const ServicePackageIndex = () => {
       <ServicePackageGrid
         servicePackages={servicePackages}
         loading={loading}
-        onEdit={handleEditClick}
-        onDelete={handleDeleteClick}
+        onCardClick={handleCardClick}
         emptyMessage={
           hasActiveFilters
             ? "No matching service packages"
@@ -375,43 +336,12 @@ const ServicePackageIndex = () => {
             : "Create your first service package to get started."
         }
       />
-      <AlertDialog
-        open={!!deletingPackage}
-        onOpenChange={(open) => !open && setDeletingPackage(null)}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Delete service package?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This will permanently delete "{deletingPackage?.name}". This
-              action cannot be undone.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={async () => {
-                if (!deletingPackage) return
-                await deleteServicePackage(deletingPackage.id)
-                setDeletingPackage(null)
-                await load()
-              }}
-              className="text-destructive-foreground bg-destructive hover:bg-destructive/90"
-            >
-              Delete
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
 
-      {/* Form Dialog */}
+      {/* Form Dialog — create only */}
       <ServicePackageFormDialog
         open={formOpen}
-        onOpenChange={(open) => {
-          setFormOpen(open)
-          if (!open) setEditingPackage(null)
-        }}
-        servicePackage={editingPackage}
+        onOpenChange={setFormOpen}
+        servicePackage={null}
         caskets={caskets}
         inclusions={inclusions}
         loadingOptions={optionsLoading}
