@@ -26,7 +26,6 @@ import { useState } from "react"
 import type { Client, Beneficiary, ClientPackageDetail, ClientPackage } from "@/types/plan.type"
 import { updateClientStatus } from "@/services/plan.service"
 import { useAuth } from "@/contexts/AuthContext";
-import TransferAccountModal from "./TransferAccountModal"
 
 interface Props {
   open: boolean
@@ -251,25 +250,6 @@ const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) =>
     return null
   }
 
-  const handleTransferAccount = async (beneficiaryId: number) => {
-    try {
-        setIsTransferring(true)
-        // TODO: replace with real service call
-        // await transferClientAccount(client.id, beneficiaryId)
-        await new Promise((r) => setTimeout(r, 800)) // stub
-
-        toast.success(`Account transferred successfully!`)
-        setShowTransferModal(false)
-        onClose()
-        onSuccess?.()
-    } catch (error) {
-        toast.error("Failed to transfer account")
-        console.error(error)
-    } finally {
-        setIsTransferring(false)
-    }
-  }
-
   const beneficiary = getBeneficiary()
   const clientWithPackages = client as Client & { packages?: ClientPackage[] }
   const hasInactive = hasInactivePackage()
@@ -293,14 +273,6 @@ const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) =>
         lg:max-w-5xl
         mx-auto
       ">
-
-        <TransferAccountModal
-          open={showTransferModal}
-          onClose={() => setShowTransferModal(false)}
-          client={client}
-          onTransfer={handleTransferAccount}
-          submitting={isTransferring}
-        />
         
         {/* Header */}
         <div className="shrink-0 border-b px-4 pt-6 pb-4 sm:px-6">

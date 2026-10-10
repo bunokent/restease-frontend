@@ -478,7 +478,7 @@ const ClientTableList = ({
             Previous
           </Button>
 
-          <span className="rounded-md border bg-background px-3 py-1 text-xs font-medium tabular-nums text-muted-foreground">
+          <span className="rounded-md border px-3 py-1 text-xs font-medium tabular-nums text-muted-foreground">
             Page {currentPage} of {lastPage}
           </span>
 

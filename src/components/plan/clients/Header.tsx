@@ -57,9 +57,6 @@ const Header = ({
     const inactive = stats?.inactive ?? 0
     const deceased = stats?.deceased ?? 0
 
-    // Clients that need attention = anything not active
-    const attention = inactive + deceased
-    const hasWarnings = attention > 0
 
     return (
         <div className="relative mb-4 overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 via-background to-background p-6 sm:p-8">
@@ -67,38 +64,13 @@ const Header = ({
             <div
                 aria-hidden
                 className={cn(
-                    "pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full opacity-20 blur-3xl",
-                    hasWarnings ? "bg-destructive" : "bg-primary"
+                    "pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full opacity-20 blur-3xl bg-primary",
                 )}
             />
 
             <div className="relative flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
                 {/* ---------- Title block ---------- */}
                 <div className="space-y-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Badge
-                            variant="outline"
-                            className="gap-1.5 rounded-full text-xs font-medium"
-                        >
-                            <span
-                                className={cn(
-                                    "h-1.5 w-1.5 rounded-full",
-                                    hasWarnings ? "bg-destructive" : "bg-primary"
-                                )}
-                            />
-                            Clients
-                        </Badge>
-                        {hasWarnings && (
-                            <Badge
-                                variant="destructive"
-                                className="gap-1.5 rounded-full text-xs font-medium"
-                            >
-                                <UserX className="h-3 w-3" />
-                                {attention} need attention
-                            </Badge>
-                        )}
-                    </div>
-
                     <div>
                         <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
                             Manage Records

@@ -149,6 +149,12 @@ export const adminRoutes: RouteObject = {
               index: true,
               Component: ClientIndex,
               loader: clientsLoader,
+              shouldRevalidate: ({ currentUrl, nextUrl, defaultShouldRevalidate }) => {
+                if (currentUrl.pathname !== nextUrl.pathname) {
+                  return defaultShouldRevalidate
+                }
+                return false
+              },
             },
             {
               path: "create",
@@ -211,6 +217,12 @@ export const adminRoutes: RouteObject = {
               index: true,
               Component: CaseIndex,
               loader: funeralCasesLoader,
+              shouldRevalidate: ({ currentUrl, nextUrl, defaultShouldRevalidate }) => {
+                if (currentUrl.pathname !== nextUrl.pathname) {
+                  return defaultShouldRevalidate
+                }
+                return false
+              },
             },
             {
               path: "new",
