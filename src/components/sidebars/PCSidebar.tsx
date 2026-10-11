@@ -19,6 +19,7 @@ import {
   Warehouse,
   Truck,
   Boxes,
+  RotateCcw,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -184,6 +185,13 @@ const PCSidebar = () => {
         icon: <Truck />,
         data: "deliveries",
         notif: deliveryNotif,
+      },
+      {
+        name: "Returns",
+        url: "/pc/returns",
+        icon: <RotateCcw />,
+        data: "returns",
+        notif: null as number | null,
       },
       {
         name: "Announcements",

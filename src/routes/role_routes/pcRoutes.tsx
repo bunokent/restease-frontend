@@ -56,6 +56,13 @@ import DeliveryDetails, {
 import CasketsInventoryDetails, {
   inventoryCasketLoader,
 } from "@/pages/roles/pc/inventory/caskets/Details"
+import ReturnSlipIndex, {
+  returnSlipIndexLoader,
+} from "@/pages/roles/pc/returns/Index"
+import ReturnSlipDetails, {
+  returnSlipDetailsLoader,
+} from "@/pages/roles/pc/returns/Details"
+
 import TransportListPage from "@/pages/roles/pc/transports/Index"
 import TransportDetailsPage from "@/pages/roles/pc/transports/Details"
 export const pcRoutes: RouteObject = {
@@ -214,6 +221,21 @@ export const pcRoutes: RouteObject = {
               path: ":id",
               Component: DeliveryDetails,
               loader: deliveryDetailsLoader,
+            },
+          ],
+        },
+        {
+          path: "returns",
+          children: [
+            {
+              index: true,
+              Component: ReturnSlipIndex,
+              loader: returnSlipIndexLoader,
+            },
+            {
+              path: ":id",
+              Component: ReturnSlipDetails,
+              loader: returnSlipDetailsLoader,
             },
           ],
         },

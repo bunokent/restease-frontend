@@ -4,6 +4,7 @@ import type {
   ItemDetail,
   PurchaseOrder,
   Request,
+  ReturnSlip,
 } from "@/types/purchasing.type.ts"
 import type { Pagination } from "./shared.types"
 
@@ -43,6 +44,7 @@ export interface ItemInventoryLog {
   id: number
   item_detail_id: ItemDetail["id"]
   purchase_order_id: PurchaseOrder["id"] | null
+  return_slip_id: ReturnSlip["id"] | null
   delivery_id: Delivery["id"]
   request_id: string
 
@@ -54,6 +56,7 @@ export interface ItemInventoryLog {
   request: Request
   delivery: Delivery
   purchase_order?: PurchaseOrder
+  return_slip?: ReturnSlip
 }
 
 export interface ItemDetailPagination extends Pagination {

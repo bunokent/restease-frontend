@@ -14,9 +14,15 @@ import type {
   CreatePORequest,
   PurchaseOrder,
   UpdateDeliveryRequest,
-  CreateReturnRequest,
+  CreateReturnSlipRequest,
+  UpdateReturnSlipRequest,
+  CreateReturnDeliveryRequest,
+  UpdateReturnDeliveryRequest,
+  CreateRefundRequest,
+  UpdateRefundRequest,
+  Delivery,
+  ReturnSlip,
 } from "@/types/purchasing.type.ts"
-import { Search } from "lucide-react"
 
 // **********************************  SUPPLIERS ********************************
 
@@ -609,6 +615,41 @@ export const updateDelivery = async (
   }
 }
 
+export const createReturnDelivery = async (
+  data: CreateReturnDeliveryRequest
+) => {
+  try {
+    const response = await api.post("api/deliveries/return/create", data)
+
+    if (response.status === 201) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchUpdateReturnDeliveryIndex = async (id: string) => {
+  try {
+    const response = await api.get(`api/deliveries/${id}/return/update`)
+    if (response.status === 200) return response.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const updateReturnDelivery = async (
+  id: string,
+  payload: UpdateReturnDeliveryRequest
+) => {
+  try {
+    const response = await api.patch(`api/deliveries/${id}/return/update`, payload)
+    if (response.status === 200) return response.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
 export const fetchDeliveriesByPo = async (purchaseOrderId: string) => {
   try {
     const response = await api.get("api/deliveries/get-ids", {
@@ -618,6 +659,93 @@ export const fetchDeliveriesByPo = async (purchaseOrderId: string) => {
     if (response.status === 200) {
       return response.data
     }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchReturnSlips = async (search: string, page: string) => {
+  try {
+    const response = await api.get("api/return-slips", {
+      params: { search, page },
+    })
+    if (response.status === 200) return response.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchReturnSlip = async (id: string) => {
+  try {
+    const response = await api.get(`api/return-slips/${id}`)
+    if (response.status === 200) return response.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const createReturnSlipIndex = async (
+  delivery_number: Delivery["delivery_number"]
+) => {
+  try {
+    const response = await api.get("api/return-slips/create", {
+      params: { delivery_number: delivery_number },
+    })
+    if (response.status === 200) return response.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const createReturnSlip = async (data: CreateReturnSlipRequest) => {
+  try {
+    const response = await api.post("api/return-slips/create", data)
+    if (response.status === 201) return response.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const updateReturnSlipIndex = async (id: ReturnSlip["id"]) => {
+  try {
+    const response = await api.get(`api/return-slips/${id}/update`)
+    if (response.status === 200) return response.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const updateReturnSlip = async (
+  id: string,
+  data: UpdateReturnSlipRequest
+) => {
+  try {
+    const response = await api.patch(`api/return-slips/${id}`, data)
+    if (response.status === 200) return response.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const createReturnSlipRefund = async (
+  id: string,
+  data: CreateRefundRequest
+) => {
+  try {
+    const response = await api.post(`api/return-slips/${id}/refund/create`, data)
+    if (response.status === 200) return response.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const updateReturnSlipRefund = async (
+  id: string,
+  data: UpdateRefundRequest
+) => {
+  try {
+    const response = await api.patch(`api/return-slips/${id}/refund/update`, data)
+    if (response.status === 200) return response.data
   } catch (error) {
     throw error as AxiosError
   }
