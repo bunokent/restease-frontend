@@ -120,6 +120,14 @@ export function CreateReturnSlipFormDialog({
 
   const included = data?.return_items.filter((item) => item.include) ?? []
 
+  const getSupplierName = (d: Delivery | null | undefined): string => {
+    if (!d) return "—"
+    if (d.purchase_order?.supplier) return d.purchase_order.supplier.name
+    if (d.origin_return_slip?.delivery)
+      return getSupplierName(d.origin_return_slip.delivery)
+    return "—"
+  }
+
   const findDeliveryItem = (id: string) =>
     delivery?.delivery_items?.find((entry) => entry.id === id)
 
@@ -235,7 +243,7 @@ export function CreateReturnSlipFormDialog({
                   Supplier
                 </p>
                 <p className="truncate text-sm font-semibold">
-                  {delivery?.purchase_order?.supplier?.name ?? "—"}
+                  {getSupplierName(delivery)}
                 </p>
               </div>
             </div>

@@ -54,12 +54,14 @@ function resolveMeta(pathname: string) {
 }
 
 const PCLayout = () => {
-  const { state } = useNavigation()
+  const navigation = useNavigation()
   const { pathname } = useLocation()
   const { user, setUser } = useAuth()
   const [loggingOut, setLoggingOut] = useState(false)
   const isOnline = useOnlineStatus()
-  const isLoading = state === "loading"
+  const isLoading =
+    navigation.state === "loading" &&
+    navigation.location?.pathname !== pathname
 
   const meta = resolveMeta(pathname)
 

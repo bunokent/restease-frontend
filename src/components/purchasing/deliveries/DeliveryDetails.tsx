@@ -13,40 +13,35 @@ import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
-  Building2,
-  CalendarIcon,
-  Package as PackageIcon,
-  Hash as HashIcon,
-  UserIcon,
-  PhoneIcon,
-  Mail,
-  Wallet,
-  CreditCard,
-  FileText as FileTextIcon,
-  Truck,
-  RotateCcw,
   AlertTriangle,
   ArrowUpRight,
-  Pencil,
+  Building2,
+  CalendarIcon,
+  FileText as FileTextIcon,
+  Mail,
+  Package as PackageIcon,
   PackageCheck,
+  Pencil,
+  PhoneIcon,
+  RotateCcw,
+  StickyNote,
+  Truck,
+  UserIcon,
 } from "lucide-react"
 import type {
   Delivery,
+  DeliveryItem,
   PurchaseItem,
   ReturnSlip,
 } from "@/types/purchasing.type"
 import type { Employee } from "@/types/hris.type"
 import { Link } from "react-router-dom"
-import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/contexts/AuthContext"
+import { format } from "date-fns"
 import { UpdateDeliveryFormDialog } from "./UpdateDeliveryFormDialog"
+import { RecordReturnDeliveryFormDialog } from "../returns/RecordReturnDeliveryFormDialog"
 import { CreateReturnSlipFormDialog } from "../returns/CreateReturnSlipFormDialog"
-
-interface DeliveryDetailsProps {
-  delivery: Delivery
-  onUpdated?: () => void
-}
 
 const statusVariant: Record<
   string,
@@ -85,8 +80,39 @@ function initials(first?: string, last?: string): string {
   return (a + b).toUpperCase() || "?"
 }
 
+function formatQuantity(value: number): string {
+  return value % 1 === 0 ? value.toFixed(0) : String(value)
+}
+
+function formatCurrency(value: number): string {
+  return new Intl.NumberFormat("en-PH", {
+    style: "currency",
+    currency: "PHP",
+  }).format(value)
+}
+
+function formatDateTime(value?: string | null): string {
+  if (!value) return "—"
+  return format(new Date(value.replace(" ", "T")), "MMM d, yyyy · h:mm a")
+}
+
+interface DeliveryDetailsProps {
+  delivery: Delivery
+  onUpdated?: () => void
+}
+
+const fullName = (employee?: Employee | null) => {
+  if (!employee) return "—"
+  const name = [employee.f_name, employee.l_name].filter(Boolean).join(" ")
+  return name || "—"
+}
+
 export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
   const po = delivery.purchase_order
+  const originReturnSlip = delivery.origin_return_slip
+  const isReturnDelivery =
+    delivery.type === "return" || delivery.return_origin_id != null
+
   const employee = delivery.employee as Employee | null | undefined
   const { user } = useAuth()
 
@@ -98,59 +124,23 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
   const statusBadgeVariant = statusVariant[status] || "outline"
 
   const items = delivery.delivery_items ?? []
+  const returnSlips = delivery.return_slips ?? []
 
   const purchaseItemMap = new Map<number, PurchaseItem>(
     (po?.purchase_items ?? []).map((pi) => [pi.id, pi])
   )
-
-  const getPurchaseItem = (purchaseItemId: number | string) =>
-    purchaseItemMap.get(Number(purchaseItemId))
+  const resolvePurchaseItem = (item: DeliveryItem) =>
+    item.purchase_item ?? purchaseItemMap.get(Number(item.purchase_item_id))
 
   const rolePrefix =
     user?.active_role === "property_custodian"
       ? "pc"
       : (user?.active_role ?? "admin")
 
-  const totalItems = items.length
-  const totalQuantity = items.reduce(
-    (sum, i) => sum + (parseFloat(String(i.quantity)) || 0),
-    0
-  )
-
-  const deliveredItems = items
-
-  // Return slips attached to this delivery.
-  const returnSlips =
-    (delivery as Delivery & { return_slips?: ReturnSlip[] }).return_slips ?? []
-
+  const supplier = po?.supplier
   const returnSlipCount = returnSlips.length
 
-  const formatQuantity = (value: number) =>
-    value % 1 === 0 ? value.toFixed(0) : String(value)
-
-  const formatCurrency = (value: number) =>
-    new Intl.NumberFormat("en-PH", {
-      style: "currency",
-      currency: "PHP",
-    }).format(value)
-
-  const deliveredAt = delivery.delivered_at
-    ? format(
-        new Date(delivery.delivered_at.replace(" ", "T")),
-        "MMM d, yyyy · h:mm a"
-      )
-    : "Not delivered"
-
-  const poTotal = po ? parseFloat(po.total) || 0 : 0
-  const poSubTotal = po ? parseFloat(po.sub_total) || 0 : 0
-
-  const supplier = po?.supplier
-
   const isRejected = status === "declined"
-
-  const deliveryPersonName = employee
-    ? [employee.f_name, employee.l_name].filter(Boolean).join(" ")
-    : delivery.delivery_person || "—"
 
   const accentColor =
     statusBadgeVariant === "destructive" ? "bg-destructive" : "bg-primary"
@@ -161,21 +151,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
   const returnSlipHref = (returnSlipId: string) =>
     `/${rolePrefix}/returns/${returnSlipId}`
 
-  const formatReturnedAt = (value?: string | null) =>
-    value
-      ? format(new Date(value.replace(" ", "T")), "MMM d, yyyy · h:mm a")
-      : "—"
-
-  const preparedByName = (slip: ReturnSlip) => {
-    const preparedBy = slip.prepared_by as Employee | undefined
-    if (preparedBy) {
-      const name = [preparedBy.f_name, preparedBy.l_name]
-        .filter(Boolean)
-        .join(" ")
-      if (name) return name
-    }
-    return "—"
-  }
+  const preparedByName = (slip: ReturnSlip) => fullName(slip.prepared_by)
 
   return (
     <>
@@ -196,10 +172,18 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
               <div className="flex flex-wrap items-center gap-2">
                 <Badge
                   variant="outline"
-                  className="gap-1.5 rounded-full text-xs font-medium"
+                  className={cn(
+                    "gap-1.5 rounded-full text-xs font-medium",
+                    isReturnDelivery &&
+                      "border-emerald-500/40 text-emerald-700 dark:text-emerald-400"
+                  )}
                 >
-                  <Truck className="h-3 w-3" />
-                  Delivery
+                  {isReturnDelivery ? (
+                    <PackageCheck className="h-3 w-3" />
+                  ) : (
+                    <Truck className="h-3 w-3" />
+                  )}
+                  {isReturnDelivery ? "Return Delivery" : "Inbound Delivery"}
                 </Badge>
               </div>
 
@@ -215,35 +199,93 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
                 <span className="flex items-center gap-1.5">
                   <CalendarIcon className="h-3.5 w-3.5" />
-                  Delivered {deliveredAt}
+                  Delivered {formatDateTime(delivery.delivered_at)}
                 </span>
               </div>
             </div>
 
             <div className="flex w-full shrink-0 flex-col gap-2 lg:w-[300px]">
-              {po?.id && (
-                <Link
-                  to={`/${rolePrefix}/purchase-orders/${po.id}`}
-                  className="group"
-                >
-                  <div className="flex items-center justify-between gap-3 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5 backdrop-blur transition-all hover:border-primary/40 hover:bg-primary/10">
-                    <div className="flex items-center gap-2.5">
-                      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/15 text-primary">
-                        <FileTextIcon className="h-4 w-4" />
-                      </div>
-                      <div className="min-w-0">
-                        <p className="text-[9px] font-semibold tracking-wider text-primary uppercase">
-                          Purchase Order
-                        </p>
-                        <p className="truncate text-sm leading-tight font-semibold">
-                          {po.po_number ?? `PO #${po.id.slice(0, 8)}`}
-                        </p>
-                      </div>
+              {isReturnDelivery && originReturnSlip ? (
+                <div className="rounded-lg border border-emerald-500/30 bg-emerald-500/5 px-3 py-2.5 backdrop-blur">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-400">
+                      <RotateCcw className="h-4 w-4" />
                     </div>
-
-                    <ArrowUpRight className="h-4 w-4 shrink-0 text-primary transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    <Link
+                      to={returnSlipHref(originReturnSlip.id)}
+                      className="group min-w-0 flex-1"
+                    >
+                      <p className="text-[9px] font-semibold tracking-wider text-emerald-700 uppercase dark:text-emerald-400">
+                        Origin Return Slip
+                      </p>
+                      <p className="truncate font-mono text-sm leading-tight font-semibold transition-colors group-hover:text-emerald-700 group-hover:underline dark:group-hover:text-emerald-400">
+                        {originReturnSlip.return_number}
+                      </p>
+                    </Link>
+                    <Link
+                      to={returnSlipHref(originReturnSlip.id)}
+                      aria-label="View return slip"
+                    >
+                      <ArrowUpRight className="h-4 w-4 shrink-0 text-emerald-700 transition-transform hover:translate-x-0.5 hover:-translate-y-0.5 dark:text-emerald-400" />
+                    </Link>
                   </div>
-                </Link>
+
+                  <dl className="mt-2.5 grid grid-cols-2 gap-x-3 gap-y-2 border-t border-emerald-500/20 pt-2.5">
+                    <div className="min-w-0">
+                      <dt className="text-[9px] font-semibold tracking-wider text-muted-foreground uppercase">
+                        Returned
+                      </dt>
+                      <dd className="truncate text-xs">
+                        {formatDateTime(originReturnSlip.returned_at)}
+                      </dd>
+                    </div>
+                    <div className="min-w-0">
+                      <dt className="text-[9px] font-semibold tracking-wider text-muted-foreground uppercase">
+                        Prepared By
+                      </dt>
+                      <dd className="truncate text-xs">
+                        {fullName(originReturnSlip.prepared_by)}
+                      </dd>
+                    </div>
+                  </dl>
+
+                  {originReturnSlip.note && (
+                    <div className="mt-2.5 border-t border-emerald-500/20 pt-2.5">
+                      <p className="flex items-center gap-1 text-[9px] font-semibold tracking-wider text-muted-foreground uppercase">
+                        <StickyNote className="h-2.5 w-2.5" />
+                        Note
+                      </p>
+                      <p className="mt-0.5 text-xs leading-relaxed break-words text-muted-foreground">
+                        {originReturnSlip.note}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                po?.id && (
+                  <Link
+                    to={`/${rolePrefix}/purchase-orders/${po.id}`}
+                    className="group"
+                  >
+                    <div className="flex items-center justify-between gap-3 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2.5 backdrop-blur transition-all hover:border-primary/40 hover:bg-primary/10">
+                      <div className="flex items-center gap-2.5">
+                        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-primary/15 text-primary">
+                          <FileTextIcon className="h-4 w-4" />
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-[9px] font-semibold tracking-wider text-primary uppercase">
+                            Purchase Order
+                          </p>
+                          <p className="truncate text-sm leading-tight font-semibold">
+                            {po.po_number ?? `PO #${po.id.slice(0, 8)}`}
+                          </p>
+                        </div>
+                      </div>
+
+                      <ArrowUpRight className="h-4 w-4 shrink-0 text-primary transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5" />
+                    </div>
+                  </Link>
+                )
               )}
 
               <div className="flex items-center gap-3 rounded-lg border bg-background/70 px-3 py-2.5 backdrop-blur">
@@ -265,7 +307,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                     Delivery Person
                   </p>
                   <p className="text-sm leading-tight font-medium break-words">
-                    {deliveryPersonName}
+                    {employee ? fullName(employee) : delivery.delivery_person || "—"}
                   </p>
                 </div>
               </div>
@@ -310,42 +352,6 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
               </div>
             </div>
           )}
-
-          {/* Stat strip */}
-          <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3 lg:grid-cols-6">
-            <Stat label="Items" value={String(totalItems)} icon={PackageIcon} />
-            <Stat
-              label="Total Qty"
-              value={formatQuantity(totalQuantity)}
-              icon={HashIcon}
-            />
-            <Stat
-              label="Returns"
-              value={String(returnSlipCount)}
-              icon={RotateCcw}
-              accent={returnSlipCount > 0}
-            />
-            <Stat
-              label="Subtotal"
-              value={formatCurrency(poSubTotal)}
-              icon={FileTextIcon}
-            />
-            <Stat
-              label="PO Total"
-              value={formatCurrency(poTotal)}
-              icon={CreditCard}
-              accent
-            />
-            <Stat
-              label="Payment"
-              value={
-                po?.mode_of_payment
-                  ? po.mode_of_payment.replace("_", " ").toUpperCase()
-                  : "—"
-              }
-              icon={Wallet}
-            />
-          </div>
 
           <div className="relative mt-6 border-t" />
 
@@ -440,45 +446,57 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
               </h2>
               <p className="mt-0.5 text-xs text-muted-foreground">
                 {tab === "delivered"
-                  ? `${deliveredItems.length} line${
-                      deliveredItems.length !== 1 ? "s" : ""
-                    }`
+                  ? `${items.length} line${items.length !== 1 ? "s" : ""}`
                   : `${returnSlipCount} slip${
                       returnSlipCount !== 1 ? "s" : ""
                     }`}
               </p>
             </div>
 
-            <TabsList>
-              <TabsTrigger value="delivered" className="gap-1.5">
-                <PackageCheck className="h-3.5 w-3.5" />
-                Delivered
-                <Badge
-                  variant="secondary"
-                  className="ml-1 h-4 px-1.5 text-[10px]"
+            <div className="flex items-center gap-2">
+              {tab === "returned" && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setOpenReturn(true)}
+                  className="gap-1.5"
                 >
-                  {deliveredItems.length}
-                </Badge>
-              </TabsTrigger>
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Create Return
+                </Button>
+              )}
 
-              <TabsTrigger value="returned" className="gap-1.5">
-                <RotateCcw className="h-3.5 w-3.5" />
-                Returned
-                <Badge
-                  variant="secondary"
-                  className={cn(
-                    "ml-1 h-4 px-1.5 text-[10px]",
-                    returnSlipCount > 0 &&
-                      "border-transparent bg-red-500 text-white hover:bg-red-500"
-                  )}
-                >
-                  {returnSlipCount}
-                </Badge>
-              </TabsTrigger>
-            </TabsList>
+              <TabsList>
+                <TabsTrigger value="delivered" className="gap-1.5">
+                  <PackageCheck className="h-3.5 w-3.5" />
+                  Delivered
+                  <Badge
+                    variant="secondary"
+                    className="ml-1 h-4 px-1.5 text-[10px]"
+                  >
+                    {items.length}
+                  </Badge>
+                </TabsTrigger>
+
+                <TabsTrigger value="returned" className="gap-1.5">
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Returns
+                  <Badge
+                    variant="secondary"
+                    className={cn(
+                      "ml-1 h-4 px-1.5 text-[10px]",
+                      returnSlipCount > 0 &&
+                        "border-transparent bg-red-500 text-white hover:bg-red-500"
+                    )}
+                  >
+                    {returnSlipCount}
+                  </Badge>
+                </TabsTrigger>
+              </TabsList>
+            </div>
           </div>
 
-          {/* ── Delivered ── */}
+          {/* ── Delivered items ── */}
           <TabsContent value="delivered">
             <Card className="gap-0 overflow-hidden py-0">
               <CardContent className="p-0">
@@ -497,10 +515,8 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {deliveredItems.map((item) => {
-                        const purchaseItem = getPurchaseItem(
-                          item.purchase_item_id
-                        )
+                      {items.map((item) => {
+                        const purchaseItem = resolvePurchaseItem(item)
                         const itemDetail = purchaseItem?.item_detail
                         const qty = parseFloat(String(item.quantity)) || 0
                         const unitPrice =
@@ -548,7 +564,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                         )
                       })}
 
-                      {deliveredItems.length === 0 && (
+                      {items.length === 0 && (
                         <TableRow>
                           <TableCell
                             colSpan={4}
@@ -573,7 +589,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
             </Card>
           </TabsContent>
 
-          {/* ── Returned (return slips) ── */}
+          {/* ── Return slips ── */}
           <TabsContent value="returned">
             <Card className="gap-0 overflow-hidden py-0">
               <CardContent className="p-0">
@@ -591,47 +607,42 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {returnSlips.map((slip) => {
-                        const href = returnSlipHref(slip.id)
-                        const itemCount = slip?.return_items_count ?? 0
+                      {returnSlips.map((slip) => (
+                        <TableRow key={slip.id}>
+                          <TableCell>
+                            <Link
+                              to={returnSlipHref(slip.id)}
+                              className="font-mono text-sm leading-tight font-bold transition-colors hover:text-primary hover:underline"
+                            >
+                              {slip.return_number}
+                            </Link>
+                          </TableCell>
 
-                        return (
-                          <TableRow key={slip.id}>
-                            <TableCell>
-                              <Link
-                                to={href}
-                                className="font-mono text-sm leading-tight font-bold transition-colors hover:text-primary hover:underline"
-                              >
-                                {slip.return_number}
-                              </Link>
-                            </TableCell>
+                          <TableCell className="align-top text-sm text-muted-foreground">
+                            {formatDateTime(slip.returned_at)}
+                          </TableCell>
 
-                            <TableCell className="align-top text-sm text-muted-foreground">
-                              {formatReturnedAt(slip.returned_at)}
-                            </TableCell>
+                          <TableCell className="text-right align-top font-mono tabular-nums">
+                            {slip.return_items_count ?? 0}
+                          </TableCell>
 
-                            <TableCell className="text-right align-top font-mono tabular-nums">
-                              {itemCount}
-                            </TableCell>
+                          <TableCell className="align-top text-sm">
+                            {preparedByName(slip)}
+                          </TableCell>
 
-                            <TableCell className="align-top text-sm">
-                              {preparedByName(slip)}
-                            </TableCell>
-
-                            <TableCell className="align-top">
-                              {slip.note ? (
-                                <span className="text-xs leading-relaxed break-words text-muted-foreground">
-                                  {slip.note}
-                                </span>
-                              ) : (
-                                <span className="text-xs text-muted-foreground">
-                                  —
-                                </span>
-                              )}
-                            </TableCell>
-                          </TableRow>
-                        )
-                      })}
+                          <TableCell className="align-top">
+                            {slip.note ? (
+                              <span className="text-xs leading-relaxed break-words text-muted-foreground">
+                                {slip.note}
+                              </span>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">
+                                —
+                              </span>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      ))}
 
                       {returnSlips.length === 0 && (
                         <TableRow>
@@ -661,48 +672,34 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
       </div>
 
       {/* ─── Update Delivery Dialog ─── */}
-      <UpdateDeliveryFormDialog
-        delivery_id={delivery.id}
-        open={openUpdate}
-        setOpen={(v) => {
-          setOpenUpdate(v)
-          if (!v) onUpdated?.()
-        }}
-      />
+      {isReturnDelivery && delivery.return_origin_id ? (
+        <RecordReturnDeliveryFormDialog
+          returnSlipID={delivery.return_origin_id}
+          deliveryID={delivery.id}
+          open={openUpdate}
+          onOpenChange={(v) => {
+            setOpenUpdate(v)
+            if (!v) onUpdated?.()
+          }}
+        />
+      ) : (
+        <UpdateDeliveryFormDialog
+          delivery_id={delivery.id}
+          open={openUpdate}
+          setOpen={(v) => {
+            setOpenUpdate(v)
+            if (!v) onUpdated?.()
+          }}
+        />
+      )}
       <CreateReturnSlipFormDialog
         deliveryNumber={delivery.delivery_number}
         open={openReturn}
-        onOpenChange={setOpenReturn}
+        onOpenChange={(v) => {
+          setOpenReturn(v)
+          if (!v) onUpdated?.()
+        }}
       />
     </>
-  )
-}
-
-function Stat({
-  label,
-  value,
-  icon: Icon,
-  accent = false,
-}: {
-  label: string
-  value: string
-  icon: React.ComponentType<{ className?: string }>
-  accent?: boolean
-}) {
-  return (
-    <div className="bg-background p-4">
-      <div className="mb-1 flex items-center gap-1.5 text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
-        <Icon className="h-3 w-3" />
-        {label}
-      </div>
-      <p
-        className={cn(
-          "truncate text-sm font-semibold tabular-nums",
-          accent && "text-primary"
-        )}
-      >
-        {value}
-      </p>
-    </div>
   )
 }

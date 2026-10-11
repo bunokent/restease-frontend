@@ -119,12 +119,23 @@ export interface UpdatePurchaseOrderRequest {
 
 export interface CreateDeliveryRequest {
   purchase_order_id: string
-  type?: "outbound" | "replacement"
+  type?: "inbound" | "return"
   delivery_person: string
   delivered_at: string
   delivery_number: string
   delivery_items: {
     purchase_item_id: PurchaseItem["id"]
+    quantity: number
+  }[]
+}
+
+export interface CreateReturnDeliveryRequest {
+  return_origin_id: string
+  delivery_person: string
+  delivered_at: string
+  delivery_number: string
+  delivery_items: {
+    return_item_id: ReturnItem["id"]
     quantity: number
   }[]
 }
@@ -135,6 +146,16 @@ export interface UpdateDeliveryRequest {
   delivery_number: string
   delivery_items: {
     purchase_item_id: PurchaseItem["id"]
+    quantity: number
+  }[]
+}
+
+export interface UpdateReturnDeliveryRequest {
+  delivery_person: string
+  delivered_at: string | null
+  delivery_number: string
+  delivery_items: {
+    return_item_id: ReturnItem["id"]
     quantity: number
   }[]
 }
@@ -159,6 +180,22 @@ export interface UpdateReturnSlipRequest {
     quantity: number
     reason: string
     resolution: string
+  }[]
+}
+
+export interface CreateRefundRequest {
+  receipt_number: string
+  refund_items: {
+    return_item_id: ReturnItem["id"]
+    refunded_amount: number
+  }[]
+}
+
+export interface UpdateRefundRequest {
+  receipt_number: string
+  refund_items: {
+    return_item_id: ReturnItem["id"]
+    refunded_amount: number
   }[]
 }
 
@@ -314,17 +351,20 @@ export interface PurchaseItem {
 
 export interface Delivery {
   id: string
-  employee_id: Employee["id"]
+  received_by: Employee["id"]
   purchase_order_id: PurchaseOrder["id"]
+  return_origin_id?: ReturnSlip["id"] | null
   delivery_person: string
   delivery_number: string
   delivered_at: string
-  type?: "outbound" | "replacement" | string
+  type?: "inbound" | "return"
 
   employee?: Employee
-  purchase_order?: PurchaseOrder
+  purchase_order?: PurchaseOrder | null
+  origin_return_slip?: ReturnSlip
   delivery_items?: DeliveryItem[]
   return_slips?: ReturnSlip[]
+  replaced_returns?: ReturnItem[]
 }
 
 export interface DeliveryItem {
@@ -350,9 +390,10 @@ export interface ReturnItem {
   resolution?: string
   receipt_number?: string
   refunded_amount?: number
+  refunded_at?: string
   reason?: string
   returned_at: string
-  resolution_status?: string
+  resolution_status?: "processing" | "resolved" // processing|resolved
   return_slip_id?: string
   delivery_item?: DeliveryItem
   replacement_delivery?: Delivery
@@ -369,6 +410,7 @@ export interface ReturnSlip {
   note?: string | null
   returned_at: string
   delivery?: Delivery
+  resulting_delivery?: Delivery
   return_items?: ReturnItem[]
   prepared_by: Employee
 
@@ -403,7 +445,7 @@ export interface DeliveryPagination extends Pagination {
   stats?: {
     total: number
     this_month: number
-    total_outbound: number
+    total_inbound: number
     total_replacement: number
   }
 }

@@ -41,6 +41,7 @@ import { toast } from "sonner"
 import type { AxiosError } from "axios"
 import { useRevalidator } from "react-router-dom"
 import type {
+  Delivery,
   ReturnSlip,
   UpdateReturnSlipRequest,
 } from "@/types/purchasing.type"
@@ -138,6 +139,14 @@ export function UpdateReturnSlipFormDialog({
     }
   }, [open, returnSlipID])
 
+  const getSupplierName = (d: Delivery | null | undefined): string => {
+    if (!d) return "—"
+    if (d.purchase_order?.supplier) return d.purchase_order.supplier.name
+    if (d.origin_return_slip?.delivery)
+      return getSupplierName(d.origin_return_slip.delivery)
+    return "—"
+  }
+
   const findServerItem = (deliveryItemId: string) =>
     slip?.return_items?.find(
       (entry) => entry.delivery_item_id === deliveryItemId
@@ -184,10 +193,17 @@ export function UpdateReturnSlipFormDialog({
     data.return_items.forEach((item, index) => {
       const deliveryItem = findServerItem(item.delivery_item_id)?.delivery_item
       const delivered = Number(deliveryItem?.quantity ?? 0)
+      const currentReturned = Number(
+        findServerItem(item.delivery_item_id)?.quantity ?? 0
+      )
 
       if (item.quantity < 1 || item.quantity > delivered) {
         localErrors[`return_items.${index}.quantity`] = [
           "Enter a valid quantity within the delivered amount.",
+        ]
+      } else if (item.quantity < currentReturned) {
+        localErrors[`return_items.${index}.quantity`] = [
+          `Cannot be below the already returned quantity of ${currentReturned}.`,
         ]
       }
       if (!item.reason.trim()) {
@@ -261,7 +277,7 @@ export function UpdateReturnSlipFormDialog({
                   Supplier
                 </p>
                 <p className="truncate text-sm font-semibold">
-                  {slip?.delivery?.purchase_order?.supplier?.name ?? "—"}
+                  {getSupplierName(slip?.delivery)}
                 </p>
               </div>
             </div>
@@ -390,6 +406,9 @@ export function UpdateReturnSlipFormDialog({
                         const unit =
                           deliveryItem?.purchase_item?.item_detail?.item?.unit
                         const max = maxFor(item.delivery_item_id)
+                        const currentReturned = Number(
+                          serverItem?.quantity ?? 0
+                        )
                         const quantityError = fieldError(index, "quantity")
                         const reasonError = fieldError(index, "reason")
                         const resolutionError = fieldError(index, "resolution")
@@ -437,7 +456,7 @@ export function UpdateReturnSlipFormDialog({
                             <TableCell className="py-3">
                               <Input
                                 type="number"
-                                min={1}
+                                min={Math.max(currentReturned, 1)}
                                 max={max}
                                 value={item.quantity}
                                 onChange={(event) => {

@@ -6,6 +6,7 @@ import {
   CalendarClock,
   Eye,
   Inbox,
+  Loader2,
   Package,
   Pencil,
   Search,
@@ -13,7 +14,7 @@ import {
   User,
   X,
 } from "lucide-react"
-import { Link } from "react-router-dom"
+import { Link, useNavigation } from "react-router-dom"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
   Table,
@@ -61,6 +62,9 @@ export function ReturnSlipTable({
 
   const [search, setSearch] = useState(initialSearch)
   const lastSubmittedRef = useRef(initialSearch)
+
+  const navigation = useNavigation()
+  const isTableLoading = navigation.state === "loading"
 
   // ── Update dialog state ──────────────────────────────────────────────
   const [openUpdate, setOpenUpdate] = useState(false)
@@ -167,7 +171,15 @@ export function ReturnSlipTable({
           </div>
         </CardHeader>
 
-        <CardContent className="p-0">
+        <CardContent className="relative p-0" aria-busy={isTableLoading}>
+          {isTableLoading && (
+            <div className="absolute inset-0 z-10 flex items-start justify-center bg-background/60 backdrop-blur-[1px]">
+              <div className="mt-24 flex items-center gap-2 rounded-full border bg-background px-4 py-2 text-sm font-medium shadow-md">
+                <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                Loading…
+              </div>
+            </div>
+          )}
           {isEmpty ? (
             <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
               <div className="mb-5 rounded-full bg-blue-50 p-4 dark:bg-blue-900/20">

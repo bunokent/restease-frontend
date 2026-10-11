@@ -24,6 +24,11 @@ export const deliveryIndexLoader = async ({ url }: LoaderFunctionArgs) => {
     return {
       data: [],
       current_page: 1,
+      first_page_url: "",
+      last_page_url: "",
+      links: [],
+      path: "",
+      per_page: 8,
       from: 0,
       to: 0,
       total: 0,
@@ -33,7 +38,7 @@ export const deliveryIndexLoader = async ({ url }: LoaderFunctionArgs) => {
       stats: {
         total: 0,
         this_month: 0,
-        total_outbound: 0,
+        total_inbound: 0,
         total_replacement: 0,
       },
     } satisfies DeliveryPagination
@@ -81,7 +86,7 @@ const Index = () => {
 
   const total = stats?.total ?? data?.total ?? 0
   const thisMonth = stats?.this_month ?? 0
-  const totalOutbound = stats?.total_outbound ?? 0
+  const totalInbound = stats?.total_inbound ?? 0
   const totalReplacement = stats?.total_replacement ?? 0
 
   return (
@@ -156,8 +161,8 @@ const Index = () => {
             dot="bg-primary"
           />
           <Stat
-            label="Outbound"
-            value={String(totalOutbound)}
+            label="Inbound"
+            value={String(totalInbound)}
             icon={Truck}
             valueClassName="text-primary"
             dot="bg-primary"

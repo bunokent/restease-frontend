@@ -12,6 +12,12 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+} from "@/components/ui/tabs"
+import {
   Building2,
   CalendarIcon,
   Package as PackageIcon,
@@ -28,8 +34,8 @@ import {
   PackageCheck,
   Receipt,
   ExternalLink,
-  CircleDot,
   StickyNote,
+  Check,
 } from "lucide-react"
 import type { ReturnSlip, ReturnItem } from "@/types/purchasing.type"
 import { Link } from "react-router-dom"
@@ -37,6 +43,8 @@ import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/contexts/AuthContext"
 import { UpdateReturnSlipFormDialog } from "./UpdateReturnSlipFormDialog"
+import { RecordRefundFormDialog } from "./RecordRefundFormDialog"
+import { RecordReturnDeliveryFormDialog } from "./RecordReturnDeliveryFormDialog"
 
 interface ReturnSlipDetailsProps {
   returnSlip: ReturnSlip
@@ -72,40 +80,71 @@ function shortId(id: string): string {
   return id.slice(0, 8)
 }
 
-const resolutionStyles: Record<
-  string,
-  { badge: string; dot: string; label: string }
-> = {
-  pending: {
-    badge:
-      "border-amber-500/40 bg-amber-50 text-amber-700 dark:bg-amber-950/30 dark:text-amber-400",
-    dot: "bg-amber-500",
-    label: "Pending",
-  },
-  replace: {
-    badge:
-      "border-violet-500/40 bg-violet-50 text-violet-700 dark:bg-violet-950/30 dark:text-violet-400",
-    dot: "bg-violet-500",
-    label: "Replace",
-  },
-  replaced: {
-    badge:
-      "border-violet-500/40 bg-violet-50 text-violet-700 dark:bg-violet-950/30 dark:text-violet-400",
-    dot: "bg-violet-500",
-    label: "Replaced",
-  },
-  refund: {
-    badge:
-      "border-emerald-500/40 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400",
-    dot: "bg-emerald-500",
-    label: "Refund",
-  },
-  refunded: {
-    badge:
-      "border-emerald-500/40 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400",
-    dot: "bg-emerald-500",
-    label: "Refunded",
-  },
+function formatQuantity(value: number): string {
+  return value % 1 === 0 ? value.toFixed(0) : String(value)
+}
+
+function formatCurrency(value: number): string {
+  return new Intl.NumberFormat("en-PH", {
+    style: "currency",
+    currency: "PHP",
+  }).format(value)
+}
+
+function formatTimestamp(value?: string | null): string {
+  if (!value) return "—"
+  return format(new Date(value.replace(" ", "T")), "MMM d, yyyy · h:mm a")
+}
+
+function itemDetailOf(item: ReturnItem) {
+  return item.delivery_item?.purchase_item?.item_detail
+}
+
+function ItemNameCell({ item, href }: { item: ReturnItem; href: string | null }) {
+  const itemDetail = itemDetailOf(item)
+  return (
+    <>
+      {href ? (
+        <Link
+          to={href}
+          className="leading-tight font-medium transition-colors hover:text-primary hover:underline"
+        >
+          {itemDetail?.item?.name || "—"}
+        </Link>
+      ) : (
+        <div className="leading-tight font-medium">
+          {itemDetail?.item?.name || "—"}
+        </div>
+      )}
+      {itemDetail?.item?.unit && (
+        <div className="mt-0.5 text-xs text-muted-foreground">
+          Unit: {itemDetail.item.unit}
+        </div>
+      )}
+    </>
+  )
+}
+
+function StatusBadge({ status }: { status?: string | null }) {
+  const resolved = status?.toLowerCase() === "resolved"
+  return (
+    <Badge
+      variant="outline"
+      className={cn(
+        "h-6 gap-1.5 px-2 text-xs font-medium flex items-center",
+        resolved
+          ? "border-emerald-500/40 bg-emerald-50 text-emerald-700 dark:bg-emerald-950/30 dark:text-emerald-400"
+          : "border-slate-500/40 bg-slate-50 text-slate-700 dark:bg-slate-950/30 dark:text-slate-400"
+      )}
+    >
+      {resolved ? (
+        <Check className="h-3.5 w-3.5" />
+      ) : (
+        <span className="h-1.5 w-1.5 rounded-full bg-slate-500" />
+      )}
+      {resolved ? "Resolved" : "Processing"}
+    </Badge>
+  )
 }
 
 function normalizeResolution(value?: string | null): string | null {
@@ -126,8 +165,21 @@ export function ReturnSlipDetails({
   const { user } = useAuth()
 
   const [openUpdate, setOpenUpdate] = useState(false)
+  const [openRefund, setOpenRefund] = useState(false)
+  const [refundItemID, setRefundItemID] = useState<string | null>(null)
+  const [openDelivery, setOpenDelivery] = useState(false)
+  const [deliveryItemID, setDeliveryItemID] = useState<string | null>(null)
+  const [editDeliveryID, setEditDeliveryID] = useState<string | null>(null)
+  const [tab, setTab] = useState<"refund" | "replace">("refund")
 
   const items = returnSlip.return_items ?? []
+
+  const refundItems = items.filter(
+    (i) => normalizeResolution(i.resolution) === "refund"
+  )
+  const replaceItems = items.filter(
+    (i) => normalizeResolution(i.resolution) === "replace"
+  )
 
   const rolePrefix =
     user?.active_role === "property_custodian"
@@ -150,15 +202,6 @@ export function ReturnSlipDetails({
     (i) => normalizeResolution(i.resolution) === "pending" || !i.resolution
   ).length
 
-  const formatQuantity = (value: number) =>
-    value % 1 === 0 ? value.toFixed(0) : String(value)
-
-  const formatCurrency = (value: number) =>
-    new Intl.NumberFormat("en-PH", {
-      style: "currency",
-      currency: "PHP",
-    }).format(value)
-
   const returnedAt = returnSlip.returned_at
     ? format(
         new Date(returnSlip.returned_at.replace(" ", "T")),
@@ -175,6 +218,23 @@ export function ReturnSlipDetails({
 
   const itemHref = (itemId?: string | null) =>
     itemId ? `/${rolePrefix}/inventory/items/${itemId}` : null
+
+  const openRefundFor = (itemID: string | null) => {
+    setRefundItemID(itemID)
+    setOpenRefund(true)
+  }
+
+  const openRecordDelivery = (itemID: string | null) => {
+    setEditDeliveryID(null)
+    setDeliveryItemID(itemID)
+    setOpenDelivery(true)
+  }
+
+  const openEditDelivery = (deliveryID: string) => {
+    setDeliveryItemID(null)
+    setEditDeliveryID(deliveryID)
+    setOpenDelivery(true)
+  }
 
   const replacementHref = (deliveryId?: string | null) =>
     deliveryId ? `/${rolePrefix}/deliveries/${deliveryId}` : null
@@ -418,208 +478,365 @@ export function ReturnSlipDetails({
           </div>
         </div>
 
-        {/* ─── Returned items table ─── */}
-        <div>
-          <div className="mb-4">
-            <h2 className="text-lg font-semibold tracking-tight">
-              Returned Items
-            </h2>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              {items.length} line{items.length !== 1 ? "s" : ""}
-            </p>
+        {/* ─── Returned items (tabbed) ─── */}
+        <Tabs
+          value={tab}
+          onValueChange={(v) => setTab(v as "refund" | "replace")}
+          className="gap-4"
+        >
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-lg font-semibold tracking-tight">
+                Returned Items
+              </h2>
+              <p className="mt-0.5 text-xs text-muted-foreground">
+                {items.length} line{items.length !== 1 ? "s" : ""}
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              {tab === "refund" && (
+                <Button
+                  onClick={() => openRefundFor(null)}
+                  className={cn(
+                    "group h-9 gap-2 rounded-lg border-0 text-sm font-semibold shadow-md transition-all active:scale-[0.98]",
+                    "bg-gradient-to-br from-emerald-600 via-emerald-600 to-emerald-700 text-white",
+                    "hover:from-emerald-500 hover:via-emerald-500 hover:to-emerald-600 hover:shadow-lg"
+                  )}
+                >
+                  <Wallet className="h-4 w-4 shrink-0 transition-transform group-hover:-rotate-12" />
+                  <span className="truncate">Record Refund</span>
+                </Button>
+              )}
+
+              {tab === "replace" && (
+                <Button
+                  onClick={() => openRecordDelivery(null)}
+                  className={cn(
+                    "group h-9 gap-2 rounded-lg border-0 text-sm font-semibold shadow-md transition-all active:scale-[0.98]",
+                    "bg-gradient-to-br from-sky-600 via-sky-600 to-sky-700 text-white",
+                    "hover:from-sky-500 hover:via-sky-500 hover:to-sky-600 hover:shadow-lg"
+                  )}
+                >
+                  <Truck className="h-4 w-4 shrink-0 transition-transform group-hover:-rotate-12" />
+                  <span className="truncate">Record Delivery</span>
+                </Button>
+              )}
+
+              <TabsList>
+                <TabsTrigger value="refund" className="gap-1.5">
+                  <Wallet className="h-3.5 w-3.5" />
+                  Refund
+                  <Badge
+                    variant="secondary"
+                    className="ml-1 h-4 px-1.5 text-[10px]"
+                  >
+                    {refundItems.length}
+                  </Badge>
+                </TabsTrigger>
+
+                <TabsTrigger value="replace" className="gap-1.5">
+                  <PackageCheck className="h-3.5 w-3.5" />
+                  Replace
+                  <Badge
+                    variant="secondary"
+                    className="ml-1 h-4 px-1.5 text-[10px]"
+                  >
+                    {replaceItems.length}
+                  </Badge>
+                </TabsTrigger>
+              </TabsList>
+            </div>
           </div>
 
-          <Card className="gap-0 overflow-hidden py-0">
-            <CardContent className="p-0">
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-muted/50 hover:bg-muted/50">
-                      <TableHead className="w-[24%]">Item</TableHead>
-                      <TableHead className="w-[10%] text-right">Qty</TableHead>
-                      <TableHead className="w-[16%]">Resolution</TableHead>
-                      <TableHead className="w-[26%]">Details</TableHead>
-                      <TableHead className="w-[24%]">Reason</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {items.map((item: ReturnItem) => {
-                      const itemDetail =
-                        item.delivery_item?.purchase_item?.item_detail
-                      const itemId = itemDetail?.id
-                      const itemHrefValue = itemHref(itemId)
+          {/* ── Refund tab ── */}
+          <TabsContent value="refund">
+            <Card className="gap-0 overflow-hidden py-0">
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/50 hover:bg-muted/50">
+                        <TableHead className="w-[24%]">Item</TableHead>
+                        <TableHead className="w-[8%] text-right">Qty</TableHead>
+                        <TableHead className="w-[12%]">Status</TableHead>
+                        <TableHead className="w-[18%]">
+                          Receipt Reference
+                        </TableHead>
+                        <TableHead className="w-[14%] text-right">
+                          Amount
+                        </TableHead>
+                        <TableHead className="w-[14%]">Reason</TableHead>
+                        <TableHead className="w-[10%]">Actions</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {refundItems.map((item) => {
+                        const itemDetail = itemDetailOf(item)
+                        const itemHrefValue = itemHref(itemDetail?.id)
+                        const returnQty = Number(item.quantity ?? 0)
+                        const isDone =
+                          item.resolution_status?.toLowerCase() === "refunded"
 
-                      const resolution = normalizeResolution(item.resolution)
-                      const styles = resolution
-                        ? resolutionStyles[resolution]
-                        : null
+                        return (
+                          <TableRow key={item.id}>
+                            <TableCell>
+                              <ItemNameCell item={item} href={itemHrefValue} />
+                            </TableCell>
 
-                      const returnQty = Number(item.quantity ?? 0)
+                            <TableCell className="text-right align-top">
+                              <span className="inline-flex items-center gap-1 font-mono font-semibold text-rose-600 tabular-nums dark:text-rose-400">
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                {formatQuantity(returnQty)}
+                              </span>
+                            </TableCell>
 
-                      const replacementId = item.replacement_delivery_id
-                      const replacementDelivery =
-                        item.replacement_delivery ?? null
-                      const replHref = replacementHref(replacementId)
+                            <TableCell className="align-top">
+                              <StatusBadge status={item.resolution_status} />
+                            </TableCell>
 
-                      return (
-                        <TableRow key={item.id}>
-                          <TableCell>
-                            {itemHrefValue ? (
-                              <Link
-                                to={itemHrefValue}
-                                className="leading-tight font-medium transition-colors hover:text-primary hover:underline"
-                              >
-                                {itemDetail?.item?.name || "—"}
-                              </Link>
-                            ) : (
-                              <div className="leading-tight font-medium">
-                                {itemDetail?.item?.name || "—"}
-                              </div>
-                            )}
-                            {itemDetail?.item?.unit && (
-                              <div className="mt-0.5 text-xs text-muted-foreground">
-                                Unit: {itemDetail.item.unit}
-                              </div>
-                            )}
-                          </TableCell>
-
-                          <TableCell className="text-right align-top">
-                            <span className="inline-flex items-center gap-1 font-mono font-semibold text-rose-600 tabular-nums dark:text-rose-400">
-                              <RotateCcw className="h-3.5 w-3.5" />
-                              {formatQuantity(returnQty)}
-                            </span>
-                          </TableCell>
-
-                          <TableCell className="align-top">
-                            {styles ? (
-                              <Badge
-                                variant="outline"
-                                className={cn(
-                                  "h-6 gap-1.5 px-2 text-xs font-medium",
-                                  styles.badge
-                                )}
-                              >
-                                <span
-                                  className={cn(
-                                    "h-1.5 w-1.5 rounded-full",
-                                    styles.dot
-                                  )}
-                                />
-                                {styles.label}
-                              </Badge>
-                            ) : (
-                              <Badge
-                                variant="outline"
-                                className="h-6 gap-1.5 px-2 text-xs text-muted-foreground"
-                              >
-                                <CircleDot className="h-3 w-3" />—
-                              </Badge>
-                            )}
-                          </TableCell>
-
-                          <TableCell className="align-top">
-                            {resolution === "replace" && replacementId && (
-                              <div className="space-y-0.5">
-                                <p className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
-                                  Replacement
-                                </p>
-                                {replHref ? (
-                                  <Link
-                                    to={replHref}
-                                    className="group inline-flex items-center gap-1.5 font-mono text-sm font-medium text-violet-700 hover:underline dark:text-violet-400"
-                                  >
-                                    {replacementDelivery?.delivery_number ??
-                                      shortId(replacementId)}
-                                    <ExternalLink className="h-3 w-3 shrink-0 opacity-60 transition-opacity group-hover:opacity-100" />
-                                  </Link>
-                                ) : (
-                                  <span className="font-mono text-sm text-muted-foreground">
-                                    {shortId(replacementId)}
+                            <TableCell className="align-top">
+                              {item.receipt_number ? (
+                                <span className="inline-flex items-center gap-1.5 font-mono text-sm text-muted-foreground">
+                                  <Receipt className="h-3.5 w-3.5 shrink-0" />
+                                  <span className="break-all">
+                                    {item.receipt_number}
                                   </span>
-                                )}
-                              </div>
-                            )}
+                                </span>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">
+                                  —
+                                </span>
+                              )}
+                            </TableCell>
 
-                            {resolution === "refund" && (
-                              <div className="space-y-1">
-                                {item.refunded_amount != null && (
-                                  <div className="flex items-center gap-1.5">
-                                    <Wallet className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                                    <span className="font-mono text-sm font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
-                                      {formatCurrency(
-                                        Number(item.refunded_amount)
-                                      )}
-                                    </span>
-                                  </div>
-                                )}
-                                {item.receipt_number && (
-                                  <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                                    <Receipt className="h-3.5 w-3.5 shrink-0" />
-                                    <span className="font-mono break-all">
-                                      {item.receipt_number}
-                                    </span>
-                                  </div>
-                                )}
-                                {!item.refunded_amount &&
-                                  !item.receipt_number && (
-                                    <span className="text-xs text-muted-foreground">
-                                      —
-                                    </span>
-                                  )}
-                              </div>
-                            )}
+                            <TableCell className="text-right align-top">
+                              {item.refunded_amount != null ? (
+                                <span className="font-mono text-sm font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
+                                  {formatCurrency(Number(item.refunded_amount))}
+                                </span>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">
+                                  —
+                                </span>
+                              )}
+                            </TableCell>
 
-                            {(!resolution ||
-                              resolution === "pending" ||
-                              (resolution === "replace" && !replacementId) ||
-                              (resolution !== "replace" &&
-                                resolution !== "refund" &&
-                                resolution !== "pending")) && (
-                              <span className="text-xs text-muted-foreground">
-                                —
-                              </span>
-                            )}
-                          </TableCell>
+                            <TableCell className="align-top">
+                              {item.reason ? (
+                                <span className="text-xs leading-relaxed break-words text-muted-foreground">
+                                  {item.reason}
+                                </span>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">
+                                  —
+                                </span>
+                              )}
+                            </TableCell>
 
-                          <TableCell className="align-top">
-                            {item.reason ? (
-                              <span className="text-xs leading-relaxed break-words text-muted-foreground">
-                                {item.reason}
-                              </span>
-                            ) : (
-                              <span className="text-xs text-muted-foreground">
-                                —
-                              </span>
-                            )}
+                            <TableCell className="align-top">
+                              {isDone ? (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => openRefundFor(item.id)}
+                                  className="gap-1.5"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                  Edit
+                                </Button>
+                              ) : (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => openRefundFor(item.id)}
+                                  className="gap-1.5 border-emerald-500/50 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
+                                >
+                                  <Wallet className="h-3.5 w-3.5" />
+                                  Record Refund
+                                </Button>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+
+                      {refundItems.length === 0 && (
+                        <TableRow>
+                          <TableCell
+                            colSpan={7}
+                            className="h-32 text-center text-muted-foreground"
+                          >
+                            <div className="flex flex-col items-center justify-center gap-2">
+                              <Wallet className="h-8 w-8 text-muted-foreground/50" />
+                              <p className="text-sm font-medium">
+                                No refund items
+                              </p>
+                              <p className="text-xs text-muted-foreground/70">
+                                No items on this return slip are resolved for a
+                                refund.
+                              </p>
+                            </div>
                           </TableCell>
                         </TableRow>
-                      )
-                    })}
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
 
-                    {items.length === 0 && (
-                      <TableRow>
-                        <TableCell
-                          colSpan={5}
-                          className="h-32 text-center text-muted-foreground"
-                        >
-                          <div className="flex flex-col items-center justify-center gap-2">
-                            <RotateCcw className="h-8 w-8 text-muted-foreground/50" />
-                            <p className="text-sm font-medium">
-                              No returned items
-                            </p>
-                            <p className="text-xs text-muted-foreground/70">
-                              This return slip has no items.
-                            </p>
-                          </div>
-                        </TableCell>
+          {/* ── Replace tab ── */}
+          <TabsContent value="replace">
+            <Card className="gap-0 overflow-hidden py-0">
+              <CardContent className="p-0">
+                <div className="overflow-x-auto">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-muted/50 hover:bg-muted/50">
+                        <TableHead className="w-[22%]">Item</TableHead>
+                        <TableHead className="w-[7%] text-right">Qty</TableHead>
+                        <TableHead className="w-[11%]">Status</TableHead>
+                        <TableHead className="w-[26%]">
+                          Replacement Delivery
+                        </TableHead>
+                        <TableHead className="w-[18%]">Reason</TableHead>
+                        <TableHead className="w-[16%]">Actions</TableHead>
                       </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
+                    </TableHeader>
+                    <TableBody>
+                      {replaceItems.map((item) => {
+                        const itemDetail = itemDetailOf(item)
+                        const itemHrefValue = itemHref(itemDetail?.id)
+                        const returnQty = Number(item.quantity ?? 0)
+
+                        const replacementId = item.replacement_delivery_id
+                        const replacementDelivery =
+                          item.replacement_delivery ?? null
+                        const replHref = replacementHref(replacementId)
+
+                        return (
+                          <TableRow key={item.id}>
+                            <TableCell>
+                              <ItemNameCell item={item} href={itemHrefValue} />
+                            </TableCell>
+
+                            <TableCell className="text-right align-top">
+                              <span className="inline-flex items-center gap-1 font-mono font-semibold text-rose-600 tabular-nums dark:text-rose-400">
+                                <RotateCcw className="h-3.5 w-3.5" />
+                                {formatQuantity(returnQty)}
+                              </span>
+                            </TableCell>
+
+                            <TableCell className="align-top">
+                              <StatusBadge status={item.resolution_status} />
+                            </TableCell>
+
+                            <TableCell className="align-top">
+                              {replacementId ? (
+                                <div className="space-y-1">
+                                  {replHref ? (
+                                    <Link
+                                      to={replHref}
+                                      className="group inline-flex items-center gap-1.5 font-mono text-sm leading-tight font-bold transition-colors hover:text-primary hover:underline"
+                                    >
+                                      {replacementDelivery?.delivery_number ??
+                                        shortId(replacementId)}
+                                      <ExternalLink className="h-3 w-3 shrink-0 opacity-60 transition-opacity group-hover:opacity-100" />
+                                    </Link>
+                                  ) : (
+                                    <span className="font-mono text-sm leading-tight font-bold">
+                                      {replacementDelivery?.delivery_number ??
+                                        shortId(replacementId)}
+                                    </span>
+                                  )}
+
+                                  <p className="text-xs text-muted-foreground">
+                                    {formatTimestamp(
+                                      replacementDelivery?.delivered_at
+                                    )}
+                                  </p>
+
+                                  {replacementDelivery?.delivery_person && (
+                                    <p className="flex items-center gap-1 text-xs text-muted-foreground">
+                                      <UserIcon className="h-3 w-3 shrink-0" />
+                                      {replacementDelivery.delivery_person}
+                                    </p>
+                                  )}
+                                </div>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">
+                                  —
+                                </span>
+                              )}
+                            </TableCell>
+
+                            <TableCell className="align-top">
+                              {item.reason ? (
+                                <span className="text-xs leading-relaxed break-words text-muted-foreground">
+                                  {item.reason}
+                                </span>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">
+                                  —
+                                </span>
+                              )}
+                            </TableCell>
+
+                            <TableCell className="align-top">
+                              {replacementId ? (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => openEditDelivery(replacementId)}
+                                  className="gap-1.5"
+                                >
+                                  <Pencil className="h-3.5 w-3.5" />
+                                  Edit
+                                </Button>
+                              ) : (
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => openRecordDelivery(item.id)}
+                                  className="gap-1.5 border-sky-500/50 text-sky-700 hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-sky-950/40"
+                                >
+                                  <Truck className="h-3.5 w-3.5" />
+                                  Record Delivery
+                                </Button>
+                              )}
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })}
+
+                      {replaceItems.length === 0 && (
+                        <TableRow>
+                          <TableCell
+                            colSpan={6}
+                            className="h-32 text-center text-muted-foreground"
+                          >
+                            <div className="flex flex-col items-center justify-center gap-2">
+                              <PackageCheck className="h-8 w-8 text-muted-foreground/50" />
+                              <p className="text-sm font-medium">
+                                No replacement items
+                              </p>
+                              <p className="text-xs text-muted-foreground/70">
+                                No items on this return slip are resolved for a
+                                replacement.
+                              </p>
+                            </div>
+                          </TableCell>
+                        </TableRow>
+                      )}
+                    </TableBody>
+                  </Table>
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
 
       {/* ─── Update Return Slip Dialog ─── */}
@@ -628,6 +845,29 @@ export function ReturnSlipDetails({
         open={openUpdate}
         onOpenChange={(v) => {
           setOpenUpdate(v)
+          if (!v) onUpdated?.()
+        }}
+      />
+
+      {/* ─── Record Refund Dialog ─── */}
+      <RecordRefundFormDialog
+        returnSlipID={returnSlip.id}
+        open={openRefund}
+        preselectItemID={refundItemID}
+        onOpenChange={(v) => {
+          setOpenRefund(v)
+          if (!v) onUpdated?.()
+        }}
+      />
+
+      {/* ─── Record / Edit Replacement Delivery Dialog ─── */}
+      <RecordReturnDeliveryFormDialog
+        returnSlipID={returnSlip.id}
+        open={openDelivery}
+        preselectItemID={deliveryItemID}
+        deliveryID={editDeliveryID}
+        onOpenChange={(v) => {
+          setOpenDelivery(v)
           if (!v) onUpdated?.()
         }}
       />

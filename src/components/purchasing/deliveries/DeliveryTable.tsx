@@ -1,19 +1,22 @@
 import type { Delivery, DeliveryPagination } from "@/types/purchasing.type"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import {
   CalendarClock,
   Eye,
   Inbox,
+  Loader2,
   Package,
   Pencil,
-  RotateCcw,
   Search,
   User,
   X,
 } from "lucide-react"
-import { Link } from "react-router-dom"
+import { Link, useNavigation } from "react-router-dom"
+import { cn } from "@/lib/utils"
+import { useAuth } from "@/contexts/AuthContext"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
   Table,
@@ -24,6 +27,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { UpdateDeliveryFormDialog } from "./UpdateDeliveryFormDialog"
+import { RecordReturnDeliveryFormDialog } from "../returns/RecordReturnDeliveryFormDialog"
 
 interface DeliveryTableProps {
   deliveries?: DeliveryPagination | null
@@ -41,6 +45,31 @@ const formatDateTime = (dateString?: string | null) => {
     dateStyle: "medium",
     timeStyle: "short",
   })
+}
+
+const deliveryTypeBadge = (type?: string) => {
+  const t = (type ?? "").toLowerCase()
+
+  if (t === "return") {
+    return {
+      label: "Return",
+      className:
+        "border-transparent bg-violet-500/10 text-violet-700 dark:text-violet-400",
+    }
+  }
+
+  if (t === "inbound") {
+    return {
+      label: "Inbound",
+      className:
+        "border-transparent bg-blue-500/10 text-blue-700 dark:text-blue-400",
+    }
+  }
+
+  return {
+    label: type ? type.charAt(0).toUpperCase() + type.slice(1) : "—",
+    className: "text-muted-foreground",
+  }
 }
 
 export function DeliveryTable({
@@ -62,6 +91,15 @@ export function DeliveryTable({
 
   const [search, setSearch] = useState(initialSearch)
   const lastSubmittedRef = useRef(initialSearch)
+
+  const { user } = useAuth()
+  const rolePrefix =
+    user?.active_role === "property_custodian"
+      ? "pc"
+      : (user?.active_role ?? "admin")
+
+  const navigation = useNavigation()
+  const isTableLoading = navigation.state === "loading"
 
   // ── Update dialog state ──────────────────────────────────────────────
   const [openUpdate, setOpenUpdate] = useState(false)
@@ -166,7 +204,15 @@ export function DeliveryTable({
           </div>
         </CardHeader>
 
-        <CardContent className="p-0">
+        <CardContent className="relative p-0" aria-busy={isTableLoading}>
+          {isTableLoading && (
+            <div className="absolute inset-0 z-10 flex items-start justify-center bg-background/60 backdrop-blur-[1px]">
+              <div className="mt-24 flex items-center gap-2 rounded-full border bg-background px-4 py-2 text-sm font-medium shadow-md">
+                <Loader2 className="h-4 w-4 animate-spin text-primary" />
+                Loading…
+              </div>
+            </div>
+          )}
           {isEmpty ? (
             <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
               <div className="mb-5 rounded-full bg-blue-50 p-4 dark:bg-blue-900/20">
@@ -195,8 +241,10 @@ export function DeliveryTable({
                   </TableHead>
 
                   <TableHead className="h-12 font-semibold">
-                    PO Number
+                    PO / Return
                   </TableHead>
+
+                  <TableHead className="h-12 font-semibold">Type</TableHead>
 
                   <TableHead className="h-12 font-semibold">
                     Delivery Person
@@ -210,10 +258,6 @@ export function DeliveryTable({
                     Items
                   </TableHead>
 
-                  <TableHead className="h-12 text-center font-semibold">
-                    Returns
-                  </TableHead>
-
                   <TableHead className="h-12 pr-6 text-right font-semibold">
                     Actions
                   </TableHead>
@@ -225,9 +269,7 @@ export function DeliveryTable({
                   const po = delivery.purchase_order
                   const itemCount = delivery.delivery_items?.length ?? 0
 
-                  const returnCount =
-                    delivery.delivery_items?.filter((item) => item.return_item)
-                      .length ?? 0
+                  const typeBadge = deliveryTypeBadge(delivery.type)
 
                   // Returns whose resolution is still pending (or unset)
                   const pendingReturnCount =
@@ -252,10 +294,38 @@ export function DeliveryTable({
                       </TableCell>
 
                       <TableCell className="py-4">
-                        <span className="font-medium">
-                          {po?.po_number ??
-                            `PO #${delivery.purchase_order_id?.slice(0, 8) ?? "N/A"}`}
-                        </span>
+                        {delivery.origin_return_slip ? (
+                          <Link
+                            to={`/${rolePrefix}/returns/${delivery.origin_return_slip.id}`}
+                            className="font-medium transition-colors hover:text-primary hover:underline"
+                          >
+                            {delivery.origin_return_slip.return_number}
+                          </Link>
+                        ) : po ? (
+                          <Link
+                            to={`/${rolePrefix}/purchase-orders/${po.id}`}
+                            className="font-medium transition-colors hover:text-primary hover:underline"
+                          >
+                            {po.po_number ??
+                              `PO #${delivery.purchase_order_id.slice(0, 8)}`}
+                          </Link>
+                        ) : (
+                          <span className="font-medium text-muted-foreground">
+                            PO #{delivery.purchase_order_id.slice(0, 8)}
+                          </span>
+                        )}
+                      </TableCell>
+
+                      <TableCell className="py-4">
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "rounded-full text-xs font-medium",
+                            typeBadge.className
+                          )}
+                        >
+                          {typeBadge.label}
+                        </Badge>
                       </TableCell>
 
                       <TableCell className="py-4">
@@ -276,31 +346,6 @@ export function DeliveryTable({
                         <div className="inline-flex items-center gap-1.5">
                           <Package className="h-4 w-4 text-muted-foreground" />
                           <span className="font-medium">{itemCount}</span>
-                        </div>
-                      </TableCell>
-
-                      <TableCell className="py-4 text-center">
-                        <div
-                          className={`inline-flex items-center gap-1.5 ${
-                            returnCount > 0 ? "" : "text-muted-foreground"
-                          }`}
-                        >
-                          <RotateCcw
-                            className={`h-4 w-4 shrink-0 ${
-                              returnCount > 0
-                                ? "text-rose-500"
-                                : "text-muted-foreground"
-                            }`}
-                          />
-                          <span
-                            className={
-                              returnCount > 0
-                                ? "font-semibold text-rose-600 dark:text-rose-400"
-                                : "font-medium"
-                            }
-                          >
-                            {returnCount}
-                          </span>
                         </div>
                       </TableCell>
 
@@ -383,13 +428,22 @@ export function DeliveryTable({
       </Card>
 
       {/* Update Delivery Dialog */}
-      {currentDelivery && (
-        <UpdateDeliveryFormDialog
-          delivery_id={currentDelivery.id}
-          open={openUpdate}
-          setOpen={(v) => (v ? setOpenUpdate(true) : handleCloseUpdate())}
-        />
-      )}
+      {currentDelivery &&
+        (currentDelivery.type === "return" ||
+        currentDelivery.return_origin_id ? (
+          <RecordReturnDeliveryFormDialog
+            returnSlipID={currentDelivery.return_origin_id ?? ""}
+            deliveryID={currentDelivery.id}
+            open={openUpdate}
+            onOpenChange={(v) => (v ? setOpenUpdate(true) : handleCloseUpdate())}
+          />
+        ) : (
+          <UpdateDeliveryFormDialog
+            delivery_id={currentDelivery.id}
+            open={openUpdate}
+            setOpen={(v) => (v ? setOpenUpdate(true) : handleCloseUpdate())}
+          />
+        ))}
     </>
   )
 }

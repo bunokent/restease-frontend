@@ -14,13 +14,15 @@ import type {
   CreatePORequest,
   PurchaseOrder,
   UpdateDeliveryRequest,
-  CreateReturnRequest,
   CreateReturnSlipRequest,
   UpdateReturnSlipRequest,
+  CreateReturnDeliveryRequest,
+  UpdateReturnDeliveryRequest,
+  CreateRefundRequest,
+  UpdateRefundRequest,
   Delivery,
   ReturnSlip,
 } from "@/types/purchasing.type.ts"
-import { Search } from "lucide-react"
 
 // **********************************  SUPPLIERS ********************************
 
@@ -613,6 +615,41 @@ export const updateDelivery = async (
   }
 }
 
+export const createReturnDelivery = async (
+  data: CreateReturnDeliveryRequest
+) => {
+  try {
+    const response = await api.post("api/deliveries/return/create", data)
+
+    if (response.status === 201) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchUpdateReturnDeliveryIndex = async (id: string) => {
+  try {
+    const response = await api.get(`api/deliveries/${id}/return/update`)
+    if (response.status === 200) return response.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const updateReturnDelivery = async (
+  id: string,
+  payload: UpdateReturnDeliveryRequest
+) => {
+  try {
+    const response = await api.patch(`api/deliveries/${id}/return/update`, payload)
+    if (response.status === 200) return response.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
 export const fetchDeliveriesByPo = async (purchaseOrderId: string) => {
   try {
     const response = await api.get("api/deliveries/get-ids", {
@@ -684,6 +721,30 @@ export const updateReturnSlip = async (
 ) => {
   try {
     const response = await api.patch(`api/return-slips/${id}`, data)
+    if (response.status === 200) return response.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const createReturnSlipRefund = async (
+  id: string,
+  data: CreateRefundRequest
+) => {
+  try {
+    const response = await api.post(`api/return-slips/${id}/refund/create`, data)
+    if (response.status === 200) return response.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const updateReturnSlipRefund = async (
+  id: string,
+  data: UpdateRefundRequest
+) => {
+  try {
+    const response = await api.patch(`api/return-slips/${id}/refund/update`, data)
     if (response.status === 200) return response.data
   } catch (error) {
     throw error as AxiosError

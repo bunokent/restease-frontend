@@ -54,6 +54,7 @@ interface Props {
 interface DeliveryRow {
   purchase_item_id: number
   quantity: number
+  quantityReturned: number
   include: boolean
 }
 
@@ -95,6 +96,7 @@ export function UpdateDeliveryFormDialog({
           (currentDelivery.delivery_items ?? []).map((item) => ({
             purchase_item_id: item.purchase_item_id,
             quantity: Number(item.quantity ?? 0),
+            quantityReturned: Number(item.quantity_returned ?? 0),
             include: true,
           }))
         )
@@ -127,13 +129,15 @@ export function UpdateDeliveryFormDialog({
   }
 
   const includedRows = rows.filter((row) => row.include)
-  const hasInvalidQuantity = includedRows.some((row) => row.quantity < 1)
+  const hasInvalidQuantity = includedRows.some(
+    (row) => row.quantity < 1 || row.quantity < row.quantityReturned
+  )
 
   const handleSubmit = async () => {
     if (!includedRows.length)
       return toast.error("Include at least one delivery item.")
     if (hasInvalidQuantity)
-      return toast.error("Delivery quantities must be at least 1.")
+      return toast.error("Delivery quantities must be at least 1 and not below the returned quantity.")
 
     const payload: UpdateDeliveryRequest = {
       delivery_person: deliveryPerson,
@@ -438,7 +442,7 @@ export function UpdateDeliveryFormDialog({
                             <TableCell className="py-3">
                               <Input
                                 type="number"
-                                min={1}
+                                min={row.quantityReturned > 0 ? row.quantityReturned : 1}
                                 disabled={!row.include}
                                 value={row.quantity}
                                 onChange={(event) =>
@@ -462,6 +466,14 @@ export function UpdateDeliveryFormDialog({
                               {quantityError && (
                                 <p className="mt-1 text-xs text-destructive">
                                   {quantityError}
+                                </p>
+                              )}
+                              {!quantityError && row.quantityReturned > 0 && (
+                                <p className="mt-1 text-[11px] text-muted-foreground">
+                                  <span className="font-medium text-amber-600 dark:text-amber-400">
+                                    {row.quantityReturned}
+                                  </span>{" "}
+                                  already returned
                                 </p>
                               )}
                             </TableCell>
