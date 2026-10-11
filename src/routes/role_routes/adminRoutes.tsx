@@ -25,7 +25,8 @@ import ClientPackageIndex from "@/pages/roles/admin/plan/client/client_packages/
 import ClientCreate from "@/pages/roles/admin/plan/client/Create"
 import InclusionsIndex from "@/pages/roles/admin/plan/inclusion/Index"
 import ServicePackageIndex from "@/pages/roles/admin/plan/service_package/index"
-
+import ServicePackageShow from "@/pages/roles/admin/plan/service_package/show"
+import ServicePackageEdit from "@/pages/roles/admin/plan/service_package/edit"
 import AnnouncementsIndex from "@/pages/roles/admin/announcement/Index"
 // import AnnouncementCreate from "@/pages/roles/admin/announcement/Create"
 // import AnnouncementEdit from "@/pages/roles/admin/announcement/Edit"
@@ -149,6 +150,16 @@ export const adminRoutes: RouteObject = {
               index: true,
               Component: ClientIndex,
               loader: clientsLoader,
+              shouldRevalidate: ({
+                currentUrl,
+                nextUrl,
+                defaultShouldRevalidate,
+              }) => {
+                if (currentUrl.pathname !== nextUrl.pathname) {
+                  return defaultShouldRevalidate
+                }
+                return false
+              },
             },
             {
               path: "create",
@@ -176,6 +187,14 @@ export const adminRoutes: RouteObject = {
             {
               index: true,
               Component: ServicePackageIndex,
+            },
+            {
+              path: ":id",
+              Component: ServicePackageShow,
+            },
+            {
+              path: ":id/edit",
+              Component: ServicePackageEdit,
             },
           ],
         },
@@ -211,6 +230,16 @@ export const adminRoutes: RouteObject = {
               index: true,
               Component: CaseIndex,
               loader: funeralCasesLoader,
+              shouldRevalidate: ({
+                currentUrl,
+                nextUrl,
+                defaultShouldRevalidate,
+              }) => {
+                if (currentUrl.pathname !== nextUrl.pathname) {
+                  return defaultShouldRevalidate
+                }
+                return false
+              },
             },
             {
               path: "new",

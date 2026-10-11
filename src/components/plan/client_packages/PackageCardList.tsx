@@ -11,6 +11,7 @@ import {
   CheckCircle2,
   Clock,
   FileText,
+  FileDown,
 } from "lucide-react"
 import type { ClientPackage, ClientPackageDetail } from "@/types/plan.type"
 import { useAuth } from "@/contexts/AuthContext";
@@ -21,6 +22,7 @@ interface PackageCardListProps {
   onProcessPayment: (pkg: ClientPackage) => void
   onViewInvoices: (detail: ClientPackageDetail) => void
   onEditPackage?: (pkg: ClientPackage) => void
+  onTransferPackage: (pkg: ClientPackage) => void
 }
 
 // ---------- Helpers ----------
@@ -87,12 +89,14 @@ const PackageCard = ({
   onProcessPayment,
   onViewInvoices,
   onEditPackage,
+  onTransferPackage,
 }: {
   pkg: ClientPackage
   onViewPackage: (pkg: ClientPackage) => void
   onProcessPayment: (pkg: ClientPackage) => void
   onViewInvoices: (detail: ClientPackageDetail) => void
   onEditPackage?: (pkg: ClientPackage) => void
+  onTransferPackage: (pkg: ClientPackage) => void 
 }) => {
   const detail = pkg.details?.[0]
   const { user } = useAuth()
@@ -106,6 +110,14 @@ const PackageCard = ({
 
   const StatusIcon = paymentStatusIcon(paymentStatus)
   const packageName = pkg.service_package?.name || `Package ${pkg.id}`
+
+  const canTransfer = (pkg: ClientPackage) => {
+    const s = (pkg.status || "").toLowerCase()
+    const hasBeneficiary = Boolean(pkg.details?.[0]?.beneficiary)
+    return s !== "used" && s !== "transferred" && hasBeneficiary
+  }
+
+  console.log(detail)
 
   return (
     <Card className="flex flex-col transition-shadow hover:shadow-md">
@@ -214,9 +226,9 @@ const PackageCard = ({
                 <p className="mt-0.5 font-medium tabular-nums">{pkg.quantity}</p>
               </div>
               <div>
-                <p className="text-muted-foreground">Beneficiaries</p>
+                <p className="text-muted-foreground">Beneficiary</p>
                 <p className="mt-0.5 font-medium tabular-nums">
-                  {detail.beneficiaries?.length ?? 0}
+                  {detail.beneficiary ? detail.beneficiary.name : "None"}
                 </p>
               </div>
             </div>
@@ -238,6 +250,21 @@ const PackageCard = ({
               Process Payment
             </Button>
           )}
+          <Button
+            variant="outline"
+            size="sm"
+            className="gap-1.5"
+            onClick={() => onTransferPackage(pkg)}
+            disabled={!canTransfer(pkg)}
+            title={
+              canTransfer(pkg)
+                ? "Download transfer form for signing"
+                : "This package can no longer be transferred"
+            }
+          >
+            <FileDown className="h-3.5 w-3.5" />
+            Transfer
+          </Button>
           <Button
             variant="ghost"
             size="sm"
@@ -272,6 +299,7 @@ const PackageCardList = ({
   onProcessPayment,
   onViewInvoices,
   onEditPackage,
+  onTransferPackage,
 }: PackageCardListProps) => {
 
   return (
@@ -284,6 +312,7 @@ const PackageCardList = ({
           onProcessPayment={onProcessPayment}
           onViewInvoices={onViewInvoices}
           onEditPackage={onEditPackage}
+          onTransferPackage={onTransferPackage}
         />
       ))}
     </div>

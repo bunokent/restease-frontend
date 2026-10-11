@@ -1,17 +1,17 @@
-import { useState } from "react"
-import { useLoaderData, useRevalidator } from "react-router-dom"
+import { useEffect, useState } from "react"
+import { useLoaderData, useRevalidator, useSearchParams } from "react-router-dom"
 import { LoaderPinwheel } from "lucide-react"
 import { toast } from "sonner"
 import ClientTableList from "@/components/plan/clients/ClientTableList"
 import ViewClientModal from "@/components/plan/clients/ViewClientModal"
 import EditClientModal from "@/components/plan/clients/EditClientModal"
-import type { Client } from "@/types/plan.type"
+import type { Client, ClientPagination } from "@/types/plan.type"
 import Header from "@/components/plan/clients/Header"
-import { fetchClients } from "@/services/plan.service" 
+import { fetchClients } from "@/services/plan.service"
 
 export const clientsLoader = async () => {
   try {
-    return await fetchClients()
+    return await fetchClients("")
   } catch (error) {
     console.error("Failed to fetch clients:", error)
     throw new Error("Failed to load clients")
@@ -19,33 +19,62 @@ export const clientsLoader = async () => {
 }
 
 const Index = () => {
-  const clients = useLoaderData() as Client[]
+  const loaded = useLoaderData() as ClientPagination
   const { revalidate, state } = useRevalidator()
+  const [searchParams, setSearchParams] = useSearchParams()
 
-  const [searchTerm, setSearchTerm] = useState("")
-  const [statusFilter, setStatusFilter] = useState<string>("all")
+  const [clients, setClients] = useState<ClientPagination>(loaded)
+
+  // Committed values (what's in the URL)
+  const searchTerm = searchParams.get("search") ?? ""
+  const statusFilter = searchParams.get("status") ?? "all"
+
+  // Draft input — updated on every keystroke, doesn't touch the URL
+  const [inputValue, setInputValue] = useState(searchTerm)
+
+  // Keep the draft in sync if the URL changes externally (back/forward, clear)
+  useEffect(() => {
+    setInputValue(searchTerm)
+  }, [searchTerm])
+
   const [openView, setOpenView] = useState(false)
   const [openEdit, setOpenEdit] = useState(false)
   const [currentClient, setCurrentClient] = useState<Client | null>(null)
 
   const isLoading = state === "loading"
 
-  const filteredClients = clients.filter((client) => {
-    const term = searchTerm.toLowerCase().trim()
+  useEffect(() => {
+    setClients(loaded)
+  }, [loaded])
 
-    const matchesSearch =
-      !term ||
-      client.f_name?.toLowerCase().includes(term) ||
-      client.l_name?.toLowerCase().includes(term) ||
-      `${client.f_name} ${client.l_name}`.toLowerCase().includes(term) ||
-      client.contact_number?.includes(term)
+  /** Commit the current input value to the URL (triggers the fetch). */
+  const commitSearch = (value: string) => {
+    const next = new URLSearchParams(searchParams)
+    next.delete("page")
+    const trimmed = value.trim()
+    if (trimmed) next.set("search", trimmed)
+    else next.delete("search")
+    setSearchParams(next, { replace: true })
+  }
 
-    const matchesStatus =
-      statusFilter === "all" ||
-      client.status?.toLowerCase() === statusFilter.toLowerCase()
+  const handleSearchSubmit = () => {
+    // Avoid a redundant navigation if nothing changed
+    if (inputValue.trim() === searchTerm) return
+    commitSearch(inputValue)
+  }
 
-    return matchesSearch && matchesStatus
-  })
+  const handleSearchClear = () => {
+    setInputValue("")
+    if (searchTerm) commitSearch("")
+  }
+
+  const setStatus = (value: string) => {
+    const next = new URLSearchParams(searchParams)
+    next.delete("page")
+    if (value && value !== "all") next.set("status", value)
+    else next.delete("status")
+    setSearchParams(next, { replace: true })
+  }
 
   const handleRefresh = async () => {
     await revalidate()
@@ -53,11 +82,15 @@ const Index = () => {
   }
 
   const handleClearFilters = () => {
-    setSearchTerm("")
-    setStatusFilter("all")
+    const next = new URLSearchParams(searchParams)
+    next.delete("search")
+    next.delete("status")
+    next.delete("page")
+    setSearchParams(next, { replace: true })
+    setInputValue("")
   }
 
-  if (isLoading && clients.length === 0) {
+  if (isLoading && (!clients || clients.data.length === 0)) {
     return (
       <div className="flex h-full w-full items-center justify-center">
         <LoaderPinwheel className="animate-spin" />
@@ -68,19 +101,22 @@ const Index = () => {
   return (
     <div className="p-5 h-full">
       <Header
-        searchTerm={searchTerm}
-        onSearchChange={setSearchTerm}
+        searchTerm={inputValue}
+        onSearchChange={setInputValue}
+        onSearchSubmit={handleSearchSubmit}
+        onSearchClear={handleSearchClear}
         statusFilter={statusFilter}
-        onStatusFilterChange={setStatusFilter}
+        onStatusFilterChange={setStatus}
         onRefresh={handleRefresh}
         isLoading={isLoading}
+        stats={clients.stats}
       />
 
       <ClientTableList
-        clients={filteredClients}
+        clients={clients}
+        setClients={setClients}
         setOpenView={setOpenView}
         setCurrentClient={setCurrentClient}
-        onRefresh={revalidate}
         searchTerm={searchTerm}
         statusFilter={statusFilter}
         onClearFilters={handleClearFilters}

@@ -11,7 +11,10 @@ import type {
     InvoiceSummary, 
     AddPackageRequest,
     UpdateClientPackageRequest,
-    ApiResponse 
+    ApiResponse, 
+    ClientPagination,
+    TransferPackagePayload,
+    TransferPackageResponse,
 } from "@/types/plan.type";
 
 export const fetchServicePackages = async (): Promise<ServicePackage[]> => {
@@ -24,14 +27,16 @@ export const fetchServicePackages = async (): Promise<ServicePackage[]> => {
 };
 
 // ============= CLIENTS =============
-export const fetchClients = async (): Promise<Client[]> => {
-    try {
-        const response = await api.get<ApiResponse<Client[]>>("/api/plan/client/s");
-        return response.data.data;
-    } catch (error) {
-        throw error as AxiosError;
+export const fetchClients = async (params: string) => {
+  try {
+    const response = await api.get(`/api/plan/client/s${params}`)
+    if (response.status === 200) {
+      return response.data.data
     }
-};
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
 
 export const fetchClientById = async (id: string): Promise<Client> => {
     try {
@@ -101,15 +106,47 @@ export const updateClientPackage = async (
     data: Partial<UpdateClientPackageRequest>
 ): Promise<Client> => {
     try {
-        const response = await api.patch<ApiResponse<{ client: Client }>>(
+        const response = await api.patch(
             `/api/plan/client/package/${id}/update`, 
             data
         );
-        return response.data.data.client;
+        return response.data.data;
     } catch (error) {
         throw error as AxiosError;
     }
 };
+
+
+export const transferClientPackage = async (
+  clientId: string,
+  packageId: number,
+  payload: TransferPackagePayload
+): Promise<TransferPackageResponse> => {
+  try {
+    const response = await api.post<TransferPackageResponse>(
+      `/api/plan/client/${clientId}/packages/${packageId}/transfer`,
+      payload
+    )
+    return response.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const downloadTransferForm = async (
+  clientId: string,
+  packageId: number
+): Promise<Blob> => {
+  try {
+    const response = await api.get(
+      `/api/plan/client/${clientId}/package/${packageId}/transfer-form`,
+      { responseType: "blob" }
+    )
+    return response.data as Blob
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
 
 // ============ PAYMENT INVOICES ============
 export const createPaymentInvoice = async (data: CreatePaymentInvoiceRequest): Promise<PaymentInvoice> => {

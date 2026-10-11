@@ -27,7 +27,7 @@ import {
     Users,
     Wallet,
 } from "lucide-react"
-import type { FuneralCase, PaymentMethod } from "@/types/case.type"
+import type { FuneralCase, ApproveFuneralCasePayload } from "@/types/case.type"
 import type { Casket } from "@/types/plan.type"
 import { approveFuneralCase } from "@/services/case.service"
 import ApproveCaseDialog from "./ApproveCaseDialog"
@@ -352,10 +352,7 @@ const ViewFuneralCaseModal = ({
     /* ---------- Auto-hide scrollbar ref ---------- */
     const scrollRef = useAutoHideScrollbar<HTMLDivElement>()
 
-    const handleApprove = async (payload: {
-        payment_method: PaymentMethod
-        notes: string | null
-    }) => {
+       const handleApprove = async (payload: ApproveFuneralCasePayload) => {
         if (!funeralCase) return
         setApproving(true)
         try {

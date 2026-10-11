@@ -27,8 +27,12 @@ export interface TransportDelivery {
   id: number
   transport_id: number
   request_item_id: number
+  item_id: string | null
+  item_detail_id: string | null
   item_name: string
   item_unit: string | null
+  item_type: string | null
+  item_description: string | null
   quantity: number
   quantity_received: number | null
   notes: string | null
@@ -88,16 +92,23 @@ export interface Transport {
 /* ─────────────────────────────────────────────
    Request with dispatch fields
    ───────────────────────────────────────────── */
+export interface DispatchItemOverride {
+  request_item_id: number
+  quantity: number
+}
 
 export interface StockCheckLine {
   request_item_id: number
   item_name: string
   item_unit: string | null
+  quantity: number
+  quantity_received: number
   requested: number
   in_stock: number
   dispatchable_qty: number
   can_dispatch: boolean
   fully_covered: boolean
+  is_completed: boolean
 }
 
 export interface DispatchableEmployee {
@@ -154,6 +165,7 @@ export interface DispatchRequestPayload {
   rider_id: string
   scheduled_at: string // "YYYY-MM-DD HH:mm:ss"
   notes?: string | null
+  items?: DispatchItemOverride[]
 }
 
 export interface HandOverPayload {
@@ -203,5 +215,24 @@ export interface DispatchBoardResponse {
 
 export interface RiderListResponse {
   data: RiderOption[]
+  message: string
+}
+/* ─────────────────────────────────────────────
+   transport view types
+   ───────────────────────────────────────────── */
+export interface TransportListMeta {
+  current_page: number
+  last_page: number
+  per_page: number
+  total: number
+  from: number | null
+  to: number | null
+}
+
+export interface TransportListResponse {
+  data: {
+    transports: Transport[]
+    meta: TransportListMeta
+  }
   message: string
 }

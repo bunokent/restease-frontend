@@ -17,7 +17,8 @@ import {
   ArrowRight,
   TrendingUp,
   CheckCircle,
-  AlertTriangle
+  AlertTriangle,
+  Heart
 } from "lucide-react"
 import { toast } from "sonner"
 import { Link } from "react-router-dom"
@@ -133,13 +134,17 @@ const StatusBadge = ({ status }: { status: string }) => {
 
 const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) => {
   const [isUpdating, setIsUpdating] = useState(false)
+  const [showTransferModal, setShowTransferModal] = useState(false)
+  const [isTransferring, setIsTransferring] = useState(false)
 
-  if (!client) return null
   const { user } = useAuth()
+  if (!client) return null
   const prefix = user!.active_role === "admin" ? "/admin" : "/frontdesk"
 
   const fullName = client.full_name || `${client.f_name || ""} ${client.l_name || ""}`.trim() || "Unnamed Client"
   const isActive = client.status?.toLowerCase() === "active"
+  const isDeceased = client.status?.toLowerCase() === "deceased"
+  const isInactive = client.status?.toLowerCase() === "inactive"
   const statusLabel = client.status?.charAt(0).toUpperCase() + client.status?.slice(1) || "N/A"
 
   const getInitials = (f_name: string, l_name: string): string => {
@@ -169,7 +174,7 @@ const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) =>
     return `₱${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   }
 
-  // Check if any package has status not equal to 'active'
+  // Check if any package has status 'suspended'
   const hasInactivePackage = (): boolean => {
     const clientWithPackages = client as Client & { packages?: ClientPackage[] }
     
@@ -177,15 +182,13 @@ const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) =>
       return false
     }
 
-    // Check if any package has status !== 'active'
     return clientWithPackages.packages.some(
       (pkg: ClientPackage) => pkg.status?.toLowerCase() === 'suspended'
     )
   }
 
-  // Determine if deactivate button should be shown (only when client has inactive package)
+  // Only show deactivate if client is active AND has an inactive package
   const shouldShowDeactivateButton = (): boolean => {
-    // Only show deactivate button if client is active AND has an inactive package
     return isActive && hasInactivePackage()
   }
 
@@ -234,22 +237,20 @@ const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) =>
     return totalAmount - totalPaid
   }
 
-  const getAllBeneficiaries = (): Beneficiary[] => {
-    const allBeneficiaries: Beneficiary[] = []
+  const getBeneficiary = (): Beneficiary | null => {
     const clientWithPackages = client as Client & { packages?: ClientPackage[] }
-    
-    clientWithPackages.packages?.forEach((pkg: ClientPackage) => {
-      pkg.details?.forEach((detail: ClientPackageDetail) => {
-        if (detail.beneficiaries) {
-          allBeneficiaries.push(...detail.beneficiaries)
+
+    for (const pkg of clientWithPackages.packages ?? []) {
+      for (const detail of pkg.details ?? []) {
+        if (detail.beneficiary) {
+          return detail.beneficiary
         }
-      })
-    })
-    
-    return allBeneficiaries
+      }
+    }
+    return null
   }
 
-  const beneficiaries = getAllBeneficiaries()
+  const beneficiary = getBeneficiary()
   const clientWithPackages = client as Client & { packages?: ClientPackage[] }
   const hasInactive = hasInactivePackage()
   const showDeactivate = shouldShowDeactivateButton()
@@ -272,6 +273,7 @@ const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) =>
         lg:max-w-5xl
         mx-auto
       ">
+        
         {/* Header */}
         <div className="shrink-0 border-b px-4 pt-6 pb-4 sm:px-6">
           <div className="flex items-start justify-between gap-4">
@@ -313,8 +315,7 @@ const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) =>
                 <Pencil className="h-4 w-4" />
                 Edit
               </Button>
-              {!isActive ? (
-                // Reactivate button (green) - only shown when client is inactive
+              {isInactive ? (
                 <Button
                   variant="default"
                   size="sm"
@@ -332,7 +333,6 @@ const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) =>
                   )}
                 </Button>
               ) : showDeactivate ? (
-                // Deactivate button (red) - only shown when client has inactive package
                 <Button
                   variant="destructive"
                   size="sm"
@@ -348,6 +348,17 @@ const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) =>
                       Deactivate
                     </>
                   )}
+                </Button>
+              ) : isDeceased ? (
+                <Button
+                    variant="outline"
+                    size="sm"
+                    className="gap-2"
+                    onClick={() => setShowTransferModal(true)}
+                    disabled={isUpdating}
+                >
+                    <RefreshCw className="h-4 w-4" />
+                    Transfer Account
                 </Button>
               ) : null}
             </div>
@@ -384,9 +395,9 @@ const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) =>
             <div className="rounded-lg border bg-muted/20 p-3">
               <div className="flex items-center gap-2 text-muted-foreground">
                 <Users className="h-4 w-4" />
-                <span className="text-xs font-medium">Beneficiaries</span>
+                <span className="text-xs font-medium">Beneficiary</span>
               </div>
-              <p className="text-xl font-bold mt-1">{beneficiaries.length}</p>
+              <p className="text-xl font-bold mt-1">{beneficiary ? 1 : 0}</p>
             </div>
             <div className="rounded-lg border bg-muted/20 p-3">
               <div className="flex items-center gap-2 text-muted-foreground">
@@ -461,51 +472,41 @@ const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) =>
             </div>
           </div>
 
-          {/* Beneficiaries */}
-          {beneficiaries.length > 0 && (
+          {/* Beneficiary (single, optional) */}
+          {beneficiary && (
             <div className="space-y-3">
               <h4 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                <Users className="h-4 w-4" />
-                Beneficiaries
-                <span className="rounded-full bg-muted px-2 py-0.5 text-[10px] font-semibold text-muted-foreground">
-                  {beneficiaries.length}
-                </span>
+                <Heart className="h-4 w-4" />
+                Beneficiary
               </h4>
 
               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                {beneficiaries.map((beneficiary: Beneficiary) => {
-                  const status = beneficiary.status ?? "active"
+                <div className="relative rounded-lg border bg-muted/20 p-3">
+                  {/* Status badge */}
+                  <div className="absolute right-2 top-2">
+                    <StatusBadge status={beneficiary.status ?? "active"} />
+                  </div>
 
-                  return (
-                    <div
-                      key={beneficiary.id}
-                      className="relative rounded-lg border bg-muted/20 p-3"
-                    >
-                      {/* Status badge */}
-                      <div className="absolute right-2 top-2">
-                        <StatusBadge status={status} />
-                      </div>
+                  <p
+                    className="truncate pr-16 text-sm font-medium"
+                    title={beneficiary.name}
+                  >
+                    {beneficiary.name}
+                  </p>
 
-                      <p
-                        className="truncate pr-16 text-sm font-medium"
-                        title={beneficiary.name}
-                      >
-                        {beneficiary.name}
-                      </p>
-
-                      <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                        <span className="truncate">
-                          <span className="text-muted-foreground/70">Relationship:</span>{" "}
-                          {beneficiary.beneficiary_relationship}
-                        </span>
-                        <span className="truncate">
-                          <span className="text-muted-foreground/70">Age:</span>{" "}
-                          {beneficiary.age}
-                        </span>
-                      </div>
-                    </div>
-                  )
-                })}
+                  <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                    <span className="truncate">
+                      <span className="text-muted-foreground/70">Relationship:</span>{" "}
+                      {beneficiary.beneficiary_relationship}
+                    </span>
+                    {beneficiary.age !== undefined && (
+                      <span className="truncate">
+                        <span className="text-muted-foreground/70">Age:</span>{" "}
+                        {beneficiary.age}
+                      </span>
+                    )}
+                  </div>
+                </div>
               </div>
             </div>
           )}
@@ -576,6 +577,25 @@ const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) =>
                               </>
                             )}
                           </div>
+
+                          {/* Inline beneficiary preview (single) */}
+                          {detail?.beneficiary && (
+                            <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
+                              <Heart className="h-3 w-3 text-rose-500 shrink-0" />
+                              <span className="truncate">
+                                Beneficiary:{" "}
+                                <span className="font-medium text-foreground">
+                                  {detail.beneficiary.name}
+                                </span>
+                                {detail.beneficiary.beneficiary_relationship && (
+                                  <span className="text-muted-foreground">
+                                    {" "}
+                                    ({detail.beneficiary.beneficiary_relationship})
+                                  </span>
+                                )}
+                              </span>
+                            </div>
+                          )}
                         </div>
 
                         <div className="flex items-center gap-4 shrink-0">

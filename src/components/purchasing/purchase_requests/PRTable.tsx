@@ -279,16 +279,24 @@ export function PRTable({
                   const isSelected = selectedIds.has(request.id)
                   const canCreatePO = request.status === "pending"
 
-                  // ✅ Cast to DispatchableRequest — it has the extra fields
+                  //  Cast to DispatchableRequest — it has the extra fields
                   const dispatchInfo = request as DispatchableRequest
                   const canDispatch = dispatchInfo.dispatchable === true
                   const reason = dispatchInfo.dispatch_reason
 
-                  // ✅ Partial if any line has stock but not enough to fully cover
+                  const hideDispatch =
+                    request.status === "declined" ||
+                    request.status === "completed"
+
+                  // Partial when at least one pending line isn't fully covered
+                  const pendingLines =
+                    dispatchInfo.stock_check?.filter(
+                      (line) => !line.is_completed
+                    ) ?? []
+
                   const isPartial =
-                    dispatchInfo.stock_check?.some(
-                      (line) => !line.fully_covered && line.can_dispatch
-                    ) ?? false
+                    pendingLines.length > 0 &&
+                    pendingLines.some((line) => !line.fully_covered)
 
                   return (
                     <TableRow
@@ -333,25 +341,28 @@ export function PRTable({
 
                       <TableCell>
                         <div className="mr-2 flex items-center justify-end gap-2">
-                          <Button
-                            size="sm"
-                            disabled={!canDispatch}
-                            title={
-                              !canDispatch
-                                ? (reason ?? "Not ready for dispatch")
-                                : undefined
-                            }
-                            onClick={() => openAssignDialog(dispatchInfo)}
-                            className="relative"
-                          >
-                            <Truck className="mr-1 h-4 w-4" />
-                            Dispatch
-                            {isPartial && canDispatch && (
-                              <span className="ml-1 rounded-full bg-amber-500/20 px-1.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
-                                Partial
-                              </span>
-                            )}
-                          </Button>
+                          {/* ✅ Dispatch — hidden for declined / completed */}
+                          {!hideDispatch && (
+                            <Button
+                              size="sm"
+                              disabled={!canDispatch}
+                              title={
+                                !canDispatch
+                                  ? (reason ?? "Not ready for dispatch")
+                                  : undefined
+                              }
+                              onClick={() => openAssignDialog(dispatchInfo)}
+                              className="relative"
+                            >
+                              <Truck className="mr-1 h-4 w-4" />
+                              Dispatch
+                              {isPartial && canDispatch && (
+                                <span className="ml-1 rounded-full bg-amber-500/20 px-1.5 text-[10px] font-medium text-amber-700 dark:text-amber-300">
+                                  Partial
+                                </span>
+                              )}
+                            </Button>
+                          )}
 
                           {canCreatePO && (
                             <Link to={`./convert-to-po?id=${request.id}`}>

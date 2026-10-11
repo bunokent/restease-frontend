@@ -10,18 +10,17 @@ import type {
  *  =============== GET =======================
  */
 
-export const fetchCases = async () => {
-    try {
-        const response = await api.get('/api/case');
+export const fetchCases = async (params: string) => {
+  try {
+    const response = await api.get(`/api/case${params}`)
 
-        if (response.status === 200) {
-            return response.data;
-        }
-        return [];
-    } catch (error) {
-        throw error as AxiosError;
+    if (response.status === 200) {
+      return response.data.data
     }
-};
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
 
 /**
  *  =============== POST =======================
