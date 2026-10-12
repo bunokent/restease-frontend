@@ -6,9 +6,12 @@ import type {
   EditRoleRequest,
 } from "@/types/hris.type.ts"
 
-export const fetchEmployees = async () => {
+export const fetchEmployees = async (params?: {
+  search?: string
+  page?: string | number
+}) => {
   try {
-    const response = await api.get("/api/employees")
+    const response = await api.get("/api/employees", { params })
 
     if (response.status === 200) {
       return response.data
@@ -42,9 +45,12 @@ export const fetchRolePermissions = async () => {
   }
 }
 
-export const fetchEmployeesRoles = async () => {
+export const fetchEmployeesRoles = async (params?: {
+  search?: string
+  page?: string | number
+}) => {
   try {
-    const response = await api.get("/api/employees/roles")
+    const response = await api.get("/api/employees/roles", { params })
 
     if (response.status === 200) {
       return response.data

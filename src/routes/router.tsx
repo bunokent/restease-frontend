@@ -1,4 +1,4 @@
-import { createBrowserRouter, Navigate, replace } from "react-router-dom"
+import { createBrowserRouter, Navigate } from "react-router-dom"
 import ProtectedRoute from "@/routes/ProtectedRoute.tsx"
 import Index from "@/pages/Index.tsx"
 import Login from "@/pages/auth/Login.tsx"

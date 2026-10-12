@@ -31,7 +31,7 @@ import {
 } from "@/components/ui/dialog.tsx"
 import { useRevalidator } from "react-router-dom"
 
-const ALLOWED_MULTI_ROLES = ["Painter", "Carpenter"]
+const ALLOWED_MULTI_ROLES = ["painter", "carpenter"]
 
 export interface EmpRolesEditLoaderType {
   empData: {
