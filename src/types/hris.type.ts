@@ -62,6 +62,7 @@ export interface Employee {
 export interface Role {
   id: number
   name: string
+  display_name: string
 
   //relationships
   permissions?: Permission[]

@@ -61,7 +61,7 @@ const HRLayout = () => {
   const fName = user?.employee?.f_name ?? ""
   const lName = user?.employee?.l_name ?? ""
   const email = user?.email ?? ""
-  const primaryRole = user?.roles?.[0]?.name ?? "User"
+  const primaryRole = user?.active_role_display ?? "User"
   const initial = fName?.[0]?.toUpperCase() ?? "U"
 
   async function handleLogout() {
