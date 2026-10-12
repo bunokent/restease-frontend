@@ -6,11 +6,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table.tsx"
-import { Edit, EyeIcon, ShieldCheck, Users } from "lucide-react"
-import { Link } from "react-router-dom"
+import { Edit, EyeIcon, Users } from "lucide-react"
 import { Button } from "../ui/button.tsx"
-import * as React from "react"
 import type { Employee } from "@/types/hris.type.ts"
+import React, { useState } from "react"
+import RolesEditFormDialog from "./RolesEditFormDialog.tsx"
 
 interface Props {
   employees: Employee[]
@@ -34,6 +34,8 @@ const avatarClass = (id: string) =>
   AVATAR_COLORS[id.charCodeAt(0) % AVATAR_COLORS.length]
 
 const RolesTable = ({ employees, setSelectedEmployee, setOpen }: Props) => {
+  const [currentEmployee, setCurrentEmployee] = useState<Employee | null>(null)
+  const [openUpdate, setOpenUpdate] = useState<boolean>(false)
   if (!employees.length) {
     return (
       <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-gray-50/50 px-6 py-16 text-center dark:border-gray-700 dark:bg-gray-800/30">
@@ -172,17 +174,19 @@ const RolesTable = ({ employees, setSelectedEmployee, setOpen }: Props) => {
                       <span className="sr-only">View</span>
                     </Button>
 
-                    <Link to={`${employee.id}/edit`}>
-                      <Button
-                        size="icon"
-                        variant="ghost"
-                        title="Edit"
-                        className="h-8 w-8 cursor-pointer rounded-lg text-muted-foreground transition-colors hover:bg-amber-50 hover:text-amber-600 dark:hover:bg-amber-950/40 dark:hover:text-amber-400"
-                      >
-                        <Edit className="h-4 w-4" />
-                        <span className="sr-only">Edit</span>
-                      </Button>
-                    </Link>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      title="Edit"
+                      className="h-8 w-8 cursor-pointer rounded-lg text-muted-foreground transition-colors hover:bg-amber-50 hover:text-amber-600 dark:hover:bg-amber-950/40 dark:hover:text-amber-400"
+                      onClick={() => {
+                        setCurrentEmployee(employee)
+                        setOpenUpdate(true)
+                      }}
+                    >
+                      <Edit className="h-4 w-4" />
+                      <span className="sr-only">Edit</span>
+                    </Button>
                   </div>
                 </TableCell>
               </TableRow>
@@ -190,6 +194,14 @@ const RolesTable = ({ employees, setSelectedEmployee, setOpen }: Props) => {
           })}
         </TableBody>
       </Table>
+
+      {currentEmployee && (
+        <RolesEditFormDialog
+          employeeId={currentEmployee.id}
+          open={openUpdate}
+          setOpen={setOpenUpdate}
+        />
+      )}
     </div>
   )
 }

@@ -7,14 +7,9 @@ import EmpIndex, { empIndexLoader } from "@/pages/roles/hr/employees/Index.tsx"
 import EmpDetails, {
   empDetailsLoader,
 } from "@/pages/roles/hr/employees/Details.tsx"
-import EmpEdit, { empEditLoader } from "@/pages/roles/hr/employees/Edit.tsx"
-import EmpCreate, {
-  rolePermissionsLoader,
-} from "@/pages/roles/hr/employees/Create.tsx"
 import RolesIndex, {
   employeesRolesLoader,
 } from "@/pages/roles/hr/roles/Index.tsx"
-import RolesEdit, { empRolesEditLoader } from "@/pages/roles/hr/roles/Edit.tsx"
 import Payroll from "@/pages/roles/hr/Payroll.tsx"
 import ErrorBoundary from "@/pages/errors/ErrorBoundary.tsx"
 
@@ -48,16 +43,6 @@ export const hrRoutes: RouteObject = {
               Component: EmpDetails,
               loader: empDetailsLoader,
             },
-            {
-              path: ":id/edit",
-              Component: EmpEdit,
-              loader: empEditLoader,
-            },
-            {
-              path: "create",
-              Component: EmpCreate,
-              loader: rolePermissionsLoader,
-            },
           ],
         },
         {
@@ -67,11 +52,6 @@ export const hrRoutes: RouteObject = {
               index: true,
               Component: RolesIndex,
               loader: employeesRolesLoader,
-            },
-            {
-              path: ":id/edit",
-              Component: RolesEdit,
-              loader: empRolesEditLoader,
             },
           ],
         },

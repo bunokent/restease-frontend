@@ -10,6 +10,8 @@ import { Edit, EyeIcon, Phone, Users } from "lucide-react"
 import { Link } from "react-router-dom"
 import { Button } from "../ui/button.tsx"
 import type { Employee } from "@/types/hris.type.ts"
+import { useState } from "react"
+import EmployeeEditFormDialog from "./EmployeeEditFormDialog.tsx"
 
 interface Props {
   employees: Employee[]
@@ -31,6 +33,8 @@ const avatarClass = (id: string) =>
   AVATAR_COLORS[id.charCodeAt(0) % AVATAR_COLORS.length]
 
 const EmployeesTable = ({ employees }: Props) => {
+  const [openUpdate, setOpenUpdate] = useState<boolean>(false)
+  const [currentEmployee, setCurrentEmployee] = useState<Employee | null>(null)
   if (!employees.length) {
     return (
       <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-gray-50/50 px-6 py-16 text-center dark:border-gray-700 dark:bg-gray-800/30">
@@ -142,22 +146,32 @@ const EmployeesTable = ({ employees }: Props) => {
                     </Button>
                   </Link>
 
-                  <Link to={`${employee.id}/edit`}>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      title="Edit"
-                      className="h-8 w-8 cursor-pointer rounded-lg text-muted-foreground transition-colors hover:bg-amber-50 hover:text-amber-600 dark:hover:bg-amber-950/40 dark:hover:text-amber-400"
-                    >
-                      <Edit className="h-4 w-4" />
-                    </Button>
-                  </Link>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    title="Edit"
+                    className="h-8 w-8 cursor-pointer rounded-lg text-muted-foreground transition-colors hover:bg-amber-50 hover:text-amber-600 dark:hover:bg-amber-950/40 dark:hover:text-amber-400"
+                    onClick={() => {
+                      setCurrentEmployee(employee)
+                      setOpenUpdate(true)
+                    }}
+                  >
+                    <Edit className="h-4 w-4" />
+                  </Button>
                 </div>
               </TableCell>
             </TableRow>
           ))}
         </TableBody>
       </Table>
+
+      {currentEmployee && (
+        <EmployeeEditFormDialog
+          employeeId={currentEmployee.id}
+          open={openUpdate}
+          setOpen={setOpenUpdate}
+        />
+      )}
     </div>
   )
 }
