@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   Dialog,
@@ -25,6 +26,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
 import { destroySupplier } from "@/services/purchasing.service.ts"
+import { cn } from "@/lib/utils"
 import {
   Inbox,
   Loader2,
@@ -35,6 +37,9 @@ import {
   Trash2,
   Package,
   Building2,
+  AlertCircle,
+  CheckCircle2,
+  ClipboardCheck,
 } from "lucide-react"
 
 interface Props {
@@ -147,14 +152,30 @@ const SupplierTable = ({
   const [currentDeleteSupplier, setCurrentDeleteSupplier] =
     useState<Supplier | null>(null)
   const [deleting, setDeleting] = useState<boolean>(false)
+  const [confirmText, setConfirmText] = useState("")
+
+  const canConfirmDelete = confirmText.trim() === "CONFIRM"
+  const hasPurchaseOrders =
+    (currentDeleteSupplier?.total_purchase_orders ?? 0) > 0
+
+  const handleDeleteDialogChange = (open: boolean) => {
+    setOpenDelete(open)
+    if (!open) {
+      setConfirmText("")
+      setCurrentDeleteSupplier(null)
+    }
+  }
 
   async function handleDelete() {
+    if (!canConfirmDelete || hasPurchaseOrders) return
+
     setDeleting(true)
     try {
       const response = await destroySupplier(currentDeleteSupplier?.id ?? "")
 
       toast.success(response?.message)
       setCurrentDeleteSupplier(null)
+      setConfirmText("")
       setOpenDelete(false)
       onRefresh?.()
     } catch (error) {
@@ -296,6 +317,16 @@ const SupplierTable = ({
 
                       <TableCell className="py-4 pr-6">
                         <div className="flex items-center justify-end gap-1">
+                          <Link to={`${supplier.id}/items`}>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              className="cursor-pointer"
+                            >
+                              <Package className="mr-1 h-4 w-4" />
+                              View Items
+                            </Button>
+                          </Link>
                           <Button
                             variant="ghost"
                             size="sm"
@@ -320,17 +351,27 @@ const SupplierTable = ({
                             <Pencil className="mr-1 h-4 w-4" />
                             Edit
                           </Button>
-                          <Button
-                            variant="destructive"
-                            size="sm"
-                            className="cursor-pointer"
-                            onClick={() => {
-                              setCurrentDeleteSupplier(supplier)
-                              setOpenDelete(true)
-                            }}
+                          <span
+                            title={
+                              (supplier.total_purchase_orders ?? 0) > 0
+                                ? "This supplier is linked to purchase orders and cannot be deleted."
+                                : undefined
+                            }
                           >
-                            <Trash2 className="h-4 w-4" />
-                          </Button>
+                            <Button
+                              variant="destructive"
+                              size="sm"
+                              className="cursor-pointer"
+                              disabled={(supplier.total_purchase_orders ?? 0) > 0}
+                              onClick={() => {
+                                setCurrentDeleteSupplier(supplier)
+                                setConfirmText("")
+                                setOpenDelete(true)
+                              }}
+                            >
+                              <Trash2 className="h-4 w-4" />
+                            </Button>
+                          </span>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -379,7 +420,7 @@ const SupplierTable = ({
       </Card>
 
       {/* Delete confirmation */}
-      <Dialog open={openDelete} onOpenChange={setOpenDelete}>
+      <Dialog open={openDelete} onOpenChange={handleDeleteDialogChange}>
         <DialogContent className="max-w-md gap-0 overflow-hidden p-0 sm:max-w-lg">
           <div className="border-b px-6 pt-6 pb-4">
             <DialogHeader>
@@ -436,13 +477,70 @@ const SupplierTable = ({
                 </span>
               </div>
             </div>
+
+            {hasPurchaseOrders ? (
+              <div className="mt-4 flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                <p>
+                  This supplier is linked to{" "}
+                  {currentDeleteSupplier?.total_purchase_orders} purchase order
+                  {currentDeleteSupplier?.total_purchase_orders === 1
+                    ? ""
+                    : "s"}{" "}
+                  and cannot be deleted.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-4 space-y-2">
+                <Label
+                  htmlFor="confirm-delete"
+                  className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground"
+                >
+                  <ClipboardCheck
+                    className={cn(
+                      "h-3.5 w-3.5 transition-colors",
+                      canConfirmDelete ? "text-green-500" : "text-muted-foreground"
+                    )}
+                  />
+                  Type{" "}
+                  <span className="font-semibold text-foreground">CONFIRM</span>{" "}
+                  to delete this supplier
+                </Label>
+                <div className="relative">
+                  <Input
+                    id="confirm-delete"
+                    value={confirmText}
+                    onChange={(e) => setConfirmText(e.target.value)}
+                    placeholder="CONFIRM"
+                    autoComplete="off"
+                    className={cn(
+                      "h-9 pr-9 transition-all duration-200",
+                      canConfirmDelete &&
+                        "border-green-500 text-green-600 focus-visible:border-green-500 focus-visible:ring-green-500/30 dark:text-green-400"
+                    )}
+                    disabled={deleting}
+                  />
+                  <span
+                    className={cn(
+                      "pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 transition-all duration-300",
+                      canConfirmDelete
+                        ? "scale-100 opacity-100"
+                        : "scale-50 opacity-0"
+                    )}
+                    aria-hidden
+                  >
+                    <CheckCircle2 className="h-4 w-4 text-green-500" />
+                  </span>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="border-t px-6 py-4">
             <DialogFooter className="flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <Button
                 variant="outline"
-                onClick={() => setOpenDelete(false)}
+                onClick={() => handleDeleteDialogChange(false)}
                 className="w-full cursor-pointer sm:w-auto"
               >
                 Cancel
@@ -451,7 +549,7 @@ const SupplierTable = ({
                 variant="destructive"
                 className="w-full cursor-pointer gap-2 sm:w-auto"
                 onClick={handleDelete}
-                disabled={deleting}
+                disabled={deleting || hasPurchaseOrders || !canConfirmDelete}
               >
                 <Trash2 className="h-4 w-4" />
                 {deleting ? <Loader2 className="animate-spin" /> : "Delete"}

@@ -221,6 +221,7 @@ export interface Supplier {
 
   // relationship count
   total_items?: number
+  total_purchase_orders?: number
 }
 
 export interface Item {
