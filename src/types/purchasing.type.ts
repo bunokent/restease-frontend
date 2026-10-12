@@ -434,10 +434,34 @@ export interface PurchaseRequest extends Request {
 
 export interface PurchaseRequestPagination extends Pagination {
   data: PurchaseRequest[]
+  stats?: {
+    total: number
+    pending: number
+    approved: number
+    completed: number
+    this_month: number
+  }
 }
 
 export interface PurchaseOrderPagination extends Pagination {
   data: PurchaseOrder[]
+  stats?: {
+    total: number
+    pending: number
+    approved: number
+    completed: number
+    this_month: number
+  }
+}
+
+export interface SupplierPagination extends Pagination {
+  data: Supplier[]
+  stats: {
+    total: number
+    active: number
+    inactive: number
+    total_items: number
+  }
 }
 
 export interface DeliveryPagination extends Pagination {

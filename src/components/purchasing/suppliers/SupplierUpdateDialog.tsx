@@ -10,14 +10,14 @@ import * as React from "react"
 import type { SupplierRequest, Supplier } from "@/types/purchasing.type.ts"
 import SupplierForm from "@/components/purchasing/suppliers/SupplierForm.tsx"
 interface Props {
-  setSuppliers: React.Dispatch<React.SetStateAction<Supplier[]>>
+  onSuccess?: () => void
   open: boolean
   setOpen: React.Dispatch<React.SetStateAction<boolean>>
   supplier: Supplier | null
 }
 
 const SupplierUpdateDialog = ({
-  setSuppliers,
+  onSuccess,
   open,
   setOpen,
   supplier,
@@ -50,7 +50,7 @@ const SupplierUpdateDialog = ({
         <div className="flex-1 overflow-y-auto px-4 py-2 sm:px-6">
           <SupplierForm
             id={supplier?.id ?? null}
-            setSuppliers={setSuppliers}
+            onSuccess={onSuccess}
             initData={initData}
             setOpen={setOpen}
             type="update"

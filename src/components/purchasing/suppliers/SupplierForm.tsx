@@ -21,7 +21,7 @@ import {
 import { toast } from "sonner"
 import * as React from "react"
 import { useState } from "react"
-import type { SupplierRequest, Supplier } from "@/types/purchasing.type.ts"
+import type { SupplierRequest } from "@/types/purchasing.type.ts"
 import {
   Select,
   SelectContent,
@@ -34,14 +34,14 @@ import {
 interface Props {
   initData: SupplierRequest
   id: string | null
-  setSuppliers: React.Dispatch<React.SetStateAction<Supplier[]>>
+  onSuccess?: () => void
   setOpen: React.Dispatch<React.SetStateAction<boolean>>
   type: "update" | "create"
 }
 
 const statusOptions = ["active", "inactive"]
 
-const SupplierForm = ({ id, initData, setSuppliers, setOpen, type }: Props) => {
+const SupplierForm = ({ id, initData, onSuccess, setOpen, type }: Props) => {
   const [data, setData] = useState<SupplierRequest>(initData)
   const [errors, setErrors] = useState<Record<string, string[]> | null>(null)
   const [loading, setLoading] = useState<boolean>(false)
@@ -86,25 +86,17 @@ const SupplierForm = ({ id, initData, setSuppliers, setOpen, type }: Props) => {
 
         if (response) {
           setErrors(null)
-          setSuppliers((prev) =>
-            [...prev, response.data].sort((a, b) =>
-              a.name.localeCompare(b.name)
-            )
-          )
           setData(initData)
           toast.success(response?.message)
+          onSuccess?.()
         }
       } else {
         const response = await updateSupplier(id, data)
 
         if (response) {
           setErrors(null)
-          setSuppliers((prev) =>
-            [...[...prev].filter((s) => s.id !== id), response?.data].sort(
-              (a, b) => a.name.localeCompare(b.name)
-            )
-          )
           toast.success(response?.message)
+          onSuccess?.()
         }
       }
     } catch (error) {

@@ -26,9 +26,19 @@ import type {
 
 // **********************************  SUPPLIERS ********************************
 
-export const fetchSuppliers = async () => {
+export const fetchSuppliers = async (params?: {
+  search?: string
+  status?: string
+  page?: string | number
+}) => {
   try {
-    const response = await api.get("/api/suppliers")
+    const response = await api.get("/api/suppliers", {
+      params: {
+        search: params?.search ?? "",
+        status: params?.status ?? "all",
+        page: params?.page ?? 1,
+      },
+    })
 
     if (response.status === 200) {
       return response.data
