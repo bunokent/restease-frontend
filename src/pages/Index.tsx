@@ -16,9 +16,15 @@ import {
   Award,
   ArrowRight,
   Menu,
-  X,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet"
 import {
   Card,
   CardContent,
@@ -52,13 +58,10 @@ const Index = () => {
 
   const location = useLocation()
 
-  /* ─────────── Hash scroll on mount / hash change ─────────── */
-
   useEffect(() => {
     if (!location.hash) return
 
     const id = location.hash.replace("#", "")
-    // Wait for render + layout so the target element exists
     const timer = setTimeout(() => {
       const el = document.getElementById(id)
       if (el) {
@@ -69,15 +72,13 @@ const Index = () => {
     return () => clearTimeout(timer)
   }, [location.hash])
 
-  /* ─────────── Fetch service packages ─────────── */
-
   useEffect(() => {
     const load = async () => {
       try {
         const res = await fetchServicePackages({ status: "active" })
         setServicePackages(res?.data?.service_packages ?? [])
       } catch (err) {
-        console.error("❌ Failed to load services:", err)
+        console.error(" Failed to load services:", err)
       } finally {
         setServicesLoading(false)
       }
@@ -100,6 +101,7 @@ const Index = () => {
   const isDarkMode = mounted && (theme === "dark" || resolvedTheme === "dark")
 
   const navLinks = [
+    { href: "#", label: "Home" },
     { href: "#services", label: "Services" },
     { href: "#about", label: "About" },
     { href: "#testimonials", label: "Testimonials" },
@@ -190,7 +192,7 @@ const Index = () => {
   ]
 
   return (
-    <div className="min-h-screen bg-background">
+    <div id="home" className="min-h-screen bg-background">
       {/* Navigation */}
       <nav
         className={cn(
@@ -274,27 +276,45 @@ const Index = () => {
                 </Link>
               </Button>
             )}
+
+            {/* Mobile sidebar toggle */}
+            <Button
+              variant={isScrolled ? "default" : "secondary"}
+              size="icon"
+              className="md:hidden"
+              aria-label="Open menu"
+              aria-expanded={isMobileMenuOpen}
+              onClick={() => setIsMobileMenuOpen(true)}
+            >
+              <Menu className="h-5 w-5" />
+            </Button>
           </div>
         </div>
 
-        {isMobileMenuOpen && (
-          <motion.div
-            initial={{ opacity: 0, height: 0 }}
-            animate={{ opacity: 1, height: "auto" }}
-            exit={{ opacity: 0, height: 0 }}
-            className="border-b bg-background/95 shadow-lg backdrop-blur supports-[backdrop-filter]:bg-background/60 md:hidden"
-          >
-            <div className="container mx-auto space-y-3 px-4 py-4">
+        {/* Collapsible mobile action sidebar */}
+        <Sheet open={isMobileMenuOpen} onOpenChange={setIsMobileMenuOpen}>
+          <SheetContent side="right" className="w-72 gap-0 p-0">
+            <SheetHeader className="border-b px-5 py-4 pr-12 text-left">
+              <SheetTitle>Menu</SheetTitle>
+              <SheetDescription className="sr-only">
+                Site navigation and account actions
+              </SheetDescription>
+            </SheetHeader>
+
+            <nav className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-4">
               {navLinks.map((link) => (
                 <a
                   key={link.href}
                   href={link.href}
-                  className="block py-2 text-foreground hover:text-primary"
+                  className="rounded-lg px-3 py-2.5 text-base font-medium text-foreground transition-colors hover:bg-muted hover:text-primary"
                   onClick={() => setIsMobileMenuOpen(false)}
                 >
                   {link.label}
                 </a>
               ))}
+            </nav>
+
+            <div className="border-t p-4">
               <Button className="w-full" asChild>
                 {user ? (
                   <Link
@@ -302,6 +322,7 @@ const Index = () => {
                     onClick={() => setIsMobileMenuOpen(false)}
                   >
                     Go to Dashboard
+                    <ArrowRight className="ml-2 h-4 w-4" />
                   </Link>
                 ) : (
                   <Link
@@ -313,8 +334,8 @@ const Index = () => {
                 )}
               </Button>
             </div>
-          </motion.div>
-        )}
+          </SheetContent>
+        </Sheet>
       </nav>
 
       {/* Hero Section */}
