@@ -17,8 +17,12 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Button } from "@/components/ui/button"
-import { Link2, PlusCircle, Truck } from "lucide-react"
-import type { Supplier } from "@/types/purchasing.type"
+import { Link2, Truck } from "lucide-react"
+import type {
+  PaymentMethod,
+  PaymentTerms,
+  Supplier,
+} from "@/types/purchasing.type"
 
 interface PurchaseLine {
   key: string
@@ -39,13 +43,17 @@ interface ConvertToPOUnattachedCardProps {
   supplierId: string
   group: SupplierGroup
   taxPercentage: number
-  paymentMode: "cash" | "credit" | "cod"
-  dueDate: string
+  paymentMethod: PaymentMethod
+  paymentTerms: PaymentTerms
+  neededAt: string
+  shippingCharge: number
   status: "draft" | "pending"
   onStatusChange: (value: "draft" | "pending") => void
-  onDueDateChange: (value: string) => void
+  onNeededAtChange: (value: string) => void
   onTaxChange: (value: string) => void
-  onPaymentModeChange: (value: "cash" | "credit" | "cod") => void
+  onPaymentMethodChange: (value: PaymentMethod) => void
+  onPaymentTermsChange: (value: PaymentTerms) => void
+  onShippingChargeChange: (value: string) => void
   onAttach: () => void
 }
 
@@ -53,17 +61,21 @@ export default function ConvertToPOUnattachedCard({
   supplierId,
   group,
   taxPercentage,
-  paymentMode,
-  dueDate,
+  paymentMethod,
+  paymentTerms,
+  neededAt,
+  shippingCharge,
   status,
   onStatusChange,
-  onDueDateChange,
+  onNeededAtChange,
   onTaxChange,
-  onPaymentModeChange,
+  onPaymentMethodChange,
+  onPaymentTermsChange,
+  onShippingChargeChange,
   onAttach,
 }: ConvertToPOUnattachedCardProps) {
   const taxAmount = group.subtotal * (taxPercentage / 100)
-  const total = group.subtotal + taxAmount
+  const total = group.subtotal + taxAmount + shippingCharge
 
   return (
     <Card className="border-primary/10">
@@ -131,26 +143,28 @@ export default function ConvertToPOUnattachedCard({
             </TableBody>
           </Table>
         </div>
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-          <div className="flex items-center gap-2">
+
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+          <div className="space-y-1">
             <Label
-              htmlFor={`due-date-${supplierId}`}
-              className="text-sm whitespace-nowrap"
+              htmlFor={`needed-${supplierId}`}
+              className="text-xs text-muted-foreground"
             >
-              Due Date
+              Needed At
             </Label>
             <Input
-              id={`due-date-${supplierId}`}
+              id={`needed-${supplierId}`}
               type="date"
-              value={dueDate}
-              onChange={(event) => onDueDateChange(event.target.value)}
-              className="h-8 w-36"
+              value={neededAt}
+              onChange={(event) => onNeededAtChange(event.target.value)}
+              className="h-8"
             />
           </div>
-          <div className="flex items-center gap-2">
+
+          <div className="space-y-1">
             <Label
               htmlFor={`tax-${supplierId}`}
-              className="text-sm whitespace-nowrap"
+              className="text-xs text-muted-foreground"
             >
               Tax %
             </Label>
@@ -161,49 +175,94 @@ export default function ConvertToPOUnattachedCard({
               max={100}
               value={taxPercentage}
               onChange={(event) => onTaxChange(event.target.value)}
-              className="h-8 w-20"
+              className="h-8"
             />
           </div>
-          <div className="flex items-center gap-2">
+
+          <div className="space-y-1">
             <Label
-              htmlFor={`payment-${supplierId}`}
-              className="text-sm whitespace-nowrap"
+              htmlFor={`shipping-${supplierId}`}
+              className="text-xs text-muted-foreground"
             >
-              Payment
+              Shipping Charge
+            </Label>
+            <Input
+              id={`shipping-${supplierId}`}
+              type="number"
+              min={0}
+              step="0.01"
+              value={shippingCharge}
+              onChange={(event) => onShippingChargeChange(event.target.value)}
+              className="h-8"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <Label
+              htmlFor={`payment-method-${supplierId}`}
+              className="text-xs text-muted-foreground"
+            >
+              Payment Method
             </Label>
             <Select
-              value={paymentMode}
+              value={paymentMethod}
               onValueChange={(value) =>
-                onPaymentModeChange(value as "cash" | "credit" | "cod")
+                onPaymentMethodChange(value as PaymentMethod)
               }
             >
-              <SelectTrigger className="h-8 w-32">
-                <span className="capitalize">
-                  {paymentMode.replace("_", " ")}
-                </span>
+              <SelectTrigger className="h-8 w-full">
+                <span className="capitalize">{paymentMethod}</span>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="cash">Cash</SelectItem>
-                <SelectItem value="cod">COD</SelectItem>
+                <SelectItem value="cheque">Cheque</SelectItem>
               </SelectContent>
             </Select>
           </div>
-          <div className="flex flex-col items-end space-y-1">
-            <div className="flex w-full justify-between gap-6 text-sm">
-              <span className="text-muted-foreground">Subtotal:</span>
-              <span className="font-medium">₱{group.subtotal.toFixed(2)}</span>
-            </div>
-            <div className="flex w-full justify-between gap-6 text-sm">
-              <span className="text-muted-foreground">
-                Tax ({taxPercentage}%):
-              </span>
-              <span className="font-medium">₱{taxAmount.toFixed(2)}</span>
-            </div>
-            <Separator className="my-1" />
-            <div className="flex w-full justify-between gap-6 text-base font-bold">
-              <span>Total:</span>
-              <span>₱{total.toFixed(2)}</span>
-            </div>
+
+          <div className="space-y-1">
+            <Label
+              htmlFor={`payment-terms-${supplierId}`}
+              className="text-xs text-muted-foreground"
+            >
+              Payment Terms
+            </Label>
+            <Select
+              value={paymentTerms}
+              onValueChange={(value) =>
+                onPaymentTermsChange(value as PaymentTerms)
+              }
+            >
+              <SelectTrigger className="h-8 w-full">
+                <span>{paymentTerms === "cod" ? "COD" : "Credit"}</span>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="cod">COD</SelectItem>
+                <SelectItem value="credit">Credit</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+        </div>
+
+        <div className="flex flex-col items-end space-y-1">
+          <div className="flex w-full max-w-xs justify-between gap-6 text-sm">
+            <span className="text-muted-foreground">Subtotal:</span>
+            <span className="font-medium">₱{group.subtotal.toFixed(2)}</span>
+          </div>
+          <div className="flex w-full max-w-xs justify-between gap-6 text-sm">
+            <span className="text-muted-foreground">
+              Tax ({taxPercentage}%):
+            </span>
+            <span className="font-medium">₱{taxAmount.toFixed(2)}</span>
+          </div>
+          <div className="flex w-full max-w-xs justify-between gap-6 text-sm">
+            <span className="text-muted-foreground">Shipping Charge:</span>
+            <span className="font-medium">₱{shippingCharge.toFixed(2)}</span>
+          </div>
+          <Separator className="my-1 max-w-xs" />
+          <div className="flex w-full max-w-xs justify-between gap-6 text-base font-bold">
+            <span>Total:</span>
+            <span>₱{total.toFixed(2)}</span>
           </div>
         </div>
       </CardContent>

@@ -34,7 +34,8 @@ import { convertToPO } from "@/services/purchasing.service.ts"
 import type {
   ItemDetail,
   ItemOption,
-  PaymentMode,
+  PaymentMethod,
+  PaymentTerms,
   PoStatus,
   PurchaseOrder,
   Request,
@@ -317,10 +318,16 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
     Record<number, string>
   >({})
   const [taxes, setTaxes] = useState<Record<string, number>>({})
-  const [paymentModes, setPaymentModes] = useState<Record<string, PaymentMode>>(
+  const [paymentMethods, setPaymentMethods] = useState<
+    Record<string, PaymentMethod>
+  >({})
+  const [paymentTerms, setPaymentTerms] = useState<Record<string, PaymentTerms>>(
     {}
   )
-  const [poDueDates, setPoDueDates] = useState<Record<string, string>>({})
+  const [poNeededDates, setPoNeededDates] = useState<Record<string, string>>({})
+  const [shippingCharges, setShippingCharges] = useState<
+    Record<string, number>
+  >({})
   const [poStatuses, setPoStatuses] = useState<Record<string, PoStatus>>({})
   const [attachedPos, setAttachedPos] = useState<Record<string, PurchaseOrder>>(
     {}
@@ -471,11 +478,15 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
     const detail: Record<number, string> = {}
     const supplier: Record<number, string> = {}
     const tax: Record<string, number> = {}
-    const payment: Record<string, PaymentMode> = {}
+    const payment: Record<string, PaymentMethod> = {}
+    const terms: Record<string, PaymentTerms> = {}
     const status: Record<string, PoStatus> = {}
+    const shipping: Record<string, number> = {}
     for (const entry of suppliers) {
       tax[entry.id] = 0
       payment[entry.id] = "cash"
+      terms[entry.id] = "cod"
+      shipping[entry.id] = 0
       status[entry.id] = "pending"
     }
     for (const entry of itemsWithOptions) {
@@ -491,7 +502,9 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
     setSelectedDetailId(detail)
     setSelectedSupplierId(supplier)
     setTaxes(tax)
-    setPaymentModes(payment)
+    setPaymentMethods(payment)
+    setPaymentTerms(terms)
+    setShippingCharges(shipping)
     setPoStatuses(status)
   }, [itemsWithOptions, request, suppliers])
   const getQuantity = useCallback(
@@ -640,7 +653,7 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
     getPrice,
   ])
   useEffect(() => {
-    setPoDueDates((previous) => {
+    setPoNeededDates((previous) => {
       const next = { ...previous }
       for (const supplierId of Object.keys(supplierGroups))
         if (!next[supplierId])
@@ -670,15 +683,21 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
           .tax_percentage ?? 0
       ),
     }))
-    const payment = (po as unknown as { mode_of_payment?: string })
-      .mode_of_payment
-    if (payment === "cash" || payment === "credit" || payment === "cod")
-      setPaymentModes((previous) => ({ ...previous, [supplierId]: payment }))
-    const due = (po as unknown as { due_date?: string | null }).due_date
-    if (due)
-      setPoDueDates((previous) => ({
+    const payment = po.payment_method
+    if (payment === "cash" || payment === "cheque")
+      setPaymentMethods((previous) => ({ ...previous, [supplierId]: payment }))
+    const terms = po.payment_terms
+    if (terms === "cod" || terms === "credit")
+      setPaymentTerms((previous) => ({ ...previous, [supplierId]: terms }))
+    setShippingCharges((previous) => ({
+      ...previous,
+      [supplierId]: Number(po.shipping_charge ?? 0),
+    }))
+    const needed = po.needed_at
+    if (needed)
+      setPoNeededDates((previous) => ({
         ...previous,
-        [supplierId]: toInputDate(due),
+        [supplierId]: toInputDate(needed),
       }))
     setAttachDialogSupplierId(null)
   }
@@ -702,15 +721,18 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
         })
         const tax_percentage = taxes[supplierId] ?? 0
         const sub_total = group.subtotal
+        const shipping_charge = shippingCharges[supplierId] ?? 0
         return {
           id: attachedPos[supplierId]?.id ?? null,
           supplier_id: supplierId,
           status: poStatuses[supplierId] ?? "pending",
           sub_total,
-          total: sub_total + (sub_total * tax_percentage) / 100,
-          mode_of_payment: paymentModes[supplierId] ?? "cash",
-          due_date:
-            poDueDates[supplierId] ||
+          total: sub_total + (sub_total * tax_percentage) / 100 + shipping_charge,
+          payment_method: paymentMethods[supplierId] ?? "cash",
+          payment_terms: paymentTerms[supplierId] ?? "cod",
+          shipping_charge,
+          needed_at:
+            poNeededDates[supplierId] ||
             getMostNeededDateForItems(
               groupedItems.filter(
                 (_, index) =>
@@ -944,8 +966,10 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
                   supplierId={supplierId}
                   group={group}
                   taxPercentage={taxes[supplierId] ?? 0}
-                  paymentMode={paymentModes[supplierId] ?? "cash"}
-                  dueDate={poDueDates[supplierId] || ""}
+                  paymentMethod={paymentMethods[supplierId] ?? "cash"}
+                  paymentTerms={paymentTerms[supplierId] ?? "cod"}
+                  neededAt={poNeededDates[supplierId] || ""}
+                  shippingCharge={shippingCharges[supplierId] ?? 0}
                   status={poStatuses[supplierId] ?? "pending"}
                   onStatusChange={(value) =>
                     setPoStatuses((previous) => ({
@@ -953,8 +977,8 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
                       [supplierId]: value,
                     }))
                   }
-                  onDueDateChange={(value) =>
-                    setPoDueDates((previous) => ({
+                  onNeededAtChange={(value) =>
+                    setPoNeededDates((previous) => ({
                       ...previous,
                       [supplierId]: value,
                     }))
@@ -969,8 +993,22 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
                           : Math.min(number, 100),
                     }))
                   }}
-                  onPaymentModeChange={(value) =>
-                    setPaymentModes((previous) => ({
+                  onShippingChargeChange={(value) => {
+                    const number = parseFloat(value)
+                    setShippingCharges((previous) => ({
+                      ...previous,
+                      [supplierId]:
+                        Number.isNaN(number) || number < 0 ? 0 : number,
+                    }))
+                  }}
+                  onPaymentMethodChange={(value) =>
+                    setPaymentMethods((previous) => ({
+                      ...previous,
+                      [supplierId]: value,
+                    }))
+                  }
+                  onPaymentTermsChange={(value) =>
+                    setPaymentTerms((previous) => ({
                       ...previous,
                       [supplierId]: value,
                     }))
@@ -1001,8 +1039,10 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
                   supplierId={supplierId}
                   group={group}
                   attachedPo={attachedPos[supplierId]}
-                  dueDate={poDueDates[supplierId] || ""}
-                  paymentMode={paymentModes[supplierId] ?? "cash"}
+                  neededAt={poNeededDates[supplierId] || ""}
+                  paymentMethod={paymentMethods[supplierId] ?? "cash"}
+                  paymentTerms={paymentTerms[supplierId] ?? "cod"}
+                  shippingCharge={shippingCharges[supplierId] ?? 0}
                   taxPercentage={taxes[supplierId] ?? 0}
                   onDetach={() =>
                     setAttachedPos((previous) => {

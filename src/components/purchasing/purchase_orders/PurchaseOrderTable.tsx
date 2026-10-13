@@ -26,7 +26,6 @@ import {
   Search,
   Send,
   Truck,
-  CheckCircle2,
   X,
 } from "lucide-react"
 import { Link } from "react-router-dom"
@@ -44,7 +43,6 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { CreateDeliveryFormDialog } from "../deliveries/CreateDeliveryFormDialog"
-import { MarkCompleteDialog } from "./MarkCompleteDialog"
 
 interface PurchaseOrderTableProps {
   purchaseOrders: PurchaseOrderPagination
@@ -77,8 +75,6 @@ export function PurchaseOrderTable({
   // ── Delivery dialog ──
   const [openDelivery, setOpenDelivery] = useState(false)
   const [currentPO, setCurrentPO] = useState<PurchaseOrder | null>(null)
-  const [openMarkComplete, setOpenMarkComplete] = useState(false)
-  const [completePO, setCompletePO] = useState<PurchaseOrder | null>(null)
 
   const { user } = useAuth()
 
@@ -252,7 +248,7 @@ export function PurchaseOrderTable({
 
                 <TableHead className="h-12 font-semibold">Supplier</TableHead>
 
-                <TableHead className="h-12 font-semibold">Due Date</TableHead>
+                <TableHead className="h-12 font-semibold">Needed At</TableHead>
 
                 <TableHead className="h-12 text-right font-semibold">
                   Total
@@ -319,12 +315,10 @@ export function PurchaseOrderTable({
 
                   const isDraft = order.status === "draft"
                   const isApproved = status === "approved"
-                  const paymentMethod = order.mode_of_payment?.toLowerCase()
                   const isPropertyCustodian =
                     user?.active_role === "property_custodian"
 
                   const createDeliveryButton = isApproved &&
-                    paymentMethod === "cod" &&
                     isPropertyCustodian && (
                       <Button
                         size="sm"
@@ -336,23 +330,6 @@ export function PurchaseOrderTable({
                       >
                         <Truck className="h-4 w-4" />
                         Record Delivery
-                      </Button>
-                    )
-
-                  const markCompleteButton = isApproved &&
-                    paymentMethod === "cash" &&
-                    isPropertyCustodian && (
-                      <Button
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setCompletePO(order)
-                          setOpenMarkComplete(true)
-                        }}
-                        className="cursor-pointer gap-1.5"
-                      >
-                        <CheckCircle2 className="h-4 w-4" />
-                        Mark Complete
                       </Button>
                     )
 
@@ -384,7 +361,7 @@ export function PurchaseOrderTable({
                       <TableCell className="py-4">
                         <div className="flex items-center gap-2 text-sm text-muted-foreground">
                           <CalendarClock className="h-4 w-4 shrink-0" />
-                          <span>{formatDate(order.due_date)}</span>
+                          <span>{formatDate(order.needed_at)}</span>
                         </div>
                       </TableCell>
 
@@ -444,7 +421,6 @@ export function PurchaseOrderTable({
                             </Link>
 
                             {createDeliveryButton}
-                            {markCompleteButton}
 
                             {isDraft && (
                               <>
@@ -536,24 +512,6 @@ export function PurchaseOrderTable({
         />
       )}
 
-      {completePO && (
-        <MarkCompleteDialog
-          open={openMarkComplete}
-          setOpen={setOpenMarkComplete}
-          purchaseOrder={completePO}
-          setPurchaseOrder={(updatedPO) => {
-            setPO((previous) =>
-              previous.map((order) =>
-                order.id === completePO.id ? updatedPO(order) : order
-              )
-            )
-            setCompletePO((previous) =>
-              previous ? updatedPO(previous) : previous
-            )
-          }}
-        />
-      )}
-
       {/* Proceed Confirmation */}
       <AlertDialog
         open={!!proceedPO}
@@ -593,9 +551,9 @@ export function PurchaseOrderTable({
                 </div>
 
                 <div>
-                  <p className="text-muted-foreground">Due Date</p>
+                  <p className="text-muted-foreground">Needed At</p>
                   <p className="mt-1 font-semibold">
-                    {formatDate(proceedPO.due_date)}
+                    {formatDate(proceedPO.needed_at)}
                   </p>
                 </div>
 
@@ -689,9 +647,9 @@ export function PurchaseOrderTable({
                 </div>
 
                 <div>
-                  <p className="text-muted-foreground">Due Date</p>
+                  <p className="text-muted-foreground">Needed At</p>
                   <p className="mt-1 font-semibold">
-                    {formatDate(voidPO.due_date)}
+                    {formatDate(voidPO.needed_at)}
                   </p>
                 </div>
 

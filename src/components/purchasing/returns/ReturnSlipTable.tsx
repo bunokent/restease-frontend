@@ -233,6 +233,15 @@ export function ReturnSlipTable({
                   const supplier = delivery?.purchase_order?.supplier
                   const itemCount = slip.return_items?.length ?? 0
 
+                  // Once a refund or a replacement delivery is recorded on
+                  // this return slip, it can no longer be updated.
+                  const isUpdateLocked = (slip.return_items ?? []).some(
+                    (item) =>
+                      item.refunded_at != null ||
+                      item.refunded_amount != null ||
+                      (item.delivery_items?.length ?? 0) > 0
+                  )
+
                   return (
                     <TableRow
                       key={slip.id}
@@ -296,6 +305,12 @@ export function ReturnSlipTable({
                             size="sm"
                             className="cursor-pointer"
                             onClick={() => handleOpenUpdate(slip)}
+                            disabled={isUpdateLocked}
+                            title={
+                              isUpdateLocked
+                                ? "This return slip can no longer be updated because a refund or replacement delivery has been recorded."
+                                : undefined
+                            }
                           >
                             <Pencil className="mr-1 h-4 w-4" />
                             Update

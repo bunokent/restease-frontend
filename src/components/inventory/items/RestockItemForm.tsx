@@ -26,7 +26,8 @@ import {
   type Item,
   type ItemDetail,
   type CreatePORequest,
-  type PaymentMode,
+  type PaymentMethod,
+  type PaymentTerms,
   type PoStatus,
   type Supplier,
   type PurchaseOrder,
@@ -149,10 +150,16 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const [taxes, setTaxes] = useState<Record<string, number>>({})
-  const [paymentModes, setPaymentModes] = useState<Record<string, PaymentMode>>(
+  const [paymentMethods, setPaymentMethods] = useState<
+    Record<string, PaymentMethod>
+  >({})
+  const [paymentTerms, setPaymentTerms] = useState<Record<string, PaymentTerms>>(
     {}
   )
-  const [poDueDates, setPoDueDates] = useState<Record<string, string>>({})
+  const [poNeededDates, setPoNeededDates] = useState<Record<string, string>>({})
+  const [shippingCharges, setShippingCharges] = useState<
+    Record<string, number>
+  >({})
   const [poStatuses, setPoStatuses] = useState<Record<string, PoStatus>>({})
   const [attachedPos, setAttachedPos] = useState<Record<string, PurchaseOrder>>(
     {}
@@ -165,8 +172,10 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
     setRows(buildInitialRows(items))
     setAttachedPos({})
     setTaxes({})
-    setPaymentModes({})
-    setPoDueDates({})
+    setPaymentMethods({})
+    setPaymentTerms({})
+    setPoNeededDates({})
+    setShippingCharges({})
     setPoStatuses({})
   }, [items])
 
@@ -337,8 +346,8 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
     setPoStatuses((prev) => ({ ...prev, [supplierId]: value }))
   }
 
-  function handleDueDateChange(supplierId: string, value: string) {
-    setPoDueDates((prev) => ({ ...prev, [supplierId]: value }))
+  function handleNeededAtChange(supplierId: string, value: string) {
+    setPoNeededDates((prev) => ({ ...prev, [supplierId]: value }))
   }
 
   function handleTaxChange(supplierId: string, value: string) {
@@ -352,8 +361,23 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
     }
   }
 
-  function handlePaymentModeChange(supplierId: string, value: PaymentMode) {
-    setPaymentModes((prev) => ({ ...prev, [supplierId]: value }))
+  function handleShippingChargeChange(supplierId: string, value: string) {
+    const num = parseFloat(value)
+    setShippingCharges((prev) => ({
+      ...prev,
+      [supplierId]: isNaN(num) || num < 0 ? 0 : num,
+    }))
+  }
+
+  function handlePaymentMethodChange(
+    supplierId: string,
+    value: PaymentMethod
+  ) {
+    setPaymentMethods((prev) => ({ ...prev, [supplierId]: value }))
+  }
+
+  function handlePaymentTermsChange(supplierId: string, value: PaymentTerms) {
+    setPaymentTerms((prev) => ({ ...prev, [supplierId]: value }))
   }
 
   // ── Attach / detach ─────────────────────────────────────────────
@@ -375,17 +399,26 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
     )
     setTaxes((prev) => ({ ...prev, [supplierId]: poTax }))
 
-    const poPayment = (po as unknown as { mode_of_payment?: string })
-      .mode_of_payment
-    if (poPayment === "cash" || poPayment === "credit" || poPayment === "cod") {
-      setPaymentModes((prev) => ({ ...prev, [supplierId]: poPayment }))
+    const poPayment = po.payment_method
+    if (poPayment === "cash" || poPayment === "cheque") {
+      setPaymentMethods((prev) => ({ ...prev, [supplierId]: poPayment }))
     }
 
-    const poDue = (po as unknown as { due_date?: string | null }).due_date
-    if (poDue) {
-      setPoDueDates((prev) => ({
+    const poTerms = po.payment_terms
+    if (poTerms === "cod" || poTerms === "credit") {
+      setPaymentTerms((prev) => ({ ...prev, [supplierId]: poTerms }))
+    }
+
+    setShippingCharges((prev) => ({
+      ...prev,
+      [supplierId]: Number(po.shipping_charge ?? 0),
+    }))
+
+    const poNeeded = po.needed_at
+    if (poNeeded) {
+      setPoNeededDates((prev) => ({
         ...prev,
-        [supplierId]: toInputDate(poDue),
+        [supplierId]: toInputDate(poNeeded),
       }))
     }
 
@@ -412,8 +445,10 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
         id: attached?.id ?? null,
         supplier_id: supplierId,
         status: poStatuses[supplierId] ?? "pending",
-        mode_of_payment: paymentModes[supplierId] ?? "cash",
-        due_date: poDueDates[supplierId] || null,
+        payment_method: paymentMethods[supplierId] ?? "cash",
+        payment_terms: paymentTerms[supplierId] ?? "cod",
+        needed_at: poNeededDates[supplierId] || null,
+        shipping_charge: shippingCharges[supplierId] ?? 0,
         tax_percentage: taxes[supplierId] ?? 0,
         purchase_items: group.items.map((line) => ({
           item_detail_id: line.key.split(":")[1],
@@ -425,7 +460,16 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
     }
 
     return { purchase_orders }
-  }, [supplierGroups, attachedPos, poStatuses, paymentModes, poDueDates, taxes])
+  }, [
+    supplierGroups,
+    attachedPos,
+    poStatuses,
+    paymentMethods,
+    paymentTerms,
+    poNeededDates,
+    shippingCharges,
+    taxes,
+  ])
 
   // ── Counts ──────────────────────────────────────────────────────
 
@@ -456,8 +500,10 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
       setRows([])
       setAttachedPos({})
       setTaxes({})
-      setPaymentModes({})
-      setPoDueDates({})
+      setPaymentMethods({})
+      setPaymentTerms({})
+      setPoNeededDates({})
+      setShippingCharges({})
       setPoStatuses({})
 
       toast.success(response?.message)
@@ -780,18 +826,26 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
                     supplierId={supplierId}
                     group={group}
                     status={poStatuses[supplierId] ?? "pending"}
-                    dueDate={poDueDates[supplierId] ?? ""}
+                    neededAt={poNeededDates[supplierId] ?? ""}
                     taxPercentage={taxes[supplierId] ?? 0}
-                    paymentMode={paymentModes[supplierId] ?? "cash"}
+                    shippingCharge={shippingCharges[supplierId] ?? 0}
+                    paymentMethod={paymentMethods[supplierId] ?? "cash"}
+                    paymentTerms={paymentTerms[supplierId] ?? "cod"}
                     onStatusChange={(value) =>
                       handleStatusChange(supplierId, value)
                     }
-                    onDueDateChange={(value) =>
-                      handleDueDateChange(supplierId, value)
+                    onNeededAtChange={(value) =>
+                      handleNeededAtChange(supplierId, value)
                     }
                     onTaxChange={(value) => handleTaxChange(supplierId, value)}
-                    onPaymentModeChange={(value) =>
-                      handlePaymentModeChange(supplierId, value)
+                    onShippingChargeChange={(value) =>
+                      handleShippingChargeChange(supplierId, value)
+                    }
+                    onPaymentMethodChange={(value) =>
+                      handlePaymentMethodChange(supplierId, value)
+                    }
+                    onPaymentTermsChange={(value) =>
+                      handlePaymentTermsChange(supplierId, value)
                     }
                     onAttach={() => openAttachDialog(supplierId)}
                   />
@@ -828,8 +882,10 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
                       supplierId={supplierId}
                       group={group}
                       attachedPo={attachedPo}
-                      dueDate={poDueDates[supplierId] ?? ""}
-                      paymentMode={paymentModes[supplierId] ?? "cash"}
+                      neededAt={poNeededDates[supplierId] ?? ""}
+                      paymentMethod={paymentMethods[supplierId] ?? "cash"}
+                      paymentTerms={paymentTerms[supplierId] ?? "cod"}
+                      shippingCharge={shippingCharges[supplierId] ?? 0}
                       taxPercentage={taxes[supplierId] ?? 0}
                       onDetach={() => detachPo(supplierId)}
                     />

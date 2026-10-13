@@ -305,7 +305,9 @@ export const adminRoutes: RouteObject = {
         {
           path: "manufacturing",
           element: (
-            <PermissionRoute permission={AdminPermission.CAN_MANAGE_CASKETS} />
+            <PermissionRoute
+              permission={AdminPermission.CAN_MANAGE_MANUFACTURING}
+            />
           ),
           children: [
             {

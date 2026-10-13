@@ -103,7 +103,7 @@ const SelectPODialog = ({
                   <TableHead className="w-12" />
                   <TableHead>PO Number</TableHead>
                   <TableHead className="text-center">Items</TableHead>
-                  <TableHead>Due Date</TableHead>
+                  <TableHead>Needed At</TableHead>
                   <TableHead className="text-right">Total</TableHead>
                 </TableRow>
               </TableHeader>
@@ -165,7 +165,7 @@ const SelectPODialog = ({
                         </TableCell>
 
                         <TableCell className="text-muted-foreground">
-                          {formatDate(po.due_date)}
+                          {formatDate(po.needed_at)}
                         </TableCell>
 
                         <TableCell className="text-right font-semibold tabular-nums">
