@@ -8,33 +8,9 @@ import RiderLayout from "@/layouts/RiderLayout"
 
 import RiderHome from "@/pages/roles/rider/Home"
 import RiderSettings from "@/pages/roles/rider/Settings"
-// import RiderHistory from "@/pages/roles/rider/History"
+import RiderHistory from "@/pages/roles/rider/History"
 
 import ErrorBoundary from "@/pages/errors/ErrorBoundary"
-
-// import {
-//   fetchRiderDashboard,
-//   fetchRiderHistory,
-// } from "@/services/rider.service"
-
-// const riderHomeLoader = async () => {
-//   try {
-//     return await fetchRiderDashboard()
-//   } catch (error) {
-//     console.error("Failed to load dashboard:", error)
-//     return []
-//   }
-// }
-
-const riderHistoryLoader = async () => {
-  // try {
-  //   return await fetchRiderHistory()
-  // } catch (error) {
-  //   console.error("Failed to load history:", error)
-  //   return []
-  // }
-  return []
-}
 
 export const riderRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["rider"]} />,
@@ -58,11 +34,10 @@ export const riderRoutes: RouteObject = {
           path: "settings",
           Component: RiderSettings,
         },
-        // {
-        //   path: "history",
-        //   Component: RiderHistory,
-        //   loader: riderHistoryLoader,
-        // },
+        {
+          path: "history",
+          Component: RiderHistory,
+        },
       ],
     },
   ],

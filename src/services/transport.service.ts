@@ -199,9 +199,15 @@ export const confirmReceipt = async (id: number | string) => {
 /**
  * Fetch the current user's trips.
  */
-export const fetchMyTrips = async () => {
+export const fetchMyTrips = async (
+  riderId?: string,
+  scope: "active" | "history" = "active"
+) => {
   try {
-    const response = await api.get<TransportListResponse>("/api/rider/my-trips")
+    const response = await api.get<TransportListResponse>(
+      "/api/rider/my-trips",
+      { params: { rider_id: riderId, scope } }
+    )
     if (response.status === 200) return response.data
   } catch (error) {
     throw error as AxiosError
