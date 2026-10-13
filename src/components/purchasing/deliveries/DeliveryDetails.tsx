@@ -140,6 +140,9 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
   const supplier = po?.supplier
   const returnSlipCount = returnSlips.length
 
+  // Once a return slip exists for this delivery, it can no longer be updated.
+  const isUpdateLocked = returnSlipCount > 0
+
   const isRejected = status === "declined"
 
   const accentColor =
@@ -323,6 +326,12 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                 </Button>
                 <Button
                   onClick={() => setOpenUpdate(true)}
+                  disabled={isUpdateLocked}
+                  title={
+                    isUpdateLocked
+                      ? "This delivery can no longer be updated because a return has been created for it."
+                      : undefined
+                  }
                   className={cn(
                     "group h-11 flex-1 gap-2 rounded-lg border-0 text-sm font-semibold shadow-md transition-all active:scale-[0.98]",
                     "bg-gradient-to-br from-primary via-primary to-primary/90 text-primary-foreground",

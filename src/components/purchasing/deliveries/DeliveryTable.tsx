@@ -271,6 +271,11 @@ export function DeliveryTable({
 
                   const typeBadge = deliveryTypeBadge(delivery.type)
 
+                  // Once a return slip exists for this delivery, it can no
+                  // longer be updated.
+                  const hasReturnSlips =
+                    (delivery.return_slips?.length ?? 0) > 0
+
                   // Returns whose resolution is still pending (or unset)
                   const pendingReturnCount =
                     delivery.delivery_items?.filter((item) => {
@@ -379,6 +384,12 @@ export function DeliveryTable({
                             size="sm"
                             className="cursor-pointer"
                             onClick={() => handleOpenUpdate(delivery)}
+                            disabled={hasReturnSlips}
+                            title={
+                              hasReturnSlips
+                                ? "This delivery can no longer be updated because a return has been created for it."
+                                : undefined
+                            }
                           >
                             <Pencil className="mr-1 h-4 w-4" />
                             Update

@@ -174,6 +174,15 @@ export function ReturnSlipDetails({
 
   const items = returnSlip.return_items ?? []
 
+  // Once a refund or a replacement delivery is recorded on this return slip,
+  // it can no longer be updated.
+  const isUpdateLocked = items.some(
+    (item) =>
+      item.refunded_at != null ||
+      item.refunded_amount != null ||
+      item.replacement_delivery_id != null
+  )
+
   const refundItems = items.filter(
     (i) => normalizeResolution(i.resolution) === "refund"
   )
@@ -347,6 +356,12 @@ export function ReturnSlipDetails({
 
               <Button
                 onClick={() => setOpenUpdate(true)}
+                disabled={isUpdateLocked}
+                title={
+                  isUpdateLocked
+                    ? "This return slip can no longer be updated because a refund or replacement delivery has been recorded."
+                    : undefined
+                }
                 className={cn(
                   "group h-11 w-full gap-2 rounded-lg border-0 text-sm font-semibold shadow-md transition-all active:scale-[0.98]",
                   "bg-gradient-to-br from-primary via-primary to-primary/90 text-primary-foreground",
