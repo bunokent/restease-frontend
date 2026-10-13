@@ -11,9 +11,9 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { LoaderPinwheel, CheckCircle, AlertCircle, CreditCard, Wallet, Building2, Smartphone, Plus } from "lucide-react"
+import { LoaderPinwheel, CheckCircle, AlertCircle, CreditCard, Wallet, Building2, Smartphone } from "lucide-react"
 import type { ClientPackage, PaymentInvoice } from "@/types/plan.type"
-import { createPaymentInvoice, processPayment } from "@/services/plan.service"
+import { processPayment } from "@/services/plan.service"
 import type { ProcessPaymentRequest } from "@/types/plan.type"
 
 interface ProcessPaymentModalProps {
@@ -52,7 +52,6 @@ const ProcessPaymentModal = ({
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
   const [pendingInvoice, setPendingInvoice] = useState<PaymentInvoice | null>(null)
-  const [isCreatingInvoice, setIsCreatingInvoice] = useState(false)
 
   const pkgDetail = selectedPackage?.details?.[0]
   const remainingBalance = pkgDetail?.remaining_balance || 0
@@ -64,7 +63,6 @@ const ProcessPaymentModal = ({
     if (open && selectedPackage) {
       setError(null)
       setSuccess(false)
-      setIsCreatingInvoice(false)
       setFormData({
         amount_paid: '',
         payment_method: 'cash',
@@ -84,65 +82,10 @@ const ProcessPaymentModal = ({
 
   const checkForPendingInvoice = () => {
     if (!selectedPackage) return
-    
+
     const invoices = pkgDetail?.payment_invoices || []
     const pending = invoices.find((inv) => isInvoicePending(inv))
     setPendingInvoice(pending || null)
-  }
-
-  const handleCreateInvoice = async () => {
-    if (!selectedPackage || !pkgDetail) return
-
-    setIsCreatingInvoice(true)
-    setIsLoading(true)
-    setError(null)
-
-    try {
-      // Check if there are any unpaid invoices first
-      const invoices = pkgDetail.payment_invoices || []
-      const hasUnpaid = invoices.some((inv) => isInvoicePending(inv))
-
-      if (hasUnpaid) {
-        setError("There are existing unpaid invoices. Please process them first.")
-        setIsLoading(false)
-        setIsCreatingInvoice(false)
-        return
-      }
-
-      // Check if fully paid
-      if (Number(remainingBalance) === 0) {
-        setError("This package is fully paid. No new invoices needed.")
-        setIsLoading(false)
-        setIsCreatingInvoice(false)
-        return
-      }
-
-      // Create a new invoice
-      const newInvoice = await createPaymentInvoice({
-        client_package_detail_id: pkgDetail.id,
-      })
-
-      // Update the pending invoice state immediately with the new invoice
-      setPendingInvoice(newInvoice)
-      setSuccess(true)
-      
-      // Refresh the package data and close the modal after success
-      if (onSuccess) {
-        await onSuccess() // Make sure onSuccess is async or handle it properly
-      }
-
-      // Reset creating invoice state after success
-      setTimeout(() => {
-        setIsCreatingInvoice(false)
-        setSuccess(false) // Clear success message after a moment
-      }, 1500)
-      
-    } catch (err: any) {
-      setError(err.response?.data?.message || err.message || "Failed to create invoice")
-      setIsCreatingInvoice(false)
-    } finally {
-      setIsLoading(false)
-    }
   }
 
   const handleProcessPayment = async () => {
@@ -173,7 +116,7 @@ const ProcessPaymentModal = ({
       await processPayment(pendingInvoice.id, paymentData)
 
       setSuccess(true)
-      
+
       // Refresh the package data
       if (onSuccess) {
         await onSuccess()
@@ -205,7 +148,6 @@ const ProcessPaymentModal = ({
       setError(null)
       setSuccess(false)
       setPendingInvoice(null)
-      setIsCreatingInvoice(false)
       onOpenChange(false)
     }
   }
@@ -216,7 +158,7 @@ const ProcessPaymentModal = ({
     Number(remainingBalance),
     Number(pkgDetail.payment_amount) || Number(remainingBalance)
   )
-  
+
   return (
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="max-w-2xl! max-h-[90vh] overflow-y-auto">
@@ -265,14 +207,12 @@ const ProcessPaymentModal = ({
           {success && !error && (
             <Alert className="border-green-500/50 bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-300">
               <CheckCircle className="h-4 w-4" />
-              <AlertDescription>
-                {pendingInvoice ? "Invoice created successfully!" : "Payment processed successfully!"}
-              </AlertDescription>
+              <AlertDescription>Payment processed successfully!</AlertDescription>
             </Alert>
           )}
 
           {/* Fully Paid Status */}
-          {isFullyPaid && !hasPendingInvoice && !isCreatingInvoice && (
+          {isFullyPaid && !hasPendingInvoice && (
             <Alert className="border-green-500/50 bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-300">
               <CheckCircle className="h-4 w-4" />
               <AlertDescription>
@@ -280,6 +220,16 @@ const ProcessPaymentModal = ({
                 <span className="block text-xs mt-1 text-muted-foreground">
                   Total Paid: {formatCurrency(pkgDetail.total_paid || 0)}
                 </span>
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {/* No Pending Invoice Status */}
+          {!hasPendingInvoice && !isFullyPaid && !success && (
+            <Alert className="border-amber-500/50 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>
+                No pending invoice found for this package.
               </AlertDescription>
             </Alert>
           )}
@@ -310,45 +260,8 @@ const ProcessPaymentModal = ({
             </Alert>
           )}
 
-          {/* Action Section */}
-          {!hasPendingInvoice && !success && !isFullyPaid && !isCreatingInvoice ? (
-            // Create Invoice Button
-            <div className="space-y-4">
-              <div className="bg-blue-50 dark:bg-blue-950/30 p-5 rounded-lg border border-blue-200 dark:border-blue-800/50">
-                <div className="flex items-start gap-3">
-                  <div className="p-2 bg-blue-100 dark:bg-blue-900/50 rounded-full">
-                    <CreditCard className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-                  </div>
-                  <div className="flex-1">
-                    <p className="text-sm text-blue-700 dark:text-blue-300 font-medium">
-                      No pending invoices found
-                    </p>
-                    <p className="text-sm text-blue-600/70 dark:text-blue-400/70">
-                      Create a new invoice to process payment for this package.
-                    </p>
-                  </div>
-                </div>
-                <Button
-                  onClick={handleCreateInvoice}
-                  disabled={isLoading}
-                  className="w-full mt-3 bg-blue-600 hover:bg-blue-700 dark:bg-blue-600 dark:hover:bg-blue-700 text-white"
-                >
-                  {isLoading ? (
-                    <>
-                      <LoaderPinwheel className="h-4 w-4 mr-2 animate-spin" />
-                      Creating Invoice...
-                    </>
-                  ) : (
-                    <>
-                      <Plus className="h-4 w-4 mr-2" />
-                      Create New Invoice
-                    </>
-                  )}
-                </Button>
-              </div>
-            </div>
-          ) : hasPendingInvoice && !success ? (
-            // Payment Form
+          {/* Payment Form */}
+          {hasPendingInvoice && !success && (
             <div className="space-y-4">
               <div className="bg-amber-50 dark:bg-amber-950/30 p-4 rounded-lg border border-amber-200 dark:border-amber-800/50">
                 <div className="flex items-center gap-2">
@@ -503,13 +416,6 @@ const ProcessPaymentModal = ({
                   </Button>
                 </div>
               </div>
-            </div>
-          ) : null}
-
-          {isCreatingInvoice && (
-            <div className="flex items-center justify-center py-4">
-              <LoaderPinwheel className="h-6 w-6 animate-spin text-primary" />
-              <span className="ml-2 text-sm text-muted-foreground">Creating invoice...</span>
             </div>
           )}
         </div>
