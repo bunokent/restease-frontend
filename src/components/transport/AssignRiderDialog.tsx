@@ -209,12 +209,10 @@ export function AssignRiderDialog({
     try {
       const scheduled_at = form.scheduled_at.replace("T", " ") + ":00"
 
-      const items: DispatchItemOverride[] = pendingLines
-        .filter((line) => (quantities[line.request_item_id] ?? 0) > 0)
-        .map((line) => ({
-          request_item_id: line.request_item_id,
-          quantity: quantities[line.request_item_id] ?? 0,
-        }))
+      const items: DispatchItemOverride[] = pendingLines.map((line) => ({
+        request_item_id: line.request_item_id,
+        quantity: quantities[line.request_item_id] ?? 0,
+      }))
 
       const response = await dispatchRequest(request.id, {
         rider_id: form.rider_id,
