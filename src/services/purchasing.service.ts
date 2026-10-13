@@ -444,24 +444,6 @@ export const markAsPending = async (id: PurchaseOrder["id"]) => {
   }
 }
 
-export const markAsCompleted = async (
-  id: string,
-  data: { receipt_number: string }
-) => {
-  try {
-    const response = await api.post(
-      `api/purchase-orders/${id}/mark-complete`,
-      data
-    )
-
-    if (response.status === 200) {
-      return response.data
-    }
-  } catch (error) {
-    throw error as AxiosError
-  }
-}
-
 export const getReceipt = async (id: string) => {
   try {
     const response = await api.get(`api/purchase-orders/${id}/receipt`, {

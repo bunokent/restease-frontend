@@ -11,7 +11,12 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Link2, Lock, Truck, Unlink } from "lucide-react"
-import type { PurchaseOrder, Supplier } from "@/types/purchasing.type"
+import type {
+  PaymentMethod,
+  PaymentTerms,
+  PurchaseOrder,
+  Supplier,
+} from "@/types/purchasing.type"
 
 interface PurchaseLine {
   key: string
@@ -30,8 +35,10 @@ interface ConvertToPOAttachedCardProps {
   supplierId: string
   group: SupplierGroup
   attachedPo: PurchaseOrder
-  dueDate: string
-  paymentMode: "cash" | "credit" | "cod"
+  neededAt: string
+  paymentMethod: PaymentMethod
+  paymentTerms: PaymentTerms
+  shippingCharge: number
   taxPercentage: number
   onDetach: () => void
 }
@@ -40,8 +47,10 @@ export default function ConvertToPOAttachedCard({
   supplierId,
   group,
   attachedPo,
-  dueDate,
-  paymentMode,
+  neededAt,
+  paymentMethod,
+  paymentTerms,
+  shippingCharge,
   taxPercentage,
   onDetach,
 }: ConvertToPOAttachedCardProps) {
@@ -52,9 +61,10 @@ export default function ConvertToPOAttachedCard({
     (attachedPo as unknown as { tax_percentage?: number | string })
       .tax_percentage ?? taxPercentage
   )
+  const existingShipping = Number(shippingCharge ?? 0)
   const combinedSubtotal = existingSubtotal + group.subtotal
   const combinedTaxAmount = combinedSubtotal * (existingTaxRate / 100)
-  const combinedTotal = combinedSubtotal + combinedTaxAmount
+  const combinedTotal = combinedSubtotal + combinedTaxAmount + existingShipping
 
   return (
     <Card className="border-primary/10">
@@ -89,21 +99,27 @@ export default function ConvertToPOAttachedCard({
           <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>
             Attaching to <strong>{attachedPo.po_number}</strong>. Existing PO
-            settings (tax, payment, due date) are locked. Only the new line
-            items below will be added.
+            settings (tax, payment, needed date, shipping) are locked. Only the
+            new line items below will be added.
           </span>
         </div>
-        <div className="grid grid-cols-1 gap-3 rounded-md border bg-muted/30 p-3 text-sm sm:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 rounded-md border bg-muted/30 p-3 text-sm sm:grid-cols-4">
           <div className="flex flex-col">
-            <span className="text-xs text-muted-foreground">Due Date</span>
-            <span className="font-medium">{dueDate || "—"}</span>
+            <span className="text-xs text-muted-foreground">Needed At</span>
+            <span className="font-medium">{neededAt || "—"}</span>
           </div>
           <div className="flex flex-col">
             <span className="text-xs text-muted-foreground">
               Payment Method
             </span>
-            <span className="font-medium capitalize">
-              {paymentMode.replace("_", " ")}
+            <span className="font-medium capitalize">{paymentMethod}</span>
+          </div>
+          <div className="flex flex-col">
+            <span className="text-xs text-muted-foreground">
+              Payment Terms
+            </span>
+            <span className="font-medium">
+              {paymentTerms === "cod" ? "COD" : "Credit"}
             </span>
           </div>
           <div className="flex flex-col">
@@ -163,6 +179,10 @@ export default function ConvertToPOAttachedCard({
                 ₱{(existingSubtotal * (existingTaxRate / 100)).toFixed(2)}
               </span>
             </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Shipping Charge:</span>
+              <span className="font-medium">₱{existingShipping.toFixed(2)}</span>
+            </div>
             <Separator className="my-1" />
             <div className="flex justify-between text-sm font-semibold">
               <span>Current Total:</span>
@@ -170,7 +190,8 @@ export default function ConvertToPOAttachedCard({
                 ₱
                 {(
                   existingSubtotal +
-                  existingSubtotal * (existingTaxRate / 100)
+                  existingSubtotal * (existingTaxRate / 100) +
+                  existingShipping
                 ).toFixed(2)}
               </span>
             </div>
@@ -202,6 +223,10 @@ export default function ConvertToPOAttachedCard({
               <span className="font-medium">
                 ₱{combinedTaxAmount.toFixed(2)}
               </span>
+            </div>
+            <div className="flex justify-between text-sm">
+              <span className="text-muted-foreground">Shipping Charge:</span>
+              <span className="font-medium">₱{existingShipping.toFixed(2)}</span>
             </div>
             <Separator className="my-1" />
             <div className="flex justify-between text-base font-bold">

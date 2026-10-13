@@ -26,7 +26,6 @@ import {
   PenLine,
   PhoneIcon,
   HashIcon,
-  ShoppingCartIcon,
   Mail,
   Wallet,
   Percent,
@@ -36,11 +35,11 @@ import {
   CheckCircle2,
   PackageCheck,
   MessageSquareText,
+  Receipt,
 } from "lucide-react"
 import type { PurchaseOrder, PurchaseItem } from "@/types/purchasing.type"
 import type { Employee } from "@/types/hris.type"
 import { useAuth } from "@/contexts/AuthContext.tsx"
-import { MarkCompleteDialog } from "@/components/purchasing/purchase_orders/MarkCompleteDialog.tsx"
 import { CreateDeliveryFormDialog } from "@/components/purchasing/deliveries/CreateDeliveryFormDialog"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
@@ -114,7 +113,6 @@ export function PurchaseOrderDetails({
 }: PurchaseOrderDetailsProps) {
   const [PO, setPO] = useState<PurchaseOrder>(purchaseOrder)
   const [showAllRequestors, setShowAllRequestors] = useState<boolean>(false)
-  const [openMarkComplete, setOpenMarkComplete] = useState<boolean>(false)
 
   const [openDelivery, setOpenDelivery] = useState(false)
   const [currentPO, setCurrentPO] = useState<PurchaseOrder | null>(null)
@@ -136,10 +134,10 @@ export function PurchaseOrderDetails({
   const total = parseFloat(PO.total) || 0
   const subTotal = parseFloat(PO.sub_total) || 0
   const taxPercentage = PO.tax_percentage || 0
+  const shippingCharge = parseFloat(PO.shipping_charge) || 0
 
   const supplier = PO.supplier
   const status = PO.status?.toLowerCase() || "draft"
-  const paymentMethod = PO.mode_of_payment?.toLowerCase()
   const statusBadgeVariant = statusVariant[status] || "outline"
 
   const formatDate = (dateString?: string | null) => {
@@ -263,12 +261,6 @@ export function PurchaseOrderDetails({
 
   const canCreateDelivery =
     (status === "approved" || status === "partially_delivered") &&
-    paymentMethod === "cod" &&
-    user?.active_role === "property_custodian"
-
-  const canMarkComplete =
-    status === "approved" &&
-    paymentMethod === "cash" &&
     user?.active_role === "property_custodian"
 
   return (
@@ -314,10 +306,10 @@ export function PurchaseOrderDetails({
                 <CalendarIcon className="h-3.5 w-3.5" />
                 Created {createdDate}
               </span>
-              {PO.due_date && (
+              {PO.needed_at && (
                 <span className="flex items-center gap-1.5">
                   <ClockIcon className="h-3.5 w-3.5" />
-                  Due {formatDate(PO.due_date)}
+                  Needed {formatDate(PO.needed_at)}
                 </span>
               )}
             </div>
@@ -325,17 +317,6 @@ export function PurchaseOrderDetails({
 
           <div className="flex shrink-0 flex-col items-stretch gap-3 sm:flex-row sm:items-start lg:flex-col lg:items-end">
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end lg:w-[300px] lg:justify-end">
-              {canMarkComplete && (
-                  <Button
-                    size="sm"
-                    className="cursor-pointer gap-1.5 shadow-sm"
-                    onClick={() => setOpenMarkComplete(true)}
-                  >
-                    <ShoppingCartIcon className="h-4 w-4" />
-                    Mark As Complete
-                  </Button>
-                )}
-
               {canCreateDelivery && (
                 <Button
                   type="button"
@@ -451,7 +432,7 @@ export function PurchaseOrderDetails({
           </div>
         )}
 
-        <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3 lg:grid-cols-6">
+        <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3 lg:grid-cols-4">
           <Stat label="Items" value={String(totalItems)} icon={PackageIcon} />
           <Stat
             label="Total Qty"
@@ -465,19 +446,31 @@ export function PurchaseOrderDetails({
           />
           <Stat label="Tax" value={`${taxPercentage}%`} icon={Percent} />
           <Stat
+            label="Shipping"
+            value={formatCurrency(shippingCharge)}
+            icon={Truck}
+          />
+          <Stat
             label="Total"
             value={formatCurrency(total)}
             icon={CreditCard}
             accent
           />
           <Stat
-            label="Payment"
+            label="Payment Method"
+            value={PO.payment_method ? PO.payment_method.toUpperCase() : "—"}
+            icon={Wallet}
+          />
+          <Stat
+            label="Payment Terms"
             value={
-              PO.mode_of_payment
-                ? PO.mode_of_payment.replace("_", " ").toUpperCase()
+              PO.payment_terms
+                ? PO.payment_terms === "cod"
+                  ? "COD"
+                  : "Credit"
                 : "—"
             }
-            icon={Wallet}
+            icon={Receipt}
           />
         </div>
 
@@ -877,13 +870,6 @@ export function PurchaseOrderDetails({
           </Card>
         </div>
       </div>
-
-      <MarkCompleteDialog
-        open={openMarkComplete}
-        setOpen={setOpenMarkComplete}
-        purchaseOrder={PO}
-        setPurchaseOrder={setPO}
-      />
 
       {currentPO && (
         <CreateDeliveryFormDialog

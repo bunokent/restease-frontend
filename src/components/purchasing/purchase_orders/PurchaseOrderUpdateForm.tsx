@@ -44,6 +44,8 @@ import {
   Percent,
   CreditCard,
   Calendar,
+  Truck,
+  Wallet,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
@@ -194,9 +196,12 @@ function buildOriginalForm(po: PurchaseOrder): UpdatePurchaseOrderRequest {
     total: Number(po.total) || 0,
     tax_percentage: Number(po.tax_percentage) || 0,
     tax_amount: Number(po.tax_amount) || 0,
-    mode_of_payment:
-      po.mode_of_payment as UpdatePurchaseOrderRequest["mode_of_payment"],
-    due_date: po.due_date ? po.due_date.split("T")[0] : "",
+    shipping_charge: Number(po.shipping_charge) || 0,
+    payment_method:
+      po.payment_method as UpdatePurchaseOrderRequest["payment_method"],
+    payment_terms:
+      po.payment_terms as UpdatePurchaseOrderRequest["payment_terms"],
+    needed_at: po.needed_at ? po.needed_at.split("T")[0] : "",
     purchase_items: items,
   }
 }
@@ -235,8 +240,16 @@ export function PurchaseOrderUpdateForm({
       return true
 
     if (formData.supplier_id !== originalForm.supplier_id) return true
-    if (formData.mode_of_payment !== originalForm.mode_of_payment) return true
-    if (formData.due_date !== originalForm.due_date) return true
+    if (formData.payment_method !== originalForm.payment_method) return true
+    if (formData.payment_terms !== originalForm.payment_terms) return true
+    if (formData.needed_at !== originalForm.needed_at) return true
+    if (
+      !approxEqual(
+        formData.shipping_charge ?? 0,
+        originalForm.shipping_charge ?? 0
+      )
+    )
+      return true
 
     if (formData.purchase_items.length !== originalForm.purchase_items.length)
       return true
@@ -326,14 +339,14 @@ export function PurchaseOrderUpdateForm({
       0
     )
     const taxAmount = subTotal * (formData.tax_percentage / 100)
-    const total = subTotal + taxAmount
+    const total = subTotal + taxAmount + (formData.shipping_charge ?? 0)
     setFormData((prev) => ({
       ...prev,
       sub_total: subTotal,
       tax_amount: taxAmount,
       total,
     }))
-  }, [formData.purchase_items, formData.tax_percentage])
+  }, [formData.purchase_items, formData.tax_percentage, formData.shipping_charge])
 
   const updateHeader = (field: keyof UpdatePurchaseOrderRequest, value: any) =>
     setFormData((prev) => ({ ...prev, [field]: value }))
@@ -511,8 +524,10 @@ export function PurchaseOrderUpdateForm({
         total: formData.total,
         tax_percentage: formData.tax_percentage,
         tax_amount: formData.tax_amount,
-        mode_of_payment: formData.mode_of_payment,
-        due_date: formData.due_date,
+        shipping_charge: formData.shipping_charge ?? 0,
+        payment_method: formData.payment_method,
+        payment_terms: formData.payment_terms,
+        needed_at: formData.needed_at,
         purchase_items: formData.purchase_items.map((item) => ({
           id: item.id,
           item_detail_id: item.item_detail_id,
@@ -722,7 +737,7 @@ export function PurchaseOrderUpdateForm({
             </MetaCard>
           </div>
 
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
             <MetaCard icon={Percent} label="Tax %" accent="violet">
               <Input
                 id="tax_percentage"
@@ -741,27 +756,59 @@ export function PurchaseOrderUpdateForm({
               />
             </MetaCard>
 
-            <MetaCard icon={CreditCard} label="Payment Mode" accent="violet">
+            <MetaCard icon={Truck} label="Shipping Charge" accent="violet">
+              <Input
+                id="shipping_charge"
+                type="number"
+                step="0.01"
+                min={0}
+                value={formData.shipping_charge ?? 0}
+                onChange={(e) =>
+                  updateHeader(
+                    "shipping_charge",
+                    parseFloat(e.target.value) || 0
+                  )
+                }
+                className="h-8"
+              />
+            </MetaCard>
+
+            <MetaCard icon={CreditCard} label="Payment Method" accent="violet">
               <Select
-                value={formData.mode_of_payment}
-                onValueChange={(val) => updateHeader("mode_of_payment", val)}
+                value={formData.payment_method}
+                onValueChange={(val) => updateHeader("payment_method", val)}
               >
-                <SelectTrigger id="mode_of_payment" className="h-8 w-full">
-                  <SelectValue placeholder="Select payment" />
+                <SelectTrigger id="payment_method" className="h-8 w-full">
+                  <SelectValue placeholder="Select payment method" />
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="cash">Cash</SelectItem>
-                  <SelectItem value="cod">COD</SelectItem>
+                  <SelectItem value="cheque">Cheque</SelectItem>
                 </SelectContent>
               </Select>
             </MetaCard>
 
-            <MetaCard icon={Calendar} label="Due Date" accent="violet">
+            <MetaCard icon={Wallet} label="Payment Terms" accent="violet">
+              <Select
+                value={formData.payment_terms}
+                onValueChange={(val) => updateHeader("payment_terms", val)}
+              >
+                <SelectTrigger id="payment_terms" className="h-8 w-full">
+                  <SelectValue placeholder="Select payment terms" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="cod">COD</SelectItem>
+                  <SelectItem value="credit">Credit</SelectItem>
+                </SelectContent>
+              </Select>
+            </MetaCard>
+
+            <MetaCard icon={Calendar} label="Needed At" accent="violet">
               <Input
-                id="due_date"
+                id="needed_at"
                 type="date"
-                value={formData.due_date ?? ""}
-                onChange={(e) => updateHeader("due_date", e.target.value)}
+                value={formData.needed_at ?? ""}
+                onChange={(e) => updateHeader("needed_at", e.target.value)}
                 className="h-8"
               />
             </MetaCard>
@@ -1042,6 +1089,12 @@ export function PurchaseOrderUpdateForm({
               </span>
               <span className="font-medium">
                 {formatCurrency(formData.tax_amount)}
+              </span>
+            </div>
+            <div className="flex justify-between">
+              <span className="text-muted-foreground">Shipping Charge</span>
+              <span className="font-medium">
+                {formatCurrency(formData.shipping_charge ?? 0)}
               </span>
             </div>
             <Separator className="my-1" />

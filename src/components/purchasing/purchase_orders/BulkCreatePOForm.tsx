@@ -48,6 +48,8 @@ import type {
   CreatePurchaseOrderRequest,
   ItemDetail,
   SupplierItem,
+  PaymentMethod,
+  PaymentTerms,
 } from "@/types/purchasing.type"
 import { toast } from "sonner"
 import type { AxiosError } from "axios"
@@ -217,8 +219,16 @@ export function BulkCreatePOForm({
     Record<number, string>
   >({})
   const [taxes, setTaxes] = useState<Record<string, number>>({})
-  const [paymentModes, setPaymentModes] = useState<Record<string, string>>({})
-  const [poDueDates, setPoDueDates] = useState<Record<string, string>>({})
+  const [paymentMethods, setPaymentMethods] = useState<
+    Record<string, PaymentMethod>
+  >({})
+  const [paymentTerms, setPaymentTerms] = useState<Record<string, PaymentTerms>>(
+    {}
+  )
+  const [poNeededDates, setPoNeededDates] = useState<Record<string, string>>({})
+  const [shippingCharges, setShippingCharges] = useState<
+    Record<string, number>
+  >({})
   const [rejectedItems, setRejectedItems] = useState<
     Record<number, { supplierId: string; reason: string }>
   >({})
@@ -330,11 +340,15 @@ export function BulkCreatePOForm({
     const detailId: Record<number, string> = {}
     const supplierId: Record<number, string> = {}
     const tax: Record<string, number> = {}
-    const payment: Record<string, string> = {}
+    const payment: Record<string, PaymentMethod> = {}
+    const terms: Record<string, PaymentTerms> = {}
+    const shipping: Record<string, number> = {}
 
     for (const supplier of suppliers) {
       tax[supplier.id] = 0
       payment[supplier.id] = "cash"
+      terms[supplier.id] = "cod"
+      shipping[supplier.id] = 0
     }
 
     for (const item of itemsWithOptions) {
@@ -349,7 +363,9 @@ export function BulkCreatePOForm({
     setSelectedDetailId(detailId)
     setSelectedSupplierId(supplierId)
     setTaxes(tax)
-    setPaymentModes(payment)
+    setPaymentMethods(payment)
+    setPaymentTerms(terms)
+    setShippingCharges(shipping)
   })
 
   // ── Handlers ──
@@ -550,7 +566,7 @@ export function BulkCreatePOForm({
   ])
 
   useEffect(() => {
-    setPoDueDates((prev) => {
+    setPoNeededDates((prev) => {
       const next = { ...prev }
       let changed = false
 
@@ -579,8 +595,8 @@ export function BulkCreatePOForm({
     })
   }, [groupedItems, included, req, selectedSupplierId, supplierGroups])
 
-  function handleDueDateChange(supplierId: string, value: string) {
-    setPoDueDates((prev) => ({ ...prev, [supplierId]: value }))
+  function handleNeededAtChange(supplierId: string, value: string) {
+    setPoNeededDates((prev) => ({ ...prev, [supplierId]: value }))
   }
 
   // ── Tax & Payment ──
@@ -595,8 +611,26 @@ export function BulkCreatePOForm({
     }
   }
 
-  function handlePaymentModeChange(supplierId: string, value: string) {
-    setPaymentModes((prev) => ({ ...prev, [supplierId]: value }))
+  function handleShippingChargeChange(supplierId: string, value: string) {
+    const num = parseFloat(value)
+    setShippingCharges((prev) => ({
+      ...prev,
+      [supplierId]: isNaN(num) || num < 0 ? 0 : num,
+    }))
+  }
+
+  function handlePaymentMethodChange(supplierId: string, value: string) {
+    setPaymentMethods((prev) => ({
+      ...prev,
+      [supplierId]: value as PaymentMethod,
+    }))
+  }
+
+  function handlePaymentTermsChange(supplierId: string, value: string) {
+    setPaymentTerms((prev) => ({
+      ...prev,
+      [supplierId]: value as PaymentTerms,
+    }))
   }
 
   function buildPayload(): CreatePurchaseOrderRequest {
@@ -621,15 +655,18 @@ export function BulkCreatePOForm({
 
       const taxPercentage = taxes[supplierId] ?? 0
       const taxAmount = orderSubtotal * (taxPercentage / 100)
-      const total = orderSubtotal + taxAmount
+      const shippingCharge = shippingCharges[supplierId] ?? 0
+      const total = orderSubtotal + taxAmount + shippingCharge
 
       purchaseOrders.push({
         supplier_id: supplierId,
         sub_total: orderSubtotal,
         total,
-        mode_of_payment: paymentModes[supplierId] ?? "cash",
-        due_date:
-          poDueDates[supplierId] ||
+        payment_method: paymentMethods[supplierId] ?? "cash",
+        payment_terms: paymentTerms[supplierId] ?? "cod",
+        shipping_charge: shippingCharge,
+        needed_at:
+          poNeededDates[supplierId] ||
           getMostNeededDateForItems(
             groupedItems.filter((_, index) => {
               return included[index] && selectedSupplierId[index] === supplierId
@@ -1098,9 +1135,11 @@ export function BulkCreatePOForm({
 
             {Object.entries(supplierGroups).map(([supplierId, group]) => {
               const taxPercentage = taxes[supplierId] ?? 0
-              const paymentMode = paymentModes[supplierId] ?? "cash"
+              const paymentMethod = paymentMethods[supplierId] ?? "cash"
+              const paymentTerm = paymentTerms[supplierId] ?? "cod"
+              const shippingCharge = shippingCharges[supplierId] ?? 0
               const taxAmount = group.subtotal * (taxPercentage / 100)
-              const total = group.subtotal + taxAmount
+              const total = group.subtotal + taxAmount + shippingCharge
 
               return (
                 <Card key={supplierId} className="border-primary/10">
@@ -1151,28 +1190,28 @@ export function BulkCreatePOForm({
                     </div>
 
                     {/* ─── Tax & Payment ─── */}
-                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-4">
-                      <div className="flex items-center gap-2">
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+                      <div className="space-y-1">
                         <Label
-                          htmlFor={`due-date-${supplierId}`}
-                          className="text-sm whitespace-nowrap"
+                          htmlFor={`needed-${supplierId}`}
+                          className="text-xs text-muted-foreground"
                         >
-                          Due Date
+                          Needed At
                         </Label>
                         <Input
-                          id={`due-date-${supplierId}`}
+                          id={`needed-${supplierId}`}
                           type="date"
-                          value={poDueDates[supplierId] || ""}
+                          value={poNeededDates[supplierId] || ""}
                           onChange={(e) =>
-                            handleDueDateChange(supplierId, e.target.value)
+                            handleNeededAtChange(supplierId, e.target.value)
                           }
-                          className="h-8 w-36"
+                          className="h-8"
                         />
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="space-y-1">
                         <Label
                           htmlFor={`tax-${supplierId}`}
-                          className="text-sm whitespace-nowrap"
+                          className="text-xs text-muted-foreground"
                         >
                           Tax %
                         </Label>
@@ -1185,55 +1224,108 @@ export function BulkCreatePOForm({
                           onChange={(e) =>
                             handleTaxChange(supplierId, e.target.value)
                           }
-                          className="h-8 w-20"
+                          className="h-8"
                         />
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="space-y-1">
                         <Label
-                          htmlFor={`payment-${supplierId}`}
-                          className="text-sm whitespace-nowrap"
+                          htmlFor={`shipping-${supplierId}`}
+                          className="text-xs text-muted-foreground"
                         >
-                          Payment
+                          Shipping Charge
+                        </Label>
+                        <Input
+                          id={`shipping-${supplierId}`}
+                          type="number"
+                          min={0}
+                          step="0.01"
+                          value={shippingCharge}
+                          onChange={(e) =>
+                            handleShippingChargeChange(
+                              supplierId,
+                              e.target.value
+                            )
+                          }
+                          className="h-8"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label
+                          htmlFor={`payment-method-${supplierId}`}
+                          className="text-xs text-muted-foreground"
+                        >
+                          Payment Method
                         </Label>
                         <Select
-                          value={paymentMode}
+                          value={paymentMethod}
                           onValueChange={(val) =>
-                            handlePaymentModeChange(supplierId, val as string)
+                            handlePaymentMethodChange(supplierId, val)
                           }
                         >
-                          <SelectTrigger className="h-8 w-32">
+                          <SelectTrigger className="h-8 w-full">
                             <span className="capitalize">
-                              {paymentMode.replace("_", " ")}
+                              {paymentMethod}
                             </span>
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="cash">Cash</SelectItem>
-                            <SelectItem value="cod">COD</SelectItem>
+                            <SelectItem value="cheque">Cheque</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>
-                      <div className="flex flex-col items-end space-y-1">
-                        <div className="flex w-full justify-between gap-6 text-sm">
-                          <span className="text-muted-foreground">
-                            Subtotal:
-                          </span>
-                          <span className="font-medium">
-                            ₱{group.subtotal.toFixed(2)}
-                          </span>
-                        </div>
-                        <div className="flex w-full justify-between gap-6 text-sm">
-                          <span className="text-muted-foreground">
-                            Tax ({taxPercentage}%):
-                          </span>
-                          <span className="font-medium">
-                            ₱{taxAmount.toFixed(2)}
-                          </span>
-                        </div>
-                        <Separator className="my-1" />
-                        <div className="flex w-full justify-between gap-6 text-base font-bold">
-                          <span>Total:</span>
-                          <span>₱{total.toFixed(2)}</span>
-                        </div>
+                      <div className="space-y-1">
+                        <Label
+                          htmlFor={`payment-terms-${supplierId}`}
+                          className="text-xs text-muted-foreground"
+                        >
+                          Payment Terms
+                        </Label>
+                        <Select
+                          value={paymentTerm}
+                          onValueChange={(val) =>
+                            handlePaymentTermsChange(supplierId, val)
+                          }
+                        >
+                          <SelectTrigger className="h-8 w-full">
+                            <span>
+                              {paymentTerm === "cod" ? "COD" : "Credit"}
+                            </span>
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="cod">COD</SelectItem>
+                            <SelectItem value="credit">Credit</SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col items-end space-y-1">
+                      <div className="flex w-full max-w-xs justify-between gap-6 text-sm">
+                        <span className="text-muted-foreground">Subtotal:</span>
+                        <span className="font-medium">
+                          ₱{group.subtotal.toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="flex w-full max-w-xs justify-between gap-6 text-sm">
+                        <span className="text-muted-foreground">
+                          Tax ({taxPercentage}%):
+                        </span>
+                        <span className="font-medium">
+                          ₱{taxAmount.toFixed(2)}
+                        </span>
+                      </div>
+                      <div className="flex w-full max-w-xs justify-between gap-6 text-sm">
+                        <span className="text-muted-foreground">
+                          Shipping Charge:
+                        </span>
+                        <span className="font-medium">
+                          ₱{shippingCharge.toFixed(2)}
+                        </span>
+                      </div>
+                      <Separator className="my-1 max-w-xs" />
+                      <div className="flex w-full max-w-xs justify-between gap-6 text-base font-bold">
+                        <span>Total:</span>
+                        <span>₱{total.toFixed(2)}</span>
                       </div>
                     </div>
                   </CardContent>

@@ -32,8 +32,10 @@ export interface CreatePurchaseOrderRequest {
     sub_total: number
     supplier_id: Supplier["id"]
     total: number
-    mode_of_payment: string
-    due_date: string
+    payment_method: PaymentMethod
+    payment_terms: PaymentTerms
+    needed_at: string | null
+    shipping_charge: number
     tax_percentage: number
     tax_amount: number
     purchase_items: {
@@ -57,8 +59,10 @@ export interface ConvertoToPORequest {
     supplier_id: Supplier["id"]
     status: "draft" | "pending"
     total: number
-    mode_of_payment: "cash" | "credit" | "cod"
-    due_date: string | null
+    payment_method: PaymentMethod
+    payment_terms: PaymentTerms
+    needed_at: string | null
+    shipping_charge: number
     tax_percentage: number
     tax_amount: number
     purchase_items: {
@@ -80,8 +84,10 @@ export interface CreatePORequest {
     id: PurchaseOrder["id"] | null
     supplier_id: Supplier["id"]
     status?: "draft" | "pending"
-    mode_of_payment: "cash" | "credit" | "cod"
-    due_date?: string | null
+    payment_method: PaymentMethod
+    payment_terms: PaymentTerms
+    needed_at?: string | null
+    shipping_charge?: number
     tax_percentage: number
     remarks?: string
     purchase_items: {
@@ -99,8 +105,10 @@ export interface UpdatePurchaseOrderRequest {
   total: number
   tax_percentage: number
   tax_amount: number
-  mode_of_payment: PaymentMode
-  due_date?: string | null
+  payment_method: PaymentMethod
+  payment_terms: PaymentTerms
+  needed_at?: string | null
+  shipping_charge?: number | null
 
   purchase_items: {
     id: PurchaseItem["id"]
@@ -318,11 +326,14 @@ export interface PurchaseOrder {
   total: string
   tax_percentage: number
   tax_amount: string
-  mode_of_payment: string
+  shipping_charge: string
+  payment_method: PaymentMethod | string
+  payment_terms: PaymentTerms | string
   status: string
   remarks?: string
   declined_reason?: string
-  due_date: string
+  needed_at: string | null
+  completed_at: string | null
   receipt_number: string
   po_date: string
   created_at: string
@@ -535,7 +546,8 @@ export interface RejectedItem {
 }
 
 export type PoStatus = "draft" | "pending"
-export type PaymentMode = "cash" | "credit" | "cod"
+export type PaymentMethod = "cash" | "cheque"
+export type PaymentTerms = "cod" | "credit"
 
 export function formatNumber(
   value: number | string | null | undefined
