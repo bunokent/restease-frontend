@@ -170,7 +170,7 @@ export function ReturnSlipDetails({
   const [openDelivery, setOpenDelivery] = useState(false)
   const [deliveryItemID, setDeliveryItemID] = useState<string | null>(null)
   const [editDeliveryID, setEditDeliveryID] = useState<string | null>(null)
-  const [tab, setTab] = useState<"refund" | "replace">("refund")
+  const [tab, setTab] = useState<"refund" | "replace">("replace")
 
   const items = returnSlip.return_items ?? []
 
@@ -180,7 +180,7 @@ export function ReturnSlipDetails({
     (item) =>
       item.refunded_at != null ||
       item.refunded_amount != null ||
-      item.replacement_delivery_id != null
+      (item.delivery_items?.length ?? 0) > 0
   )
 
   const refundItems = items.filter(
@@ -539,17 +539,6 @@ export function ReturnSlipDetails({
               )}
 
               <TabsList>
-                <TabsTrigger value="refund" className="gap-1.5">
-                  <Wallet className="h-3.5 w-3.5" />
-                  Refund
-                  <Badge
-                    variant="secondary"
-                    className="ml-1 h-4 px-1.5 text-[10px]"
-                  >
-                    {refundItems.length}
-                  </Badge>
-                </TabsTrigger>
-
                 <TabsTrigger value="replace" className="gap-1.5">
                   <PackageCheck className="h-3.5 w-3.5" />
                   Replace
@@ -558,6 +547,17 @@ export function ReturnSlipDetails({
                     className="ml-1 h-4 px-1.5 text-[10px]"
                   >
                     {replaceItems.length}
+                  </Badge>
+                </TabsTrigger>
+
+                <TabsTrigger value="refund" className="gap-1.5">
+                  <Wallet className="h-3.5 w-3.5" />
+                  Refund
+                  <Badge
+                    variant="secondary"
+                    className="ml-1 h-4 px-1.5 text-[10px]"
+                  >
+                    {refundItems.length}
                   </Badge>
                 </TabsTrigger>
               </TabsList>
@@ -726,10 +726,23 @@ export function ReturnSlipDetails({
                         const itemHrefValue = itemHref(itemDetail?.id)
                         const returnQty = Number(item.quantity ?? 0)
 
-                        const replacementId = item.replacement_delivery_id
-                        const replacementDelivery =
-                          item.replacement_delivery ?? null
-                        const replHref = replacementHref(replacementId)
+                        const linkedDeliveryItems = item.delivery_items ?? []
+                        const replacedQty = linkedDeliveryItems.reduce(
+                          (sum, di) => sum + (Number(di.quantity) || 0),
+                          0
+                        )
+                        const remainingQty = Math.max(
+                          returnQty - replacedQty,
+                          0
+                        )
+
+                        const linkedDeliveries = Array.from(
+                          new Map(
+                            linkedDeliveryItems
+                              .filter((di) => di.delivery)
+                              .map((di) => [di.delivery!.id, di.delivery!])
+                          ).values()
+                        )
 
                         return (
                           <TableRow key={item.id}>
@@ -738,10 +751,15 @@ export function ReturnSlipDetails({
                             </TableCell>
 
                             <TableCell className="text-right align-top">
-                              <span className="inline-flex items-center gap-1 font-mono font-semibold text-rose-600 tabular-nums dark:text-rose-400">
-                                <RotateCcw className="h-3.5 w-3.5" />
-                                {formatQuantity(returnQty)}
-                              </span>
+                              <div className="flex flex-col items-end gap-0.5">
+                                <span className="inline-flex items-center gap-1 font-mono font-semibold text-rose-600 tabular-nums dark:text-rose-400">
+                                  <RotateCcw className="h-3.5 w-3.5" />
+                                  {formatQuantity(returnQty)}
+                                </span>
+                                <span className="text-[10px] text-muted-foreground">
+                                  {formatQuantity(replacedQty)} replaced
+                                </span>
+                              </div>
                             </TableCell>
 
                             <TableCell className="align-top">
@@ -749,41 +767,60 @@ export function ReturnSlipDetails({
                             </TableCell>
 
                             <TableCell className="align-top">
-                              {replacementId ? (
-                                <div className="space-y-1">
-                                  {replHref ? (
-                                    <Link
-                                      to={replHref}
-                                      className="group inline-flex items-center gap-1.5 font-mono text-sm leading-tight font-bold transition-colors hover:text-primary hover:underline"
-                                    >
-                                      {replacementDelivery?.delivery_number ??
-                                        shortId(replacementId)}
-                                      <ExternalLink className="h-3 w-3 shrink-0 opacity-60 transition-opacity group-hover:opacity-100" />
-                                    </Link>
-                                  ) : (
-                                    <span className="font-mono text-sm leading-tight font-bold">
-                                      {replacementDelivery?.delivery_number ??
-                                        shortId(replacementId)}
-                                    </span>
-                                  )}
-
-                                  <p className="text-xs text-muted-foreground">
-                                    {formatTimestamp(
-                                      replacementDelivery?.delivered_at
-                                    )}
-                                  </p>
-
-                                  {replacementDelivery?.delivery_person && (
-                                    <p className="flex items-center gap-1 text-xs text-muted-foreground">
-                                      <UserIcon className="h-3 w-3 shrink-0" />
-                                      {replacementDelivery.delivery_person}
-                                    </p>
-                                  )}
-                                </div>
-                              ) : (
+                              {linkedDeliveries.length === 0 ? (
                                 <span className="text-xs text-muted-foreground">
                                   —
                                 </span>
+                              ) : (
+                                <div className="space-y-2">
+                                  {linkedDeliveries.map((delivery) => {
+                                    const href = replacementHref(delivery.id)
+
+                                    return (
+                                      <div
+                                        key={delivery.id}
+                                        className="flex items-start justify-between gap-2"
+                                      >
+                                        <div className="space-y-0.5">
+                                          {href ? (
+                                            <Link
+                                              to={href}
+                                              className="group inline-flex items-center gap-1.5 font-mono text-sm leading-tight font-bold transition-colors hover:text-primary hover:underline"
+                                            >
+                                              {delivery.delivery_number ??
+                                                shortId(delivery.id)}
+                                              <ExternalLink className="h-3 w-3 shrink-0 opacity-60 transition-opacity group-hover:opacity-100" />
+                                            </Link>
+                                          ) : (
+                                            <span className="font-mono text-sm leading-tight font-bold">
+                                              {delivery.delivery_number ??
+                                                shortId(delivery.id)}
+                                            </span>
+                                          )}
+
+                                          <p className="text-xs text-muted-foreground">
+                                            {formatTimestamp(
+                                              delivery.delivered_at
+                                            )}
+                                          </p>
+                                        </div>
+
+                                        <Button
+                                          variant="ghost"
+                                          size="sm"
+                                          aria-label="Edit replacement delivery"
+                                          title="Edit replacement delivery"
+                                          onClick={() =>
+                                            openEditDelivery(delivery.id)
+                                          }
+                                          className="h-7 shrink-0 px-2"
+                                        >
+                                          <Pencil className="h-3.5 w-3.5" />
+                                        </Button>
+                                      </div>
+                                    )
+                                  })}
+                                </div>
                               )}
                             </TableCell>
 
@@ -800,17 +837,7 @@ export function ReturnSlipDetails({
                             </TableCell>
 
                             <TableCell className="align-top">
-                              {replacementId ? (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => openEditDelivery(replacementId)}
-                                  className="gap-1.5"
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                  Edit
-                                </Button>
-                              ) : (
+                              {remainingQty > 0 ? (
                                 <Button
                                   variant="outline"
                                   size="sm"
@@ -820,6 +847,10 @@ export function ReturnSlipDetails({
                                   <Truck className="h-3.5 w-3.5" />
                                   Record Delivery
                                 </Button>
+                              ) : (
+                                <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+                                  Fully replaced
+                                </span>
                               )}
                             </TableCell>
                           </TableRow>

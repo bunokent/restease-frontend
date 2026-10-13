@@ -239,7 +239,7 @@ export function ReturnSlipTable({
                     (item) =>
                       item.refunded_at != null ||
                       item.refunded_amount != null ||
-                      item.replacement_delivery_id != null
+                      (item.delivery_items?.length ?? 0) > 0
                   )
 
                   return (

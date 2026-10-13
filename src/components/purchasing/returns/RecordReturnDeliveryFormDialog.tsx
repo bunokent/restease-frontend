@@ -68,6 +68,12 @@ interface DeliveryLine {
 const isReplaceResolution = (item: ReturnItem) =>
   (item.resolution ?? "").toLowerCase() === "replace"
 
+const replacedQuantity = (item: ReturnItem) =>
+  (item.delivery_items ?? []).reduce(
+    (sum, deliveryItem) => sum + Number(deliveryItem.quantity ?? 0),
+    0
+  )
+
 export function RecordReturnDeliveryFormDialog({
   returnSlipID,
   open,
@@ -116,43 +122,50 @@ export function RecordReturnDeliveryFormDialog({
             throw new Error("Replacement delivery not found.")
           }
 
-          const deliveredByPurchaseItem = new Map(
-            (currentDelivery.delivery_items ?? []).map((item) => [
-              Number(item.purchase_item_id),
-              Number(item.quantity ?? 0),
-            ])
-          )
-
           setSlip(currentSlip)
           setDeliveryNumber(currentDelivery.delivery_number ?? "")
           setDeliveryPerson(currentDelivery.delivery_person ?? "")
           setDeliveredAt(currentDelivery.delivered_at ?? null)
           setLines(
             (currentSlip.return_items ?? [])
-              .filter(
-                (item) =>
-                  isReplaceResolution(item) &&
-                  (!item.replacement_delivery_id ||
-                    item.replacement_delivery_id === deliveryID)
-              )
+              .filter((item) => isReplaceResolution(item))
               .map((item) => {
                 const purchaseItemID = Number(
                   item.delivery_item?.purchase_item_id ?? 0
                 )
-                const included =
-                  item.replacement_delivery_id === deliveryID
-                const maxQuantity = Number(item.quantity ?? 0)
+                const linked = item.delivery_items ?? []
+                const mine = linked.filter(
+                  (deliveryItem) => deliveryItem.delivery_id === deliveryID
+                )
+                const mineQuantity = mine.reduce(
+                  (sum, deliveryItem) =>
+                    sum + Number(deliveryItem.quantity ?? 0),
+                  0
+                )
+                const othersQuantity = linked
+                  .filter(
+                    (deliveryItem) => deliveryItem.delivery_id !== deliveryID
+                  )
+                  .reduce(
+                    (sum, deliveryItem) =>
+                      sum + Number(deliveryItem.quantity ?? 0),
+                    0
+                  )
+                const maxQuantity = Math.max(
+                  Number(item.quantity ?? 0) - othersQuantity,
+                  0
+                )
+                const included = mine.length > 0
 
                 return {
                   returnItemID: item.id,
                   purchaseItemID,
                   include: included,
-                  quantity: included
-                    ? String(deliveredByPurchaseItem.get(purchaseItemID) ?? maxQuantity)
-                    : String(maxQuantity),
+                  quantity: String(included ? mineQuantity : maxQuantity),
                   maxQuantity,
                 }
               })
+              .filter((line) => line.include || line.maxQuantity > 0)
           )
         } else {
           const response = await fetchReturnSlip(returnSlipID)
@@ -165,17 +178,25 @@ export function RecordReturnDeliveryFormDialog({
               .filter(
                 (item) =>
                   isReplaceResolution(item) &&
-                  (preselectItemID
-                    ? item.id === preselectItemID
-                    : !item.replacement_delivery_id)
+                  (preselectItemID ? item.id === preselectItemID : true)
               )
-              .map((item) => ({
-                returnItemID: item.id,
-                purchaseItemID: Number(item.delivery_item?.purchase_item_id ?? 0),
-                include: preselectItemID ? item.id === preselectItemID : true,
-                quantity: String(Number(item.quantity ?? 0)),
-                maxQuantity: Number(item.quantity ?? 0),
-              }))
+              .map((item) => {
+                const maxQuantity = Math.max(
+                  Number(item.quantity ?? 0) - replacedQuantity(item),
+                  0
+                )
+
+                return {
+                  returnItemID: item.id,
+                  purchaseItemID: Number(
+                    item.delivery_item?.purchase_item_id ?? 0
+                  ),
+                  include: preselectItemID ? item.id === preselectItemID : true,
+                  quantity: String(maxQuantity),
+                  maxQuantity,
+                }
+              })
+              .filter((line) => (preselectItemID ? true : line.maxQuantity > 0))
           )
         }
       } catch (error) {
@@ -522,8 +543,8 @@ export function RecordReturnDeliveryFormDialog({
                       </p>
                       <p className="max-w-sm text-xs text-muted-foreground">
                         {editing
-                          ? "Every replacement item on this return slip is already linked to another delivery."
-                          : "All items resolved for a replacement already have a delivery."}
+                          ? "This replacement delivery has no items left to edit."
+                          : "Every replacement item on this return slip is already fully delivered."}
                       </p>
                     </div>
                   </div>

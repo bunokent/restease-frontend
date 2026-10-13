@@ -365,7 +365,6 @@ export interface Delivery {
   origin_return_slip?: ReturnSlip
   delivery_items?: DeliveryItem[]
   return_slips?: ReturnSlip[]
-  replaced_returns?: ReturnItem[]
 }
 
 export interface DeliveryItem {
@@ -377,7 +376,8 @@ export interface DeliveryItem {
 
   purchase_item?: PurchaseItem
   delivery?: Delivery
-  return_item: ReturnItem
+  return_items?: ReturnItem[]
+  replacement_returns?: ReturnItem[]
 
   // for my create return slip index
   remaining_quantity?: number
@@ -386,7 +386,6 @@ export interface DeliveryItem {
 export interface ReturnItem {
   id: string
   delivery_item_id: DeliveryItem["id"]
-  replacement_delivery_id: Delivery["id"]
   quantity: number
   resolution?: string
   receipt_number?: string
@@ -397,7 +396,7 @@ export interface ReturnItem {
   resolution_status?: "processing" | "resolved" // processing|resolved
   return_slip_id?: string
   delivery_item?: DeliveryItem
-  replacement_delivery?: Delivery
+  delivery_items?: DeliveryItem[]
 
   // for my return slip
   max_quantity?: number

@@ -278,10 +278,12 @@ export function DeliveryTable({
 
                   // Returns whose resolution is still pending (or unset)
                   const pendingReturnCount =
-                    delivery.delivery_items?.filter((item) => {
-                      const r = item.return_item?.resolution
-                      return !!item.return_item && (!r || r === "pending")
-                    }).length ?? 0
+                    delivery.delivery_items?.filter((item) =>
+                      (item.return_items ?? []).some((r) => {
+                        const resolution = r.resolution
+                        return !resolution || resolution === "pending"
+                      })
+                    ).length ?? 0
 
                   return (
                     <TableRow
