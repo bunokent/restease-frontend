@@ -1,3 +1,4 @@
+// pages/roles/rider/Home.tsx
 import { useEffect, useState } from "react"
 import { Inbox, LoaderPinwheel, Truck } from "lucide-react"
 import { useAuth } from "@/contexts/AuthContext"
@@ -34,7 +35,7 @@ export default function RiderHome() {
     setLoading(true)
     setError(null)
     try {
-      const res = await fetchMyTrips(riderId)
+      const res = await fetchMyTrips(riderId, "active")
       setTrips(res?.data ?? [])
     } catch (err: any) {
       setError(err?.response?.data?.message ?? "Failed to load trips.")
@@ -48,8 +49,6 @@ export default function RiderHome() {
     load()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [riderId])
-
-  /* ─── Actions ─── */
 
   const handlePickUp = async (trip: Transport) => {
     try {
@@ -84,17 +83,6 @@ export default function RiderHome() {
     setActiveTrip(null)
   }
 
-  /* ─── Group trips ─── */
-
-  const activeTrips = trips.filter((t) =>
-    ["assigned", "picked_up", "in_transit"].includes(t.status)
-  )
-  const completedTrips = trips.filter((t) =>
-    ["delivered", "completed", "failed", "cancelled"].includes(t.status)
-  )
-
-  /* ─── Render ─── */
-
   if (loading) {
     return (
       <div className="flex h-[calc(100vh-4rem)] items-center justify-center">
@@ -111,15 +99,14 @@ export default function RiderHome() {
           <Truck className="h-5 w-5 text-primary" />
         </div>
         <div>
-          <h1 className="text-lg font-semibold">My Trips</h1>
+          <h1 className="text-lg font-semibold">Active Trips</h1>
           <p className="text-xs text-muted-foreground">
-            {activeTrips.length} active
-            {completedTrips.length > 0 && ` · ${completedTrips.length} recent`}
+            {trips.length} {trips.length === 1 ? "trip" : "trips"} assigned
           </p>
         </div>
       </div>
 
-      {/* Error banner */}
+      {/* Error */}
       {error && (
         <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
           {error}
@@ -136,7 +123,7 @@ export default function RiderHome() {
             />
           </div>
           <div>
-            <p className="text-sm font-medium">No trips assigned</p>
+            <p className="text-sm font-medium">No active trips</p>
             <p className="mt-0.5 text-xs text-muted-foreground">
               Deliveries assigned by the property custodian will appear here.
             </p>
@@ -144,46 +131,20 @@ export default function RiderHome() {
         </div>
       )}
 
-      {/* Active trips */}
-      {activeTrips.length > 0 && (
-        <section className="mb-6">
-          <h2 className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            Active
-          </h2>
-          <div className="space-y-3">
-            {activeTrips.map((trip) => (
-              <RiderTripCard
-                key={trip.id}
-                trip={trip}
-                onPickUp={handlePickUp}
-                onStartTransit={handleStartTransit}
-                onHandOver={openHandOver}
-                onReportFailure={openFail}
-              />
-            ))}
-          </div>
-        </section>
-      )}
-
-      {/* Recent trips */}
-      {completedTrips.length > 0 && (
-        <section>
-          <h2 className="mb-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            Recent
-          </h2>
-          <div className="space-y-3">
-            {completedTrips.map((trip) => (
-              <RiderTripCard
-                key={trip.id}
-                trip={trip}
-                onPickUp={handlePickUp}
-                onStartTransit={handleStartTransit}
-                onHandOver={openHandOver}
-                onReportFailure={openFail}
-              />
-            ))}
-          </div>
-        </section>
+      {/* List */}
+      {trips.length > 0 && (
+        <div className="space-y-3">
+          {trips.map((trip) => (
+            <RiderTripCard
+              key={trip.id}
+              trip={trip}
+              onPickUp={handlePickUp}
+              onStartTransit={handleStartTransit}
+              onHandOver={openHandOver}
+              onReportFailure={openFail}
+            />
+          ))}
+        </div>
       )}
 
       {/* Modals */}
