@@ -1,5 +1,7 @@
 import { Navigate, type RouteObject } from "react-router-dom"
 import RoleGuard from "@/routes/RoleGuard.tsx"
+import PermissionRoute from "@/routes/PermissionRoute.tsx"
+import { HRPersonnelPermission } from "@/constants/Permissions.ts"
 import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
 import HRHome from "@/pages/roles/hr/Dashboard.tsx"
 import HRLayout from "@/layouts/HRLayout.tsx"
@@ -32,6 +34,7 @@ export const hrRoutes: RouteObject = {
         },
         {
           path: "employees",
+          element: <PermissionRoute permission={HRPersonnelPermission.CAN_MANAGE_EMPLOYEES} />,
           children: [
             {
               index: true,
@@ -47,6 +50,7 @@ export const hrRoutes: RouteObject = {
         },
         {
           path: "roles",
+          element: <PermissionRoute permission={HRPersonnelPermission.CAN_MANAGE_ROLES} />,
           children: [
             {
               index: true,
@@ -57,6 +61,7 @@ export const hrRoutes: RouteObject = {
         },
         {
           path: "payroll",
+          element: <PermissionRoute permission={HRPersonnelPermission.CAN_MANAGE_PAYROLL} />,
           Component: Payroll,
         },
       ],

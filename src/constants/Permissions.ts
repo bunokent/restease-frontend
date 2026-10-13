@@ -1,0 +1,69 @@
+export const AdminPermission = {
+  CAN_MANAGE_SUPPLIERS: "can.manage.suppliers",
+  CAN_REVIEW_PURCHASE_ORDERS: "can.review.purchase.orders",
+  CAN_MANAGE_INVENTORY: "can.manage.inventory",
+  CAN_MANAGE_CASKETS: "can.manage.caskets",
+  CAN_MANAGE_CLIENTS: "can.manage.clients",
+  CAN_MANAGE_SERVICE_PACKAGES: "can.manage.service.packages",
+  CAN_MANAGE_INCLUSIONS: "can.manage.inclusions",
+  CAN_MANAGE_CASES: "can.manage.cases",
+  CAN_MANAGE_ANNOUNCEMENTS: "can.manage.announcements",
+} as const
+
+export const PropertyCustodianPermission = {
+  CAN_MANAGE_SUPPLIERS: "can.manage.suppliers",
+  CAN_REVIEW_REQUEST: "can.review.request",
+  CAN_MANAGE_TRANSPORTS: "can.manage.transports",
+  CAN_REVIEW_PURCHASE_ORDERS: "can.review.purchase.orders",
+  CAN_MANAGE_ITEM_INVENTORY: "can.manage.item.inventory",
+  CAN_MANAGE_CASKET_INVENTORY: "can.manage.casket.inventory",
+  CAN_MANAGE_DELIVERIES: "can.manage.deliveries",
+  CAN_MANAGE_RETURNS: "can.manage.returns",
+  CAN_VIEW_ANNOUNCEMENTS: "can.view.announcements",
+} as const
+
+export const FrontdeskPermission = {
+  CAN_MANAGE_CLIENTS: "can.manage.clients",
+  CAN_MANAGE_CASES: "can.manage.cases",
+} as const
+
+export const HRPersonnelPermission = {
+  CAN_MANAGE_EMPLOYEES: "can.manage.employees",
+  CAN_MANAGE_ROLES: "can.manage.roles",
+  CAN_MANAGE_PAYROLL: "can.manage.payroll",
+} as const
+
+export const CarpenterPermission = {
+  CAN_VIEW_JOBS: "can.view.jobs",
+  CAN_REQUEST_JOB: "can.request.job",
+  CAN_VIEW_HISTORY: "can.view.history",
+  CAN_MANAGE_SETTINGS: "can.manage.settings",
+} as const
+
+export const DesignerPermission = {
+  CAN_VIEW_JOBS: "can.view.jobs",
+  CAN_REQUEST_JOB: "can.request.job",
+  CAN_VIEW_HISTORY: "can.view.history",
+  CAN_MANAGE_SETTINGS: "can.manage.settings",
+} as const
+
+export const PainterPermission = {
+  CAN_VIEW_JOBS: "can.view.jobs",
+  CAN_REQUEST_JOB: "can.request.job",
+  CAN_VIEW_HISTORY: "can.view.history",
+  CAN_MANAGE_SETTINGS: "can.manage.settings",
+} as const
+
+export const DriverPermission = {
+  CAN_VIEW_TRIPS: "can.view.trips",
+  CAN_MANAGE_SETTINGS: "can.manage.settings",
+} as const
+
+export const RiderPermission = {
+  CAN_VIEW_HISTORY: "can.view.history",
+  CAN_MANAGE_SETTINGS: "can.manage.settings",
+} as const
+
+export const ClientPermission = {
+  CAN_VIEW_PORTAL: "can.view.portal",
+} as const
