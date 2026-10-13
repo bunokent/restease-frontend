@@ -36,12 +36,15 @@ import {
   ExternalLink,
   StickyNote,
   Check,
+  Download,
 } from "lucide-react"
 import type { ReturnSlip, ReturnItem } from "@/types/purchasing.type"
 import { Link } from "react-router-dom"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/contexts/AuthContext"
+import { downloadReturnSlipPdf } from "@/services/purchasing.service"
+import { toast } from "sonner"
 import { UpdateReturnSlipFormDialog } from "./UpdateReturnSlipFormDialog"
 import { RecordRefundFormDialog } from "./RecordRefundFormDialog"
 import { RecordReturnDeliveryFormDialog } from "./RecordReturnDeliveryFormDialog"
@@ -171,6 +174,19 @@ export function ReturnSlipDetails({
   const [deliveryItemID, setDeliveryItemID] = useState<string | null>(null)
   const [editDeliveryID, setEditDeliveryID] = useState<string | null>(null)
   const [tab, setTab] = useState<"refund" | "replace">("replace")
+  const [isDownloading, setIsDownloading] = useState(false)
+
+  const handleDownloadPdf = async () => {
+    try {
+      setIsDownloading(true)
+      await downloadReturnSlipPdf(returnSlip.id, returnSlip.return_number)
+      toast.success("Return slip PDF downloaded")
+    } catch {
+      toast.error("Failed to download return slip PDF")
+    } finally {
+      setIsDownloading(false)
+    }
+  }
 
   const items = returnSlip.return_items ?? []
 
@@ -353,6 +369,19 @@ export function ReturnSlipDetails({
                   </p>
                 </div>
               </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                onClick={handleDownloadPdf}
+                disabled={isDownloading}
+                className="h-11 w-full cursor-pointer gap-2 rounded-lg text-sm font-semibold shadow-sm transition-all active:scale-[0.98]"
+              >
+                <Download className="h-4 w-4 shrink-0" />
+                <span className="truncate">
+                  {isDownloading ? "Downloading…" : "Download PDF"}
+                </span>
+              </Button>
 
               <Button
                 onClick={() => setOpenUpdate(true)}

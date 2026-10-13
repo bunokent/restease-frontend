@@ -465,6 +465,29 @@ export const getReceipt = async (id: string) => {
   }
 }
 
+export const downloadPurchaseOrderPdf = async (
+  id: string,
+  poNumber: string
+) => {
+  try {
+    const response = await api.get(`api/purchase-orders/${id}/pdf`, {
+      responseType: "blob",
+    })
+
+    const blob = new Blob([response.data], { type: "application/pdf" })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = `${poNumber || "purchase-order"}.pdf`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
 export const createPO = async (data: CreatePORequest) => {
   try {
     const response = await api.post("api/purchase-orders/create", data)
@@ -671,6 +694,29 @@ export const fetchReturnSlip = async (id: string) => {
   try {
     const response = await api.get(`api/return-slips/${id}`)
     if (response.status === 200) return response.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const downloadReturnSlipPdf = async (
+  id: string,
+  returnNumber: string
+) => {
+  try {
+    const response = await api.get(`api/return-slips/${id}/pdf`, {
+      responseType: "blob",
+    })
+
+    const blob = new Blob([response.data], { type: "application/pdf" })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = `${returnNumber || "return-slip"}.pdf`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    URL.revokeObjectURL(url)
   } catch (error) {
     throw error as AxiosError
   }

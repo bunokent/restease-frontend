@@ -36,11 +36,14 @@ import {
   PackageCheck,
   MessageSquareText,
   Receipt,
+  Download,
 } from "lucide-react"
 import type { PurchaseOrder, PurchaseItem } from "@/types/purchasing.type"
 import type { Employee } from "@/types/hris.type"
 import { useAuth } from "@/contexts/AuthContext.tsx"
 import { CreateDeliveryFormDialog } from "@/components/purchasing/deliveries/CreateDeliveryFormDialog"
+import { downloadPurchaseOrderPdf } from "@/services/purchasing.service"
+import { toast } from "sonner"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 import { Link } from "react-router-dom"
@@ -116,8 +119,21 @@ export function PurchaseOrderDetails({
 
   const [openDelivery, setOpenDelivery] = useState(false)
   const [currentPO, setCurrentPO] = useState<PurchaseOrder | null>(null)
+  const [isDownloading, setIsDownloading] = useState(false)
 
   const { user } = useAuth()
+
+  const handleDownloadPdf = async () => {
+    try {
+      setIsDownloading(true)
+      await downloadPurchaseOrderPdf(PO.id, PO.po_number)
+      toast.success("Purchase order PDF downloaded")
+    } catch {
+      toast.error("Failed to download purchase order PDF")
+    } finally {
+      setIsDownloading(false)
+    }
+  }
 
   useEffect(() => {
     setPO(purchaseOrder)
@@ -263,6 +279,10 @@ export function PurchaseOrderDetails({
     (status === "approved" || status === "partially_delivered") &&
     user?.active_role === "property_custodian"
 
+  const canDownloadPdf = ["approved", "partially_delivered", "completed"].includes(
+    status
+  )
+
   return (
     <div className="space-y-6">
       {/* ─── Hero header ─── */}
@@ -317,6 +337,20 @@ export function PurchaseOrderDetails({
 
           <div className="flex shrink-0 flex-col items-stretch gap-3 sm:flex-row sm:items-start lg:flex-col lg:items-end">
             <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end lg:w-[300px] lg:justify-end">
+              {canDownloadPdf && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={handleDownloadPdf}
+                  disabled={isDownloading}
+                  className="cursor-pointer gap-1.5 shadow-sm transition-all active:scale-[0.98]"
+                >
+                  <Download className="h-4 w-4" />
+                  {isDownloading ? "Downloading…" : "Download PDF"}
+                </Button>
+              )}
+
               {canCreateDelivery && (
                 <Button
                   type="button"
