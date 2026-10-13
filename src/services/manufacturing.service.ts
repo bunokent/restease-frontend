@@ -400,7 +400,7 @@ export const fetchDesignerHistory = async (): Promise<CasketRequest[]> => {
 }
 
 // ══════════════════════════════════════════════
-// 9. WORKERS (for dropdowns)
+// 9. WORKERS (for dropdowns) — SAFE VERSION
 // ══════════════════════════════════════════════
 
 export const fetchWorkersByRole = async (
@@ -408,15 +408,50 @@ export const fetchWorkersByRole = async (
 ): Promise<WorkerOption[]> => {
   try {
     const response = await api.get(`/api/employees?role=${role}`)
-    if (response.status === 200) {
-      const employees = response.data.data ?? response.data
-      return employees.map((emp: any) => ({
-        value: emp.id,
-        label: `${emp.f_name} ${emp.l_name}`,
-      }))
+
+    if (response.status !== 200) {
+      throw new Error("Failed to fetch workers")
     }
-    throw new Error("Failed to fetch workers")
+
+    // ──────────────────────────────────────────
+    // Handle different response shapes safely
+    // ──────────────────────────────────────────
+    let employees: any = response.data
+
+    // Case 1: Paginated → { data: { data: [...] } }
+    if (employees?.data?.data && Array.isArray(employees.data.data)) {
+      employees = employees.data.data
+    }
+    // Case 2: Standard resource collection → { data: [...] }
+    else if (employees?.data && Array.isArray(employees.data)) {
+      employees = employees.data
+    }
+    // Case 3: Already an array → [...]
+    else if (Array.isArray(employees)) {
+      // keep as-is
+    }
+    // Case 4: Unknown shape → return empty
+    else {
+      console.warn(
+        `[fetchWorkersByRole] Unexpected response for role "${role}":`,
+        employees
+      )
+      return []
+    }
+
+    // ──────────────────────────────────────────
+    // Map to WorkerOption with safe fallbacks
+    // ──────────────────────────────────────────
+    return employees.map((emp: any) => ({
+      value: emp.id,
+      label:
+        `${emp.f_name ?? ""} ${emp.l_name ?? ""}`.trim() ||
+        emp.email ||
+        "Unknown",
+    }))
   } catch (error) {
-    throw error as AxiosError
+    console.error(`[fetchWorkersByRole] Failed for role "${role}":`, error)
+    // Return empty array instead of crashing the loader
+    return []
   }
 }
