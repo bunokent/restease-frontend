@@ -6,13 +6,19 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table.tsx"
-import { Edit, EyeIcon, Phone, Users } from "lucide-react"
-import { Link } from "react-router-dom"
 import { Button } from "../ui/button.tsx"
-import type { Employee } from "@/types/hris.type.ts"
+import { Input } from "@/components/ui/input.tsx"
+import { Edit, EyeIcon, Phone, Search, Users, X } from "lucide-react"
+import { Link } from "react-router-dom"
+import type { Employee, EmployeePagination } from "@/types/hris.type.ts"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import EmployeeEditFormDialog from "./EmployeeEditFormDialog.tsx"
 
 interface Props {
-  employees: Employee[]
+  employees?: EmployeePagination | null
+  initialSearch?: string
+  onSearch?: (term: string) => void
+  onPageChange?: (page: number) => void
 }
 
 const AVATAR_COLORS = [
@@ -30,134 +36,289 @@ const initials = (emp: Employee) =>
 const avatarClass = (id: string) =>
   AVATAR_COLORS[id.charCodeAt(0) % AVATAR_COLORS.length]
 
-const EmployeesTable = ({ employees }: Props) => {
-  if (!employees.length) {
-    return (
-      <div className="flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-gray-50/50 px-6 py-16 text-center dark:border-gray-700 dark:bg-gray-800/30">
-        <div className="mb-5 rounded-full bg-blue-50 p-4 dark:bg-blue-900/20">
-          <Users
-            className="h-10 w-10 text-blue-500 dark:text-blue-400"
-            strokeWidth={1.5}
-          />
-        </div>
-        <h3 className="mb-1 text-base font-semibold text-gray-900 dark:text-white">
-          No employees yet
-        </h3>
-        <p className="text-sm text-gray-500 dark:text-gray-400">
-          Employees will appear here once added.
-        </p>
-      </div>
-    )
+// Survives the route remount caused by a search navigation so the input can
+// regain focus (and caret position) after the debounced search round-trips.
+let pendingSearchFocusAt = 0
+
+const EmployeesTable = ({
+  employees,
+  initialSearch = "",
+  onSearch,
+  onPageChange,
+}: Props) => {
+  const rows = employees?.data ?? []
+  const pagination = employees ?? {
+    current_page: 1,
+    from: 0,
+    to: 0,
+    total: 0,
+    last_page: 1,
+    prev_page_url: null,
+    next_page_url: null,
   }
+
+  const [openUpdate, setOpenUpdate] = useState<boolean>(false)
+  const [currentEmployee, setCurrentEmployee] = useState<Employee | null>(null)
+
+  // ── Search state ──
+  const [search, setSearch] = useState(initialSearch)
+  const lastSubmittedRef = useRef(initialSearch)
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  // Restore focus after the component remounts from a search navigation.
+  // Skips the very first mount (flag is 0) so there's no autofocus on load,
+  // but keeps the caret in place while the user is typing/searched.
+  useLayoutEffect(() => {
+    if (!pendingSearchFocusAt) return
+    if (Date.now() - pendingSearchFocusAt > 2000) {
+      pendingSearchFocusAt = 0
+      return
+    }
+    const el = inputRef.current
+    if (el && document.activeElement !== el) {
+      el.focus()
+      const len = el.value.length
+      try {
+        el.setSelectionRange(len, len)
+      } catch {
+        /* noop */
+      }
+      pendingSearchFocusAt = 0
+    }
+  })
+
+  useEffect(() => {
+    if (initialSearch !== lastSubmittedRef.current) {
+      setSearch(initialSearch)
+      lastSubmittedRef.current = initialSearch
+    }
+  }, [initialSearch])
+
+  // Debounced autosearch
+  useEffect(() => {
+    if (search === lastSubmittedRef.current) return
+
+    const timeout = setTimeout(() => {
+      const value = search.trim()
+      lastSubmittedRef.current = value
+      pendingSearchFocusAt = Date.now()
+      onSearch?.(value)
+    }, 400)
+
+    return () => clearTimeout(timeout)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search])
+
+  const handleClearSearch = () => {
+    setSearch("")
+    lastSubmittedRef.current = ""
+    pendingSearchFocusAt = Date.now()
+    onSearch?.("")
+  }
+
+  const isEmpty = rows.length === 0
 
   return (
     <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-      <Table>
-        <TableHeader>
-          <TableRow className="border-b bg-muted/40 hover:bg-muted/40">
-            <TableHead className="h-12 w-[110px] pl-5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-              Code
-            </TableHead>
-            <TableHead className="h-12 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-              Employee
-            </TableHead>
-            <TableHead className="h-12 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-              Contact
-            </TableHead>
-            <TableHead className="h-12 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-              Email
-            </TableHead>
-            <TableHead className="h-12 w-[120px] pr-5 text-right text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-              Actions
-            </TableHead>
-          </TableRow>
-        </TableHeader>
+      {/* Search header */}
+      <div className="flex items-center justify-between gap-4 border-b px-5 py-3">
+        <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+          Employees
+        </h2>
 
-        <TableBody>
-          {employees.map((employee) => (
-            <TableRow
-              key={employee.id}
-              className="group border-b transition-colors last:border-0 hover:bg-muted/40"
+        <div className="relative w-full max-w-xs">
+          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+          <Input
+            ref={inputRef}
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Search by first name..."
+            className="h-9 pr-9 pl-9"
+          />
+          {search && (
+            <button
+              type="button"
+              onClick={handleClearSearch}
+              className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
+              aria-label="Clear search"
             >
-              {/* Code */}
-              <TableCell className="pl-5">
-                <span className="inline-flex items-center rounded-md border bg-muted/50 px-2 py-0.5 font-mono text-xs font-medium text-muted-foreground">
-                  {employee.code}
-                </span>
-              </TableCell>
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+      </div>
 
-              {/* Avatar + full name */}
-              <TableCell>
-                <div className="flex items-center gap-3">
-                  <div
-                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${avatarClass(
-                      employee.id
-                    )}`}
-                  >
-                    {initials(employee)}
-                  </div>
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-medium text-foreground">
-                      {employee.l_name}, {employee.f_name}{" "}
-                      {employee.m_name ? `${employee.m_name[0]}.` : ""}
-                    </div>
-                    <div className="truncate text-xs text-muted-foreground">
-                      {employee.f_name} {employee.m_name ?? ""}{" "}
-                      {employee.l_name}
-                    </div>
-                  </div>
-                </div>
-              </TableCell>
+      {isEmpty ? (
+        <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+          <div className="mb-5 rounded-full bg-blue-50 p-4 dark:bg-blue-900/20">
+            <Users
+              className="h-10 w-10 text-blue-500 dark:text-blue-400"
+              strokeWidth={1.5}
+            />
+          </div>
+          <h3 className="mb-1 text-base font-semibold text-gray-900 dark:text-white">
+            No Employees Found
+          </h3>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
+            {search
+              ? `No employees match "${search}".`
+              : "Get started by adding your first employee."}
+          </p>
+        </div>
+      ) : (
+        <Table>
+          <TableHeader>
+            <TableRow className="border-b bg-muted/40 hover:bg-muted/40">
+              <TableHead className="h-12 w-[110px] pl-5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                Code
+              </TableHead>
+              <TableHead className="h-12 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                Employee
+              </TableHead>
+              <TableHead className="h-12 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                Contact
+              </TableHead>
+              <TableHead className="h-12 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                Email
+              </TableHead>
+              <TableHead className="h-12 w-[120px] pr-5 text-right text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                Actions
+              </TableHead>
+            </TableRow>
+          </TableHeader>
 
-              {/* Contact number */}
-              <TableCell>
-                {employee.contact_number ? (
-                  <span className="inline-flex items-center gap-1.5 text-sm text-foreground">
-                    <Phone className="h-3.5 w-3.5 text-muted-foreground" />
-                    {employee.contact_number}
+          <TableBody>
+            {rows.map((employee) => (
+              <TableRow
+                key={employee.id}
+                className="group border-b transition-colors last:border-0 hover:bg-muted/40"
+              >
+                {/* Code */}
+                <TableCell className="pl-5">
+                  <span className="inline-flex items-center rounded-md border bg-muted/50 px-2 py-0.5 font-mono text-xs font-medium text-muted-foreground">
+                    {employee.code}
                   </span>
-                ) : (
-                  <span className="text-sm text-muted-foreground">—</span>
-                )}
-              </TableCell>
+                </TableCell>
 
-              {/* Email */}
-              <TableCell>
-                <span className="text-sm text-muted-foreground">
-                  {employee.user?.email ?? "—"}
-                </span>
-              </TableCell>
-
-              {/* Actions */}
-              <TableCell className="pr-5 text-right">
-                <div className="flex justify-end gap-1">
-                  <Link to={employee.id}>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      title="View"
-                      className="h-8 w-8 cursor-pointer rounded-lg text-muted-foreground transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-950/40 dark:hover:text-blue-400"
+                {/* Avatar + full name */}
+                <TableCell>
+                  <div className="flex items-center gap-3">
+                    <div
+                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold ${avatarClass(
+                        employee.id
+                      )}`}
                     >
-                      <EyeIcon className="h-4 w-4" />
-                    </Button>
-                  </Link>
+                      {initials(employee)}
+                    </div>
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-medium text-foreground">
+                        {employee.l_name}, {employee.f_name}{" "}
+                        {employee.m_name ? `${employee.m_name[0]}.` : ""}
+                      </div>
+                      <div className="truncate text-xs text-muted-foreground">
+                        {employee.f_name} {employee.m_name ?? ""}{" "}
+                        {employee.l_name}
+                      </div>
+                    </div>
+                  </div>
+                </TableCell>
 
-                  <Link to={`${employee.id}/edit`}>
+                {/* Contact number */}
+                <TableCell>
+                  {employee.contact_number ? (
+                    <span className="inline-flex items-center gap-1.5 text-sm text-foreground">
+                      <Phone className="h-3.5 w-3.5 text-muted-foreground" />
+                      {employee.contact_number}
+                    </span>
+                  ) : (
+                    <span className="text-sm text-muted-foreground">—</span>
+                  )}
+                </TableCell>
+
+                {/* Email */}
+                <TableCell>
+                  <span className="text-sm text-muted-foreground">
+                    {employee.user?.email ?? "—"}
+                  </span>
+                </TableCell>
+
+                {/* Actions */}
+                <TableCell className="pr-5 text-right">
+                  <div className="flex justify-end gap-1">
+                    <Link to={employee.id}>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        title="View"
+                        className="h-8 w-8 cursor-pointer rounded-lg text-muted-foreground transition-colors hover:bg-blue-50 hover:text-blue-600 dark:hover:bg-blue-950/40 dark:hover:text-blue-400"
+                      >
+                        <EyeIcon className="h-4 w-4" />
+                      </Button>
+                    </Link>
+
                     <Button
                       variant="ghost"
                       size="icon"
                       title="Edit"
                       className="h-8 w-8 cursor-pointer rounded-lg text-muted-foreground transition-colors hover:bg-amber-50 hover:text-amber-600 dark:hover:bg-amber-950/40 dark:hover:text-amber-400"
+                      onClick={() => {
+                        setCurrentEmployee(employee)
+                        setOpenUpdate(true)
+                      }}
                     >
                       <Edit className="h-4 w-4" />
                     </Button>
-                  </Link>
-                </div>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
+                  </div>
+                </TableCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      )}
+
+      {/* Pagination footer */}
+      {!isEmpty && (
+        <div className="flex items-center justify-between border-t px-5 py-3 text-sm">
+          <span className="text-muted-foreground">
+            Showing {pagination.from ?? 0}–{pagination.to ?? 0} of{" "}
+            {pagination.total ?? 0}
+          </span>
+
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="cursor-pointer"
+              disabled={!pagination.prev_page_url}
+              onClick={() => onPageChange?.(pagination.current_page - 1)}
+            >
+              Previous
+            </Button>
+
+            <span className="text-muted-foreground">
+              Page {pagination.current_page} of {pagination.last_page}
+            </span>
+
+            <Button
+              size="sm"
+              variant="outline"
+              className="cursor-pointer"
+              disabled={!pagination.next_page_url}
+              onClick={() => onPageChange?.(pagination.current_page + 1)}
+            >
+              Next
+            </Button>
+          </div>
+        </div>
+      )}
+
+      {currentEmployee && (
+        <EmployeeEditFormDialog
+          employeeId={currentEmployee.id}
+          open={openUpdate}
+          setOpen={setOpenUpdate}
+        />
+      )}
     </div>
   )
 }

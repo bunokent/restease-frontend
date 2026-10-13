@@ -49,19 +49,20 @@ function resolveMeta(pathname: string) {
 }
 
 const HRLayout = () => {
-  const { state } = useNavigation()
+  const navigation = useNavigation()
   const { pathname } = useLocation()
   const { user, setUser } = useAuth()
   const [loggingOut, setLoggingOut] = useState(false)
   const isOnline = useOnlineStatus()
-  const isLoading = state === "loading"
+  const isLoading =
+    navigation.state === "loading" && navigation.location?.pathname !== pathname
 
   const meta = resolveMeta(pathname)
 
   const fName = user?.employee?.f_name ?? ""
   const lName = user?.employee?.l_name ?? ""
   const email = user?.email ?? ""
-  const primaryRole = user?.roles?.[0]?.name ?? "User"
+  const primaryRole = user?.active_role_display ?? "User"
   const initial = fName?.[0]?.toUpperCase() ?? "U"
 
   async function handleLogout() {

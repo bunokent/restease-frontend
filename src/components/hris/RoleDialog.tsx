@@ -1,7 +1,6 @@
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Separator } from "@/components/ui/separator"
-import { User, Users, Key, CheckCircle2 } from "lucide-react"
+import { User, Users, Key, CheckCircle2, Mail, Phone } from "lucide-react"
 import { Badge } from "@/components/ui/badge.tsx"
 import * as React from "react"
 import {
@@ -21,12 +20,16 @@ interface Props {
 
 const RoleDialog = ({ employee, setOpen, open }: Props) => {
   const getInitials = (firstName: string, lastName: string) => {
-    return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase()
+    return `${firstName?.charAt(0) ?? ""}${lastName?.charAt(0) ?? ""}`.toUpperCase()
   }
+
+  const roles = employee.user?.roles ?? []
+  const permissions = employee.user?.permissions ?? []
+  const fullName = `${employee.f_name ?? ""} ${employee.l_name ?? ""}`.trim()
 
   return (
     <Dialog open={open} onOpenChange={() => setOpen(false)}>
-      <DialogContent className="max-w-md overflow-hidden p-0">
+      <DialogContent className="!w-fit max-w-[90vw] min-w-[360px] gap-0 overflow-hidden p-0 sm:!max-w-none">
         <DialogHeader className="sr-only">
           <DialogTitle>Employee Profile</DialogTitle>
           <DialogDescription>
@@ -34,104 +37,154 @@ const RoleDialog = ({ employee, setOpen, open }: Props) => {
           </DialogDescription>
         </DialogHeader>
 
-        <Card className="w-full border-0 shadow-none">
-          <CardHeader>
-            <div className="flex items-center space-x-4">
-              <Avatar className="h-14 w-14 border-2 border-white shadow-md">
-                <AvatarFallback className="bg-primary text-lg font-semibold text-primary-foreground">
-                  {getInitials(employee.f_name, employee.l_name)}
-                </AvatarFallback>
-              </Avatar>
-              <div className="flex-1">
-                <CardTitle className="text-xl font-bold">
-                  {employee.f_name} {employee.l_name}
-                </CardTitle>
-                <div className="mt-1 flex items-center space-x-2">
-                  <Badge variant="outline" className="text-xs font-normal">
-                    <User className="mr-1 h-3 w-3" />
-                    EMP-{employee.code}
-                  </Badge>
-                </div>
+        {/* Hero header */}
+        <div className="relative bg-muted/40 px-6 pt-8 pb-6">
+          <div className="flex items-start gap-4">
+            <Avatar className="h-16 w-16 shrink-0 ring-4 ring-background">
+              <AvatarFallback className="bg-primary text-lg font-semibold text-primary-foreground">
+                {getInitials(employee.f_name, employee.l_name)}
+              </AvatarFallback>
+            </Avatar>
+
+            <div className="min-w-0 flex-1 pt-1">
+              <h2 className="truncate text-lg leading-tight font-semibold text-foreground">
+                {fullName}
+              </h2>
+              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                <Badge
+                  variant="outline"
+                  className="gap-1 border-border/60 bg-background/60 text-xs font-normal backdrop-blur"
+                >
+                  <User className="h-3 w-3" />
+                  EMP-{employee.code}
+                </Badge>
               </div>
             </div>
-          </CardHeader>
+          </div>
 
-          <CardContent className="pt-6">
-            {/* Roles */}
-            <div className="space-y-3">
-              <h3 className="flex items-center text-sm font-semibold tracking-wider text-muted-foreground uppercase">
-                <Users className="mr-2 h-4 w-4" />
+          {/* Contact hints (only render if present) */}
+          {(employee.user?.email || employee.contact_number) && (
+            <div className="mt-4 flex flex-wrap gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+              {employee.user?.email && (
+                <span className="inline-flex items-center gap-1.5 truncate">
+                  <Mail className="h-3 w-3 shrink-0" />
+                  <span className="truncate">{employee.user.email}</span>
+                </span>
+              )}
+              {employee.contact_number && (
+                <span className="inline-flex items-center gap-1.5">
+                  <Phone className="h-3 w-3 shrink-0" />
+                  {employee.contact_number}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
+        <Separator />
+
+        {/* Body */}
+        <div className="space-y-6 px-6 py-6">
+          {/* Roles */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-6">
+              <h3 className="flex items-center gap-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                <Users className="h-3.5 w-3.5" />
                 Assigned Roles
               </h3>
-              <div className="flex flex-wrap gap-2">
-                {employee.user?.roles && employee.user?.roles.length > 0 ? (
-                  employee.user?.roles.map((role, index) => (
-                    <Badge
-                      key={index}
-                      variant="secondary"
-                      className="px-3 py-1 text-sm font-medium"
-                    >
-                      {role.name}
-                    </Badge>
-                  ))
-                ) : (
-                  <span className="text-sm text-muted-foreground italic">
-                    No roles assigned
-                  </span>
-                )}
-              </div>
+              <span className="text-xs text-muted-foreground">
+                {roles.length}
+              </span>
             </div>
 
-            <Separator className="my-4" />
+            {roles.length > 0 ? (
+              <div className="flex flex-wrap gap-2">
+                {roles.map((role, index) => (
+                  <Badge
+                    key={index}
+                    variant="secondary"
+                    className="rounded-full px-3 py-1 text-sm font-medium"
+                  >
+                    {role.name}
+                  </Badge>
+                ))}
+              </div>
+            ) : (
+              <p className="rounded-lg border border-dashed border-border/60 bg-muted/30 px-3 py-4 text-center text-sm text-muted-foreground italic">
+                No roles assigned
+              </p>
+            )}
+          </section>
 
-            {/* Permissions */}
-            <div className="space-y-3">
-              <h3 className="flex items-center text-sm font-semibold tracking-wider text-muted-foreground uppercase">
-                <Key className="mr-2 h-4 w-4" />
+          {/* Permissions */}
+          <section className="space-y-3">
+            <div className="flex items-center justify-between gap-6">
+              <h3 className="flex items-center gap-2 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                <Key className="h-3.5 w-3.5" />
                 Permissions
               </h3>
-              <div className="flex flex-wrap gap-2">
-                {employee.user?.permissions &&
-                employee.user.permissions.length > 0 ? (
-                  employee.user.permissions.map((permission, index) => (
+              <span className="text-xs text-muted-foreground">
+                {permissions.length}
+              </span>
+            </div>
+
+            {permissions.length > 0 ? (
+              permissions.length > 1 ? (
+                <div className="grid grid-cols-[max-content_max-content] gap-x-6 gap-y-2.5">
+                  {permissions.map((permission, index) => (
                     <Badge
                       key={index}
                       variant="outline"
-                      className="flex items-center border-primary/50 px-3 py-1 text-sm"
+                      className="w-fit gap-2 rounded-full border-border/60 bg-background px-4 py-2 text-sm"
                     >
-                      <CheckCircle2 className="mr-1 h-3 w-3 text-primary" />
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" />
                       {permission.name}
                     </Badge>
-                  ))
-                ) : (
-                  <span className="text-sm text-muted-foreground italic">
-                    No permissions assigned
-                  </span>
-                )}
-              </div>
-            </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {permissions.map((permission, index) => (
+                    <Badge
+                      key={index}
+                      variant="outline"
+                      className="gap-2 rounded-full border-border/60 bg-background px-4 py-2 text-sm"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" />
+                      {permission.name}
+                    </Badge>
+                  ))}
+                </div>
+              )
+            ) : (
+              <p className="rounded-lg border border-dashed border-border/60 bg-muted/30 px-3 py-4 text-center text-sm text-muted-foreground italic">
+                No permissions assigned
+              </p>
+            )}
+          </section>
+        </div>
 
-            {/* Quick Stats */}
-            <div className="mt-6 rounded-lg bg-slate-50 p-3 dark:bg-slate-900">
-              <div className="flex justify-around">
-                <div className="text-center">
-                  <div className="text-xl font-bold text-primary">
-                    {employee.user?.roles.length || 0}
-                  </div>
-                  <div className="text-xs text-muted-foreground">Roles</div>
-                </div>
-                <div className="text-center">
-                  <div className="text-xl font-bold text-primary">
-                    {employee.user?.permissions.length || 0}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    Permissions
-                  </div>
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
+        <Separator />
+
+        {/* Footer stats */}
+        <div className="grid grid-cols-2 bg-muted/40">
+          <div className="flex flex-col items-center justify-center gap-0.5 border-r border-border/60 py-4">
+            <span className="text-2xl leading-none font-semibold text-foreground">
+              {roles.length}
+            </span>
+            <span className="text-xs font-medium text-muted-foreground">
+              Roles
+            </span>
+          </div>
+          <div className="flex flex-col items-center justify-center gap-0.5 py-4">
+            <span className="text-2xl leading-none font-semibold text-foreground">
+              {permissions.length}
+            </span>
+            <span className="text-xs font-medium text-muted-foreground">
+              Permissions
+            </span>
+          </div>
+        </div>
       </DialogContent>
     </Dialog>
   )

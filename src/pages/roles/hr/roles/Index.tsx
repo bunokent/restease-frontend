@@ -1,44 +1,172 @@
-import { useLoaderData } from "react-router-dom"
+import {
+  useLoaderData,
+  useNavigate,
+  useSearchParams,
+  type LoaderFunctionArgs,
+} from "react-router-dom"
 import RolesTable from "@/components/hris/RolesTable.tsx"
-import { useState } from "react"
-import RoleDialog from "@/components/hris/RoleDialog.tsx"
 import { fetchEmployeesRoles } from "@/services/hris.service.ts"
+import type { Employee, EmployeeRolePagination } from "@/types/hris.type.ts"
+import { useState, type ComponentType } from "react"
+import RoleDialog from "@/components/hris/RoleDialog.tsx"
+import { Badge } from "@/components/ui/badge.tsx"
+import { ShieldCheck, Users } from "lucide-react"
 import type { AxiosError } from "axios"
-import type { Employee } from "@/types/hris.type.ts"
+import { cn } from "@/lib/utils"
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const employeesRolesLoader = async () => {
+export const employeesRolesLoader = async ({ request }: LoaderFunctionArgs) => {
   try {
-    const response = await fetchEmployeesRoles()
+    const url = new URL(request.url)
+    const search = url.searchParams.get("search") ?? ""
+    const page = url.searchParams.get("page") ?? "1"
 
-    return response.data
+    const response = await fetchEmployeesRoles({ search, page })
+
+    return response.data as EmployeeRolePagination
   } catch (error) {
     const axiosError = error as AxiosError
 
     console.error(axiosError)
+    return null
   }
 }
 
 const Index = () => {
-  const data = useLoaderData<Employee[]>()
+  const data = useLoaderData<EmployeeRolePagination | null>()
+  const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+
+  const employeeSearchParam = searchParams.get("search") ?? ""
+
   const [selectedData, setSelectedData] = useState<Employee | null>(null)
-  const [open, setOpen] = useState<boolean>(false)
+  const [open, setOpen] = useState(false)
+
+  const handleSearch = (term: string) => {
+    const params = new URLSearchParams(searchParams)
+
+    if (term) {
+      params.set("search", term)
+    } else {
+      params.delete("search")
+    }
+
+    // Reset to page 1 on every new search
+    params.delete("page")
+
+    navigate(`?${params.toString()}`, { replace: true })
+  }
+
+  const handlePageChange = (page: number) => {
+    const params = new URLSearchParams(searchParams)
+    params.set("page", String(page))
+
+    navigate(`?${params.toString()}`)
+  }
+
+  const total = data?.stats?.total ?? 0
+  const multiRole = data?.stats?.multi_role ?? 0
 
   return (
-    <div className="mt-5 p-5">
-      {data ? (
-        <RolesTable
-          employees={data}
-          setSelectedEmployee={setSelectedData}
-          setOpen={setOpen}
+    <div className="container mx-auto max-w-6xl px-4 py-8">
+      {/* ─── Hero header ─── */}
+      <div className="relative mb-6 overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 via-background to-background p-6 sm:p-8">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-primary opacity-20 blur-3xl"
         />
-      ) : (
-        <div className="flex items-center justify-center">No Data</div>
-      )}
+
+        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Badge
+                variant="outline"
+                className="gap-1.5 rounded-full text-xs font-medium"
+              >
+                <span className="h-1.5 w-1.5 rounded-full bg-primary" />
+                Access Control
+              </Badge>
+            </div>
+
+            <div>
+              <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
+                Roles & Permissions
+              </p>
+              <h1 className="mt-1 flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+                <ShieldCheck className="h-7 w-7 text-primary sm:h-8 sm:w-8" />
+                Employee Roles
+              </h1>
+            </div>
+
+            <p className="max-w-xl text-sm text-muted-foreground">
+              Review the roles and permissions assigned to each employee and
+              keep access control up to date.
+            </p>
+          </div>
+        </div>
+
+        {/* Stat strip */}
+        <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border">
+          <Stat
+            label="Total Employees"
+            value={String(total)}
+            icon={Users}
+            valueClassName="text-foreground"
+          />
+          <Stat
+            label="Multiple Roles"
+            value={String(multiRole)}
+            icon={ShieldCheck}
+            valueClassName="text-primary"
+            dot="bg-primary"
+          />
+        </div>
+      </div>
+
+      <RolesTable
+        employees={data}
+        initialSearch={employeeSearchParam}
+        onSearch={handleSearch}
+        onPageChange={handlePageChange}
+        setSelectedEmployee={setSelectedData}
+        setOpen={setOpen}
+      />
 
       {selectedData && (
         <RoleDialog employee={selectedData} setOpen={setOpen} open={open} />
       )}
+    </div>
+  )
+}
+
+function Stat({
+  label,
+  value,
+  icon: Icon,
+  valueClassName,
+  dot,
+}: {
+  label: string
+  value: string
+  icon: ComponentType<{ className?: string }>
+  valueClassName?: string
+  dot?: string
+}) {
+  return (
+    <div className="bg-background p-4">
+      <div className="flex items-center gap-2 text-xs font-medium tracking-wider text-muted-foreground uppercase">
+        <Icon className="h-3.5 w-3.5" />
+        {label}
+      </div>
+      <p
+        className={cn(
+          "mt-2 flex items-center gap-2 text-2xl font-semibold",
+          valueClassName
+        )}
+      >
+        {dot && <span className={cn("h-2 w-2 rounded-full", dot)} />}
+        {value}
+      </p>
     </div>
   )
 }

@@ -1,4 +1,6 @@
 import RoleGuard from "@/routes/RoleGuard.tsx"
+import PermissionRoute from "@/routes/PermissionRoute.tsx"
+import { AdminPermission } from "@/constants/Permissions.ts"
 import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
 import Home from "@/pages/roles/admin/Home.tsx"
 import { Navigate, type RouteObject } from "react-router-dom"
@@ -19,6 +21,11 @@ import ItemsInventoryDetails from "@/pages/roles/admin/inventory/items/Details"
 import { inventoryItemsLoader } from "@/pages/roles/pc/inventory/items/Index"
 import { inventoryItemLoader } from "@/pages/roles/pc/inventory/items/Details"
 
+import CasketsInventoryIndex from "@/pages/roles/admin/inventory/caskets/Index.tsx"
+import CasketsInventoryDetails from "@/pages/roles/admin/inventory/caskets/Details.tsx"
+import { casketsInventoryLoader } from "@/pages/roles/pc/inventory/caskets/Index"
+import { inventoryCasketLoader } from "@/pages/roles/pc/inventory/caskets/Details"
+
 import { clientsLoader } from "@/pages/roles/admin/plan/client/Index"
 import { clientPackagesLoader } from "@/pages/roles/admin/plan/client/client_packages/Index"
 import ClientPackageIndex from "@/pages/roles/admin/plan/client/client_packages/Index"
@@ -28,9 +35,17 @@ import ServicePackageIndex from "@/pages/roles/admin/plan/service_package/index"
 import ServicePackageShow from "@/pages/roles/admin/plan/service_package/show"
 import ServicePackageEdit from "@/pages/roles/admin/plan/service_package/edit"
 import AnnouncementsIndex from "@/pages/roles/admin/announcement/Index"
-// import AnnouncementCreate from "@/pages/roles/admin/announcement/Create"
-// import AnnouncementEdit from "@/pages/roles/admin/announcement/Edit"
-// import AnnouncementDetails from "@/pages/roles/admin/announcement/Details"
+
+// ✅ EMPLOYEE & ROLES IMPORTS
+import EmpIndex, {
+  empIndexLoader,
+} from "@/pages/roles/admin/employees/Index.tsx"
+import EmpDetails, {
+  empDetailsLoader,
+} from "@/pages/roles/admin/employees/Details.tsx"
+import RolesIndex, {
+  employeesRolesLoader,
+} from "@/pages/roles/admin/roles/Index.tsx"
 
 // ✅ MANUFACTURING IMPORTS
 import ManufacturingIndex from "@/pages/roles/admin/manufacturing/Index.tsx"
@@ -46,7 +61,6 @@ import CaseIndex from "@/pages/roles/admin/case/Index.tsx"
 import { funeralCasesLoader } from "@/pages/roles/admin/case/Index.tsx"
 import { PODetailLoader } from "@/pages/roles/pc/purchase_orders/Details"
 
-// ✅ MANUFACTURING LOADER
 const manufacturingIndexLoader = async () => {
   const [caskets, jobOrders, carpenters, painters, designers] =
     await Promise.all([
@@ -80,7 +94,45 @@ export const adminRoutes: RouteObject = {
           Component: Home,
         },
         {
+          path: "employees",
+          element: (
+            <PermissionRoute
+              permission={AdminPermission.CAN_MANAGE_EMPLOYEES}
+            />
+          ),
+          children: [
+            {
+              index: true,
+              Component: EmpIndex,
+              loader: empIndexLoader,
+            },
+            {
+              path: ":id",
+              Component: EmpDetails,
+              loader: empDetailsLoader,
+            },
+          ],
+        },
+        {
+          path: "roles",
+          element: (
+            <PermissionRoute permission={AdminPermission.CAN_MANAGE_ROLES} />
+          ),
+          children: [
+            {
+              index: true,
+              Component: RolesIndex,
+              loader: employeesRolesLoader,
+            },
+          ],
+        },
+        {
           path: "suppliers",
+          element: (
+            <PermissionRoute
+              permission={AdminPermission.CAN_MANAGE_SUPPLIERS}
+            />
+          ),
           children: [
             {
               index: true,
@@ -101,6 +153,11 @@ export const adminRoutes: RouteObject = {
         },
         {
           path: "purchase-orders",
+          element: (
+            <PermissionRoute
+              permission={AdminPermission.CAN_REVIEW_PURCHASE_ORDERS}
+            />
+          ),
           children: [
             {
               index: true,
@@ -121,6 +178,11 @@ export const adminRoutes: RouteObject = {
         },
         {
           path: "inventory",
+          element: (
+            <PermissionRoute
+              permission={AdminPermission.CAN_MANAGE_INVENTORY}
+            />
+          ),
           children: [
             {
               index: true,
@@ -128,6 +190,11 @@ export const adminRoutes: RouteObject = {
             },
             {
               path: "items",
+              element: (
+                <PermissionRoute
+                  permission={AdminPermission.CAN_MANAGE_ITEM_INVENTORY}
+                />
+              ),
               children: [
                 {
                   index: true,
@@ -141,25 +208,38 @@ export const adminRoutes: RouteObject = {
                 },
               ],
             },
+            {
+              path: "caskets",
+              element: (
+                <PermissionRoute
+                  permission={AdminPermission.CAN_MANAGE_CASKET_INVENTORY}
+                />
+              ),
+              children: [
+                {
+                  index: true,
+                  Component: CasketsInventoryIndex,
+                  loader: casketsInventoryLoader,
+                },
+                {
+                  path: ":id",
+                  Component: CasketsInventoryDetails,
+                  loader: inventoryCasketLoader,
+                },
+              ],
+            },
           ],
         },
         {
           path: "clients",
+          element: (
+            <PermissionRoute permission={AdminPermission.CAN_MANAGE_CLIENTS} />
+          ),
           children: [
             {
               index: true,
               Component: ClientIndex,
               loader: clientsLoader,
-              shouldRevalidate: ({
-                currentUrl,
-                nextUrl,
-                defaultShouldRevalidate,
-              }) => {
-                if (currentUrl.pathname !== nextUrl.pathname) {
-                  return defaultShouldRevalidate
-                }
-                return false
-              },
             },
             {
               path: "create",
@@ -174,6 +254,11 @@ export const adminRoutes: RouteObject = {
         },
         {
           path: "announcements",
+          element: (
+            <PermissionRoute
+              permission={AdminPermission.CAN_MANAGE_ANNOUNCEMENTS}
+            />
+          ),
           children: [
             {
               index: true,
@@ -183,6 +268,11 @@ export const adminRoutes: RouteObject = {
         },
         {
           path: "service-packages",
+          element: (
+            <PermissionRoute
+              permission={AdminPermission.CAN_MANAGE_SERVICE_PACKAGES}
+            />
+          ),
           children: [
             {
               index: true,
@@ -200,6 +290,11 @@ export const adminRoutes: RouteObject = {
         },
         {
           path: "inclusions",
+          element: (
+            <PermissionRoute
+              permission={AdminPermission.CAN_MANAGE_INCLUSIONS}
+            />
+          ),
           children: [
             {
               index: true,
@@ -207,9 +302,11 @@ export const adminRoutes: RouteObject = {
             },
           ],
         },
-        // ✅ MANUFACTURING ROUTES (NEW)
         {
           path: "manufacturing",
+          element: (
+            <PermissionRoute permission={AdminPermission.CAN_MANAGE_CASKETS} />
+          ),
           children: [
             {
               index: true,
@@ -225,21 +322,14 @@ export const adminRoutes: RouteObject = {
         },
         {
           path: "cases",
+          element: (
+            <PermissionRoute permission={AdminPermission.CAN_MANAGE_CASES} />
+          ),
           children: [
             {
               index: true,
               Component: CaseIndex,
               loader: funeralCasesLoader,
-              shouldRevalidate: ({
-                currentUrl,
-                nextUrl,
-                defaultShouldRevalidate,
-              }) => {
-                if (currentUrl.pathname !== nextUrl.pathname) {
-                  return defaultShouldRevalidate
-                }
-                return false
-              },
             },
             {
               path: "new",

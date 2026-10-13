@@ -20,7 +20,6 @@ import {
   Link2,
   Boxes,
   Hash,
-  AlertTriangle,
   Palette,
   Ruler,
   Factory,
@@ -54,7 +53,6 @@ export function CasketDetailsInventory({
     const type = log.type?.toLowerCase()
     return (
       type === "case" ||
-      type === "delivery" ||
       type === "adjustment" ||
       type === "manufactured"
     )
@@ -67,8 +65,6 @@ export function CasketDetailsInventory({
 
   const getTypeBadgeVariant = (type: string) => {
     switch (type?.toLowerCase()) {
-      case "delivery":
-        return "default"
       case "adjustment":
         return "secondary"
       case "case":
@@ -82,8 +78,6 @@ export function CasketDetailsInventory({
 
   const getTypeIcon = (type: string) => {
     switch (type?.toLowerCase()) {
-      case "delivery":
-        return <ShoppingCart className="h-4 w-4" />
       case "adjustment":
         return <RefreshCw className="h-4 w-4" />
       case "case":
@@ -97,8 +91,6 @@ export function CasketDetailsInventory({
 
   const getTypeLabel = (type: string) => {
     switch (type?.toLowerCase()) {
-      case "delivery":
-        return "Delivery"
       case "adjustment":
         return "Stock Adjustment"
       case "case":
@@ -140,10 +132,6 @@ export function CasketDetailsInventory({
     .filter((log) => log.type?.toLowerCase() === "case")
     .reduce((sum, log) => sum + Number(log.quantity_change), 0)
 
-  const totalDeliveries = sortedLogs
-    .filter((log) => log.type?.toLowerCase() === "delivery")
-    .reduce((sum, log) => sum + Number(log.quantity_change), 0)
-
   const totalAdjustments = sortedLogs
     .filter((log) => log.type?.toLowerCase() === "adjustment")
     .reduce((sum, log) => sum + Number(log.quantity_change), 0)
@@ -152,9 +140,7 @@ export function CasketDetailsInventory({
     .filter((log) => log.type?.toLowerCase() === "manufactured")
     .reduce((sum, log) => sum + Number(log.quantity_change), 0)
 
-  const isLowStock =
-    casket?.rop != null && casket?.stock != null && casket.stock <= casket.rop
-  const accentColor = isLowStock ? "bg-destructive" : "bg-primary"
+  const accentColor = "bg-primary"
 
   const displayName = casket?.type
     ? casket.type.charAt(0).toUpperCase() + casket.type.slice(1)
@@ -174,18 +160,6 @@ export function CasketDetailsInventory({
 
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-3">
-            {isLowStock && (
-              <div className="flex flex-wrap items-center gap-2">
-                <Badge
-                  variant="destructive"
-                  className="gap-1.5 rounded-full text-xs font-medium"
-                >
-                  <AlertTriangle className="h-3 w-3" />
-                  Low stock
-                </Badge>
-              </div>
-            )}
-
             <div>
               <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
                 Casket Inventory
@@ -230,21 +204,12 @@ export function CasketDetailsInventory({
         </div>
 
         {/* Stock strip — primary info */}
-        <div className="relative mt-8 grid grid-cols-3 gap-px overflow-hidden rounded-xl border bg-border">
+        <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border">
           <Stat
             label="Current Stock"
             value={String(casket?.stock ?? 0)}
             icon={Boxes}
-            valueClassName={cn(
-              "text-lg sm:text-xl",
-              isLowStock ? "text-destructive" : "text-primary"
-            )}
-          />
-          <Stat
-            label="Reorder Point"
-            value={String(casket?.rop ?? 0)}
-            icon={AlertTriangle}
-            valueClassName="text-lg sm:text-xl text-amber-600"
+            valueClassName="text-lg sm:text-xl text-primary"
           />
           <Stat
             label="Price"
@@ -255,17 +220,11 @@ export function CasketDetailsInventory({
         </div>
 
         {/* Transaction summary strip — secondary */}
-        <div className="relative mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
+        <div className="relative mt-3 grid grid-cols-3 gap-px overflow-hidden rounded-xl border bg-border">
           <Stat
             label="Cases"
             value={`${totalCases >= 0 ? "+" : ""}${formatQty(totalCases)}`}
             icon={Boxes}
-          />
-          <Stat
-            label="Deliveries"
-            value={`+${formatQty(totalDeliveries)}`}
-            icon={ShoppingCart}
-            valueClassName="text-green-600"
           />
           <Stat
             label="Adjustments"
@@ -324,9 +283,7 @@ export function CasketDetailsInventory({
                     const type = log.type?.toLowerCase() || ""
 
                     const anyLog = log as unknown as {
-                      delivery_id?: string
                       request_id?: string
-                      delivery?: { delivery_number?: string }
                       request?: { request_number?: string }
                     }
 
@@ -359,19 +316,6 @@ export function CasketDetailsInventory({
                           </span>
                         </TableCell>
                         <TableCell>
-                          {type === "delivery" && anyLog.delivery_id && (
-                            <Link
-                              to={`/${user?.active_role === "property_custodian" ? "pc" : user?.active_role}/deliveries/${anyLog.delivery_id}`}
-                              className="cursor-pointer hover:underline"
-                            >
-                              <div className="flex items-center gap-1 text-sm">
-                                <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
-                                <span className="font-mono text-xs">
-                                  {anyLog.delivery?.delivery_number ?? "—"}
-                                </span>
-                              </div>
-                            </Link>
-                          )}
                           {type === "request" && anyLog.request_id && (
                             <div className="flex items-center gap-1 text-sm">
                               <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
@@ -380,7 +324,7 @@ export function CasketDetailsInventory({
                               </span>
                             </div>
                           )}
-                          {type !== "delivery" && type !== "request" && (
+                          {type !== "request" && (
                             <span className="text-sm text-muted-foreground">
                               —
                             </span>

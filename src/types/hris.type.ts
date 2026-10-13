@@ -1,4 +1,5 @@
 import type { User } from "@/types/auth.types.ts"
+import type { Pagination } from "./shared.types.ts"
 
 /**
  *  =============== REQUESTS =======================
@@ -62,6 +63,7 @@ export interface Employee {
 export interface Role {
   id: number
   name: string
+  display_name: string
 
   //relationships
   permissions?: Permission[]
@@ -70,4 +72,26 @@ export interface Role {
 export interface Permission {
   id: number
   name: string
+}
+
+/**
+ *  =============== PAGINATION =======================
+ */
+
+export interface EmployeePagination extends Pagination {
+  data: Employee[]
+  stats: {
+    total: number
+    active: number
+    resigned: number
+    terminated: number
+  }
+}
+
+export interface EmployeeRolePagination extends Pagination {
+  data: Employee[]
+  stats: {
+    total: number
+    multi_role: number
+  }
 }

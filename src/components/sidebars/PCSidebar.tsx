@@ -30,14 +30,19 @@ import {
   fetchPendingDeliveriesReturnCount,
   fetchPendingRequestCount,
 } from "@/services/purchasing.service"
+import { useAuth } from "@/contexts/AuthContext"
+import { PropertyCustodianPermission } from "@/constants/Permissions"
 
 const PCSidebar = () => {
   const { pathname } = useLocation()
+  const { user } = useAuth()
   const [inventoryNotif, setInventoryNotif] = useState<number | null>(null)
   const [purchaseReqNotif, setPurchaseReqNotif] = useState<number | null>(null)
   const [pONotif, setPONotif] = useState<number | null>(null)
   const [deliveryNotif, setDeliveryNotif] = useState<number | null>(null)
   const [now, setNow] = useState(new Date())
+
+  const userPermissions = user?.permissions?.map((p) => p.name) || []
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 30_000)
@@ -136,6 +141,7 @@ const PCSidebar = () => {
         icon: <LayoutDashboard />,
         data: "dashboard",
         notif: null as number | null,
+        permission: null,
       },
       {
         name: "Supplier",
@@ -143,6 +149,7 @@ const PCSidebar = () => {
         icon: <Users />,
         data: "suppliers",
         notif: null as number | null,
+        permission: PropertyCustodianPermission.CAN_MANAGE_SUPPLIERS,
       },
       {
         name: "Purchase Requests",
@@ -150,6 +157,7 @@ const PCSidebar = () => {
         icon: <ScrollText />,
         data: "purchase-requests",
         notif: purchaseReqNotif,
+        permission: PropertyCustodianPermission.CAN_REVIEW_REQUEST,
       },
       {
         name: "Transports",
@@ -157,6 +165,7 @@ const PCSidebar = () => {
         icon: <Truck />,
         data: "transports",
         notif: null as number | null,
+        permission: PropertyCustodianPermission.CAN_MANAGE_TRANSPORTS,
       },
       {
         name: "Purchase Orders",
@@ -164,6 +173,7 @@ const PCSidebar = () => {
         icon: <ShoppingCart />,
         data: "purchase-orders",
         notif: pONotif,
+        permission: PropertyCustodianPermission.CAN_REVIEW_PURCHASE_ORDERS,
       },
       {
         name: "Item Inventory",
@@ -171,6 +181,7 @@ const PCSidebar = () => {
         icon: <Warehouse />,
         data: "inventory/items",
         notif: inventoryNotif,
+        permission: PropertyCustodianPermission.CAN_MANAGE_ITEM_INVENTORY,
       },
       {
         name: "Casket Inventory",
@@ -178,6 +189,7 @@ const PCSidebar = () => {
         icon: <Boxes />,
         data: "inventory/caskets",
         notif: null as number | null,
+        permission: PropertyCustodianPermission.CAN_MANAGE_CASKET_INVENTORY,
       },
       {
         name: "Delivery",
@@ -185,6 +197,7 @@ const PCSidebar = () => {
         icon: <Truck />,
         data: "deliveries",
         notif: deliveryNotif,
+        permission: PropertyCustodianPermission.CAN_MANAGE_DELIVERIES,
       },
       {
         name: "Returns",
@@ -192,15 +205,21 @@ const PCSidebar = () => {
         icon: <RotateCcw />,
         data: "returns",
         notif: null as number | null,
+        permission: PropertyCustodianPermission.CAN_MANAGE_RETURNS,
       },
       {
         name: "Announcements",
         url: "/pc/announcements",
         icon: <ScrollText />,
         notif: null as number | null,
+        permission: PropertyCustodianPermission.CAN_VIEW_ANNOUNCEMENTS,
       },
     ],
     [inventoryNotif, purchaseReqNotif, pONotif, deliveryNotif]
+  )
+
+  const filteredNavigations = sidebarNavigations.filter(
+    (nav) => !nav.permission || userPermissions.includes(nav.permission)
   )
 
   const dateStr = now.toLocaleDateString("en-US", {
@@ -217,7 +236,7 @@ const PCSidebar = () => {
 
   // Deepest matching URL wins — future-proof against nested routes
   const activeUrl =
-    sidebarNavigations
+    filteredNavigations
       .map((n) => n.url)
       .filter((u) => pathname === u || pathname.startsWith(u + "/"))
       .sort((a, b) => b.length - a.length)[0] ?? ""
@@ -248,7 +267,7 @@ const PCSidebar = () => {
 
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
-              {sidebarNavigations.map((nav) => {
+              {filteredNavigations.map((nav) => {
                 const isActive = nav.url === activeUrl
                 const showBadge =
                   nav.notif !== null && nav.notif !== undefined && nav.notif > 0

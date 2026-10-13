@@ -20,18 +20,25 @@ import {
   ShieldCheck,
   Factory,
   Package,
+  Shield,
+  Boxes,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
 import { useEffect, useMemo, useState } from "react"
 import { fetchItemsLowStockCount } from "@/services/inventory.service"
 import { fetchPendingPOCount } from "@/services/purchasing.service"
+import { useAuth } from "@/contexts/AuthContext"
+import { AdminPermission } from "@/constants/Permissions"
 
 const AdminSidebar = () => {
   const { pathname } = useLocation()
+  const { user } = useAuth()
   const [now, setNow] = useState(new Date())
   const [inventoryNotif, setInventoryNotif] = useState<number | null>(null)
   const [PONotif, setPONotif] = useState<number | null>(null)
+
+  const userPermissions = user?.permissions?.map((p) => p.name) || []
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 30_000)
@@ -74,6 +81,23 @@ const AdminSidebar = () => {
         icon: <LayoutDashboard />,
         data: "dashboard",
         notif: null as number | null,
+        permission: null,
+      },
+      {
+        name: "Employees",
+        url: "/admin/employees",
+        icon: <Users />,
+        data: "employees",
+        notif: null as number | null,
+        permission: AdminPermission.CAN_MANAGE_EMPLOYEES,
+      },
+      {
+        name: "Roles & Permissions",
+        url: "/admin/roles",
+        icon: <Shield />,
+        data: "roles",
+        notif: null as number | null,
+        permission: AdminPermission.CAN_MANAGE_ROLES,
       },
       {
         name: "Suppliers",
@@ -81,6 +105,7 @@ const AdminSidebar = () => {
         icon: <Users />,
         data: "suppliers",
         notif: null as number | null,
+        permission: AdminPermission.CAN_MANAGE_SUPPLIERS,
       },
       {
         name: "Purchase Orders",
@@ -88,13 +113,23 @@ const AdminSidebar = () => {
         icon: <ShoppingCart />,
         data: "purchase-orders",
         notif: PONotif,
+        permission: AdminPermission.CAN_REVIEW_PURCHASE_ORDERS,
       },
       {
-        name: "Inventory",
-        url: "/admin/inventory",
+        name: "Item Inventory",
+        url: "/admin/inventory/items",
         icon: <Warehouse />,
-        data: "inventory",
+        data: "inventory/items",
         notif: inventoryNotif,
+        permission: AdminPermission.CAN_MANAGE_ITEM_INVENTORY,
+      },
+      {
+        name: "Casket Inventory",
+        url: "/admin/inventory/caskets",
+        icon: <Boxes />,
+        data: "inventory/caskets",
+        notif: null as number | null,
+        permission: AdminPermission.CAN_MANAGE_CASKET_INVENTORY,
       },
       {
         name: "Casktets",
@@ -102,6 +137,7 @@ const AdminSidebar = () => {
         icon: <Factory />,
         data: "manufacturing",
         notif: null as number | null,
+        permission: AdminPermission.CAN_MANAGE_CASKETS,
       },
       {
         name: "Clients",
@@ -109,6 +145,7 @@ const AdminSidebar = () => {
         icon: <Users />,
         data: "clients",
         notif: null as number | null,
+        permission: AdminPermission.CAN_MANAGE_CLIENTS,
       },
       {
         name: "Service Packages",
@@ -116,20 +153,22 @@ const AdminSidebar = () => {
         icon: <Package />,
         data: "service-packages",
         notif: null as number | null,
+        permission: AdminPermission.CAN_MANAGE_SERVICE_PACKAGES,
       },
-
       {
         name: "Inclusions",
         url: "/admin/inclusions",
         icon: <ShieldCheck />,
         data: "inclusions",
         notif: null as number | null,
+        permission: AdminPermission.CAN_MANAGE_INCLUSIONS,
       },
       {
         name: "Cases",
         url: "/admin/cases",
         icon: <ShieldCheck />,
         data: "cases",
+        permission: AdminPermission.CAN_MANAGE_CASES,
       },
       {
         name: "Announcements",
@@ -137,9 +176,14 @@ const AdminSidebar = () => {
         icon: <Megaphone />,
         data: "announcements",
         notif: null as number | null,
+        permission: AdminPermission.CAN_MANAGE_ANNOUNCEMENTS,
       },
     ],
     [inventoryNotif, PONotif]
+  )
+
+  const filteredNavigations = sidebarNavigations.filter(
+    (nav) => !nav.permission || userPermissions.includes(nav.permission)
   )
 
   const dateStr = now.toLocaleDateString("en-US", {
@@ -180,7 +224,7 @@ const AdminSidebar = () => {
 
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
-              {sidebarNavigations.map((nav) => {
+              {filteredNavigations.map((nav) => {
                 const isActive =
                   pathname === nav.url || pathname.startsWith(nav.url + "/")
                 const showBadge =

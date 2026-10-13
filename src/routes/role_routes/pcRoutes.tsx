@@ -1,5 +1,7 @@
 import { Navigate, type RouteObject } from "react-router-dom"
 import RoleGuard from "@/routes/RoleGuard.tsx"
+import PermissionRoute from "@/routes/PermissionRoute.tsx"
+import { PropertyCustodianPermission } from "@/constants/Permissions.ts"
 import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
 import PCLayout from "@/layouts/PCLayout.tsx"
 import Dashboard from "@/pages/roles/pc/Dashboard.tsx"
@@ -65,6 +67,7 @@ import ReturnSlipDetails, {
 
 import TransportListPage from "@/pages/roles/pc/transports/Index"
 import TransportDetailsPage from "@/pages/roles/pc/transports/Details"
+
 export const pcRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["property_custodian"]} />,
   hydrateFallbackElement: <LoadingAnimation />,
@@ -83,6 +86,7 @@ export const pcRoutes: RouteObject = {
         },
         {
           path: "suppliers",
+          element: <PermissionRoute permission={PropertyCustodianPermission.CAN_MANAGE_SUPPLIERS} />,
           children: [
             {
               index: true,
@@ -103,6 +107,7 @@ export const pcRoutes: RouteObject = {
         },
         {
           path: "purchase-requests",
+          element: <PermissionRoute permission={PropertyCustodianPermission.CAN_REVIEW_REQUEST} />,
           children: [
             {
               index: true,
@@ -123,6 +128,7 @@ export const pcRoutes: RouteObject = {
         },
         {
           path: "transports",
+          element: <PermissionRoute permission={PropertyCustodianPermission.CAN_MANAGE_TRANSPORTS} />,
           children: [
             {
               index: true,
@@ -134,9 +140,9 @@ export const pcRoutes: RouteObject = {
             },
           ],
         },
-
         {
           path: "purchase-orders",
+          element: <PermissionRoute permission={PropertyCustodianPermission.CAN_REVIEW_PURCHASE_ORDERS} />,
           children: [
             {
               index: true,
@@ -167,6 +173,7 @@ export const pcRoutes: RouteObject = {
         },
         {
           path: "inventory",
+          element: <PermissionRoute permission={PropertyCustodianPermission.CAN_MANAGE_ITEM_INVENTORY} />,
           children: [
             {
               index: true,
@@ -194,6 +201,7 @@ export const pcRoutes: RouteObject = {
             },
             {
               path: "caskets",
+              element: <PermissionRoute permission={PropertyCustodianPermission.CAN_MANAGE_CASKET_INVENTORY} />,
               children: [
                 {
                   index: true,
@@ -211,6 +219,7 @@ export const pcRoutes: RouteObject = {
         },
         {
           path: "deliveries",
+          element: <PermissionRoute permission={PropertyCustodianPermission.CAN_MANAGE_DELIVERIES} />,
           children: [
             {
               index: true,
@@ -226,6 +235,7 @@ export const pcRoutes: RouteObject = {
         },
         {
           path: "returns",
+          element: <PermissionRoute permission={PropertyCustodianPermission.CAN_MANAGE_RETURNS} />,
           children: [
             {
               index: true,
@@ -241,6 +251,7 @@ export const pcRoutes: RouteObject = {
         },
         {
           path: "announcements",
+          element: <PermissionRoute permission={PropertyCustodianPermission.CAN_VIEW_ANNOUNCEMENTS} />,
           children: [
             {
               index: true,

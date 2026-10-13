@@ -13,6 +13,7 @@ export interface User {
   id: string
   email: string
   active_role: RoleName
+  active_role_display: string
   email_verified_at: string
 
   // relationships
