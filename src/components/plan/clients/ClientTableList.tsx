@@ -76,7 +76,7 @@ const getClientRowData = (client: Client) => {
       (p) => p.status === "active" || p.status === "ready_for_use"
     ).length ?? 0
   const fullName =
-    `${client.f_name || ""} ${client.l_name || ""}`.trim() || "Unnamed Client"
+    `${client.l_name || ""}, ${client.f_name || ""}`.trim() || "Unnamed Client"
   return { age, totalPackages, activePackages, fullName }
 }
 
@@ -324,7 +324,7 @@ const ClientTableList = ({
                         <div className="flex items-center gap-3">
                           <Avatar className="h-9 w-9 shrink-0">
                             <AvatarFallback className="bg-primary/10 text-primary text-xs font-medium">
-                              {getInitials(client.f_name, client.l_name)}
+                              {getInitials(client.l_name, client.f_name)}
                             </AvatarFallback>
                           </Avatar>
                           <div className="min-w-0">

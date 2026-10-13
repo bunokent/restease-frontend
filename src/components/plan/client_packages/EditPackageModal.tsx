@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react"
+import React, { useState, useEffect, useMemo } from "react"
 import {
   Dialog,
   DialogContent,
@@ -29,12 +29,17 @@ import {
   Edit,
   AlertCircle,
 } from "lucide-react"
-import { updateClientPackage, fetchServicePackages } from "@/services/plan.service"
-import type {
-  ClientPackage,
-  ServicePackage,
-  ClientPackageDetail,
-  UpdateClientPackageRequest,
+import {
+  updateClientPackage,
+  fetchServicePackages,
+} from "@/services/plan.service"
+import {
+  PAYMENT_FREQUENCIES,
+  type ClientPackage,
+  type ServicePackage,
+  type ClientPackageDetail,
+  type UpdateClientPackageRequest,
+  type PaymentFrequency,
 } from "@/types/plan.type"
 
 interface Props {
@@ -53,18 +58,17 @@ interface BeneficiaryInput {
 
 type BackendErrors = Record<string, string[]>
 
-// Helper to safely convert string to lowercase
-const toLower = (value: string | undefined | null): string => {
-  return value?.toLowerCase() || ""
-}
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
 
-// Helper to capitalize first letter for display
-const capitalize = (str: string): string => {
-  if (!str) return ""
-  return str.charAt(0).toUpperCase() + str.slice(1)
-}
+const toLower = (value: string | undefined | null): string =>
+  value?.toLowerCase() || ""
 
-// Helper function to format date for input (yyyy-MM-dd)
+const isPaymentFrequency = (v: unknown): v is PaymentFrequency =>
+  typeof v === "string" &&
+  (PAYMENT_FREQUENCIES as readonly string[]).includes(v)
+
 const formatDateForInput = (dateString: string | null | undefined): string => {
   if (!dateString) return ""
   try {
@@ -79,7 +83,6 @@ const formatDateForInput = (dateString: string | null | undefined): string => {
   }
 }
 
-// Helper to parse date from various formats
 const parseDateForInput = (dateString: string | null | undefined): string => {
   if (!dateString) return ""
   try {
@@ -99,28 +102,42 @@ const todayISO = () => {
   return new Date(d.getTime() - tzOffset).toISOString().split("T")[0]
 }
 
+// Convert snake_case enum value to a pretty label
+// e.g. "one_time_payment" -> "One Time Payment"
+const formatFrequencyLabel = (value: string): string =>
+  value.replace(/_/g, " ").replace(/\b\w/g, (l) => l.toUpperCase())
+
 const EMPTY_BENEFICIARY: BeneficiaryInput = {
   name: "",
   beneficiary_birthdate: "",
   beneficiary_relationship: "",
 }
 
-const EditPackageModal = ({ open, clientPackage, onClose, onSuccess }: Props) => {
+// ---------------------------------------------------------------------------
+// Component
+// ---------------------------------------------------------------------------
+
+const EditPackageModal = ({
+  open,
+  clientPackage,
+  onClose,
+  onSuccess,
+}: Props) => {
   const [loading, setLoading] = useState(false)
   const [servicePackages, setServicePackages] = useState<ServicePackage[]>([])
   const [loadingPackages, setLoadingPackages] = useState(false)
-  const [activeTab, setActiveTab] = useState<"package" | "beneficiary">("package")
+  const [activeTab, setActiveTab] = useState<"package" | "beneficiary">(
+    "package"
+  )
 
-  // Backend + client-side errors unified: { field: string[] }
   const [backendErrors, setBackendErrors] = useState<BackendErrors>({})
 
-  // Get the first detail from the package details array
   const getFirstDetail = (): ClientPackageDetail | null => {
-    if (!clientPackage?.details || clientPackage.details.length === 0) return null
+    if (!clientPackage?.details || clientPackage.details.length === 0)
+      return null
     return clientPackage.details[0]
   }
 
-  // Initialize form data - using UpdateClientPackageRequest structure
   const [formData, setFormData] = useState<UpdateClientPackageRequest>({
     service_package_id: 0,
     quantity: 1,
@@ -151,31 +168,36 @@ const EditPackageModal = ({ open, clientPackage, onClose, onSuccess }: Props) =>
     }
   }
 
-  // Initialize form data from client package
+  // Initialize from client package
   useEffect(() => {
     if (clientPackage) {
       const detail = getFirstDetail()
 
-      // Single beneficiary from the first detail
       const existing = detail?.beneficiary
       const beneficiary: BeneficiaryInput | null = existing
         ? {
             id: existing.id,
             name: existing.name || "",
-            beneficiary_birthdate: parseDateForInput(existing.beneficiary_birthdate),
+            beneficiary_birthdate: parseDateForInput(
+              existing.beneficiary_birthdate
+            ),
             beneficiary_relationship: existing.beneficiary_relationship || "",
           }
         : null
 
+      // Narrow the incoming frequency string to the union
+      const rawFrequency = toLower(detail?.payment_frequency)
+      const initialFrequency: PaymentFrequency = isPaymentFrequency(
+        rawFrequency
+      )
+        ? rawFrequency
+        : "monthly"
+
       setFormData({
         service_package_id: clientPackage.service_package?.id || 0,
-        quantity: clientPackage.quantity || 1,
-        payment_frequency:
-          (toLower(detail?.payment_frequency) as
-            | "monthly"
-            | "annually"
-            | "quarterly"
-            | "one_time_payment") || "monthly",
+        // Quantity is fixed at 1 in this modal
+        quantity: 1,
+        payment_frequency: initialFrequency,
         payment_start_date: parseDateForInput(detail?.payment_start_date),
         installment_term: detail?.installment_term || null,
         beneficiary,
@@ -186,13 +208,55 @@ const EditPackageModal = ({ open, clientPackage, onClose, onSuccess }: Props) =>
     }
   }, [clientPackage])
 
+  // Currently selected service package
+  const selectedPackage = useMemo(
+    () => servicePackages.find((p) => p.id === formData.service_package_id),
+    [servicePackages, formData.service_package_id]
+  )
+
+  // Frequencies offered by the selected package, narrowed to the union
+  const availableFrequencies = useMemo<PaymentFrequency[]>(() => {
+    const raw = selectedPackage?.available_payment_frequencies ?? []
+    const valid = raw.filter(isPaymentFrequency)
+
+    if (import.meta.env.DEV && valid.length !== raw.length) {
+      // eslint-disable-next-line no-console
+      console.warn(
+        `Service package ${selectedPackage?.id} has payment frequencies ` +
+          `not in the PaymentFrequency union:`,
+        raw.filter((f) => !isPaymentFrequency(f))
+      )
+    }
+
+    return valid
+  }, [selectedPackage])
+
+  // If the currently selected frequency is not offered by the new package,
+  // auto-switch to the first available one.
+  useEffect(() => {
+    if (!selectedPackage) return
+    if (availableFrequencies.length === 0) return
+    if (!availableFrequencies.includes(formData.payment_frequency)) {
+      const next = availableFrequencies[0]
+      setFormData((prev) => ({
+        ...prev,
+        payment_frequency: next,
+        installment_term:
+          next === "one_time_payment" ? null : prev.installment_term,
+      }))
+    }
+  }, [selectedPackage, availableFrequencies, formData.payment_frequency])
+
   // ---- Field handlers ----
-  const handlePackageChange = (
-    name: keyof Omit<UpdateClientPackageRequest, "beneficiary">,
-    value: string | number | null
+  // Keyed generic so the value type matches the field type.
+  const handlePackageChange = <
+    K extends keyof Omit<UpdateClientPackageRequest, "beneficiary">
+  >(
+    name: K,
+    value: UpdateClientPackageRequest[K]
   ) => {
     setFormData((prev) => ({ ...prev, [name]: value }))
-    clearFieldError(name as string)
+    clearFieldError(String(name))
   }
 
   const handleBeneficiaryChange = (
@@ -217,7 +281,6 @@ const EditPackageModal = ({ open, clientPackage, onClose, onSuccess }: Props) =>
   const removeBeneficiary = () => {
     setHasBeneficiary(false)
     setFormData((prev) => ({ ...prev, beneficiary: null }))
-    // Clear any beneficiary.* errors
     setBackendErrors((prev) => {
       const next: BackendErrors = {}
       Object.entries(prev).forEach(([k, v]) => {
@@ -255,17 +318,15 @@ const EditPackageModal = ({ open, clientPackage, onClose, onSuccess }: Props) =>
     )
   }
 
-  // ---- Client-side validation (only for package fields) ----
-  // Beneficiary fields intentionally have NO client-side required check —
-  // backend validation is the source of truth and errors render inline.
+  // ---- Client-side validation (package fields only) ----
   const buildClientErrors = (): BackendErrors => {
     const errors: BackendErrors = {}
 
     if (formData.service_package_id === 0) {
       errors.service_package_id = ["Please select a service package"]
     }
-    if (!formData.quantity || formData.quantity < 1) {
-      errors.quantity = ["Quantity must be at least 1"]
+    if (!formData.payment_frequency) {
+      errors.payment_frequency = ["Payment frequency is required"]
     }
     if (!formData.payment_start_date) {
       errors.payment_start_date = ["Payment start date is required"]
@@ -284,10 +345,8 @@ const EditPackageModal = ({ open, clientPackage, onClose, onSuccess }: Props) =>
     const firstKey = Object.keys(errors)[0]
     if (!firstKey) return
 
-    // Beneficiary errors → switch to the beneficiary tab first, then scroll.
     if (firstKey.startsWith("beneficiary")) {
       setActiveTab("beneficiary")
-      // Wait a frame for the tab to render
       requestAnimationFrame(() => {
         const el = document.querySelector<HTMLElement>(
           "[data-beneficiary-section]"
@@ -315,7 +374,6 @@ const EditPackageModal = ({ open, clientPackage, onClose, onSuccess }: Props) =>
       return
     }
 
-    // Only send beneficiary if it has any content
     const b = formData.beneficiary
     const cleanedBeneficiary =
       b && (b.name || b.beneficiary_birthdate || b.beneficiary_relationship)
@@ -324,10 +382,14 @@ const EditPackageModal = ({ open, clientPackage, onClose, onSuccess }: Props) =>
 
     const submitData: UpdateClientPackageRequest = {
       service_package_id: formData.service_package_id,
-      quantity: formData.quantity,
+      // Quantity is fixed at 1
+      quantity: 1,
       payment_frequency: formData.payment_frequency,
       payment_start_date: formData.payment_start_date,
-      installment_term: formData.installment_term,
+      installment_term:
+        formData.payment_frequency === "one_time_payment"
+          ? null
+          : formData.installment_term,
       beneficiary: cleanedBeneficiary,
     }
 
@@ -356,29 +418,12 @@ const EditPackageModal = ({ open, clientPackage, onClose, onSuccess }: Props) =>
     }
   }
 
-  const selectedPackage = servicePackages.find(
-    (p) => p.id === formData.service_package_id
-  )
-
-  // Helper to get display value for mode of payment
-  const getPaymentModeDisplay = (value: string): string => {
-    const map: Record<string, string> = {
-      monthly: "Monthly",
-      quarterly: "Quarterly",
-      annually: "Annually",
-      one_time_payment: "One Time Payment",
-    }
-    return map[value] || value
-  }
-
-  // Get payment frequency display
+  // Display helper for package preview section
   const getPaymentFrequencyDisplay = (
-    frequencies: string[] | undefined
+    frequencies: readonly string[] | undefined
   ): string => {
     if (!frequencies || frequencies.length === 0) return "N/A"
-    return frequencies
-      .map((f) => f.replace(/_/g, " ").replace(/\b\w/g, (l) => l.toUpperCase()))
-      .join(", ")
+    return frequencies.map(formatFrequencyLabel).join(", ")
   }
 
   if (!clientPackage) return null
@@ -422,7 +467,6 @@ const EditPackageModal = ({ open, clientPackage, onClose, onSuccess }: Props) =>
               >
                 <tab.icon className="h-4 w-4" />
                 {tab.label}
-                {/* Show a dot when there are beneficiary errors on the other tab */}
                 {tab.id === "beneficiary" &&
                   Object.keys(backendErrors).some((k) =>
                     k.startsWith("beneficiary")
@@ -440,7 +484,7 @@ const EditPackageModal = ({ open, clientPackage, onClose, onSuccess }: Props) =>
             {activeTab === "package" && (
               <div className="space-y-4">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
+                  <div className="space-y-2 sm:col-span-2">
                     <Label
                       htmlFor="service_package_id"
                       className="text-xs font-medium"
@@ -465,7 +509,9 @@ const EditPackageModal = ({ open, clientPackage, onClose, onSuccess }: Props) =>
                         className={selectClass("service_package_id")}
                       >
                         <SelectValue placeholder="Select package">
-                          {selectedPackage ? selectedPackage.name : "Select package"}
+                          {selectedPackage
+                            ? selectedPackage.name
+                            : "Select package"}
                         </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
@@ -490,60 +536,69 @@ const EditPackageModal = ({ open, clientPackage, onClose, onSuccess }: Props) =>
                     <FieldError name="service_package_id" />
                   </div>
 
-                  <div className="space-y-2">
-                    <Label htmlFor="quantity" className="text-xs font-medium">
-                      Quantity <span className="text-red-500">*</span>
-                    </Label>
-                    <Input
-                      id="quantity"
-                      name="quantity"
-                      type="number"
-                      min="1"
-                      value={formData.quantity}
-                      onChange={(e) =>
-                        handlePackageChange(
-                          "quantity",
-                          parseInt(e.target.value, 10) || 1
-                        )
-                      }
-                      aria-invalid={hasError("quantity")}
-                      className={fieldClass("quantity")}
-                    />
-                    <FieldError name="quantity" />
-                  </div>
-
+                  {/* Payment Frequency — options driven by selected package */}
                   <div className="space-y-2">
                     <Label
                       htmlFor="payment_frequency"
                       className="text-xs font-medium"
                     >
-                      Mode of Payment <span className="text-red-500">*</span>
+                      Payment Frequency{" "}
+                      <span className="text-red-500">*</span>
                     </Label>
                     <Select
                       value={formData.payment_frequency}
-                      onValueChange={(value) =>
+                      onValueChange={(value) => {
+                        if (!isPaymentFrequency(value)) return
                         handlePackageChange("payment_frequency", value)
+                        // Clear installment term when switching to one-time
+                        if (value === "one_time_payment") {
+                          handlePackageChange("installment_term", null)
+                        }
+                      }}
+                      disabled={
+                        !selectedPackage || availableFrequencies.length === 0
                       }
                     >
                       <SelectTrigger
                         aria-invalid={hasError("payment_frequency")}
                         className={selectClass("payment_frequency")}
                       >
-                        <SelectValue placeholder="Select payment mode" />
+                        <SelectValue
+                          placeholder={
+                            !selectedPackage
+                              ? "Select a package first"
+                              : availableFrequencies.length === 0
+                                ? "No frequencies available"
+                                : "Select payment frequency"
+                          }
+                        />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="monthly">Monthly</SelectItem>
-                        <SelectItem value="quarterly">Quarterly</SelectItem>
-                        <SelectItem value="annually">Annually</SelectItem>
-                        <SelectItem value="one_time_payment">
-                          One Time Payment
-                        </SelectItem>
+                        {availableFrequencies.length === 0 ? (
+                          <SelectItem value="__none" disabled>
+                            No payment frequencies available
+                          </SelectItem>
+                        ) : (
+                          availableFrequencies.map((freq) => (
+                            <SelectItem key={freq} value={freq}>
+                              {formatFrequencyLabel(freq)}
+                            </SelectItem>
+                          ))
+                        )}
                       </SelectContent>
                     </Select>
+                    {selectedPackage && (
+                      <p className="text-[10px] text-muted-foreground">
+                        Available for this package:{" "}
+                        <span className="font-medium">
+                          {getPaymentFrequencyDisplay(availableFrequencies)}
+                        </span>
+                      </p>
+                    )}
                     <FieldError name="payment_frequency" />
                   </div>
 
-                  {/* Installment Term — dropdown (1–5 years) */}
+                  {/* Installment Term — only for non one-time frequencies */}
                   {formData.payment_frequency !== "one_time_payment" && (
                     <div className="space-y-2">
                       <Label
@@ -599,7 +654,8 @@ const EditPackageModal = ({ open, clientPackage, onClose, onSuccess }: Props) =>
                       htmlFor="payment_start_date"
                       className="text-xs font-medium"
                     >
-                      Payment Start Date <span className="text-red-500">*</span>
+                      Payment Start Date{" "}
+                      <span className="text-red-500">*</span>
                     </Label>
                     <div className="relative">
                       <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
@@ -698,7 +754,7 @@ const EditPackageModal = ({ open, clientPackage, onClose, onSuccess }: Props) =>
               </div>
             )}
 
-            {/* Beneficiary Tab */}
+            {/* Beneficiary Tab — unchanged */}
             {activeTab === "beneficiary" && (
               <div className="space-y-4" data-beneficiary-section>
                 <div className="flex items-center justify-between">
@@ -802,7 +858,8 @@ const EditPackageModal = ({ open, clientPackage, onClose, onSuccess }: Props) =>
 
                       <div className="space-y-1.5 sm:col-span-2">
                         <Label className="text-xs font-medium">
-                          Relationship <span className="text-red-500">*</span>
+                          Relationship{" "}
+                          <span className="text-red-500">*</span>
                         </Label>
                         <Input
                           value={beneficiary.beneficiary_relationship}

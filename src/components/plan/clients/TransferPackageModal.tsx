@@ -61,14 +61,22 @@ const MONTHS: Record<string, string> = {
 const CONFIRM_WORD = "CONFIRM"
 
 /** Parse "Last, First Middle" into parts. */
+// const splitBeneficiaryName = (raw: string) => {
+//   const parts = raw.split(",").map((s) => s.trim())
+//   const l_name = parts[0] ?? ""
+//   const rest = (parts[1] ?? "").split(/\s+/).filter(Boolean)
+//   const f_name = rest.shift() ?? ""
+//   const m_name = rest.join(" ") || ""
+//   return { f_name, l_name, m_name }
+// }
+
 const splitBeneficiaryName = (raw: string) => {
-  const parts = raw.split(",").map((s) => s.trim())
-  const l_name = parts[0] ?? ""
-  const rest = (parts[1] ?? "").split(/\s+/).filter(Boolean)
-  const f_name = rest.shift() ?? ""
-  const m_name = rest.join(" ") || ""
-  return { f_name, l_name, m_name }
-}
+        const [l_name = "", f_name = "", m_name = ""] = raw
+            .split(",")
+            .map((s) => s.trim())
+
+        return { f_name, l_name, m_name: m_name || "" }
+    }
 
 interface NewClientForm {
   f_name: string

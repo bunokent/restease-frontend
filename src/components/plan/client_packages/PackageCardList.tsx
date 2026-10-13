@@ -96,7 +96,7 @@ const PackageCard = ({
   onProcessPayment: (pkg: ClientPackage) => void
   onViewInvoices: (detail: ClientPackageDetail) => void
   onEditPackage?: (pkg: ClientPackage) => void
-  onTransferPackage: (pkg: ClientPackage) => void 
+  onTransferPackage: (pkg: ClientPackage) => void
 }) => {
   const detail = pkg.details?.[0]
   const { user } = useAuth()
@@ -111,16 +111,31 @@ const PackageCard = ({
   const StatusIcon = paymentStatusIcon(paymentStatus)
   const packageName = pkg.service_package?.name || `Package ${pkg.id}`
 
-  const canTransfer = (pkg: ClientPackage) => {
-    const s = (pkg.status || "").toLowerCase()
-    const hasBeneficiary = Boolean(pkg.details?.[0]?.beneficiary)
+  const transferred = (pkg.status || "").toLowerCase() === "transferred"
+
+  // Fields used only by the transferred view — adjust names to match your API
+  const transferredTo = (pkg as any).transferred_to_package?.client
+  const transferredToName = transferredTo
+    ? `${transferredTo.f_name ?? ""} ${transferredTo.l_name ?? ""}`.trim()
+    : (pkg as any).transferred_to_name || "—"
+  const transferredAt = (pkg as any).transferred_at as string | undefined
+  const remainingAtTransfer = remainingBalance
+
+  const canTransfer = (p: ClientPackage) => {
+    const s = (p.status || "").toLowerCase()
+    const hasBeneficiary = Boolean(p.details?.[0]?.beneficiary)
     return s !== "used" && s !== "transferred" && hasBeneficiary
   }
 
-  console.log(detail)
+  console.log(pkg)
 
   return (
-    <Card className="flex flex-col transition-shadow hover:shadow-md">
+    <Card
+      className={
+        "flex flex-col transition-shadow hover:shadow-md " +
+        (transferred ? "border-dashed bg-muted/30" : "")
+      }
+    >
       {/* ---------- Header ---------- */}
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-3">
@@ -132,11 +147,19 @@ const PackageCard = ({
               {packageName}
             </CardTitle>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
-              <Badge variant={packageStatusVariant(pkg.status)} className="capitalize">
+              <Badge
+                variant={packageStatusVariant(pkg.status)}
+                className="capitalize"
+              >
                 {pkg.status || "unknown"}
               </Badge>
-              {detail && (
-                <Badge variant={paymentStatusVariant(paymentStatus)} className="gap-1">
+
+              {/* Only show payment badge for non-transferred packages */}
+              {detail && !transferred && (
+                <Badge
+                  variant={paymentStatusVariant(paymentStatus)}
+                  className="gap-1"
+                >
                   <StatusIcon className="h-3 w-3" />
                   {paymentStatusLabel(paymentStatus)}
                 </Badge>
@@ -144,7 +167,7 @@ const PackageCard = ({
             </div>
           </div>
 
-          {onEditPackage && (
+          {onEditPackage && !transferred && (
             <Button
               variant="ghost"
               size="icon"
@@ -160,9 +183,61 @@ const PackageCard = ({
 
       {/* ---------- Body ---------- */}
       <CardContent className="flex flex-1 flex-col gap-4">
-        {detail ? (
+        {!detail ? (
+          <p className="text-sm text-muted-foreground">No details available</p>
+        ) : transferred ? (
+          /* ================= TRANSFERRED VIEW ================= */
           <>
-            {/* Hero: Remaining balance */}
+            {/* Hero: Transferred out, not remaining balance */}
+            <div>
+              <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                Transferred Out
+              </p>
+              <p className="mt-0.5 text-lg font-semibold text-muted-foreground">
+                This plan is no longer active for this holder
+              </p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Handed over on {transferredAt}
+              </p>
+            </div>
+
+            {/* Transfer summary grid */}
+            <div className="grid grid-cols-2 gap-3 border-t pt-3 text-xs">
+              <div className="col-span-2">
+                <p className="text-muted-foreground">Transferred To</p>
+                <p className="mt-0.5 font-medium truncate" title={transferredToName}>
+                  {transferredToName}
+                </p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Original Total</p>
+                <p className="mt-0.5 font-medium tabular-nums">
+                  {formatCurrency(totalAmount)}
+                </p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Paid Before Transfer</p>
+                <p className="mt-0.5 font-medium tabular-nums text-green-600 dark:text-green-500">
+                  {formatCurrency(totalPaid)}
+                </p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Balance at Transfer</p>
+                <p className="mt-0.5 font-medium tabular-nums">
+                  {formatCurrency(remainingAtTransfer)}
+                </p>
+              </div>
+              <div>
+                <p className="text-muted-foreground">Beneficiary</p>
+                <p className="mt-0.5 font-medium truncate" title={detail.beneficiary?.name || "None"}>
+                  {detail.beneficiary ? detail.beneficiary.name : "None"}
+                </p>
+              </div>
+            </div>
+          </>
+        ) : (
+          /* ================= ACTIVE VIEW (unchanged) ================= */
+          <>
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 {isFullyPaid ? "Fully Paid" : "Remaining Balance"}
@@ -182,7 +257,6 @@ const PackageCard = ({
               </p>
             </div>
 
-            {/* Progress */}
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-xs">
                 <span className="text-muted-foreground">Progress</span>
@@ -205,7 +279,6 @@ const PackageCard = ({
               </div>
             </div>
 
-            {/* Compact facts grid */}
             <div className="grid grid-cols-2 gap-3 border-t pt-3 text-xs">
               <div>
                 <p className="text-muted-foreground">Mode</p>
@@ -233,13 +306,12 @@ const PackageCard = ({
               </div>
             </div>
           </>
-        ) : (
-          <p className="text-sm text-muted-foreground">No details available</p>
         )}
 
         {/* ---------- Actions ---------- */}
         <div className="mt-auto flex justify-end items-center gap-2 border-t pt-3">
-          {!isFullyPaid && user!.active_role === "admin" &&(
+          {/* Process Payment: only for active, unpaid packages */}
+          {!transferred && !isFullyPaid && user?.active_role === "admin" && (
             <Button
               variant="outline"
               size="sm"
@@ -250,21 +322,26 @@ const PackageCard = ({
               Process Payment
             </Button>
           )}
-          <Button
-            variant="outline"
-            size="sm"
-            className="gap-1.5"
-            onClick={() => onTransferPackage(pkg)}
-            disabled={!canTransfer(pkg)}
-            title={
-              canTransfer(pkg)
-                ? "Download transfer form for signing"
-                : "This package can no longer be transferred"
-            }
-          >
-            <FileDown className="h-3.5 w-3.5" />
-            Transfer
-          </Button>
+
+          {/* Transfer: hidden for transferred packages */}
+          {!transferred && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              onClick={() => onTransferPackage(pkg)}
+              disabled={!canTransfer(pkg)}
+              title={
+                canTransfer(pkg)
+                  ? "Download transfer form for signing"
+                  : "This package can no longer be transferred"
+              }
+            >
+              <FileDown className="h-3.5 w-3.5" />
+              Transfer
+            </Button>
+          )}
+
           <Button
             variant="ghost"
             size="sm"
@@ -274,6 +351,7 @@ const PackageCard = ({
             <Eye className="h-3.5 w-3.5" />
             Details
           </Button>
+
           {detail && (
             <Button
               variant="ghost"
