@@ -5,6 +5,7 @@ import { Link, type LoaderFunctionArgs, useLoaderData } from "react-router-dom"
 import EmployeeProfile from "@/components/hris/EmployeeProfile.tsx"
 import { fetchEmployee } from "@/services/hris.service.ts"
 import type { AxiosError } from "axios"
+import { useGoBack } from "@/hooks/useGoBack"
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const empDetailsLoader = async ({ params }: LoaderFunctionArgs) => {
@@ -23,15 +24,14 @@ export const empDetailsLoader = async ({ params }: LoaderFunctionArgs) => {
 
 const Details = () => {
   const employee = useLoaderData<Employee>()
+  const back = useGoBack()
 
   return (
     <div>
       <div className="px-2 py-5">
-        <Link to="/hr/employees">
-          <Button className="cursor-pointer">
-            <ArrowLeft />
-          </Button>
-        </Link>
+        <Button className="cursor-pointer" onClick={back}>
+          <ArrowLeft />
+        </Button>
       </div>
       {employee ? (
         <EmployeeProfile employee={employee} />

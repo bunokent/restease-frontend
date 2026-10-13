@@ -21,42 +21,55 @@ import {
 
 import { Link, useLocation } from "react-router-dom"
 import { useEffect, useState } from "react"
-
-const sidebarNavigations = [
-  {
-    name: "Dashboard",
-    url: "/hr/dashboard",
-    icon: <LayoutDashboard />,
-    data: "dashboard",
-  },
-  {
-    name: "Employees",
-    url: "/hr/employees",
-    icon: <Users />,
-    data: "employees",
-  },
-  {
-    name: "Roles & Permissions",
-    url: "/hr/roles",
-    icon: <Shield />,
-    data: "roles",
-  },
-  {
-    name: "Task-based Payroll",
-    url: "/hr/payroll",
-    icon: <ReceiptText />,
-    data: "payroll",
-  },
-]
+import { useAuth } from "@/contexts/AuthContext"
+import { HRPersonnelPermission } from "@/constants/Permissions"
 
 const HRSidebar = () => {
   const { pathname } = useLocation()
+  const { user } = useAuth()
   const [now, setNow] = useState(new Date())
+
+  const userPermissions = user?.permissions?.map((p) => p.name) || []
 
   useEffect(() => {
     const id = setInterval(() => setNow(new Date()), 30_000)
     return () => clearInterval(id)
   }, [])
+
+  const sidebarNavigations = [
+    {
+      name: "Dashboard",
+      url: "/hr/dashboard",
+      icon: <LayoutDashboard />,
+      data: "dashboard",
+      permission: null,
+    },
+    {
+      name: "Employees",
+      url: "/hr/employees",
+      icon: <Users />,
+      data: "employees",
+      permission: HRPersonnelPermission.CAN_MANAGE_EMPLOYEES,
+    },
+    {
+      name: "Roles & Permissions",
+      url: "/hr/roles",
+      icon: <Shield />,
+      data: "roles",
+      permission: HRPersonnelPermission.CAN_MANAGE_ROLES,
+    },
+    {
+      name: "Task-based Payroll",
+      url: "/hr/payroll",
+      icon: <ReceiptText />,
+      data: "payroll",
+      permission: HRPersonnelPermission.CAN_MANAGE_PAYROLL,
+    },
+  ]
+
+  const filteredNavigations = sidebarNavigations.filter(
+    (nav) => !nav.permission || userPermissions.includes(nav.permission)
+  )
 
   const dateStr = now.toLocaleDateString("en-US", {
     weekday: "long",
@@ -96,7 +109,7 @@ const HRSidebar = () => {
 
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
-              {sidebarNavigations.map((nav) => {
+              {filteredNavigations.map((nav) => {
                 const isActive =
                   pathname === nav.url || pathname.startsWith(nav.url + "/")
                 return (

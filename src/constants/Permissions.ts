@@ -1,7 +1,11 @@
 export const AdminPermission = {
+  CAN_MANAGE_EMPLOYEES: "can.manage.employees",
+  CAN_MANAGE_ROLES: "can.manage.roles",
   CAN_MANAGE_SUPPLIERS: "can.manage.suppliers",
   CAN_REVIEW_PURCHASE_ORDERS: "can.review.purchase.orders",
   CAN_MANAGE_INVENTORY: "can.manage.inventory",
+  CAN_MANAGE_ITEM_INVENTORY: "can.manage.item.inventory",
+  CAN_MANAGE_CASKET_INVENTORY: "can.manage.casket.inventory",
   CAN_MANAGE_CASKETS: "can.manage.caskets",
   CAN_MANAGE_CLIENTS: "can.manage.clients",
   CAN_MANAGE_SERVICE_PACKAGES: "can.manage.service.packages",

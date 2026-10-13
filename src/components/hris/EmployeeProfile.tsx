@@ -4,19 +4,17 @@ import { Separator } from "@/components/ui/separator.tsx"
 import { Card, CardContent } from "@/components/ui/card.tsx"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar.tsx"
 import {
-  Badge,
-  BadgeCheck,
   Briefcase,
   Clock,
   Hash,
   Mail,
   MapPin,
-  Mars,
-  Venus,
   Phone,
   User,
   Send,
   Loader2,
+  Users,
+  CheckCircle2,
 } from "lucide-react"
 import { ucwords } from "@/lib/string_helpers.ts"
 import { Button } from "@/components/ui/button.tsx"
@@ -24,6 +22,7 @@ import { toast } from "sonner"
 import { sendEmailVerification } from "@/services/auth.service.ts"
 import { useState } from "react"
 import type { Employee } from "@/types/hris.type.ts"
+import { cn } from "@/lib/utils"
 
 interface Props {
   employee: Employee
@@ -47,110 +46,101 @@ const EmployeeProfile = ({ employee }: Props) => {
     }
   }
 
+  const fullName = ucwords(
+    employee.f_name +
+      " " +
+      (employee.m_name ? employee.m_name + " " : "") +
+      employee.l_name
+  )
+
+  const isVerified = employee.user?.email_verified_at
+
+  const initials =
+    (employee.f_name?.[0] || "") + (employee.l_name?.[0] || "")
+
   return (
     <div className="mx-auto max-w-4xl space-y-6 p-6">
-      {/* Profile Header Card */}
-      <Card className="overflow-hidden">
-        <div className="bg-linear-to-r from-slate-800 to-slate-700 px-8 py-12">
-          <div className="flex flex-col items-center gap-4 sm:flex-row sm:gap-6">
-            <Avatar className="h-24 w-24 border-4 border-white/20 text-2xl font-semibold shadow-lg">
-              <AvatarFallback className="bg-white/10 text-white">
-                {employee.sex === "female" ? (
-                  <Venus className="h-10 w-10" />
-                ) : employee.sex === "male" ? (
-                  <Mars className="h-10 w-10" />
-                ) : (
-                  employee.f_name?.[0]?.toUpperCase() || "" // Default fallback
-                )}
+      {/* Hero header — profile identity + stats */}
+      <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 via-background to-background p-6 sm:p-8">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-primary opacity-20 blur-3xl"
+        />
+
+        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-5">
+            <Avatar className="h-20 w-20 shrink-0 border-2 border-primary/20 text-xl font-semibold shadow-md">
+              <AvatarFallback className="bg-primary/10 text-primary uppercase font-bold">
+                {initials || <Users className="h-8 w-8" />}
               </AvatarFallback>
             </Avatar>
-            <div className="text-center sm:text-left">
-              <h1 className="text-3xl font-bold text-white">
-                {ucwords(
-                  employee.f_name +
-                    " " +
-                    employee.m_name +
-                    " " +
-                    employee.l_name
-                )}
+
+            <div className="space-y-1.5">
+              <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+                {fullName}
               </h1>
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-2 sm:justify-start">
-                {employee.user?.email_verified_at !== undefined ? (
-                  <div className="flex max-h-5 items-center gap-2">
-                    <Badge>
-                      <BadgeCheck data-icon="inline-start" />
-                    </Badge>
-                    <p className="text-sm font-medium">Verified</p>
-                  </div>
-                ) : (
-                  <div>
-                    <Button
-                      variant="outline"
-                      className="cursor-pointer"
-                      onClick={handleSendEmailVerification}
-                      disabled={loading}
-                    >
-                      {loading ? (
-                        <div className="flex items-center gap-2">
-                          <Loader2 className="animate-spin" />
-                          Sending Email
-                        </div>
-                      ) : (
-                        <div className="flex items-center gap-2">
-                          <Send />
-                          Send Verification Email
-                        </div>
-                      )}
-                    </Button>
-                  </div>
-                )}
-              </div>
+              <p className="font-mono text-xs text-muted-foreground">
+                Code: {employee.code}
+              </p>
             </div>
+          </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-3">
+            {isVerified ? (
+              <div className="flex items-center gap-1.5 rounded-full bg-green-500/10 px-4 py-2 text-sm font-medium text-green-600 dark:text-green-400 border border-green-500/20">
+                <CheckCircle2 className="h-4 w-4" />
+                Verified Account
+              </div>
+            ) : (
+              <Button
+                variant="outline"
+                className="cursor-pointer gap-2"
+                onClick={handleSendEmailVerification}
+                disabled={loading}
+              >
+                {loading ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    Sending...
+                  </>
+                ) : (
+                  <>
+                    <Send className="h-4 w-4" />
+                    Send Verification Email
+                  </>
+                )}
+              </Button>
+            )}
           </div>
         </div>
 
+        {/* Quick Info Strip */}
+        <div className="relative mt-8 grid grid-cols-1 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3">
+          <Stat
+            label="Email"
+            value={employee.user?.email || "N/A"}
+            icon={Mail}
+          />
+          <Stat
+            label="Contact Number"
+            value={employee.contact_number || "N/A"}
+            icon={Phone}
+          />
+          <Stat
+            label="Employment Status"
+            value={employee.status || "N/A"}
+            icon={Clock}
+          />
+        </div>
+      </div>
+
+      {/* Profile Details Card */}
+      <Card className="gap-0 overflow-hidden py-0">
         <CardContent className="space-y-6 p-8">
-          {/* Quick Info */}
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="flex items-center gap-3 rounded-lg bg-muted/50 p-3">
-              <Mail className="h-5 w-5 text-muted-foreground" />
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-muted-foreground">
-                  Email
-                </p>
-                <p className="truncate text-sm">
-                  {employee.user?.email || "N/A"}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3 rounded-lg bg-muted/50 p-3">
-              <Phone className="h-5 w-5 text-muted-foreground" />
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-muted-foreground">
-                  Contact
-                </p>
-                <p className="truncate text-sm">
-                  {employee.contact_number || "N/A"}
-                </p>
-              </div>
-            </div>
-            <div className="flex items-center gap-3 rounded-lg bg-muted/50 p-3">
-              <MapPin className="h-5 w-5 shrink-0 text-muted-foreground" />
-              <div className="min-w-0">
-                <p className="text-xs font-medium text-muted-foreground">
-                  Address
-                </p>
-                <p className="truncate text-sm">{employee.address || "N/A"}</p>
-              </div>
-            </div>
-          </div>
-
-          <Separator />
-
           {/* Detailed Information */}
           <div>
             <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold">
-              <User className="h-5 w-5" />
+              <User className="h-5 w-5 text-primary" />
               Personal Information
             </h3>
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -211,7 +201,7 @@ const EmployeeProfile = ({ employee }: Props) => {
 
           <div>
             <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold">
-              <Briefcase className="h-5 w-5" />
+              <Briefcase className="h-5 w-5 text-primary" />
               Employment Details
             </h3>
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -255,7 +245,7 @@ const EmployeeProfile = ({ employee }: Props) => {
 
           <div>
             <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold">
-              <MapPin className="h-5 w-5" />
+              <MapPin className="h-5 w-5 text-primary" />
               Contact & Address
             </h3>
             <div className="grid gap-4 md:grid-cols-2">
@@ -293,6 +283,35 @@ const EmployeeProfile = ({ employee }: Props) => {
           </div>
         </CardContent>
       </Card>
+    </div>
+  )
+}
+
+function Stat({
+  label,
+  value,
+  icon: Icon,
+  valueClassName,
+}: {
+  label: string
+  value: string
+  icon: React.ComponentType<{ className?: string }>
+  valueClassName?: string
+}) {
+  return (
+    <div className="bg-background p-4">
+      <div className="mb-1 flex items-center gap-1.5 text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+        <Icon className="h-3 w-3" />
+        {label}
+      </div>
+      <p
+        className={cn(
+          "truncate font-mono text-sm font-semibold tabular-nums",
+          valueClassName
+        )}
+      >
+        {value}
+      </p>
     </div>
   )
 }
