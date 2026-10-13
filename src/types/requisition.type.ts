@@ -1,3 +1,5 @@
+import type { Transport } from "@/types/transport.type";
+
 export interface Item {
     id: string;
     name: string;
@@ -106,6 +108,9 @@ export interface Request {
     created_at: string;
 
     request_items: RequestItem[];
+
+    // Dispatches (transports) tied to this request, present when loaded.
+    transports?: Transport[];
 }
 
 /* ============================================================
