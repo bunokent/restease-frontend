@@ -61,6 +61,9 @@ type StagedItem = {
 
 type DraftItem = Omit<StagedItem, "uid">;
 
+/** ★ Normalize a description for duplicate checks */
+const normalizeDesc = (s: string) => s.trim().toLowerCase();
+
 const getDefaultNeededDate = () => {
     const date = new Date();
     date.setDate(date.getDate() + 7);
@@ -95,7 +98,7 @@ function FieldError({ message }: { message?: string }) {
 }
 
 /* ============================================================
- * ImagePicker — defined OUTSIDE so it doesn't remount
+ * ImagePicker
  * ============================================================ */
 
 function ImagePicker({
@@ -121,7 +124,7 @@ function ImagePicker({
             <input
                 ref={cameraInputRef}
                 type="file"
-                accept="image/*,dummy/allowAndroidCamera" 
+                accept="image/*,dummy/allowAndroidCamera"
                 capture="environment"
                 className="hidden"
                 onChange={(e) => onChange(e.target.files?.[0] ?? null)}
@@ -180,7 +183,7 @@ function ImagePicker({
 }
 
 /* ============================================================
- * TruncatedSelect helpers — prevent dropdowns from widening the modal
+ * TruncatedSelect helpers
  * ============================================================ */
 
 function TruncatedSelectTrigger({
@@ -205,10 +208,7 @@ function TruncatedSelectItem({
     return (
         <SelectItem
             {...props}
-            className={cn(
-                "max-w-[calc(100vw-4rem)] truncate",
-                className
-            )}
+            className={cn("max-w-[calc(100vw-4rem)] truncate", className)}
         />
     );
 }
@@ -230,6 +230,13 @@ export default function RequestForm({ onSuccess }: Props) {
     const [draft, setDraft] = useState<DraftItem>(emptyDraft());
     const [staged, setStaged] = useState<StagedItem[]>([]);
     const [editingUid, setEditingUid] = useState<string | null>(null);
+
+    // ★ Per-staged-item server errors, keyed by uid.
+    //   Backend returns "items.0.item_detail_id" → we translate to staged[0].uid.
+    const [stagedErrors, setStagedErrors] = useState<Record<string, Record<string, string[]>>>({});
+
+    // ★ Server-side top-level message (e.g. duplicate description summary)
+    const [serverMessage, setServerMessage] = useState<string | null>(null);
 
     useEffect(() => {
         getItems();
@@ -279,6 +286,7 @@ export default function RequestForm({ onSuccess }: Props) {
         value: DraftItem[K]
     ) => {
         setErrors(null);
+        setServerMessage(null);
         setDraft((prev) => {
             const next = { ...prev, [field]: value };
 
@@ -308,13 +316,92 @@ export default function RequestForm({ onSuccess }: Props) {
         });
     };
 
+    /**
+     * ★ Returns true if the given description already exists in a staged
+     *   item for the same parent item (excluding the one currently being
+     *   edited).
+     */
+    const isDuplicateDescription = (
+        itemId: string,
+        description: string,
+        excludeUid?: string | null
+    ) => {
+        const norm = normalizeDesc(description);
+        if (!norm) return false;
+
+        return staged.some((s) => {
+            if (s.uid === excludeUid) return false;
+            if (s.item_id !== itemId) return false;
+
+            // Compare against the effective description of each staged item.
+            let existing = "";
+            if (s.isOtherItem || s.isOtherDetail) {
+                existing = s.item_detail_description;
+            } else {
+                existing =
+                    itemDetails[s.item_id]?.find(
+                        (d) => String(d.id) === s.item_detail_id
+                    )?.description ?? "";
+            }
+            return normalizeDesc(existing) === norm;
+        });
+    };
+
+    const isDuplicateItemNameInStaged = (
+        name: string,
+        excludeUid?: string | null
+    ): boolean => {
+        const norm = normalizeDesc(name);
+        if (!norm) return false;
+
+        return staged.some((s) => {
+            if (s.uid === excludeUid) return false;
+            if (!s.isOtherItem) return false;
+            return normalizeDesc(s.item_name) === norm;
+        });
+    };
+
+    const isDescriptionInDatabase = (description: string): boolean => {
+        const norm = normalizeDesc(description);
+        if (!norm) return false;
+
+        for (const details of Object.values(itemDetails)) {
+            if (
+                details.some((d) => normalizeDesc(d.description ?? "") === norm)
+            ) {
+                return true;
+            }
+        }
+        return false;
+    };
+
+    const isItemNameInDatabase = (name: string): boolean => {
+        const norm = normalizeDesc(name);
+        if (!norm) return false;
+
+        return items.some(
+            (it) => it.id !== "others" && normalizeDesc(it.name ?? "") === norm
+        );
+    };
+
     const validateDraft = (): Record<string, string[]> | null => {
         const errs: Record<string, string[]> = {};
+
         if (!draft.isOtherItem && !draft.item_id) {
             errs.item_id = ["Please select an item."];
         }
         if (draft.isOtherItem) {
-            if (!draft.item_name.trim()) errs.item_name = ["Item name is required."];
+            if (!draft.item_name.trim()) {
+                errs.item_name = ["Item name is required."];
+            } else if (isDuplicateItemNameInStaged(draft.item_name, editingUid)) {
+                errs.item_name = [
+                    "This item name has already been added to the list.",
+                ];
+            } else if (isItemNameInDatabase(draft.item_name)) {
+                errs.item_name = [
+                    "This item name already exists. Pick it from the list instead.",
+                ];
+            }
             if (!draft.item_type) errs.item_type = ["Item type is required."];
             if (!draft.item_unit.trim()) errs.item_unit = ["Unit is required."];
             if (!draft.item_detail_description.trim())
@@ -325,9 +412,40 @@ export default function RequestForm({ onSuccess }: Props) {
         } else if (!draft.item_detail_id) {
             errs.item_detail_id = ["Please select an item detail."];
         }
+
         if (!draft.quantity || Number(draft.quantity) < 1) {
             errs.quantity = ["Quantity must be at least 1."];
         }
+
+        // ★ Client-side duplicate description guard
+        //   Only applies when we have a description to compare (new item,
+        //   new detail, or an existing detail being edited).
+        if (draft.item_id && !errs.item_detail_description) {
+            const effectiveDesc = draft.isOtherItem || draft.isOtherDetail
+                ? draft.item_detail_description
+                : itemDetails[draft.item_id]?.find(
+                    (d) => String(d.id) === draft.item_detail_id
+                )?.description ?? "";
+
+            if (effectiveDesc) {
+                // 1. Duplicate within the staged list (same parent item)
+                if (isDuplicateDescription(draft.item_id, effectiveDesc, editingUid)) {
+                    errs.item_detail_description = [
+                        "This description has already been added to the list.",
+                    ];
+                }
+                // 2. Duplicate against the database (creating a NEW detail)
+                else if (
+                    (draft.isOtherItem || draft.isOtherDetail) &&
+                    isDescriptionInDatabase(effectiveDesc)
+                ) {
+                    errs.item_detail_description = [
+                        "This description already exists. Pick it from the list instead.",
+                    ];
+                }
+            }
+        }
+
         return Object.keys(errs).length ? errs : null;
     };
 
@@ -339,12 +457,15 @@ export default function RequestForm({ onSuccess }: Props) {
             return;
         }
         setErrors(null);
+        setServerMessage(null);
 
         const stagedItem: StagedItem = { ...draft, uid: makeUid() };
 
         if (editingUid) {
             setStaged((prev) =>
-                prev.map((s) => (s.uid === editingUid ? { ...stagedItem, uid: editingUid } : s))
+                prev.map((s) =>
+                    s.uid === editingUid ? { ...stagedItem, uid: editingUid } : s
+                )
             );
             setEditingUid(null);
             toast.success("Item updated.");
@@ -358,6 +479,12 @@ export default function RequestForm({ onSuccess }: Props) {
 
     const removeStaged = (uid: string) => {
         setStaged((prev) => prev.filter((s) => s.uid !== uid));
+        // ★ Clear any server error attached to that uid
+        setStagedErrors((prev) => {
+            const next = { ...prev };
+            delete next[uid];
+            return next;
+        });
         if (editingUid === uid) {
             setEditingUid(null);
             setDraft(emptyDraft());
@@ -371,6 +498,7 @@ export default function RequestForm({ onSuccess }: Props) {
         setDraft(draftFromItem);
         setEditingUid(uid);
         setErrors(null);
+        setServerMessage(null);
         document
             .getElementById("draft-form")
             ?.scrollIntoView({ behavior: "smooth", block: "start" });
@@ -382,6 +510,51 @@ export default function RequestForm({ onSuccess }: Props) {
         setErrors(null);
     };
 
+    /**
+     * ★ Translate Laravel-style backend error keys into per-staged-item
+     *   errors keyed by uid, plus grab a top-level message.
+     *
+     *   Backend keys look like:
+     *     items.0.item_detail_id
+     *     items.1.quantity
+     *     items[0][item_detail_description]  (sometimes)
+     */
+    const mapBackendErrorsToStaged = (
+        fieldErrors: Record<string, string[]>
+    ): {
+        perUid: Record<string, Record<string, string[]>>;
+        unmatched: Record<string, string[]>;
+    } => {
+        const perUid: Record<string, Record<string, string[]>> = {};
+        const unmatched: Record<string, string[]> = {};
+
+        Object.entries(fieldErrors).forEach(([key, messages]) => {
+            // Extract the index from "items.0.field" or "items[0][field]"
+            const dotMatch = key.match(/^items\.(\d+)\.(.+)$/);
+            const bracketMatch = key.match(/^items\[(\d+)\]\[(.+)\]$/);
+            const match = dotMatch ?? bracketMatch;
+
+            if (!match) {
+                unmatched[key] = messages;
+                return;
+            }
+
+            const index = Number(match[1]);
+            const field = match[2];
+            const stagedItem = staged[index];
+
+            if (!stagedItem) {
+                unmatched[key] = messages;
+                return;
+            }
+
+            perUid[stagedItem.uid] ??= {};
+            perUid[stagedItem.uid][field] = messages;
+        });
+
+        return { perUid, unmatched };
+    };
+
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
 
@@ -391,6 +564,8 @@ export default function RequestForm({ onSuccess }: Props) {
         }
 
         setSubmitting(true);
+        setServerMessage(null);
+        setStagedErrors({});
 
         const formData = new FormData();
         formData.append("user_id", user!.id);
@@ -455,15 +630,41 @@ export default function RequestForm({ onSuccess }: Props) {
                     message?: string;
                 };
                 const fieldErrors = responseData?.errors;
+
                 if (fieldErrors && Object.keys(fieldErrors).length > 0) {
-                    setErrors(fieldErrors);
+                    // ★ Map backend keys → per-staged-item errors
+                    const { perUid, unmatched } =
+                        mapBackendErrorsToStaged(fieldErrors);
+
+                    setStagedErrors(perUid);
+
+                    // Anything we couldn't match to a staged item goes into
+                    // the top banner.
+                    if (Object.keys(unmatched).length > 0) {
+                        setErrors(unmatched);
+                    } else {
+                        setErrors(null);
+                    }
+
+                    // ★ Show server message (e.g. duplicate description) in banner
+                    if (responseData?.message) {
+                        setServerMessage(responseData.message);
+                    }
+
+                    toast.error(
+                        responseData?.message ||
+                            "Please fix the highlighted items."
+                    );
                 } else {
-                    toast.error(responseData?.message || "Validation failed");
+                    const msg = responseData?.message || "Validation failed";
+                    setServerMessage(msg);
+                    toast.error(msg);
                 }
             } else {
                 const message =
                     (axiosError.response?.data as { message?: string })?.message ||
                     "An error occurred";
+                setServerMessage(message);
                 toast.error(message);
             }
         } finally {
@@ -503,13 +704,22 @@ export default function RequestForm({ onSuccess }: Props) {
             ? s.item_detail_description
             : s.isOtherDetail
             ? s.item_detail_description
-            : itemDetails[s.item_id]?.find((d) => String(d.id) === s.item_detail_id)
-                  ?.description || "";
+            : itemDetails[s.item_id]?.find(
+                  (d) => String(d.id) === s.item_detail_id
+              )?.description || "";
         return { name, detail };
     };
 
+    /** ★ Get a flat error message for a staged item (first field error). */
+    const stagedItemError = (uid: string): string | null => {
+        const errs = stagedErrors[uid];
+        if (!errs) return null;
+        const firstKey = Object.keys(errs)[0];
+        return firstKey ? errs[firstKey][0] : null;
+    };
+
     /* ============================================================
-     * Render — modal-ready flex layout
+     * Render
      * ============================================================ */
 
     return (
@@ -517,20 +727,29 @@ export default function RequestForm({ onSuccess }: Props) {
             onSubmit={handleSubmit}
             className="flex h-full min-h-0 w-full flex-col overflow-hidden"
         >
-            {/* ---------- Scrollable body ---------- */}
             <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden">
-                {/* Intro */}
                 <p className="text-xs text-muted-foreground">
                     Fill out an item, add it to the list, then submit all at once.
                 </p>
 
-                {/* Error banner */}
-                {errors && Object.keys(errors).length > 0 && (
+                {/* ★ Error banner — now includes the actual server message */}
+                {/* {(serverMessage || (errors && Object.keys(errors).length > 0)) && (
                     <div className="flex items-start gap-2 rounded-md border border-destructive/50 bg-destructive/10 p-3 text-xs text-destructive">
                         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
-                        <span>Please fix the errors below before submitting.</span>
+                        <div className="min-w-0 flex-1 space-y-1">
+                            <p className="font-medium">
+                                {serverMessage ||
+                                    "Please fix the errors below before submitting."}
+                            </p>
+                            {errors &&
+                                Object.entries(errors).map(([key, msgs]) => (
+                                    <p key={key} className="text-[11px]">
+                                        • {msgs.join(", ")}
+                                    </p>
+                                ))}
+                        </div>
                     </div>
-                )}
+                )} */}
 
                 {/* ---------- DRAFT FORM ---------- */}
                 <section
@@ -564,9 +783,7 @@ export default function RequestForm({ onSuccess }: Props) {
                                     updateDraft("item_id", value ?? "")
                                 }
                             >
-                                <TruncatedSelectTrigger
-                                    aria-invalid={!!errors?.item_id}
-                                >
+                                <TruncatedSelectTrigger aria-invalid={!!errors?.item_id}>
                                     <SelectValue placeholder="Select an item">
                                         {draft.isOtherItem
                                             ? "Others"
@@ -579,12 +796,9 @@ export default function RequestForm({ onSuccess }: Props) {
                                     alignItemWithTrigger={false}
                                     sideOffset={4}
                                     className="animate-none! `w-(--anchor-width)` max-h-[min(300px,var(--available-height))] overflow-y-auto"
->
+                                >
                                     {availableItems().map((item) => (
-                                        <TruncatedSelectItem
-                                            key={item.id}
-                                            value={item.id}
-                                        >
+                                        <TruncatedSelectItem key={item.id} value={item.id}>
                                             {item.name}
                                         </TruncatedSelectItem>
                                     ))}
@@ -630,7 +844,10 @@ export default function RequestForm({ onSuccess }: Props) {
                                                     : "Select item detail"}
                                             </SelectValue>
                                         </TruncatedSelectTrigger>
-                                        <SelectContent alignItemWithTrigger={false} className="max-w-[calc(100vw-2rem)]">
+                                        <SelectContent
+                                            alignItemWithTrigger={false}
+                                            className="max-w-[calc(100vw-2rem)]"
+                                        >
                                             {itemDetails[draft.item_id] && (
                                                 <>
                                                     {itemDetails[draft.item_id]
@@ -755,7 +972,7 @@ export default function RequestForm({ onSuccess }: Props) {
                         </div>
                     )}
 
-                    {/* Quantity + Date — side by side on wider phones */}
+                    {/* Quantity + Date */}
                     <div className="grid min-w-0 grid-cols-[6rem_minmax(0,1fr)] gap-3">
                         <div className="min-w-0 space-y-1.5">
                             <Label className="text-xs">Quantity *</Label>
@@ -815,11 +1032,7 @@ export default function RequestForm({ onSuccess }: Props) {
                     </div>
 
                     {/* Add to list */}
-                    <Button
-                        type="button"
-                        className="w-full"
-                        onClick={addToStaged}
-                    >
+                    <Button type="button" className="w-full" onClick={addToStaged}>
                         <Plus className="mr-1.5 h-4 w-4" />
                         {editingUid ? "Save Changes" : "Add to List"}
                     </Button>
@@ -839,6 +1052,7 @@ export default function RequestForm({ onSuccess }: Props) {
                                 className="h-7 px-2 text-xs text-destructive"
                                 onClick={() => {
                                     setStaged([]);
+                                    setStagedErrors({});
                                     if (editingUid) cancelEdit();
                                 }}
                             >
@@ -856,14 +1070,17 @@ export default function RequestForm({ onSuccess }: Props) {
                             {staged.map((s, idx) => {
                                 const { name, detail } = stagedSummary(s);
                                 const isEditing = editingUid === s.uid;
+                                const itemError = stagedItemError(s.uid); // ★
                                 return (
                                     <li
                                         key={s.uid}
                                         className={cn(
                                             "flex min-w-0 items-start gap-2.5 rounded-md border p-2.5",
-                                            isEditing
+                                            itemError
+                                                ? "border-destructive/60 bg-destructive/5"
+                                                : isEditing
                                                 ? "border-primary bg-primary/5"
-                                                : "bg-background"
+                                                : ""
                                         )}
                                     >
                                         <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-muted text-[10px] font-semibold">
@@ -886,6 +1103,14 @@ export default function RequestForm({ onSuccess }: Props) {
                                             <p className="mt-0.5 text-[11px] text-muted-foreground">
                                                 Needed by {s.needed_at}
                                             </p>
+
+                                            {/* ★ Per-item backend error */}
+                                            {itemError && (
+                                                <p className="mt-1 flex items-start gap-1 text-[11px] font-medium text-destructive">
+                                                    <AlertCircle className="mt-0.5 h-3 w-3 shrink-0" />
+                                                    {itemError}
+                                                </p>
+                                            )}
                                         </div>
                                         <div className="flex shrink-0 items-center -mr-1">
                                             <Button
@@ -919,8 +1144,8 @@ export default function RequestForm({ onSuccess }: Props) {
                 </section>
             </div>
 
-            {/* ---------- Sticky footer (inside modal) ---------- */}
-            <div className="shrink-0 border-t bg-background px-4 py-3">
+            {/* ---------- Sticky footer ---------- */}
+            <div className="shrink-0 border-t mt-4 px-4 py-3">
                 <div className="flex items-center gap-3">
                     <div className="text-xs text-muted-foreground">
                         {staged.length} item{staged.length === 1 ? "" : "s"}
