@@ -22,7 +22,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { Layers, Package } from "lucide-react"
 import type { ItemDetail } from "@/types/purchasing.type"
 import type { UpdateItemRequest } from "@/types/inventory.type"
-import { updateItem } from "@/services/inventory.service"
+import { fetchItemDetail, updateItem } from "@/services/inventory.service"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
 import { useRevalidator } from "react-router-dom"
@@ -51,14 +51,13 @@ const UNITS = [
 const ITEM_TYPES = [
   ["fixed", "Fixed Asset"],
   ["consumable", "Consumable"],
+  ["casket", "Casket"],
 ] as const
 
 interface UpdateItemInventoryProps {
   open: boolean
-  setOpen: (open: boolean) => void
-  item: ItemDetail | null
-  setItem: React.Dispatch<React.SetStateAction<ItemDetail | null>>
-  page: "index" | "details"
+  setOpen: React.Dispatch<React.SetStateAction<boolean>>
+  item_detail_id?: string | null
 }
 
 function emptyData(): UpdateItemRequest {
@@ -75,9 +74,7 @@ function emptyData(): UpdateItemRequest {
 export function UpdateItemInventory({
   open,
   setOpen,
-  item,
-  setItem,
-  page,
+  item_detail_id,
 }: UpdateItemInventoryProps) {
   const revalidator = useRevalidator()
   const [data, setData] = useState<UpdateItemRequest>(emptyData)
@@ -85,17 +82,29 @@ export function UpdateItemInventory({
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   useEffect(() => {
-    if (!open || !item) return
+    const load = async () => {
+      if (!open || !item_detail_id) return
 
-    setData({
-      item_detail_id: item.id,
-      name: item.item?.name ?? "",
-      description: item.description ?? "",
-      type: item.item?.type ?? null,
-      rop: item.rop ?? null,
-      unit: item.item?.unit ?? "",
-    })
-  }, [open, item])
+      try {
+        const res = await fetchItemDetail(item_detail_id)
+        const item: ItemDetail | null = res?.data || null
+
+        if (!item) return
+
+        setData({
+          item_detail_id: item.id,
+          name: item.item?.name ?? "",
+          description: item.description ?? "",
+          type: item.item?.type ?? null,
+          rop: item.rop ?? null,
+          unit: item.item?.unit ?? "",
+        })
+      } catch {
+        // leave the form empty when the item cannot be loaded
+      }
+    }
+    load()
+  }, [open, item_detail_id])
 
   const canSubmit = useMemo(
     function () {
@@ -165,9 +174,6 @@ export function UpdateItemInventory({
 
       toast.success(response.message || "Item updated successfully")
 
-      if (page === "index") {
-        setItem(null)
-      }
       revalidator.revalidate()
       setData(emptyData())
       setErrors(null)
@@ -237,8 +243,9 @@ export function UpdateItemInventory({
                 <Select
                   value={data.type ?? ""}
                   onValueChange={handleTypeChange}
+                  disabled={data.type === "casket"}
                 >
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger className="w-full disabled:cursor-not-allowed disabled:opacity-50">
                     <SelectValue placeholder="Select item type" />
                   </SelectTrigger>
 

@@ -244,15 +244,11 @@ const Index = () => {
         />
       )}
 
-      {currentItem && (
-        <UpdateItemInventory
-          item={currentItem}
-          open={openUpdate}
-          setOpen={setOpenUpdate}
-          setItem={setCurrentItem}
-          page="index"
-        />
-      )}
+      <UpdateItemInventory
+        item_detail_id={currentItem?.id}
+        open={openUpdate}
+        setOpen={setOpenUpdate}
+      />
 
       <div>
         <CreateItemInventory open={openCreate} setOpen={setOpenCreate} />

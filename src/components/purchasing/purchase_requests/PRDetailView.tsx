@@ -318,14 +318,21 @@ export function PRDetailView({ request }: PRDetailViewProps) {
                           {/* Item + unit + purpose reason */}
                           <TableCell>
                             <div className="leading-tight font-medium">
-                              {item.item_detail?.id && roleSegment ? (
-                                <Link
-                                  to={`/${roleSegment}/inventory/items/${item.item_detail.id}`}
-                                  className="hover:text-primary hover:underline"
-                                >
-                                  {item.item_detail.item?.name || "Unnamed item"}
-                                </Link>
-                              ) : (
+                              {item.item_detail?.id && roleSegment ? (() => {
+                                const isCasket = item.item_detail?.item?.type === "casket"
+                                const casketId = (item.item_detail as any).casket_id || (item.item_detail as any).casket?.id
+                                const href = isCasket && casketId
+                                  ? `/${roleSegment}/inventory/caskets/${casketId}`
+                                  : `/${roleSegment}/inventory/items/${item.item_detail.id}`
+                                return (
+                                  <Link
+                                    to={href}
+                                    className="hover:text-primary hover:underline"
+                                  >
+                                    {item.item_detail.item?.name || "Unnamed item"}
+                                  </Link>
+                                )
+                              })() : (
                                 item.item_detail?.item?.name || "Unnamed item"
                               )}
                             </div>

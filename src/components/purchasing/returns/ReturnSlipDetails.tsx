@@ -241,8 +241,15 @@ export function ReturnSlipDetails({
 
   const accentColor = refundedCount > 0 ? "bg-emerald-500" : "bg-primary"
 
-  const itemHref = (itemId?: string | null) =>
-    itemId ? `/${rolePrefix}/inventory/items/${itemId}` : null
+  const itemHref = (itemId?: string | null, itemDetail?: any) => {
+    if (!itemId) return null
+    const isCasket = itemDetail?.item?.type === "casket"
+    const casketId = itemDetail?.casket_id || itemDetail?.casket?.id
+    if (isCasket && casketId) {
+      return `/${rolePrefix}/inventory/caskets/${casketId}`
+    }
+    return `/${rolePrefix}/inventory/items/${itemId}`
+  }
 
   const openRefundFor = (itemID: string | null) => {
     setRefundItemID(itemID)
@@ -617,7 +624,7 @@ export function ReturnSlipDetails({
                     <TableBody>
                       {refundItems.map((item) => {
                         const itemDetail = itemDetailOf(item)
-                        const itemHrefValue = itemHref(itemDetail?.id)
+                        const itemHrefValue = itemHref(itemDetail?.id, itemDetail)
                         const returnQty = Number(item.quantity ?? 0)
                         const isDone =
                           item.resolution_status?.toLowerCase() === "refunded"
@@ -752,7 +759,7 @@ export function ReturnSlipDetails({
                     <TableBody>
                       {replaceItems.map((item) => {
                         const itemDetail = itemDetailOf(item)
-                        const itemHrefValue = itemHref(itemDetail?.id)
+                        const itemHrefValue = itemHref(itemDetail?.id, itemDetail)
                         const returnQty = Number(item.quantity ?? 0)
 
                         const linkedDeliveryItems = item.delivery_items ?? []

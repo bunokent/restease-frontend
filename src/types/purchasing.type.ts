@@ -2,7 +2,7 @@
  *  =============== REQUESTS =======================
  */
 import type { Employee } from "@/types/hris.type.ts"
-import type { ItemInventoryLog } from "@/types/inventory.type.ts"
+import type { Casket, ItemInventoryLog } from "@/types/inventory.type.ts"
 import type { Pagination } from "./shared.types"
 
 export interface SupplierRequest {
@@ -235,7 +235,7 @@ export interface Supplier {
 export interface Item {
   id: string
   name: string
-  type: "consumable" | "fixed"
+  type: "consumable" | "fixed" | "casket"
   unit: string
   created_at: string
 
@@ -245,11 +245,13 @@ export interface Item {
 export interface ItemDetail {
   id: string
   item_id: string
+  casket_id?: number | null
   description: string
   stock: number
   rop: number
 
   item?: Item
+  casket?: Casket
   suppliers?: Supplier[]
   pivot?: SupplierItem
   item_inventory_logs?: ItemInventoryLog[]

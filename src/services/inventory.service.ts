@@ -44,6 +44,18 @@ export const fetchItem = async (id: ItemDetail["id"]) => {
   }
 }
 
+export const fetchItemDetail = async (id: ItemDetail["id"]) => {
+  try {
+    const response = await api.get(`api/inventory/items/detail/${id}`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
 export const adjustItem = async (data: AdjustItemInventoryRequest) => {
   try {
     const response = await api.patch("api/inventory/items/adjust", data)

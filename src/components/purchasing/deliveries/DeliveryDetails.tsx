@@ -148,8 +148,15 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
   const accentColor =
     statusBadgeVariant === "destructive" ? "bg-destructive" : "bg-primary"
 
-  const itemHref = (itemId?: string | null) =>
-    itemId ? `/${rolePrefix}/inventory/items/${itemId}` : null
+  const itemHref = (itemId?: string | null, itemDetail?: any) => {
+    if (!itemId) return null
+    const isCasket = itemDetail?.item?.type === "casket"
+    const casketId = itemDetail?.casket_id || itemDetail?.casket?.id
+    if (isCasket && casketId) {
+      return `/${rolePrefix}/inventory/caskets/${casketId}`
+    }
+    return `/${rolePrefix}/inventory/items/${itemId}`
+  }
 
   const returnSlipHref = (returnSlipId: string) =>
     `/${rolePrefix}/returns/${returnSlipId}`
@@ -532,7 +539,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                           parseFloat(String(purchaseItem?.unit_price ?? 0)) || 0
 
                         const itemId = itemDetail?.id
-                        const href = itemHref(itemId)
+                        const href = itemHref(itemId, itemDetail)
 
                         return (
                           <TableRow key={item.id}>
