@@ -173,6 +173,8 @@ export function AdjustCasketInventoryDialog({
               id="casket-quantity-change"
               type="number"
               min={-currentStock}
+              step="1"
+              inputMode="numeric"
               placeholder="Enter quantity change"
               value={data.quantity_change ?? ""}
               onChange={handleChange}

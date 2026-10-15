@@ -19,6 +19,17 @@ import { toast } from "sonner"
 import { useRevalidator } from "react-router-dom"
 import { adjustItem } from "@/services/inventory.service"
 
+// Units counted in whole numbers — fractional adjustments are not allowed.
+const DISCRETE_UNITS = [
+  "piece",
+  "box",
+  "pack",
+  "set",
+  "roll",
+  "sheet",
+  "bundle",
+]
+
 interface AdjustItemDialogProps {
   open: boolean
   setOpen: React.Dispatch<React.SetStateAction<boolean>>
@@ -57,6 +68,11 @@ export function AdjustItemInventoryDialog({
     ? currentStock + Number(data.quantity_change)
     : currentStock
 
+  // Discrete units (piece, box, ...) only accept whole quantities.
+  const isDiscreteUnit = DISCRETE_UNITS.includes(
+    (currentItem?.item?.unit ?? "").toLowerCase()
+  )
+
   async function handleSubmit() {
     try {
       const response = await adjustItem(data)
@@ -75,12 +91,15 @@ export function AdjustItemInventoryDialog({
       setOpen(false)
       toast.success(response.message)
     } catch (error) {
-      const axiosError = error as AxiosError
+      const axiosError = error as AxiosError<{
+        errors?: Record<string, string[]>
+        message?: string
+      }>
 
       if (axiosError.response && axiosError.response.status === 422) {
-        setErrors(axiosError.response?.data?.errors)
+        setErrors(axiosError.response.data?.errors ?? null)
       } else if (axiosError.response && axiosError.response.status >= 400) {
-        toast.error(axiosError.response?.data?.message)
+        toast.error(axiosError.response.data?.message)
         setErrors(null)
       } else {
         setErrors(null)
@@ -166,6 +185,8 @@ export function AdjustItemInventoryDialog({
                 name="quantity_change"
                 id="quantity"
                 type="number"
+                step={isDiscreteUnit ? "1" : "0.01"}
+                inputMode={isDiscreteUnit ? "numeric" : "decimal"}
                 placeholder="Enter quantity change"
                 value={data.quantity_change ?? ""}
                 onChange={(e) => handleChange(e)}
