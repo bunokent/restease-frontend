@@ -886,7 +886,7 @@ export function PurchaseOrderUpdateForm({
                         </div>
                       </TableCell>
 
-                      <TableCell className="max-w-xs align-top wrap-break-word">
+                      <TableCell className="max-w-xs align-top wrap-break-word whitespace-normal">
                         {itemDetail?.description || "—"}
                       </TableCell>
 

@@ -231,7 +231,7 @@ export default function ConvertToPOTable({
                     </SelectContent>
                   </Select>
                 </TableCell>
-                <TableCell className="max-w-xs wrap-break-word">
+                <TableCell className="max-w-xs wrap-break-word whitespace-normal">
                   {details.length > 0 ? (
                     <Select
                       value={item.selectedDetail}
