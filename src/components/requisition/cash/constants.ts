@@ -31,6 +31,8 @@ export function paymentMethodLabel(value?: string | null): string {
 interface StatusStyle {
     label: string;
     className: string;
+    /** Solid swatch used for the accent rail on mobile cards. */
+    accent: string;
 }
 
 const STATUS_STYLES: Record<string, StatusStyle> = {
@@ -38,43 +40,61 @@ const STATUS_STYLES: Record<string, StatusStyle> = {
         label: "Pending",
         className:
             "bg-yellow-500/10 text-yellow-600 dark:text-yellow-500 border-yellow-500/20",
+        accent: "bg-yellow-500",
     },
     approved: {
         label: "Approved",
         className:
             "bg-blue-500/10 text-blue-600 dark:text-blue-500 border-blue-500/20",
+        accent: "bg-blue-500",
     },
     rejected: {
         label: "Rejected",
         className:
             "bg-red-500/10 text-red-600 dark:text-red-500 border-red-500/20",
+        accent: "bg-red-500",
     },
     disbursed: {
         label: "Disbursed",
         className:
             "bg-green-500/10 text-green-600 dark:text-green-500 border-green-500/20",
+        accent: "bg-green-500",
     },
     paid: {
         label: "Paid",
         className:
             "bg-green-500/10 text-green-600 dark:text-green-500 border-green-500/20",
+        accent: "bg-green-500",
     },
     cancelled: {
         label: "Cancelled",
         className:
             "bg-gray-500/10 text-gray-600 dark:text-gray-400 border-gray-500/20",
+        accent: "bg-gray-400",
     },
 };
 
 export function cashStatusStyle(status: string): StatusStyle {
-    return (
-        STATUS_STYLES[status] ?? { label: status, className: "" }
-    );
+    return STATUS_STYLES[status] ?? { label: status, className: "", accent: "bg-muted-foreground" };
 }
 
 /** The status a request reaches once its funds are actually released. */
-export function releaseStatusForKind(kind: CashRequestKind): "disbursed" | "paid" {
+export function releaseStatusForKind(
+    kind: CashRequestKind
+): "disbursed" | "paid" {
     return kind === "disbursement" ? "disbursed" : "paid";
+}
+
+/** Human label for the terminal "released" status of a kind. */
+export function releaseStatusLabel(kind: CashRequestKind): string {
+    return kind === "disbursement" ? "Disbursed" : "Paid";
+}
+
+/** Human label for the processing page header of a kind. */
+export function kindLabel(kind: CashRequestKind): string {
+    return kind === "disbursement"
+        ? "Cash Disbursement"
+        : "Cash Reimbursement";
 }
 
 export function money(value?: number | string | null): string {

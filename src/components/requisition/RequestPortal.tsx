@@ -16,6 +16,7 @@ import JobRequestForm from "./Job/JobRequestForm";
 import CashDisbursementForm from "./cash/CashDisbursementForm";
 import CashReimbursementForm from "./cash/CashReimbursementForm";
 import MyRequests, { type MyRequestsTab } from "./MyRequests";
+import { cn } from "@/lib/utils";
 
 const TAB_TITLES: Record<MyRequestsTab, string> = {
     items: "Item",
@@ -29,6 +30,12 @@ const RequestPortal = () => {
     const activeTab = (searchParams.get("tab") as MyRequestsTab) || "items";
 
     const [open, setOpen] = useState(false);
+    const [refreshKey, setRefreshKey] = useState(0);
+
+    const handleCreated = () => {
+        setOpen(false);
+        setRefreshKey((key) => key + 1);
+    };
 
     const handleTabChange = (value: string) => {
         setSearchParams((prev) => {
@@ -41,14 +48,19 @@ const RequestPortal = () => {
     return (
         <div className="mx-auto w-full max-w-2xl pb-32">
             {/* Header + primary action */}
-            <div className="mb-4 flex items-center justify-between">
-                <div>
-                    <h1 className="text-xl font-bold">My Requests</h1>
+            <div className="mb-4 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                    <h1 className="text-xl font-bold tracking-tight">
+                        My Requests
+                    </h1>
                     <p className="text-sm text-muted-foreground">
                         Track and create requests
                     </p>
                 </div>
-                <Button onClick={() => setOpen(true)}>
+                <Button
+                    className="h-10 shrink-0 rounded-full px-4"
+                    onClick={() => setOpen(true)}
+                >
                     <Plus className="mr-1 h-4 w-4" />
                     New
                 </Button>
@@ -60,7 +72,14 @@ const RequestPortal = () => {
                 onValueChange={handleTabChange}
                 className="space-y-4"
             >
-                <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">
+                <TabsList
+                    className={cn(
+                        "grid w-full h-auto grid-cols-2 sm:grid-cols-4",
+                        "gap-1 p-1",
+                        // Override shadcn's default h-9/h-10 and rounded-md
+                        "data-[orientation=horizontal]:h-auto",
+                    )}
+                >
                     <TabsTrigger value="items" className="flex items-center gap-1.5">
                         <Package className="h-4 w-4" />
                         <span>Items</span>
@@ -89,14 +108,14 @@ const RequestPortal = () => {
             {/* List — keyed by tab so it re-renders per tab */}
             <div className="mt-4">
                 <MyRequests
-                    key={`${activeTab}-${open ? "closed" : "opened"}`}
+                    key={`${activeTab}-${refreshKey}`}
                     type={activeTab}
                 />
             </div>
 
-            {/* Creation modal */}
+            {/* Creation modal — bottom sheet on mobile, centered on desktop */}
             <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+                <DialogContent className="max-h-[92vh] overflow-y-auto rounded-t-3xl max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:w-full max-sm:max-w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none sm:max-w-lg">
                     <DialogHeader>
                         <DialogTitle>
                             New {TAB_TITLES[activeTab]} Request
@@ -104,16 +123,16 @@ const RequestPortal = () => {
                     </DialogHeader>
 
                     {activeTab === "items" && (
-                        <ItemRequestForm onSuccess={() => setOpen(false)} />
+                        <ItemRequestForm onSuccess={handleCreated} />
                     )}
                     {activeTab === "jobs" && (
-                        <JobRequestForm onSuccess={() => setOpen(false)} />
+                        <JobRequestForm onSuccess={handleCreated} />
                     )}
                     {activeTab === "disbursements" && (
-                        <CashDisbursementForm onSuccess={() => setOpen(false)} />
+                        <CashDisbursementForm onSuccess={handleCreated} />
                     )}
                     {activeTab === "reimbursements" && (
-                        <CashReimbursementForm onSuccess={() => setOpen(false)} />
+                        <CashReimbursementForm onSuccess={handleCreated} />
                     )}
                 </DialogContent>
             </Dialog>
