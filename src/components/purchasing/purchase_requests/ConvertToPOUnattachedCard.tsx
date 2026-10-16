@@ -128,7 +128,7 @@ export default function ConvertToPOUnattachedCard({
               {group.items.map((item) => (
                 <TableRow key={item.key}>
                   <TableCell className="font-medium">{item.itemName}</TableCell>
-                  <TableCell className="max-w-xs wrap-break-word">
+                  <TableCell className="max-w-xs wrap-break-word whitespace-normal">
                     {item.description || "—"}
                   </TableCell>
                   <TableCell className="text-right">{item.quantity}</TableCell>

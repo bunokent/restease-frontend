@@ -16,6 +16,7 @@ export interface CreateItemRequest {
     item_type: Item["type"] | null
     rop: ItemDetail["rop"] | null
     item_unit: Item["unit"]
+    casket_id?: number | null
   }[]
 }
 
@@ -71,12 +72,15 @@ export interface ItemDetailPagination extends Pagination {
 export interface CasketInventoryLog {
   id: number
   casket_id: Casket["id"]
-
+  return_slip_id?: ReturnSlip["id"] | null
+  delivery_id?: Delivery["id"] | null
   type: string
   quantity_change: number
   note: string
   created_at: string
   casket?: Casket
+  delivery?: Delivery
+  return_slip?: ReturnSlip
 }
 
 export interface Casket {
@@ -85,11 +89,13 @@ export interface Casket {
   color: string
   size: string
   price: number
-  rop: number
+  mfg_point: number
+  is_purchasable: boolean
   stock: number
   created_at: string
   updated_at: string | null
   casket_inventory_logs?: CasketInventoryLog[]
+  item_detail?: ItemDetail
 }
 
 export interface CasketPagination extends Pagination {
@@ -98,5 +104,6 @@ export interface CasketPagination extends Pagination {
     low: number
     out: number
     healthy: number
+    restockable: number
   }
 }

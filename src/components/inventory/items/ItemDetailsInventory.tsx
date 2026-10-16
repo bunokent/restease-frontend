@@ -519,11 +519,9 @@ export function ItemDetailsInventory({
       />
 
       <UpdateItemInventory
-        item={item}
-        setItem={setItem}
+        item_detail_id={item?.id}
         open={openUpdate}
         setOpen={setOpenUpdate}
-        page="details"
       />
     </div>
   )

@@ -16,7 +16,7 @@ export const restockLoader = async () => {
   }
 }
 const Restock = () => {
-  const data = useLoaderData<Item[]>()
+  const data = useLoaderData<Item[]>() ?? []
   const back = useGoBack()
 
   return (

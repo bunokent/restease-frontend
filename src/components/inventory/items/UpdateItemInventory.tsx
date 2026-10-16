@@ -19,10 +19,10 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
-import { Layers, Package } from "lucide-react"
+import { Info, Layers, Package } from "lucide-react"
 import type { ItemDetail } from "@/types/purchasing.type"
 import type { UpdateItemRequest } from "@/types/inventory.type"
-import { updateItem } from "@/services/inventory.service"
+import { fetchItemDetail, updateItem } from "@/services/inventory.service"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
 import { useRevalidator } from "react-router-dom"
@@ -51,14 +51,24 @@ const UNITS = [
 const ITEM_TYPES = [
   ["fixed", "Fixed Asset"],
   ["consumable", "Consumable"],
+  ["casket", "Casket"],
 ] as const
+
+// Units counted in whole numbers — a fractional reorder point is not allowed.
+const DISCRETE_UNITS = [
+  "piece",
+  "box",
+  "pack",
+  "set",
+  "roll",
+  "sheet",
+  "bundle",
+]
 
 interface UpdateItemInventoryProps {
   open: boolean
-  setOpen: (open: boolean) => void
-  item: ItemDetail | null
-  setItem: React.Dispatch<React.SetStateAction<ItemDetail | null>>
-  page: "index" | "details"
+  setOpen: React.Dispatch<React.SetStateAction<boolean>>
+  item_detail_id?: string | null
 }
 
 function emptyData(): UpdateItemRequest {
@@ -75,27 +85,46 @@ function emptyData(): UpdateItemRequest {
 export function UpdateItemInventory({
   open,
   setOpen,
-  item,
-  setItem,
-  page,
+  item_detail_id,
 }: UpdateItemInventoryProps) {
   const revalidator = useRevalidator()
   const [data, setData] = useState<UpdateItemRequest>(emptyData)
   const [errors, setErrors] = useState<Record<string, string[]> | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  useEffect(() => {
-    if (!open || !item) return
+  // Casket is only shown while updating a casket-linked item; it is never a selectable option.
+  const itemTypes = ITEM_TYPES.filter(
+    (type) => type[0] !== "casket" || data.type === "casket"
+  )
 
-    setData({
-      item_detail_id: item.id,
-      name: item.item?.name ?? "",
-      description: item.description ?? "",
-      type: item.item?.type ?? null,
-      rop: item.rop ?? null,
-      unit: item.item?.unit ?? "",
-    })
-  }, [open, item])
+  const isDiscreteUnit = DISCRETE_UNITS.includes(
+    (data.unit ?? "").toLowerCase()
+  )
+
+  useEffect(() => {
+    const load = async () => {
+      if (!open || !item_detail_id) return
+
+      try {
+        const res = await fetchItemDetail(item_detail_id)
+        const item: ItemDetail | null = res?.data || null
+
+        if (!item) return
+
+        setData({
+          item_detail_id: item.id,
+          name: item.item?.name ?? "",
+          description: item.description ?? "",
+          type: item.item?.type ?? null,
+          rop: item.rop ?? null,
+          unit: item.item?.unit ?? "",
+        })
+      } catch {
+        // leave the form empty when the item cannot be loaded
+      }
+    }
+    load()
+  }, [open, item_detail_id])
 
   const canSubmit = useMemo(
     function () {
@@ -165,9 +194,6 @@ export function UpdateItemInventory({
 
       toast.success(response.message || "Item updated successfully")
 
-      if (page === "index") {
-        setItem(null)
-      }
       revalidator.revalidate()
       setData(emptyData())
       setErrors(null)
@@ -192,7 +218,7 @@ export function UpdateItemInventory({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-dvh overflow-hidden sm:max-w-2xl">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2 text-xl">
             <Package className="h-5 w-5 text-primary" />
@@ -204,142 +230,148 @@ export function UpdateItemInventory({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-5">
-          <div className="max-h-[70vh] overflow-auto rounded-lg border border-border/60 p-5">
-            <h3 className="mb-5 text-base font-semibold">Item Details</h3>
-
-            <div className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="item-name">Item Name</Label>
-
-                {errors?.name && (
-                  <p className="text-sm text-red-400">{errors?.name}</p>
-                )}
-
-                <Input
-                  id="item-name"
-                  value={data.name}
-                  onChange={handleNameChange}
-                  placeholder="Enter item name"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label className="flex items-center gap-1.5">
-                  <Layers className="h-3.5 w-3.5 text-muted-foreground" />
-                  Item Type
-                </Label>
-
-                {errors?.type && (
-                  <p className="text-sm text-red-400">{errors?.type}</p>
-                )}
-
-                <Select
-                  value={data.type ?? ""}
-                  onValueChange={handleTypeChange}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select item type" />
-                  </SelectTrigger>
-
-                  <SelectContent>
-                    {ITEM_TYPES.map(function (type) {
-                      return (
-                        <SelectItem key={type[0]} value={type[0]}>
-                          {type[1]}
-                        </SelectItem>
-                      )
-                    })}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label>Unit</Label>
-
-                {errors?.unit && (
-                  <p className="text-sm text-red-400">{errors?.unit}</p>
-                )}
-
-                <Select
-                  value={data.unit ?? ""}
-                  onValueChange={handleUnitChange}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder="Select unit" />
-                  </SelectTrigger>
-
-                  <SelectContent className="max-h-50">
-                    {UNITS.map(function (unit) {
-                      return (
-                        <SelectItem key={unit[0]} value={unit[0]}>
-                          {unit[1]}
-                        </SelectItem>
-                      )
-                    })}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="rop">Reorder Point (ROP)</Label>
-
-                {errors?.rop && (
-                  <p className="text-sm text-red-400">{errors?.rop}</p>
-                )}
-
-                <Input
-                  id="rop"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  inputMode="decimal"
-                  required
-                  value={data.rop ?? ""}
-                  onChange={handleRopChange}
-                  placeholder="Enter reorder point"
-                />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="description">Description</Label>
-
-                {errors?.description && (
-                  <p className="text-sm text-red-400">{errors?.description}</p>
-                )}
-
-                <Textarea
-                  id="description"
-                  value={data.description}
-                  onChange={handleDescriptionChange}
-                  placeholder="Describe this item"
-                  rows={4}
-                />
-              </div>
+        <div className="space-y-4">
+          {data.type === "casket" && (
+            <div className="flex items-start gap-2 rounded-md border border-border/60 bg-muted/50 p-3 text-xs text-muted-foreground">
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <p>
+                Type and unit are fixed for casket-linked items. Only item name,
+                description, and ROP can be updated.
+              </p>
             </div>
+          )}
+
+          <div className="space-y-2">
+            <Label htmlFor="item-name">Item Name</Label>
+
+            {errors?.name && (
+              <p className="text-sm text-red-400">{errors?.name}</p>
+            )}
+
+            <Input
+              id="item-name"
+              value={data.name}
+              onChange={handleNameChange}
+              placeholder="Enter item name"
+            />
           </div>
 
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={function () {
-                handleOpenChange(false)
-              }}
-              disabled={isSubmitting}
-            >
-              Close
-            </Button>
+          <div className="space-y-2">
+            <Label htmlFor="description">Description</Label>
 
-            <Button
-              type="button"
-              onClick={handleSubmit}
-              disabled={!canSubmit || isSubmitting}
+            {errors?.description && (
+              <p className="text-sm text-red-400">{errors?.description}</p>
+            )}
+
+            <Textarea
+              id="description"
+              value={data.description}
+              onChange={handleDescriptionChange}
+              placeholder="Describe this item"
+              rows={4}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <Label className="flex items-center gap-1.5">
+              <Layers className="h-3.5 w-3.5 text-muted-foreground" />
+              Item Type
+            </Label>
+
+            {errors?.type && (
+              <p className="text-sm text-red-400">{errors?.type}</p>
+            )}
+
+            <Select
+              value={data.type ?? ""}
+              onValueChange={handleTypeChange}
+              disabled={data.type === "casket"}
             >
-              {isSubmitting ? "Saving..." : "Save Changes"}
-            </Button>
-          </DialogFooter>
+              <SelectTrigger className="w-full disabled:cursor-not-allowed disabled:opacity-50">
+                <SelectValue placeholder="Select item type" />
+              </SelectTrigger>
+
+              <SelectContent>
+                {itemTypes.map(function (type) {
+                  return (
+                    <SelectItem key={type[0]} value={type[0]}>
+                      {type[1]}
+                    </SelectItem>
+                  )
+                })}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label>Unit</Label>
+
+            {errors?.unit && (
+              <p className="text-sm text-red-400">{errors?.unit}</p>
+            )}
+
+            <Select
+              value={data.unit ?? ""}
+              onValueChange={handleUnitChange}
+              disabled={data.type === "casket"}
+            >
+              <SelectTrigger className="w-full disabled:cursor-not-allowed disabled:opacity-50">
+                <SelectValue placeholder="Select unit" />
+              </SelectTrigger>
+
+              <SelectContent className="max-h-50">
+                {UNITS.map(function (unit) {
+                  return (
+                    <SelectItem key={unit[0]} value={unit[0]}>
+                      {unit[1]}
+                    </SelectItem>
+                  )
+                })}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="rop">Reorder Point (ROP)</Label>
+
+            {errors?.rop && (
+              <p className="text-sm text-red-400">{errors?.rop}</p>
+            )}
+
+            <Input
+              id="rop"
+              type="number"
+              min="0"
+              step={isDiscreteUnit ? "1" : "0.01"}
+              inputMode={isDiscreteUnit ? "numeric" : "decimal"}
+              required
+              value={data.rop ?? ""}
+              onChange={handleRopChange}
+              placeholder="Enter reorder point"
+            />
+          </div>
         </div>
+
+        <DialogFooter>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={function () {
+              handleOpenChange(false)
+            }}
+            disabled={isSubmitting}
+          >
+            Close
+          </Button>
+
+          <Button
+            type="button"
+            onClick={handleSubmit}
+            disabled={!canSubmit || isSubmitting}
+          >
+            {isSubmitting ? "Saving..." : "Save Changes"}
+          </Button>
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

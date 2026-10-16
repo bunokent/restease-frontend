@@ -13,7 +13,6 @@ import {
 } from "@/components/ui/table"
 import {
   History,
-  ShoppingCart,
   RefreshCw,
   ArrowUp,
   ArrowDown,
@@ -22,13 +21,16 @@ import {
   Hash,
   Palette,
   Ruler,
-  Factory,
+  Truck,
+  RotateCcw,
 } from "lucide-react"
-import type { Casket } from "@/types/purchasing.type.ts"
+import type { Casket } from "@/types/inventory.type.ts"
 import { format } from "date-fns"
 import { useAuth } from "@/contexts/AuthContext"
 import { cn } from "@/lib/utils"
 import { AdjustCasketInventoryDialog } from "./AdjustCasketInventoryDialog"
+import { LinkCasketToItemDialog } from "./LinkCasketToItemDialog"
+import { UpdateItemInventory } from "../items/UpdateItemInventory"
 
 interface CasketDetailsInventoryProps {
   casket: Casket | null
@@ -46,16 +48,17 @@ export function CasketDetailsInventory({
   casket,
 }: CasketDetailsInventoryProps) {
   const [openAdjust, setOpenAdjust] = useState(false)
+  const [openLink, setOpenLink] = useState(false)
+  const [openUpdateLink, setOpenUpdateLink] = useState(false)
   const logs = casket?.casket_inventory_logs || []
   const { user } = useAuth()
 
+  const rolePath =
+    user?.active_role === "property_custodian" ? "pc" : user?.active_role
+
   const filteredLogs = logs.filter((log) => {
     const type = log.type?.toLowerCase()
-    return (
-      type === "case" ||
-      type === "adjustment" ||
-      type === "manufactured"
-    )
+    return type === "adjustment" || type === "delivery" || type === "return"
   })
 
   const sortedLogs = [...filteredLogs].sort(
@@ -67,10 +70,10 @@ export function CasketDetailsInventory({
     switch (type?.toLowerCase()) {
       case "adjustment":
         return "secondary"
-      case "case":
-        return "outline"
-      case "manufactured":
+      case "delivery":
         return "default"
+      case "return":
+        return "secondary"
       default:
         return "outline"
     }
@@ -80,10 +83,10 @@ export function CasketDetailsInventory({
     switch (type?.toLowerCase()) {
       case "adjustment":
         return <RefreshCw className="h-4 w-4" />
-      case "case":
-        return <Boxes className="h-4 w-4" />
-      case "manufactured":
-        return <Factory className="h-4 w-4" />
+      case "delivery":
+        return <Truck className="h-4 w-4" />
+      case "return":
+        return <RotateCcw className="h-4 w-4" />
       default:
         return <History className="h-4 w-4" />
     }
@@ -93,10 +96,10 @@ export function CasketDetailsInventory({
     switch (type?.toLowerCase()) {
       case "adjustment":
         return "Stock Adjustment"
-      case "case":
-        return "Case"
-      case "manufactured":
-        return "Manufactured"
+      case "delivery":
+        return "Delivery"
+      case "return":
+        return "Return"
       default:
         return type || "N/A"
     }
@@ -128,16 +131,16 @@ export function CasketDetailsInventory({
       currency: "PHP",
     }).format(value)
 
-  const totalCases = sortedLogs
-    .filter((log) => log.type?.toLowerCase() === "case")
-    .reduce((sum, log) => sum + Number(log.quantity_change), 0)
-
   const totalAdjustments = sortedLogs
     .filter((log) => log.type?.toLowerCase() === "adjustment")
     .reduce((sum, log) => sum + Number(log.quantity_change), 0)
 
-  const totalManufactured = sortedLogs
-    .filter((log) => log.type?.toLowerCase() === "manufactured")
+  const totalDeliveries = sortedLogs
+    .filter((log) => log.type?.toLowerCase() === "delivery")
+    .reduce((sum, log) => sum + Number(log.quantity_change), 0)
+
+  const totalReturns = sortedLogs
+    .filter((log) => log.type?.toLowerCase() === "return")
     .reduce((sum, log) => sum + Number(log.quantity_change), 0)
 
   const accentColor = "bg-primary"
@@ -191,16 +194,41 @@ export function CasketDetailsInventory({
             </div>
           </div>
 
-          <Button
-            type="button"
-            variant="outline"
-            className="relative w-full sm:w-auto"
-            onClick={() => setOpenAdjust(true)}
-            disabled={!casket}
-          >
-            <RefreshCw className="mr-2 h-4 w-4" />
-            Adjust Stock
-          </Button>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <Button
+              type="button"
+              variant="outline"
+              className="relative w-full sm:w-auto"
+              onClick={() => setOpenAdjust(true)}
+              disabled={!casket}
+            >
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Adjust Stock
+            </Button>
+            {casket?.item_detail?.id ? (
+              <Button
+                type="button"
+                variant="default"
+                className="relative w-full sm:w-auto"
+                disabled={!casket}
+                onClick={() => setOpenUpdateLink(true)}
+              >
+                <Link2 className="mr-2 h-4 w-4" />
+                Update Linked Item
+              </Button>
+            ) : (
+              <Button
+                type="button"
+                variant="default"
+                className="relative w-full sm:w-auto"
+                disabled={!casket}
+                onClick={() => setOpenLink(true)}
+              >
+                <Link2 className="mr-2 h-4 w-4" />
+                Link to Item
+              </Button>
+            )}
+          </div>
         </div>
 
         {/* Stock strip — primary info */}
@@ -222,21 +250,22 @@ export function CasketDetailsInventory({
         {/* Transaction summary strip — secondary */}
         <div className="relative mt-3 grid grid-cols-3 gap-px overflow-hidden rounded-xl border bg-border">
           <Stat
-            label="Cases"
-            value={`${totalCases >= 0 ? "+" : ""}${formatQty(totalCases)}`}
-            icon={Boxes}
-          />
-          <Stat
             label="Adjustments"
             value={`${totalAdjustments >= 0 ? "+" : ""}${formatQty(totalAdjustments)}`}
             icon={RefreshCw}
             valueClassName="text-blue-600"
           />
           <Stat
-            label="Manufactured"
-            value={`${totalManufactured >= 0 ? "+" : ""}${formatQty(totalManufactured)}`}
-            icon={Factory}
+            label="Deliveries"
+            value={`${totalDeliveries >= 0 ? "+" : ""}${formatQty(totalDeliveries)}`}
+            icon={Truck}
             valueClassName="text-primary"
+          />
+          <Stat
+            label="Returns"
+            value={`${totalReturns >= 0 ? "+" : ""}${formatQty(totalReturns)}`}
+            icon={RotateCcw}
+            valueClassName="text-amber-600"
           />
         </div>
       </div>
@@ -282,11 +311,6 @@ export function CasketDetailsInventory({
                     const isPositive = change > 0
                     const type = log.type?.toLowerCase() || ""
 
-                    const anyLog = log as unknown as {
-                      request_id?: string
-                      request?: { request_number?: string }
-                    }
-
                     return (
                       <TableRow key={log.id} className="hover:bg-muted/30">
                         <TableCell className="text-sm whitespace-nowrap">
@@ -316,15 +340,35 @@ export function CasketDetailsInventory({
                           </span>
                         </TableCell>
                         <TableCell>
-                          {type === "request" && anyLog.request_id && (
-                            <div className="flex items-center gap-1 text-sm">
-                              <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
-                              <span className="font-mono text-xs">
-                                {anyLog.request?.request_number ?? "—"}
-                              </span>
-                            </div>
+                          {type === "delivery" && log.delivery_id && (
+                            <Link
+                              to={`/${rolePath}/deliveries/${log.delivery_id}`}
+                              className="cursor-pointer hover:underline"
+                            >
+                              <div className="flex items-center gap-1 text-sm">
+                                <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
+                                <span className="font-mono text-xs">
+                                  {log.delivery?.delivery_number ??
+                                    log.delivery_id}
+                                </span>
+                              </div>
+                            </Link>
                           )}
-                          {type !== "request" && (
+                          {type === "return" && log.return_slip_id && (
+                            <Link
+                              to={`/${rolePath}/returns/${log.return_slip_id}`}
+                              className="cursor-pointer hover:underline"
+                            >
+                              <div className="flex items-center gap-1 text-sm">
+                                <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
+                                <span className="font-mono text-xs">
+                                  {log.return_slip?.return_number ??
+                                    log.return_slip_id}
+                                </span>
+                              </div>
+                            </Link>
+                          )}
+                          {type !== "delivery" && type !== "return" && (
                             <span className="text-sm text-muted-foreground">
                               —
                             </span>
@@ -351,11 +395,25 @@ export function CasketDetailsInventory({
         </CardContent>
       </Card>
 
-      <AdjustCasketInventoryDialog
-        open={openAdjust}
-        setOpen={setOpenAdjust}
-        currentCasket={casket}
+      {casket && (
+        <AdjustCasketInventoryDialog
+          open={openAdjust}
+          setOpen={setOpenAdjust}
+          currentCasket={casket}
+        />
+      )}
+      <LinkCasketToItemDialog
+        open={openLink}
+        setOpen={setOpenLink}
+        casket={casket}
       />
+      {casket?.item_detail?.id && (
+        <UpdateItemInventory
+          open={openUpdateLink}
+          setOpen={setOpenUpdateLink}
+          item_detail_id={casket?.item_detail.id}
+        />
+      )}
     </>
   )
 }

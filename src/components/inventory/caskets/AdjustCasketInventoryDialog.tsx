@@ -62,7 +62,9 @@ export function AdjustCasketInventoryDialog({
 
     if (newStock < 0) {
       setErrors({
-        quantity_change: ["The quantity change cannot reduce stock below zero."],
+        quantity_change: [
+          "The quantity change cannot reduce stock below zero.",
+        ],
       })
       return
     }
@@ -123,7 +125,9 @@ export function AdjustCasketInventoryDialog({
           <div className="space-y-2 rounded-lg border bg-muted/30 p-4">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">Casket</p>
+                <p className="text-sm font-medium text-muted-foreground">
+                  Casket
+                </p>
                 <p className="text-base font-semibold capitalize">
                   {currentCasket.type}
                 </p>
@@ -134,7 +138,9 @@ export function AdjustCasketInventoryDialog({
             </div>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-medium text-muted-foreground">Details</p>
+                <p className="text-sm font-medium text-muted-foreground">
+                  Details
+                </p>
                 <p className="text-sm text-foreground/90 capitalize">
                   {currentCasket.color} · {currentCasket.size}
                 </p>
@@ -167,13 +173,18 @@ export function AdjustCasketInventoryDialog({
               id="casket-quantity-change"
               type="number"
               min={-currentStock}
+              step="1"
+              inputMode="numeric"
               placeholder="Enter quantity change"
               value={data.quantity_change ?? ""}
               onChange={handleChange}
             />
-            {data.quantity_change !== null && data.quantity_change !== "" && (
+            {data.quantity_change !== null && (
               <p className="text-sm text-muted-foreground">
-                New stock will be: <span className="font-semibold text-foreground">{newStock}</span>
+                New stock will be:{" "}
+                <span className="font-semibold text-foreground">
+                  {newStock}
+                </span>
               </p>
             )}
           </div>
@@ -196,10 +207,18 @@ export function AdjustCasketInventoryDialog({
         </div>
 
         <DialogFooter className="flex gap-2">
-          <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setOpen(false)}
+          >
             Cancel
           </Button>
-          <Button type="button" onClick={handleSubmit} className="min-w-[120px]">
+          <Button
+            type="button"
+            onClick={handleSubmit}
+            className="min-w-[120px]"
+          >
             Update Stock
           </Button>
         </DialogFooter>

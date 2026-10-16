@@ -798,14 +798,21 @@ export function PurchaseOrderDetails({
                         <TableRow key={item.id}>
                           <TableCell>
                             <div className="leading-tight font-medium">
-                              {itemDetail?.id && roleSegment ? (
-                                <Link
-                                  to={`/${roleSegment}/inventory/items/${itemDetail.id}`}
-                                  className="hover:text-primary hover:underline"
-                                >
-                                  {itemDetail.item?.name || "—"}
-                                </Link>
-                              ) : (
+                              {itemDetail?.id && roleSegment ? (() => {
+                                const isCasket = itemDetail.item?.type === "casket"
+                                const casketId = (itemDetail as any).casket_id || (itemDetail as any).casket?.id
+                                const href = isCasket && casketId
+                                  ? `/${roleSegment}/inventory/caskets/${casketId}`
+                                  : `/${roleSegment}/inventory/items/${itemDetail.id}`
+                                return (
+                                  <Link
+                                    to={href}
+                                    className="hover:text-primary hover:underline"
+                                  >
+                                    {itemDetail.item?.name || "—"}
+                                  </Link>
+                                )
+                              })() : (
                                 itemDetail?.item?.name || "—"
                               )}
                             </div>

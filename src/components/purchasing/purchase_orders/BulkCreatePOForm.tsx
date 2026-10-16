@@ -928,7 +928,7 @@ export function BulkCreatePOForm({
                     )}
                   </TableCell>
                   <TableCell className="wrap-break-word whitespace-normal">
-                    <div className="wrap-break-word">
+                    <div className="wrap-break-word whitespace-normal">
                       {originalDescription || "—"}
                     </div>
                   </TableCell>
@@ -960,7 +960,7 @@ export function BulkCreatePOForm({
                   </TableCell>
 
                   {/* ─── Purchase Description ─── */}
-                  <TableCell className="max-w-xs wrap-break-word">
+                  <TableCell className="max-w-xs wrap-break-word whitespace-normal">
                     {detailsForItem.length > 0 ? (
                       <Select
                         value={currentDetailId}
@@ -1171,7 +1171,7 @@ export function BulkCreatePOForm({
                               <TableCell className="font-medium">
                                 {item.itemName}
                               </TableCell>
-                              <TableCell className="max-w-xs wrap-break-word">
+                              <TableCell className="max-w-xs wrap-break-word whitespace-normal">
                                 {item.description || "—"}
                               </TableCell>
                               <TableCell className="text-right">

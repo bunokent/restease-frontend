@@ -1,8 +1,10 @@
 import { fetchCaskets } from "@/services/inventory.service"
 import { CasketInventoryTable } from "@/components/inventory/caskets/CasketInventoryTable.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
+import { Button } from "@/components/ui/button.tsx"
 import type { CasketPagination } from "@/types/inventory.type.ts"
 import {
+  Link,
   type LoaderFunctionArgs,
   useLoaderData,
   useNavigate,
@@ -15,8 +17,10 @@ import {
   XCircle,
   CheckCircle2,
   PackageSearch,
+  ShoppingCart,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useAuth } from "@/contexts/AuthContext"
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const casketsInventoryLoader = async ({
@@ -39,6 +43,7 @@ const Index = () => {
   const data = useLoaderData<CasketPagination>()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+  const { user } = useAuth()
 
   const [caskets, setCaskets] = useState<CasketPagination>(data)
 
@@ -65,8 +70,12 @@ const Index = () => {
   const out = caskets?.stats?.out ?? 0
   const low = caskets?.stats?.low ?? 0
   const healthy = caskets?.stats?.healthy ?? 0
+  const restockable = caskets?.stats?.restockable ?? 0
   const hasWarnings = low > 0 || out > 0
-  const lowStockCount = low + out
+  // Out-of-stock caskets (stock 0) are already counted in `low` because
+  // 0 <= mfg_point, so "need attention" must not add them again.
+  const lowStockCount = low
+  const hasRestockable = restockable > 0
 
   return (
     <div className="container mx-auto max-w-6xl px-4 py-8">
@@ -121,6 +130,45 @@ const Index = () => {
               levels and reorder points across every type, color, and size.
             </p>
           </div>
+
+          {user?.active_role === "property_custodian" && (
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              <Link to="restock">
+                <Button
+                  size="lg"
+                  variant="outline"
+                  className={cn(
+                    "cursor-pointer shadow-sm transition-colors",
+                    hasRestockable
+                      ? "border-orange-300 hover:bg-orange-50 dark:border-orange-900 dark:hover:bg-orange-950/30"
+                      : "border-muted-foreground/20"
+                  )}
+                  disabled={!hasRestockable}
+                  title={
+                    hasRestockable
+                      ? "Create a purchase order for low / out-of-stock purchased caskets"
+                      : "No low or out-of-stock purchased caskets to restock"
+                  }
+                >
+                  <ShoppingCart
+                    className={cn(
+                      "mr-1 h-4 w-4",
+                      hasRestockable && "text-orange-600 dark:text-orange-400"
+                    )}
+                  />
+                  Restock Purchased Caskets
+                  {hasRestockable && (
+                    <Badge
+                      variant="destructive"
+                      className="ml-2 h-5 rounded-full px-1.5 text-[10px] leading-none"
+                    >
+                      {restockable}
+                    </Badge>
+                  )}
+                </Button>
+              </Link>
+            </div>
+          )}
         </div>
 
         {/* Stat strip */}

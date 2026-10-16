@@ -321,12 +321,21 @@ export function SupplierItemCardList({
                     className="group transition-colors hover:bg-muted/40"
                   >
                     <TableCell className="pl-6">
-                      <Link
-                        to={`/${roleSegment}/inventory/items/${id}`}
-                        className="font-medium hover:text-primary hover:underline"
-                      >
-                        {item?.name ?? "—"}
-                      </Link>
+                      {(() => {
+                        const isCasket = item?.type === "casket"
+                        const casketId = (itemData as any).casket_id || (itemData as any).casket?.id
+                        const href = isCasket && casketId
+                          ? `/${roleSegment}/inventory/caskets/${casketId}`
+                          : `/${roleSegment}/inventory/items/${id}`
+                        return (
+                          <Link
+                            to={href}
+                            className="font-medium hover:text-primary hover:underline"
+                          >
+                            {item?.name ?? "—"}
+                          </Link>
+                        )
+                      })()}
                     </TableCell>
 
                     <TableCell>

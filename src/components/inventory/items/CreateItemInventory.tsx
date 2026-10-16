@@ -104,7 +104,7 @@ export function CreateItemInventory({
       try {
         const response = await fetchItemsName()
         setAvailableItems(response.data || [])
-      } catch (error) {
+      } catch {
         toast.error("Failed to load items")
       } finally {
         setIsLoading(false)
@@ -286,8 +286,6 @@ export function CreateItemInventory({
     setIsSubmitting(true)
 
     try {
-      console.log(data)
-
       const response = await createItem(data)
 
       toast.success(response.message || "Items created successfully")
