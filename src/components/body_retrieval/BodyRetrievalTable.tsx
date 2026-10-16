@@ -10,7 +10,6 @@ import {
     Loader2,
     MapPin,
     User,
-    UserPlus,
 } from "lucide-react"
 
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -221,9 +220,6 @@ const BodyRetrievalTable = ({
                                     <TableHead className="w-[150px] text-center">
                                         Certificate
                                     </TableHead>
-                                    <TableHead className="w-[180px]">
-                                        Client
-                                    </TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -233,7 +229,6 @@ const BodyRetrievalTable = ({
                                         `${profile?.f_name ?? ""} ${profile?.l_name ?? ""}`.trim() ||
                                         "Unnamed"
                                     const driver = record.driver
-                                    const client = profile?.client
 
                                     return (
                                         <TableRow
@@ -345,22 +340,6 @@ const BodyRetrievalTable = ({
                                                         ? "Received"
                                                         : "Pending"}
                                                 </Badge>
-                                            </TableCell>
-
-                                            <TableCell>
-                                                {client ? (
-                                                    <div className="flex items-center gap-1.5">
-                                                        <UserPlus className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                                                        <span className="truncate text-sm">
-                                                            {client.f_name}{" "}
-                                                            {client.l_name}
-                                                        </span>
-                                                    </div>
-                                                ) : (
-                                                    <span className="text-sm text-muted-foreground">
-                                                        Not linked
-                                                    </span>
-                                                )}
                                             </TableCell>
                                         </TableRow>
                                     )

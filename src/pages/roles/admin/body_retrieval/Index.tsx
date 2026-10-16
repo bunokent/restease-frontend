@@ -6,13 +6,11 @@ import {
 } from "react-router-dom"
 import { toast } from "sonner"
 import {
-    BadgeCheck,
     Loader2,
     MapPin,
     Plus,
     RefreshCw,
     Search,
-    UserX,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
@@ -21,12 +19,10 @@ import BodyRetrievalTable from "@/components/body_retrieval/BodyRetrievalTable"
 import CreateBodyRetrievalModal from "@/components/body_retrieval/CreateBodyRetrievalModal"
 import ViewBodyRetrievalModal from "@/components/body_retrieval/ViewBodyRetrievalModal"
 import { fetchBodyRetrievals, fetchDrivers } from "@/services/bodyRetrieval.service"
-import { fetchClients } from "@/services/plan.service"
 import type {
     BodyRetrievalPagination,
     BodyRetrievalRecord,
 } from "@/types/bodyRetrieval.type"
-import type { Client } from "@/types/plan.type"
 
 /* ============================================================
  * LOADER
@@ -34,15 +30,13 @@ import type { Client } from "@/types/plan.type"
 
 export const bodyRetrievalLoader = async () => {
     try {
-        const [records, drivers, clientsRes] = await Promise.all([
+        const [records, drivers] = await Promise.all([
             fetchBodyRetrievals(""),
             fetchDrivers(),
-            fetchClients(""),
         ])
         return {
             records,
             drivers,
-            clients: (clientsRes?.data ?? []) as Client[],
         }
     } catch (error) {
         console.error("Failed to load body retrievals:", error)
@@ -78,7 +72,6 @@ const Index = () => {
     const loaded = useLoaderData() as {
         records: BodyRetrievalPagination
         drivers: { id: string; name: string; contact_number: string | null }[]
-        clients: Client[]
     }
     const { revalidate, state } = useRevalidator()
     const [searchParams, setSearchParams] = useSearchParams()
@@ -98,6 +91,9 @@ const Index = () => {
 
     const [openCreate, setOpenCreate] = useState(false)
     const [openView, setOpenView] = useState(false)
+    const [editingRecord, setEditingRecord] = useState<BodyRetrievalRecord | null>(
+        null,
+    )
     const [currentRecord, setCurrentRecord] =
         useState<BodyRetrievalRecord | null>(null)
 
@@ -188,16 +184,6 @@ const Index = () => {
                             label="Total records"
                             value={stats?.total ?? records.total}
                         />
-                        <StatChip
-                            icon={BadgeCheck}
-                            label="Certificate received"
-                            value={stats?.certificate_received ?? 0}
-                        />
-                        <StatChip
-                            icon={UserX}
-                            label="No linked client"
-                            value={stats?.unlinked ?? 0}
-                        />
                     </div>
 
                     <div className="flex w-full items-center gap-2 sm:w-auto">
@@ -251,25 +237,32 @@ const Index = () => {
 
             {/* ---------- Modals ---------- */}
             <CreateBodyRetrievalModal
-                open={openCreate}
-                onClose={() => setOpenCreate(false)}
-                drivers={loaded.drivers}
-                clients={loaded.clients}
-                onSuccess={() => {
+                open={openCreate || editingRecord !== null}
+                record={editingRecord}
+                onClose={() => {
                     setOpenCreate(false)
-                    revalidate()
+                    setEditingRecord(null)
+                }}
+                drivers={loaded.drivers}
+                onSuccess={(record) => {
+                    setOpenCreate(false)
+                    setEditingRecord(null)
+                    handleViewUpdated(record)
                 }}
             />
 
             <ViewBodyRetrievalModal
                 open={openView}
                 record={currentRecord}
-                clients={loaded.clients}
                 onClose={() => {
                     setOpenView(false)
                     setCurrentRecord(null)
                 }}
                 onUpdated={handleViewUpdated}
+                onEdit={(record) => {
+                    setOpenView(false)
+                    setEditingRecord(record)
+                }}
             />
         </div>
     )

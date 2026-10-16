@@ -79,9 +79,6 @@ export interface CreateBodyRetrievalRequest {
     relationship?: string | null
     phone_number?: string | null
 
-    // Optional client link
-    client_id?: string | null
-
     // Retrieval details
     hospital_or_morgue?: string | null
     driver_id?: string | null
@@ -95,14 +92,21 @@ export interface CreateBodyRetrievalRequest {
     notes?: string | null
 }
 
+/**
+ * Editing an existing record — same as create minus the certificate file
+ * (certificate files are managed from the record's certificate section).
+ */
+export type UpdateBodyRetrievalRequest = Omit<
+    CreateBodyRetrievalRequest,
+    "death_certificate"
+>
+
 /* ============================================================
  * RESPONSES
  * ============================================================ */
 
 export interface BodyRetrievalStats {
     total: number
-    certificate_received: number
-    unlinked: number
 }
 
 export interface BodyRetrievalPagination extends Pagination {

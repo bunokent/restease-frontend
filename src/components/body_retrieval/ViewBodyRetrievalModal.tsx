@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useState } from "react"
 import { toast } from "sonner"
 import type { AxiosError } from "axios"
 import {
@@ -6,14 +6,12 @@ import {
     CalendarDays,
     Download,
     FileText,
-    Link2,
     Loader2,
     MapPin,
-    Phone,
+    Pencil,
     StickyNote,
     Upload,
     User,
-    UserPlus,
 } from "lucide-react"
 
 import {
@@ -27,23 +25,20 @@ import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { cn } from "@/lib/utils"
-import ClientPicker from "@/components/case/create/ClientPicker"
 import {
     downloadCertificate,
-    linkDeceasedToClient,
     markCertificateReceived,
     uploadCertificate,
 } from "@/services/bodyRetrieval.service"
-import { fetchClients } from "@/services/plan.service"
 import type { BodyRetrievalRecord } from "@/types/bodyRetrieval.type"
-import type { Client } from "@/types/plan.type"
 
 interface Props {
     open: boolean
     onClose: () => void
     record: BodyRetrievalRecord | null
-    clients?: Client[]
     onUpdated?: (record: BodyRetrievalRecord) => void
+    /** Opens the edit form for this record (admin & front desk). */
+    onEdit?: (record: BodyRetrievalRecord) => void
 }
 
 const formatDate = (value?: string | null) => {
@@ -94,50 +89,17 @@ const ViewBodyRetrievalModal = ({
     open,
     onClose,
     record,
-    clients: clientsProp = [],
     onUpdated,
+    onEdit,
 }: Props) => {
     const [downloading, setDownloading] = useState(false)
     const [marking, setMarking] = useState(false)
     const [uploading, setUploading] = useState(false)
-    const [showLink, setShowLink] = useState(false)
-    const [linking, setLinking] = useState(false)
-
-    const [clients, setClients] = useState<Client[]>(clientsProp)
-    const [loadingClients, setLoadingClients] = useState(false)
-
-    useEffect(() => {
-        if (open) setShowLink(false)
-    }, [open, record?.id])
-
-    useEffect(() => {
-        if (!open || !showLink || clientsProp.length > 0 || clients.length > 0) return
-        let cancelled = false
-        setLoadingClients(true)
-        fetchClients("")
-            .then((res: unknown) => {
-                if (cancelled) return
-                const list = Array.isArray(res)
-                    ? (res as Client[])
-                    : ((res as { data?: Client[] })?.data ?? [])
-                setClients(list)
-            })
-            .catch(() => {
-                if (!cancelled) toast.error("Failed to load clients")
-            })
-            .finally(() => {
-                if (!cancelled) setLoadingClients(false)
-            })
-        return () => {
-            cancelled = true
-        }
-    }, [open, showLink, clientsProp.length, clients.length])
 
     if (!record) return null
 
     const profile = record.deceased_profile
     const driver = record.driver
-    const linkedClient = profile?.client
     const creator = record.created_by_employee
 
     const deceasedName = profile
@@ -201,34 +163,35 @@ const ViewBodyRetrievalModal = ({
         }
     }
 
-    const handleLinkClient = async (clientId: string) => {
-        setLinking(true)
-        try {
-            const result = await linkDeceasedToClient(record.id, clientId)
-            toast.success(result.message || "Deceased linked to client")
-            onUpdated?.(result.data)
-            setShowLink(false)
-        } catch {
-            toast.error("Failed to link client")
-        } finally {
-            setLinking(false)
-        }
-    }
-
     return (
         <Dialog open={open} onOpenChange={(o) => !o && onClose()}>
             <DialogContent className="max-w-3xl! max-h-[92vh] flex flex-col overflow-hidden p-0">
                 <DialogHeader className="border-b px-6 py-4">
-                    <DialogTitle className="flex items-center gap-2">
-                        <User className="h-4 w-4 text-primary" />
-                        {deceasedName}
-                    </DialogTitle>
-                    <DialogDescription>
-                        Recorded {formatDateTime(record.created_at)}
-                        {creator
-                            ? ` by ${creator.f_name} ${creator.l_name}`
-                            : ""}
-                    </DialogDescription>
+                    <div className="flex items-start justify-between gap-4">
+                        <div className="min-w-0">
+                            <DialogTitle className="flex items-center gap-2">
+                                <User className="h-4 w-4 text-primary" />
+                                {deceasedName}
+                            </DialogTitle>
+                            <DialogDescription>
+                                Recorded {formatDateTime(record.created_at)}
+                                {creator
+                                    ? ` by ${creator.f_name} ${creator.l_name}`
+                                    : ""}
+                            </DialogDescription>
+                        </div>
+                        {onEdit && (
+                            <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => onEdit(record)}
+                            >
+                                <Pencil className="mr-2 h-4 w-4" />
+                                Edit
+                            </Button>
+                        )}
+                    </div>
                 </DialogHeader>
 
                 <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
@@ -244,13 +207,6 @@ const ViewBodyRetrievalModal = ({
                             {record.death_certificate_received
                                 ? "Certificate received"
                                 : "Certificate pending"}
-                        </Badge>
-                        <Badge
-                            variant={linkedClient ? "default" : "secondary"}
-                        >
-                            {linkedClient
-                                ? `Linked: ${linkedClient.f_name} ${linkedClient.l_name}`
-                                : "No linked client"}
                         </Badge>
                     </div>
 
@@ -453,58 +409,6 @@ const ViewBodyRetrievalModal = ({
                         <p className="text-xs text-muted-foreground">
                             PDF, JPG or PNG — up to 2 MB.
                         </p>
-                    </section>
-
-                    <Separator />
-
-                    {/* ---------- Client link ---------- */}
-                    <section className="space-y-3">
-                        <h3 className="flex items-center gap-2 text-sm font-semibold">
-                            <Link2 className="h-4 w-4 text-primary" />
-                            Client Association
-                        </h3>
-
-                        {linkedClient ? (
-                            <div className="flex items-center gap-3 rounded-lg border bg-card px-4 py-3">
-                                <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-primary">
-                                    <User className="h-4 w-4" />
-                                </div>
-                                <div className="min-w-0">
-                                    <p className="truncate text-sm font-semibold">
-                                        {linkedClient.f_name}{" "}
-                                        {linkedClient.l_name}
-                                    </p>
-                                    <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
-                                        <Phone className="h-3 w-3" />
-                                        {linkedClient.contact_number ??
-                                            linkedClient.email ??
-                                            "No contact"}
-                                    </p>
-                                </div>
-                            </div>
-                        ) : showLink ? (
-                            <div className="rounded-lg border bg-card p-4">
-                                <ClientPicker
-                                    lockedClientId={null}
-                                    clients={clients}
-                                    selectedClientId={null}
-                                    onSelect={handleLinkClient}
-                                    loading={loadingClients || linking}
-                                    label="Select Client"
-                                    required={false}
-                                />
-                            </div>
-                        ) : (
-                            <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => setShowLink(true)}
-                            >
-                                <UserPlus className="mr-2 h-4 w-4" />
-                                Link to Existing Client
-                            </Button>
-                        )}
                     </section>
                 </div>
             </DialogContent>
