@@ -196,3 +196,139 @@ export interface AddRequestItemPayload extends UpdateRequestItemPayload {}
 export interface CancelRequestItemPayload {
     reason?: string | null;
 }
+
+/* ============================================================
+ * Cash Disbursement & Cash Reimbursement Requests
+ * ============================================================ */
+
+export type PaymentMethod = "cash" | "cheque" | "bank_transfer" | "online";
+
+export type CashDisbursementStatus =
+    | "pending"
+    | "approved"
+    | "rejected"
+    | "disbursed"
+    | "cancelled";
+
+export type CashReimbursementStatus =
+    | "pending"
+    | "approved"
+    | "rejected"
+    | "paid"
+    | "cancelled";
+
+export type CashRequestKind = "disbursement" | "reimbursement";
+
+/** Minimal shape returned by the backend `EmployeeResource`. */
+export interface CashRequestEmployee {
+    id: string;
+    user_id?: string;
+    code?: number;
+    f_name: string;
+    l_name: string;
+    m_name?: string;
+    contact_number?: string;
+}
+
+export interface CashDisbursementRequest {
+    id: string;
+    request_number: string;
+    employee_id: string;
+    purpose: string;
+    expense_category: string;
+    requested_amount: number;
+    required_disbursement_date: string;
+    payment_method: PaymentMethod;
+    supporting_document_path: string | null;
+    supporting_document_url: string | null;
+    status: CashDisbursementStatus;
+    reviewed_at: string | null;
+    rejection_reason: string | null;
+    actual_disbursed_amount: number | null;
+    disbursed_at: string | null;
+    actual_payment_method: PaymentMethod | null;
+    reference_number: string | null;
+    remarks: string | null;
+    created_at: string;
+    updated_at: string;
+    employee?: CashRequestEmployee;
+    reviewed_by?: CashRequestEmployee | null;
+}
+
+export interface CashReimbursementRequest {
+    id: string;
+    reimbursement_number: string;
+    employee_id: string;
+    expense_date: string;
+    expense_category: string;
+    expense_description: string;
+    business_justification: string;
+    reimbursement_amount: number;
+    payment_method: PaymentMethod;
+    receipt_path: string | null;
+    receipt_url: string | null;
+    status: CashReimbursementStatus;
+    reviewed_at: string | null;
+    rejection_reason: string | null;
+    actual_reimbursed_amount: number | null;
+    paid_at: string | null;
+    payment_reference_number: string | null;
+    remarks: string | null;
+    created_at: string;
+    updated_at: string;
+    employee?: CashRequestEmployee;
+    reviewed_by?: CashRequestEmployee | null;
+}
+
+export type CashRequest = CashDisbursementRequest | CashReimbursementRequest;
+
+export interface CreateCashDisbursementRequest {
+    purpose: string;
+    expense_category: string;
+    requested_amount: number;
+    required_disbursement_date: string;
+    payment_method: PaymentMethod;
+    supporting_document?: File | null;
+    remarks?: string | null;
+}
+
+export interface CreateCashReimbursementRequest {
+    expense_date: string;
+    expense_category: string;
+    expense_description: string;
+    business_justification: string;
+    reimbursement_amount: number;
+    payment_method: PaymentMethod;
+    receipt?: File | null;
+    remarks?: string | null;
+}
+
+export interface ReleaseCashDisbursementPayload {
+    actual_disbursed_amount: number;
+    disbursed_at: string;
+    actual_payment_method: PaymentMethod;
+    reference_number: string;
+    remarks?: string | null;
+}
+
+export interface ReleaseCashReimbursementPayload {
+    actual_reimbursed_amount: number;
+    paid_at: string;
+    payment_reference_number: string;
+    remarks?: string | null;
+}
+
+export interface CashRequestStats {
+    total: number;
+    pending: number;
+    approved: number;
+    rejected: number;
+    cancelled: number;
+    disbursed?: number;
+    paid?: number;
+}
+
+export interface CashRequestListResponse<T> {
+    requests: T[];
+    stats: CashRequestStats;
+}
