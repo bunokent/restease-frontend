@@ -10,6 +10,9 @@ import ClientCreate from "@/pages/roles/admin/plan/client/Create"
 import ClientPackageIndex, { clientPackagesLoader } from "@/pages/roles/admin/plan/client/client_packages/Index"
 
 import CaseIndex, { funeralCasesLoader } from "@/pages/roles/admin/case/Index.tsx"
+import BodyRetrievalIndex, {
+  bodyRetrievalLoader,
+} from "@/pages/roles/admin/body_retrieval/Index.tsx"
 
 export const frontdeskRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["frontdesk"]} />,
@@ -59,6 +62,16 @@ export const frontdeskRoutes: RouteObject = {
             path: "new",
                 Component: CaseIndex,          
                 loader: funeralCasesLoader,
+            },
+          ],
+        },
+        {
+          path: "body-retrievals",
+          children: [
+            {
+              index: true,
+              Component: BodyRetrievalIndex,
+              loader: bodyRetrievalLoader,
             },
           ],
         },

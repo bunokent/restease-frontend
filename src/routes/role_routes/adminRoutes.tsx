@@ -59,6 +59,9 @@ import {
 
 import CaseIndex from "@/pages/roles/admin/case/Index.tsx"
 import { funeralCasesLoader } from "@/pages/roles/admin/case/Index.tsx"
+import BodyRetrievalIndex, {
+  bodyRetrievalLoader,
+} from "@/pages/roles/admin/body_retrieval/Index.tsx"
 import { PODetailLoader } from "@/pages/roles/pc/purchase_orders/Details"
 
 const manufacturingIndexLoader = async () => {
@@ -337,6 +340,19 @@ export const adminRoutes: RouteObject = {
               path: "new",
               Component: CaseIndex,
               loader: funeralCasesLoader,
+            },
+          ],
+        },
+        {
+          path: "body-retrievals",
+          element: (
+            <PermissionRoute permission={AdminPermission.CAN_MANAGE_CASES} />
+          ),
+          children: [
+            {
+              index: true,
+              Component: BodyRetrievalIndex,
+              loader: bodyRetrievalLoader,
             },
           ],
         },

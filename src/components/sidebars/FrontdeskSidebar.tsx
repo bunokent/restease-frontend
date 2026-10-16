@@ -16,6 +16,7 @@ import {
   Users,
   Archive,
   ConciergeBell,
+  MapPin,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -39,6 +40,12 @@ const sidebarNavigations = [
     url: "/frontdesk/cases",
     icon: <Archive />,
     data: "cases",
+  },
+  {
+    name: "Body Retrieval",
+    url: "/frontdesk/body-retrievals",
+    icon: <MapPin />,
+    data: "body-retrievals",
   },
 ]
 

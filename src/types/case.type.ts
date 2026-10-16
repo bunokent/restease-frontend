@@ -31,12 +31,12 @@ export type PaymentMethod =
 
 export interface DeceasedProfile {
     id: string;                    
-    client_id: number;
+    client_id: string | null;
     f_name: string;
     l_name: string;
     m_name: string | null;
     sex: Sex;
-    dob: string;                   
+    dob: string | null;                   
     place_of_death: string | null;
     civil_status: CivilStatus | null;
     religion: string | null;
@@ -44,9 +44,9 @@ export interface DeceasedProfile {
     occupation: string | null;
     name_of_father: string | null;
     mother_maid_name: string | null;
-    informant_name: string;
+    informant_name: string | null;
     relationship: string | null;
-    phone_number: string;         
+    phone_number: string | null;         
 
     client?: Client;
 }

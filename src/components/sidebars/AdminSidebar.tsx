@@ -22,6 +22,7 @@ import {
   Package,
   Shield,
   Boxes,
+  MapPin,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -168,6 +169,14 @@ const AdminSidebar = () => {
         url: "/admin/cases",
         icon: <ShieldCheck />,
         data: "cases",
+        permission: AdminPermission.CAN_MANAGE_CASES,
+      },
+      {
+        name: "Body Retrieval",
+        url: "/admin/body-retrievals",
+        icon: <MapPin />,
+        data: "body-retrievals",
+        notif: null as number | null,
         permission: AdminPermission.CAN_MANAGE_CASES,
       },
       {

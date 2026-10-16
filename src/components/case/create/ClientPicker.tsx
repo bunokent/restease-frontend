@@ -12,6 +12,12 @@ interface Props {
     onSelect: (id: string) => void
     loading?: boolean
     error?: string
+    /** Heading shown above the search field. Defaults to "Select Client". */
+    label?: string
+    /** Shows a required asterisk next to the label. Defaults to true. */
+    required?: boolean
+    /** Placeholder for the search field. */
+    placeholder?: string
 }
 
 const ClientPicker = ({
@@ -21,6 +27,9 @@ const ClientPicker = ({
     onSelect,
     loading,
     error,
+    label = "Select Client",
+    required = true,
+    placeholder = "Search by name, phone, or email…",
 }: Props) => {
     const [search, setSearch] = React.useState("")
 
@@ -70,14 +79,14 @@ const ClientPicker = ({
                     <UserPlus className="h-3.5 w-3.5 text-primary" />
                 </div>
                 <h3 className="text-sm font-semibold">
-                    Select Client <span className="text-red-500">*</span>
+                    {label} {required && <span className="text-red-500">*</span>}
                 </h3>
             </div>
 
             <div className="relative">
                 <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                 <Input
-                    placeholder="Search by name, phone, or email…"
+                    placeholder={placeholder}
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     className="h-9 pl-8"
