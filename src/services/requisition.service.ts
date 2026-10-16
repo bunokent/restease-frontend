@@ -7,6 +7,13 @@ import type {
     UpdateRequestItemPayload,
     AddRequestItemPayload,
     CancelRequestItemPayload,
+    CashDisbursementRequest,
+    CashReimbursementRequest,
+    CashRequestListResponse,
+    CreateCashDisbursementRequest,
+    CreateCashReimbursementRequest,
+    ReleaseCashDisbursementPayload,
+    ReleaseCashReimbursementPayload,
 } from "@/types/requisition.type";
 
 // =========== ITEM REQUEST SERVICES ===============
@@ -168,4 +175,160 @@ export async function cancelJobRequest(id: string) {
 
 export async function updateJobRequest(id: string, data: Partial<UpdateJobRequest>) {
     return api.put(`/api/job-request/update/${id}`, data);
+}
+
+// =========== CASH DISBURSEMENT REQUEST SERVICES ===============
+
+interface CashRequestQuery {
+    scope?: "mine" | "all";
+    status?: string;
+    search?: string;
+}
+
+/** Build a FormData body for a create request, appending the file when present. */
+function buildCashRequestFormData(
+    payload: Record<string, string | number | null | undefined>,
+    fileField: string,
+    file?: File | null
+): FormData {
+    const formData = new FormData();
+
+    Object.entries(payload).forEach(([key, value]) => {
+        if (value === undefined || value === null || value === "") return;
+        formData.append(key, String(value));
+    });
+
+    if (file) {
+        formData.append(fileField, file);
+    }
+
+    return formData;
+}
+
+export async function fetchCashDisbursementRequests(query: CashRequestQuery = {}) {
+    const response = await api.get<{ data: CashRequestListResponse<CashDisbursementRequest> }>(
+        "/api/cash-disbursement-request",
+        { params: query }
+    );
+    return response.data.data;
+}
+
+export async function fetchCashDisbursementRequest(id: string) {
+    const response = await api.get<{ data: CashDisbursementRequest }>(
+        `/api/cash-disbursement-request/${id}`
+    );
+    return response.data.data;
+}
+
+export async function createCashDisbursementRequest(payload: CreateCashDisbursementRequest) {
+    const { supporting_document, ...rest } = payload;
+
+    const formData = buildCashRequestFormData(rest, "supporting_document", supporting_document);
+
+    const response = await api.post<{ data: CashDisbursementRequest }>(
+        "/api/cash-disbursement-request/create",
+        formData,
+        { headers: { "Content-Type": "multipart/form-data" } }
+    );
+
+    return response.data.data;
+}
+
+export async function cancelCashDisbursementRequest(id: string) {
+    const response = await api.patch<{ data: CashDisbursementRequest }>(
+        `/api/cash-disbursement-request/${id}/cancel`
+    );
+    return response.data.data;
+}
+
+export async function approveCashDisbursementRequest(id: string, remarks?: string) {
+    const response = await api.patch<{ data: CashDisbursementRequest }>(
+        `/api/cash-disbursement-request/${id}/approve`,
+        { remarks }
+    );
+    return response.data.data;
+}
+
+export async function rejectCashDisbursementRequest(id: string, rejection_reason: string) {
+    const response = await api.patch<{ data: CashDisbursementRequest }>(
+        `/api/cash-disbursement-request/${id}/reject`,
+        { rejection_reason }
+    );
+    return response.data.data;
+}
+
+export async function disburseCashDisbursementRequest(
+    id: string,
+    payload: ReleaseCashDisbursementPayload
+) {
+    const response = await api.patch<{ data: CashDisbursementRequest }>(
+        `/api/cash-disbursement-request/${id}/disburse`,
+        payload
+    );
+    return response.data.data;
+}
+
+// =========== CASH REIMBURSEMENT REQUEST SERVICES ===============
+
+export async function fetchCashReimbursementRequests(query: CashRequestQuery = {}) {
+    const response = await api.get<{ data: CashRequestListResponse<CashReimbursementRequest> }>(
+        "/api/cash-reimbursement-request",
+        { params: query }
+    );
+    return response.data.data;
+}
+
+export async function fetchCashReimbursementRequest(id: string) {
+    const response = await api.get<{ data: CashReimbursementRequest }>(
+        `/api/cash-reimbursement-request/${id}`
+    );
+    return response.data.data;
+}
+
+export async function createCashReimbursementRequest(payload: CreateCashReimbursementRequest) {
+    const { receipt, ...rest } = payload;
+
+    const formData = buildCashRequestFormData(rest, "receipt", receipt);
+
+    const response = await api.post<{ data: CashReimbursementRequest }>(
+        "/api/cash-reimbursement-request/create",
+        formData,
+        { headers: { "Content-Type": "multipart/form-data" } }
+    );
+
+    return response.data.data;
+}
+
+export async function cancelCashReimbursementRequest(id: string) {
+    const response = await api.patch<{ data: CashReimbursementRequest }>(
+        `/api/cash-reimbursement-request/${id}/cancel`
+    );
+    return response.data.data;
+}
+
+export async function approveCashReimbursementRequest(id: string, remarks?: string) {
+    const response = await api.patch<{ data: CashReimbursementRequest }>(
+        `/api/cash-reimbursement-request/${id}/approve`,
+        { remarks }
+    );
+    return response.data.data;
+}
+
+export async function rejectCashReimbursementRequest(id: string, rejection_reason: string) {
+    const response = await api.patch<{ data: CashReimbursementRequest }>(
+        `/api/cash-reimbursement-request/${id}/reject`,
+        { rejection_reason }
+    );
+    return response.data.data;
+}
+
+export async function payCashReimbursementRequest(
+    id: string,
+    payload: ReleaseCashReimbursementPayload
+) {
+    const response = await api.patch<{ data: CashReimbursementRequest }>(
+        `/api/cash-reimbursement-request/${id}/pay`,
+        payload
+    );
+    return response.data.data;
 }

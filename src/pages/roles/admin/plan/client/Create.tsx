@@ -43,6 +43,7 @@ import {
 } from "lucide-react"
 import { createClient, fetchServicePackages } from "@/services/plan.service"
 import type { CreateClientRequest, ServicePackage } from "@/types/plan.type"
+import { useAuth } from "@/contexts/AuthContext.tsx"
 
 interface BeneficiaryInput {
   name: string
@@ -470,6 +471,8 @@ const Create = () => {
 
   const beneficiary = formData.beneficiary ?? EMPTY_BENEFICIARY
 
+  const {user} = useAuth();
+
   return (
     <div className="container mx-auto py-6 px-8 space-y-6">
       {/* Header */}
@@ -480,7 +483,7 @@ const Create = () => {
             variant="ghost"
             size="icon"
             className="h-9 w-9"
-            onClick={() => requestNavigate("/admin/clients")}
+            onClick={() => requestNavigate(`/${user!.active_role}/clients`)}
             aria-label="Back to clients"
           >
             <ArrowLeft className="h-4 w-4" />

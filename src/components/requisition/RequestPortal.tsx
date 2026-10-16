@@ -1,6 +1,6 @@
 import { useSearchParams } from "react-router-dom";
 import { useState } from "react";
-import { Package, Briefcase, Plus } from "lucide-react";
+import { Package, Briefcase, Plus, Wallet, ReceiptText } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
@@ -13,13 +13,20 @@ import {
 
 import ItemRequestForm from "./Item/ItemRequestForm";
 import JobRequestForm from "./Job/JobRequestForm";
-import MyRequests from "./MyRequests";
+import CashDisbursementForm from "./cash/CashDisbursementForm";
+import CashReimbursementForm from "./cash/CashReimbursementForm";
+import MyRequests, { type MyRequestsTab } from "./MyRequests";
 
-type Tab = "items" | "jobs";
+const TAB_TITLES: Record<MyRequestsTab, string> = {
+    items: "Item",
+    jobs: "Job",
+    disbursements: "Cash Disbursement",
+    reimbursements: "Cash Reimbursement",
+};
 
 const RequestPortal = () => {
     const [searchParams, setSearchParams] = useSearchParams();
-    const activeTab = (searchParams.get("tab") as Tab) || "items";
+    const activeTab = (searchParams.get("tab") as MyRequestsTab) || "items";
 
     const [open, setOpen] = useState(false);
 
@@ -53,7 +60,7 @@ const RequestPortal = () => {
                 onValueChange={handleTabChange}
                 className="space-y-4"
             >
-                <TabsList className="grid w-full grid-cols-2">
+                <TabsList className="grid w-full grid-cols-2 sm:grid-cols-4">
                     <TabsTrigger value="items" className="flex items-center gap-1.5">
                         <Package className="h-4 w-4" />
                         <span>Items</span>
@@ -61,6 +68,20 @@ const RequestPortal = () => {
                     <TabsTrigger value="jobs" className="flex items-center gap-1.5">
                         <Briefcase className="h-4 w-4" />
                         <span>Jobs</span>
+                    </TabsTrigger>
+                    <TabsTrigger
+                        value="disbursements"
+                        className="flex items-center gap-1.5"
+                    >
+                        <Wallet className="h-4 w-4" />
+                        <span>Disburse</span>
+                    </TabsTrigger>
+                    <TabsTrigger
+                        value="reimbursements"
+                        className="flex items-center gap-1.5"
+                    >
+                        <ReceiptText className="h-4 w-4" />
+                        <span>Reimburse</span>
                     </TabsTrigger>
                 </TabsList>
             </Tabs>
@@ -78,13 +99,21 @@ const RequestPortal = () => {
                 <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
                     <DialogHeader>
                         <DialogTitle>
-                            New {activeTab === "items" ? "Item" : "Job"} Request
+                            New {TAB_TITLES[activeTab]} Request
                         </DialogTitle>
                     </DialogHeader>
-                    {activeTab === "items" ? (
+
+                    {activeTab === "items" && (
                         <ItemRequestForm onSuccess={() => setOpen(false)} />
-                    ) : (
+                    )}
+                    {activeTab === "jobs" && (
                         <JobRequestForm onSuccess={() => setOpen(false)} />
+                    )}
+                    {activeTab === "disbursements" && (
+                        <CashDisbursementForm onSuccess={() => setOpen(false)} />
+                    )}
+                    {activeTab === "reimbursements" && (
+                        <CashReimbursementForm onSuccess={() => setOpen(false)} />
                     )}
                 </DialogContent>
             </Dialog>

@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select"
 import { Link } from "react-router-dom"
 import { cn } from "@/lib/utils"
+import { useAuth } from "@/contexts/AuthContext.tsx"
 
 export interface ClientStats {
     total: number
@@ -56,6 +57,10 @@ const Header = ({
     const active = stats?.active ?? 0
     const inactive = stats?.inactive ?? 0
     const deceased = stats?.deceased ?? 0
+
+    const {user} = useAuth();
+
+    console.log(user)
 
 
     return (
@@ -159,7 +164,7 @@ const Header = ({
                     </Button>
 
                     <Link
-                        to="/admin/clients/create"
+                        to={`/${user!.active_role}/clients/create`}
                         className={cn(buttonVariants({ size: "lg" }), "shadow-sm")}
                     >
                         <Plus className="mr-1 h-4 w-4" />
