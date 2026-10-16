@@ -40,6 +40,10 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     title: "Register Funeral Case",
     subtitle: "Create a new funeral case",
   },
+  "body-retrievals": {
+    title: "Body Retrieval",
+    subtitle: "Record arrivals and deceased profiles",
+  },
 }
 
 function resolveMeta(pathname: string) {
