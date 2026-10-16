@@ -58,6 +58,9 @@ import DeliveryDetails, {
 import CasketsInventoryDetails, {
   inventoryCasketLoader,
 } from "@/pages/roles/pc/inventory/caskets/Details"
+import RestockCasket, {
+  casketRestockLoader,
+} from "@/pages/roles/pc/inventory/caskets/Restock"
 import ReturnSlipIndex, {
   returnSlipIndexLoader,
 } from "@/pages/roles/pc/returns/Index"
@@ -207,6 +210,11 @@ export const pcRoutes: RouteObject = {
                   index: true,
                   Component: CasketsInventoryIndex,
                   loader: casketsInventoryLoader,
+                },
+                {
+                  path: "restock",
+                  Component: RestockCasket,
+                  loader: casketRestockLoader,
                 },
                 {
                   path: ":id",

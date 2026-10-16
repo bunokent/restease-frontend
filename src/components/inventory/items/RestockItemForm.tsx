@@ -42,6 +42,9 @@ import ConvertToPOAttachedCard from "../../purchasing/purchase_requests/ConvertT
 interface RestockItemFormProps {
   items: Item[]
   onSuccess?: (createdPOs: PurchaseOrder[]) => void
+  title?: string
+  info?: string
+  emptyMessage?: string
 }
 
 // ── Local types ──
@@ -145,7 +148,13 @@ const ROW_BG_NORMAL = "bg-card"
 
 // ── Component ──
 
-export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
+export function RestockItemForm({
+  items,
+  onSuccess,
+  title = "Low Stock Items",
+  info = "Low-stock items are pre-selected. The cheapest supplier for each description is auto-selected.",
+  emptyMessage = "No low-stock items to reorder.",
+}: RestockItemFormProps) {
   const [rows, setRows] = useState<RowState[]>(() => buildInitialRows(items))
   const [isSubmitting, setIsSubmitting] = useState(false)
 
@@ -532,10 +541,7 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
         <div className="flex items-start gap-3">
           <Info className="mt-0.5 h-5 w-5 text-muted-foreground" />
           <div>
-            <p className="font-medium text-foreground">
-              Low-stock items are pre-selected. The cheapest supplier for each
-              description is auto-selected.
-            </p>
+            <p className="font-medium text-foreground">{info}</p>
             <p className="text-sm text-muted-foreground">
               Only the supplier and quantity can be edited. Rows group by
               supplier into one PO each. Attach any group to an existing draft
@@ -551,7 +557,7 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <CardTitle className="flex items-center gap-2 text-lg">
               <Package className="h-4 w-4 text-primary" />
-              Low Stock Items
+              {title}
               {lineCount > 0 && (
                 <span className="ml-2 text-sm font-normal text-muted-foreground">
                   ({lineCount} {lineCount === 1 ? "line" : "lines"})
@@ -565,7 +571,7 @@ export function RestockItemForm({ items, onSuccess }: RestockItemFormProps) {
             <div className="flex items-start gap-3 rounded-md border border-yellow-300 bg-yellow-50/60 p-4 text-sm dark:border-yellow-900 dark:bg-yellow-950/20">
               <AlertCircle className="mt-0.5 h-4 w-4 text-yellow-700 dark:text-yellow-400" />
               <span className="text-yellow-800 dark:text-yellow-300">
-                No low-stock items to reorder.
+                {emptyMessage}
               </span>
             </div>
           ) : computedRows.length === 0 ? (

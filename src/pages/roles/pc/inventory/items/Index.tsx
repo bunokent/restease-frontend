@@ -25,6 +25,7 @@ import {
   ShoppingCart,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useAuth } from "@/contexts/AuthContext"
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const inventoryItemsLoader = async ({ request }: LoaderFunctionArgs) => {
@@ -53,6 +54,7 @@ const Index = () => {
   const data = useLoaderData<ItemDetailPagination>()
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+  const { user } = useAuth()
 
   const [items, setItems] = useState<ItemDetailPagination>(data)
   const [currentItem, setCurrentItem] = useState<ItemDetail | null>(null)
@@ -143,40 +145,42 @@ const Index = () => {
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <Link to="restock">
-              <Button
-                size="lg"
-                variant="outline"
-                className={cn(
-                  "cursor-pointer shadow-sm transition-colors",
-                  hasWarnings
-                    ? "border-orange-300 hover:bg-orange-50 dark:border-orange-900 dark:hover:bg-orange-950/30"
-                    : "border-muted-foreground/20"
-                )}
-                disabled={lowStockCount === 0}
-                title={
-                  lowStockCount === 0
-                    ? "No low or out-of-stock items to restock"
-                    : "Create a purchase order for low / out-of-stock items"
-                }
-              >
-                <ShoppingCart
+            {user?.active_role === "property_custodian" && (
+              <Link to="restock">
+                <Button
+                  size="lg"
+                  variant="outline"
                   className={cn(
-                    "mr-1 h-4 w-4",
-                    hasWarnings && "text-orange-600 dark:text-orange-400"
+                    "cursor-pointer shadow-sm transition-colors",
+                    hasWarnings
+                      ? "border-orange-300 hover:bg-orange-50 dark:border-orange-900 dark:hover:bg-orange-950/30"
+                      : "border-muted-foreground/20"
                   )}
-                />
-                Restock Low Items
-                {lowStockCount > 0 && (
-                  <Badge
-                    variant="destructive"
-                    className="ml-2 h-5 rounded-full px-1.5 text-[10px] leading-none"
-                  >
-                    {lowStockCount}
-                  </Badge>
-                )}
-              </Button>
-            </Link>
+                  disabled={lowStockCount === 0}
+                  title={
+                    lowStockCount === 0
+                      ? "No low or out-of-stock items to restock"
+                      : "Create a purchase order for low / out-of-stock items"
+                  }
+                >
+                  <ShoppingCart
+                    className={cn(
+                      "mr-1 h-4 w-4",
+                      hasWarnings && "text-orange-600 dark:text-orange-400"
+                    )}
+                  />
+                  Restock Low Items
+                  {lowStockCount > 0 && (
+                    <Badge
+                      variant="destructive"
+                      className="ml-2 h-5 rounded-full px-1.5 text-[10px] leading-none"
+                    >
+                      {lowStockCount}
+                    </Badge>
+                  )}
+                </Button>
+              </Link>
+            )}
             <Button
               size="lg"
               className="cursor-pointer shadow-sm"

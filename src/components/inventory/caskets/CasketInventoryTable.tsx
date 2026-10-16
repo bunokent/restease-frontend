@@ -133,6 +133,16 @@ export function CasketInventoryTable({
     return "bg-green-500"
   }
 
+  // Caskets no longer carry their own reorder point. Purchased caskets are
+  // measured against the linked item's ROP; manufactured caskets against
+  // their manufacturing point.
+  const getReorderPoint = (casket: Casket) => {
+    if (casket.is_purchasable && casket.item_detail?.rop != null) {
+      return Number(casket.item_detail.rop)
+    }
+    return Number(casket.mfg_point ?? 0)
+  }
+
   async function fetchCasketsWithFilters(pageNum: number) {
     try {
       const response = await fetchCaskets(search.trim(), pageNum)
@@ -266,7 +276,7 @@ export function CasketInventoryTable({
               ) : (
                 data.map((casket) => {
                   const stockNum = Number(casket.stock)
-                  const ropNum = Number(casket.rop)
+                  const ropNum = getReorderPoint(casket)
 
                   return (
                     <TableRow

@@ -524,6 +524,18 @@ export const restockIndex = async () => {
   }
 }
 
+export const casketRestockIndex = async () => {
+  try {
+    const response = await api.get("api/purchase-orders/casket-restock")
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
 export const fetchApprovedPOCount = async () => {
   try {
     const response = await api.get(

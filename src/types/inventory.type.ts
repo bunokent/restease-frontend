@@ -89,7 +89,8 @@ export interface Casket {
   color: string
   size: string
   price: number
-  rop: number
+  mfg_point: number
+  is_purchasable: boolean
   stock: number
   created_at: string
   updated_at: string | null
@@ -103,5 +104,6 @@ export interface CasketPagination extends Pagination {
     low: number
     out: number
     healthy: number
+    restockable: number
   }
 }
