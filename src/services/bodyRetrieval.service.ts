@@ -4,6 +4,7 @@ import type {
     BodyRetrievalRecord,
     BodyRetrievalPagination,
     CreateBodyRetrievalRequest,
+    UpdateBodyRetrievalRequest,
     DriverOption,
     DuplicateCheckResult,
 } from "@/types/bodyRetrieval.type"
@@ -99,8 +100,7 @@ export const createBodyRetrieval = async (
         append("relationship", payload.relationship)
         append("phone_number", payload.phone_number)
 
-        // Client + retrieval
-        append("client_id", payload.client_id)
+        // Retrieval
         append("hospital_or_morgue", payload.hospital_or_morgue)
         append("driver_id", payload.driver_id)
         append("retrieved_at", payload.retrieved_at)
@@ -156,14 +156,12 @@ export const uploadCertificate = async (
     }
 }
 
-export const linkDeceasedToClient = async (
+export const updateBodyRetrieval = async (
     id: string,
-    clientId: string,
+    payload: UpdateBodyRetrievalRequest,
 ): Promise<{ data: BodyRetrievalRecord; message: string }> => {
     try {
-        const response = await api.patch(`/api/body-retrieval/${id}/link-client`, {
-            client_id: clientId,
-        })
+        const response = await api.patch(`/api/body-retrieval/${id}`, payload)
         return response.data
     } catch (error) {
         throw error as AxiosError
