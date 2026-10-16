@@ -1,7 +1,6 @@
 import type { AxiosError } from "axios";
 import { api } from "@/lib/axios";
 import type {
-    CreateRequest,
     CreateJobRequest,
     UpdateJobRequest,
     UpdateRequestItemPayload,

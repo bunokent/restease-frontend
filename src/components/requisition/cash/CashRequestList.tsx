@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Inbox, Loader2, Search } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { Inbox, Search } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -14,37 +13,26 @@ import type {
     CashDisbursementRequest,
     CashRequest,
     CashRequestKind,
-    CashRequestStats,
     CashReimbursementRequest,
 } from "@/types/requisition.type";
 
 import { toast } from "sonner";
 
 import CashRequestCard from "./CashRequestCard";
-import CashRequestDetailsDialog from "./CashRequestDetailsDialog";
-import { cashStatusStyle, releaseStatusForKind } from "./constants";
+import CashRequestDetailsSheet from "./CashRequestDetailsSheet";
+import { releaseStatusForKind } from "./constants";
 
 interface Props {
     kind: CashRequestKind;
-    scope?: "mine" | "all";
-    canReview?: boolean;
     currentUserId?: string;
 }
 
-const EMPTY_STATS: CashRequestStats = {
-    total: 0,
-    pending: 0,
-    approved: 0,
-    rejected: 0,
-    cancelled: 0,
-};
-
-export default function CashRequestList({
-    kind,
-    scope = "mine",
-    canReview = false,
-    currentUserId,
-}: Props) {
+/**
+ * Mobile-first list of the signed-in employee's own cash requests.
+ * Filters are horizontal chips, results are tap-target cards, and details
+ * open in a bottom sheet — all optimised for one-handed phone use.
+ */
+export default function CashRequestList({ kind, currentUserId }: Props) {
     const releaseStatus = releaseStatusForKind(kind);
 
     const filters = useMemo(
@@ -63,17 +51,23 @@ export default function CashRequestList({
     );
 
     const [requests, setRequests] = useState<CashRequest[]>([]);
-    const [stats, setStats] = useState<CashRequestStats>(EMPTY_STATS);
     const [status, setStatus] = useState("all");
     const [search, setSearch] = useState("");
     const [loading, setLoading] = useState(true);
     const [selected, setSelected] = useState<CashRequest | null>(null);
 
-    const load = useCallback(async () => {
+    useEffect(() => {
+        // `load` reads the latest filters; keeping it out of the dependency
+        // list avoids re-creating (and re-firing) it on every render.
+        load();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [kind, status, search]);
+
+    async function load() {
         setLoading(true);
         try {
             const params = {
-                scope,
+                scope: "mine" as const,
                 status,
                 search: search || undefined,
             };
@@ -84,81 +78,64 @@ export default function CashRequestList({
                     : await fetchCashReimbursementRequests(params);
 
             setRequests(data.requests);
-            setStats(data.stats);
         } catch (error) {
             console.error(error);
             toast.error("Failed to load cash requests.");
         } finally {
             setLoading(false);
         }
-    }, [kind, scope, status, search]);
-
-    useEffect(() => {
-        load();
-    }, [load]);
-
-    const releasedCount = stats[releaseStatus] ?? 0;
+    }
 
     return (
-        <div className="space-y-4">
-            {/* Stats */}
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-                <StatTile label="Total" value={stats.total} />
-                <StatTile label="Pending" value={stats.pending} tone="pending" />
-                <StatTile
-                    label="Approved"
-                    value={stats.approved}
-                    tone="approved"
-                />
-                <StatTile
-                    label={
-                        releaseStatus === "disbursed" ? "Disbursed" : "Paid"
-                    }
-                    value={releasedCount}
-                    tone="released"
+        <div className="space-y-3">
+            <div className="relative">
+                <Search className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                    className="h-11 rounded-xl pl-10"
+                    placeholder="Search requests..."
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    disabled={loading && requests.length === 0}
                 />
             </div>
 
-            {/* Search + filters */}
-            <div className="space-y-3">
-                <div className="relative">
-                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                    <Input
-                        className="pl-9"
-                        placeholder="Search by number or description..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                    />
-                </div>
-
-                <div className="flex flex-wrap gap-2">
-                    {filters.map((filter) => (
-                        <Button
+            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {filters.map((filter) => {
+                    const active = status === filter.value;
+                    return (
+                        <button
                             key={filter.value}
                             type="button"
-                            size="sm"
-                            variant={status === filter.value ? "default" : "outline"}
-                            className="h-7 px-3 text-xs"
                             onClick={() => setStatus(filter.value)}
+                            className={cn(
+                                "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors",
+                                active
+                                    ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                                    : "border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                            )}
                         >
                             {filter.label}
-                        </Button>
-                    ))}
-                </div>
+                        </button>
+                    );
+                })}
             </div>
 
-            {/* List */}
             {loading ? (
                 <div className="space-y-3">
                     {Array.from({ length: 3 }).map((_, index) => (
-                        <Skeleton key={index} className="h-24 w-full rounded-lg" />
+                        <Skeleton
+                            key={index}
+                            className="h-[136px] w-full rounded-2xl"
+                        />
                     ))}
                 </div>
             ) : requests.length === 0 ? (
-                <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed py-12 text-center">
-                    <Inbox className="h-8 w-8 text-muted-foreground" />
+                <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-dashed py-14 text-center">
+                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-muted">
+                        <Inbox className="h-5 w-5 text-muted-foreground" />
+                    </span>
                     <p className="text-sm font-medium">No requests found</p>
-                    <p className="text-xs text-muted-foreground">
+                    <p className="max-w-[16rem] text-xs text-muted-foreground">
                         {status === "all"
                             ? "Requests you submit will appear here."
                             : "Try a different status filter."}
@@ -194,59 +171,24 @@ export default function CashRequestList({
                 </div>
             )}
 
-            {loading && requests.length > 0 && (
-                <div className="flex justify-center">
-                    <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-                </div>
-            )}
-
-            {/* Details */}
             {selected && kind === "disbursement" && (
-                <CashRequestDetailsDialog
+                <CashRequestDetailsSheet
                     kind="disbursement"
                     request={selected as CashDisbursementRequest}
                     currentUserId={currentUserId}
-                    canReview={canReview}
                     onChanged={load}
                     onOpenChange={(open) => !open && setSelected(null)}
                 />
             )}
             {selected && kind === "reimbursement" && (
-                <CashRequestDetailsDialog
+                <CashRequestDetailsSheet
                     kind="reimbursement"
                     request={selected as CashReimbursementRequest}
                     currentUserId={currentUserId}
-                    canReview={canReview}
                     onChanged={load}
                     onOpenChange={(open) => !open && setSelected(null)}
                 />
             )}
-        </div>
-    );
-}
-
-function StatTile({
-    label,
-    value,
-    tone,
-}: {
-    label: string;
-    value: number;
-    tone?: "pending" | "approved" | "released";
-}) {
-    const toneClass =
-        tone === "pending"
-            ? cashStatusStyle("pending").className
-            : tone === "approved"
-              ? cashStatusStyle("approved").className
-              : tone === "released"
-                ? "bg-green-500/10 text-green-600 dark:text-green-500 border-green-500/20"
-                : "bg-muted";
-
-    return (
-        <div className={cn("rounded-lg border p-3", toneClass)}>
-            <p className="text-lg font-semibold leading-none">{value}</p>
-            <p className="mt-1 text-xs font-medium">{label}</p>
         </div>
     );
 }

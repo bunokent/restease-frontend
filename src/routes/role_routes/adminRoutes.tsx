@@ -63,6 +63,7 @@ import BodyRetrievalIndex, {
   bodyRetrievalLoader,
 } from "@/pages/roles/admin/body_retrieval/Index.tsx"
 import { PODetailLoader } from "@/pages/roles/pc/purchase_orders/Details"
+import CashRequestsIndex from "@/pages/roles/admin/requisition/cash_requests/Index.tsx"
 
 const manufacturingIndexLoader = async () => {
   const [caskets, jobOrders, carpenters, painters, designers] =
@@ -355,6 +356,10 @@ export const adminRoutes: RouteObject = {
               loader: bodyRetrievalLoader,
             },
           ],
+        },
+        {
+          path: "cash-requests",
+          Component: CashRequestsIndex,
         },
       ],
     },

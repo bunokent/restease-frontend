@@ -23,6 +23,7 @@ import {
   Shield,
   Boxes,
   MapPin,
+  Wallet,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -115,6 +116,14 @@ const AdminSidebar = () => {
         data: "purchase-orders",
         notif: PONotif,
         permission: AdminPermission.CAN_REVIEW_PURCHASE_ORDERS,
+      },
+      {
+        name: "Cash Requests",
+        url: "/admin/cash-requests",
+        icon: <Wallet />,
+        data: "cash-requests",
+        notif: null as number | null,
+        permission: null,
       },
       {
         name: "Item Inventory",
