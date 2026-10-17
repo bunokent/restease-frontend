@@ -31,7 +31,7 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   },
   payroll: {
     title: "Task-based Payroll",
-    subtitle: "Process task-based payments",
+    subtitle: "Pay rates & weekly payroll",
   },
 }
 
