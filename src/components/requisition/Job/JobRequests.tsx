@@ -55,8 +55,8 @@ const filters = [
         tint: "bg-blue-500/8 data-[highlighted]:bg-blue-500/15",
     },
     {
-        value: "declined",
-        label: "Declined",
+        value: "disapproved",
+        label: "Disapproved",
         icon: XCircle,
         accent: "bg-red-500",
         text: "text-red-600 dark:text-red-400",
@@ -158,10 +158,10 @@ export default function JobRequests() {
             title: "No approved job requests",
             description: "Approved job requests will appear here.",
         },
-        declined: {
+        disapproved: {
             icon: XCircle,
-            title: "No declined job requests",
-            description: "You don't have any declined job requests.",
+            title: "No disapproved job requests",
+            description: "You don't have any disapproved job requests.",
         },
         cancelled: {
             icon: CircleX,

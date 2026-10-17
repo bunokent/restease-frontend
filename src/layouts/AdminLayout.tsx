@@ -56,6 +56,14 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     title: "Body Retrieval",
     subtitle: "Record arrivals and deceased profiles",
   },
+  "job-requests": {
+    title: "Job Requests",
+    subtitle: "Review and process employee job requests",
+  },
+  "cash-requests": {
+    title: "Cash Requests",
+    subtitle: "Review and process employee cash requests",
+  },
 }
 
 function resolveMeta(pathname: string) {
