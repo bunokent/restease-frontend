@@ -12,7 +12,10 @@ import EmpDetails, {
 import RolesIndex, {
   employeesRolesLoader,
 } from "@/pages/roles/hr/roles/Index.tsx"
-import Payroll from "@/pages/roles/hr/Payroll.tsx"
+import Payroll, { payrollLoader } from "@/pages/roles/hr/Payroll.tsx"
+import PayrollDetails, {
+  payrollDetailsLoader,
+} from "@/pages/roles/hr/PayrollDetails.tsx"
 import ErrorBoundary from "@/pages/errors/ErrorBoundary.tsx"
 
 export const hrRoutes: RouteObject = {
@@ -34,7 +37,11 @@ export const hrRoutes: RouteObject = {
         },
         {
           path: "employees",
-          element: <PermissionRoute permission={HRPersonnelPermission.CAN_MANAGE_EMPLOYEES} />,
+          element: (
+            <PermissionRoute
+              permission={HRPersonnelPermission.CAN_MANAGE_EMPLOYEES}
+            />
+          ),
           children: [
             {
               index: true,
@@ -50,7 +57,11 @@ export const hrRoutes: RouteObject = {
         },
         {
           path: "roles",
-          element: <PermissionRoute permission={HRPersonnelPermission.CAN_MANAGE_ROLES} />,
+          element: (
+            <PermissionRoute
+              permission={HRPersonnelPermission.CAN_MANAGE_ROLES}
+            />
+          ),
           children: [
             {
               index: true,
@@ -61,8 +72,23 @@ export const hrRoutes: RouteObject = {
         },
         {
           path: "payroll",
-          element: <PermissionRoute permission={HRPersonnelPermission.CAN_MANAGE_PAYROLL} />,
-          Component: Payroll,
+          element: (
+            <PermissionRoute
+              permission={HRPersonnelPermission.CAN_MANAGE_PAYROLL}
+            />
+          ),
+          children: [
+            {
+              index: true,
+              Component: Payroll,
+              loader: payrollLoader,
+            },
+            {
+              path: ":id",
+              Component: PayrollDetails,
+              loader: payrollDetailsLoader,
+            },
+          ],
         },
       ],
     },
