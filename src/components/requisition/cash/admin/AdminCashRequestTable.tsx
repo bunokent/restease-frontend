@@ -1,4 +1,3 @@
-import { useEffect, useMemo, useState } from "react";
 import { Eye, Inbox, RefreshCw, Search } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -7,13 +6,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
-import {
     Table,
     TableBody,
     TableCell,
@@ -21,91 +13,48 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import PaginationFooter from "@/components/requisition/PaginationFooter";
 
-import {
-    fetchCashDisbursementRequests,
-    fetchCashReimbursementRequests,
-} from "@/services/requisition.service";
 import type {
     CashDisbursementRequest,
     CashRequest,
     CashRequestKind,
+    CashRequestPagination,
     CashReimbursementRequest,
 } from "@/types/requisition.type";
 
-import { toast } from "sonner";
-
-import AdminCashRequestReviewDialog from "./AdminCashRequestReviewDialog";
-import {
-    cashStatusStyle,
-    employeeName,
-    money,
-    releaseStatusForKind,
-    shortDate,
-} from "../constants";
+import { cashStatusStyle, employeeName, money, shortDate } from "../constants";
 
 interface Props {
     kind: CashRequestKind;
+    requests: CashRequest[];
+    loading: boolean;
+    status: string;
+    search: string;
+    onSearchChange: (value: string) => void;
+    onRefresh: () => void;
+    onReview: (request: CashRequest) => void;
+    meta: CashRequestPagination<CashRequest> | null;
+    onPageChange: (page: number) => void;
 }
 
-export default function AdminCashRequestTable({ kind }: Props) {
-    const releaseStatus = releaseStatusForKind(kind);
-
-    const statusOptions = useMemo(
-        () => [
-            { value: "all", label: "All statuses" },
-            { value: "pending", label: "Pending" },
-            { value: "approved", label: "Approved" },
-            { value: "rejected", label: "Rejected" },
-            {
-                value: releaseStatus,
-                label: releaseStatus === "disbursed" ? "Disbursed" : "Paid",
-            },
-            { value: "cancelled", label: "Cancelled" },
-        ],
-        [releaseStatus]
-    );
-
-    const [requests, setRequests] = useState<CashRequest[]>([]);
-    const [status, setStatus] = useState("all");
-    const [search, setSearch] = useState("");
-    const [query, setQuery] = useState("");
-    const [loading, setLoading] = useState(true);
-    const [selected, setSelected] = useState<CashRequest | null>(null);
-
-    // Debounce the search box so we don't refetch on every keystroke.
-    useEffect(() => {
-        const timer = setTimeout(() => setQuery(search.trim()), 350);
-        return () => clearTimeout(timer);
-    }, [search]);
-
-    useEffect(() => {
-        load();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [kind, status, query]);
-
-    async function load() {
-        setLoading(true);
-        try {
-            const params = {
-                scope: "all" as const,
-                status,
-                search: query || undefined,
-            };
-
-            const data =
-                kind === "disbursement"
-                    ? await fetchCashDisbursementRequests(params)
-                    : await fetchCashReimbursementRequests(params);
-
-            setRequests(data.requests);
-        } catch (error) {
-            console.error(error);
-            toast.error("Failed to load cash requests.");
-        } finally {
-            setLoading(false);
-        }
-    }
+/**
+ * Presentational desktop table for the admin cash-request queue. Filtering,
+ * pagination and the review dialog are owned by {@link AdminCashRequestsPanel}.
+ */
+export default function AdminCashRequestTable({
+    kind,
+    requests,
+    loading,
+    status,
+    search,
+    onSearchChange,
+    onRefresh,
+    onReview,
+    meta,
+    onPageChange,
+}: Props) {
+    const showFooter = !loading && meta !== null && meta.total > 0;
 
     return (
         <Card className="overflow-hidden">
@@ -123,37 +72,15 @@ export default function AdminCashRequestTable({ kind }: Props) {
                             className="h-9 pl-9"
                             placeholder="Search number, employee, purpose..."
                             value={search}
-                            onChange={(e) => setSearch(e.target.value)}
+                            onChange={(e) => onSearchChange(e.target.value)}
                         />
                     </div>
-
-                    <Select
-                        value={status}
-                        onValueChange={(value) => setStatus(value || "all")}
-                    >
-                        <SelectTrigger className="h-9 sm:w-40">
-                            <SelectValue>
-                                {statusOptions.find((o) => o.value === status)
-                                    ?.label || "All statuses"}
-                            </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                            {statusOptions.map((option) => (
-                                <SelectItem
-                                    key={option.value}
-                                    value={option.value}
-                                >
-                                    {option.label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
 
                     <Button
                         variant="outline"
                         size="icon"
                         className="h-9 w-9"
-                        onClick={() => load()}
+                        onClick={onRefresh}
                         disabled={loading}
                         aria-label="Refresh"
                     >
@@ -180,7 +107,7 @@ export default function AdminCashRequestTable({ kind }: Props) {
                             No requests to process
                         </p>
                         <p className="text-xs text-muted-foreground">
-                            {status === "all" && !query
+                            {status === "all" && !search
                                 ? "New submissions will appear here."
                                 : "Try adjusting your filters."}
                         </p>
@@ -240,7 +167,7 @@ export default function AdminCashRequestTable({ kind }: Props) {
                                     <TableRow
                                         key={request.id}
                                         className="cursor-pointer"
-                                        onClick={() => setSelected(request)}
+                                        onClick={() => onReview(request)}
                                     >
                                         <TableCell className="font-mono text-xs text-muted-foreground">
                                             {number}
@@ -271,7 +198,7 @@ export default function AdminCashRequestTable({ kind }: Props) {
                                                 size="sm"
                                                 onClick={(e) => {
                                                     e.stopPropagation();
-                                                    setSelected(request);
+                                                    onReview(request);
                                                 }}
                                             >
                                                 <Eye className="mr-1 h-3.5 w-3.5" />
@@ -284,29 +211,17 @@ export default function AdminCashRequestTable({ kind }: Props) {
                         </TableBody>
                     </Table>
                 )}
-
-                {!loading && requests.length > 0 && (
-                    <p className="border-t px-4 py-2 text-xs text-muted-foreground">
-                        {requests.length}{" "}
-                        {requests.length === 1 ? "request" : "requests"}
-                    </p>
-                )}
             </CardContent>
 
-            {selected && kind === "disbursement" && (
-                <AdminCashRequestReviewDialog
-                    kind="disbursement"
-                    request={selected as CashDisbursementRequest}
-                    onChanged={load}
-                    onOpenChange={(open) => !open && setSelected(null)}
-                />
-            )}
-            {selected && kind === "reimbursement" && (
-                <AdminCashRequestReviewDialog
-                    kind="reimbursement"
-                    request={selected as CashReimbursementRequest}
-                    onChanged={load}
-                    onOpenChange={(open) => !open && setSelected(null)}
+            {showFooter && meta && (
+                <PaginationFooter
+                    currentPage={meta.current_page}
+                    lastPage={meta.last_page}
+                    from={meta.from}
+                    to={meta.to}
+                    total={meta.total}
+                    onPageChange={onPageChange}
+                    itemLabel={meta.total === 1 ? "request" : "requests"}
                 />
             )}
         </Card>

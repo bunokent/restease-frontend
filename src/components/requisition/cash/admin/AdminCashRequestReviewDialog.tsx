@@ -47,6 +47,8 @@ import { toast } from "sonner";
 import type { AxiosError } from "axios";
 import { cn } from "@/lib/utils";
 
+import DocumentPreviewDialog from "@/components/requisition/DocumentPreviewDialog";
+
 import {
     cashStatusStyle,
     dateTime,
@@ -120,6 +122,7 @@ export default function AdminCashRequestReviewDialog({
 }: Props) {
     const [loading, setLoading] = useState(false);
     const [mode, setMode] = useState<null | "reject" | "release">(null);
+    const [previewOpen, setPreviewOpen] = useState(false);
 
     const [rejectionReason, setRejectionReason] = useState("");
 
@@ -357,15 +360,14 @@ export default function AdminCashRequestReviewDialog({
                                 className="sm:col-span-2"
                                 label={detail.documentLabel}
                                 value={
-                                    <a
-                                        href={detail.documentUrl}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                        className="inline-flex items-center gap-1.5 text-primary underline underline-offset-2"
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => setPreviewOpen(true)}
                                     >
-                                        <FileText className="h-3.5 w-3.5" />
-                                        View attachment
-                                    </a>
+                                        <FileText className="mr-1.5 h-3.5 w-3.5" />
+                                        Preview attachment
+                                    </Button>
                                 }
                             />
                         )}
@@ -646,6 +648,13 @@ export default function AdminCashRequestReviewDialog({
                         </>
                     )}
                 </DialogFooter>
+
+                <DocumentPreviewDialog
+                    url={detail.documentUrl}
+                    title={detail.documentLabel}
+                    open={previewOpen}
+                    onOpenChange={setPreviewOpen}
+                />
             </DialogContent>
         </Dialog>
     );

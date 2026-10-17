@@ -4,7 +4,7 @@ import type {
     CreateJobRequest,
     UpdateJobRequest,
     JobRequest,
-    JobRequestListResponse,
+    JobRequestPagination,
     FulfillJobRequestPayload,
     UpdateRequestItemPayload,
     AddRequestItemPayload,
@@ -12,6 +12,7 @@ import type {
     CashDisbursementRequest,
     CashReimbursementRequest,
     CashRequestListResponse,
+    CashRequestPagination,
     CreateCashDisbursementRequest,
     CreateCashReimbursementRequest,
     ReleaseCashDisbursementPayload,
@@ -184,11 +185,13 @@ export async function updateJobRequest(id: string, data: Partial<UpdateJobReques
 interface JobRequestQuery {
     status?: string;
     search?: string;
+    page?: number;
+    per_page?: number;
 }
 
-/** Admin processing queue — every job request with optional filters + stats. */
+/** Admin processing queue — paginated job requests with optional filters + stats. */
 export async function fetchJobRequests(query: JobRequestQuery = {}) {
-    const response = await api.get<{ data: JobRequestListResponse }>(
+    const response = await api.get<{ data: JobRequestPagination }>(
         "/api/job-request",
         { params: query }
     );
@@ -228,6 +231,8 @@ interface CashRequestQuery {
     scope?: "mine" | "all";
     status?: string;
     search?: string;
+    page?: number;
+    per_page?: number;
 }
 
 /** Build a FormData body for a create request, appending the file when present. */
@@ -254,6 +259,15 @@ export async function fetchCashDisbursementRequests(query: CashRequestQuery = {}
     const response = await api.get<{ data: CashRequestListResponse<CashDisbursementRequest> }>(
         "/api/cash-disbursement-request",
         { params: query }
+    );
+    return response.data.data;
+}
+
+/** Admin queue — paginated disbursement requests across all employees. */
+export async function fetchAdminCashDisbursementRequests(query: CashRequestQuery = {}) {
+    const response = await api.get<{ data: CashRequestPagination<CashDisbursementRequest> }>(
+        "/api/cash-disbursement-request",
+        { params: { ...query, scope: "all" } }
     );
     return response.data.data;
 }
@@ -319,6 +333,15 @@ export async function fetchCashReimbursementRequests(query: CashRequestQuery = {
     const response = await api.get<{ data: CashRequestListResponse<CashReimbursementRequest> }>(
         "/api/cash-reimbursement-request",
         { params: query }
+    );
+    return response.data.data;
+}
+
+/** Admin queue — paginated reimbursement requests across all employees. */
+export async function fetchAdminCashReimbursementRequests(query: CashRequestQuery = {}) {
+    const response = await api.get<{ data: CashRequestPagination<CashReimbursementRequest> }>(
+        "/api/cash-reimbursement-request",
+        { params: { ...query, scope: "all" } }
     );
     return response.data.data;
 }
