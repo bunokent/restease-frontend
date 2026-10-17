@@ -1,4 +1,3 @@
-import { useEffect, useState } from "react";
 import { Eye, Inbox, RefreshCw, Search } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -7,13 +6,6 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
-import {
     Table,
     TableBody,
     TableCell,
@@ -21,66 +13,40 @@ import {
     TableHeader,
     TableRow,
 } from "@/components/ui/table";
+import PaginationFooter from "@/components/requisition/PaginationFooter";
 
-import { fetchJobRequests } from "@/services/requisition.service";
-import type { JobRequest } from "@/types/requisition.type";
+import type { JobRequest, JobRequestPagination } from "@/types/requisition.type";
 
-import { toast } from "sonner";
-
-import AdminJobRequestReviewDialog from "./AdminJobRequestReviewDialog";
 import { employeeName, jobStatusStyle, roleLabel, shortDate } from "./constants";
 
-const STATUS_OPTIONS = [
-    { value: "all", label: "All statuses" },
-    { value: "pending", label: "Pending" },
-    { value: "approved", label: "Approved" },
-    { value: "disapproved", label: "Disapproved" },
-    { value: "completed", label: "Completed" },
-    { value: "cancelled", label: "Cancelled" },
-];
+interface Props {
+    requests: JobRequest[];
+    loading: boolean;
+    status: string;
+    search: string;
+    onSearchChange: (value: string) => void;
+    onRefresh: () => void;
+    onReview: (request: JobRequest) => void;
+    meta: JobRequestPagination | null;
+    onPageChange: (page: number) => void;
+}
 
-export default function AdminJobRequestTable() {
-    const [requests, setRequests] = useState<JobRequest[]>([]);
-    const [status, setStatus] = useState("all");
-    const [search, setSearch] = useState("");
-    const [query, setQuery] = useState("");
-    const [loading, setLoading] = useState(true);
-    const [selected, setSelected] = useState<JobRequest | null>(null);
-
-    // Debounce the search box so we don't refetch on every keystroke.
-    useEffect(() => {
-        const timer = setTimeout(() => setQuery(search.trim()), 350);
-        return () => clearTimeout(timer);
-    }, [search]);
-
-    useEffect(() => {
-        load();
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [status, query]);
-
-    async function load() {
-        setLoading(true);
-        try {
-            const data = await fetchJobRequests({
-                status,
-                search: query || undefined,
-            });
-
-            // The active request may have just changed; refresh it in place
-            // so the review dialog keeps showing up-to-date data.
-            setRequests(data.requests);
-            setSelected((current) =>
-                current
-                    ? (data.requests.find((r) => r.id === current.id) ?? null)
-                    : null
-            );
-        } catch (error) {
-            console.error(error);
-            toast.error("Failed to load job requests.");
-        } finally {
-            setLoading(false);
-        }
-    }
+/**
+ * Presentational desktop table for the admin job-request queue. Filtering,
+ * pagination and the review dialog are owned by {@link AdminJobRequestsPanel}.
+ */
+export default function AdminJobRequestTable({
+    requests,
+    loading,
+    status,
+    search,
+    onSearchChange,
+    onRefresh,
+    onReview,
+    meta,
+    onPageChange,
+}: Props) {
+    const showFooter = !loading && meta !== null && meta.total > 0;
 
     return (
         <Card className="overflow-hidden">
@@ -94,37 +60,15 @@ export default function AdminJobRequestTable() {
                             className="h-9 pl-9"
                             placeholder="Search employee, job type, role..."
                             value={search}
-                            onChange={(e) => setSearch(e.target.value)}
+                            onChange={(e) => onSearchChange(e.target.value)}
                         />
                     </div>
-
-                    <Select
-                        value={status}
-                        onValueChange={(value) => setStatus(value || "all")}
-                    >
-                        <SelectTrigger className="h-9 sm:w-40">
-                            <SelectValue>
-                                {STATUS_OPTIONS.find((o) => o.value === status)
-                                    ?.label || "All statuses"}
-                            </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                            {STATUS_OPTIONS.map((option) => (
-                                <SelectItem
-                                    key={option.value}
-                                    value={option.value}
-                                >
-                                    {option.label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
 
                     <Button
                         variant="outline"
                         size="icon"
                         className="h-9 w-9"
-                        onClick={() => load()}
+                        onClick={onRefresh}
                         disabled={loading}
                         aria-label="Refresh"
                     >
@@ -151,7 +95,7 @@ export default function AdminJobRequestTable() {
                             No requests to process
                         </p>
                         <p className="text-xs text-muted-foreground">
-                            {status === "all" && !query
+                            {status === "all" && !search
                                 ? "New submissions will appear here."
                                 : "Try adjusting your filters."}
                         </p>
@@ -181,7 +125,7 @@ export default function AdminJobRequestTable() {
                                     <TableRow
                                         key={request.id}
                                         className="cursor-pointer"
-                                        onClick={() => setSelected(request)}
+                                        onClick={() => onReview(request)}
                                     >
                                         <TableCell className="font-mono text-xs text-muted-foreground">
                                             #{request.id.slice(0, 8)}
@@ -212,7 +156,7 @@ export default function AdminJobRequestTable() {
                                                 size="sm"
                                                 onClick={(e) => {
                                                     e.stopPropagation();
-                                                    setSelected(request);
+                                                    onReview(request);
                                                 }}
                                             >
                                                 <Eye className="mr-1 h-3.5 w-3.5" />
@@ -225,20 +169,17 @@ export default function AdminJobRequestTable() {
                         </TableBody>
                     </Table>
                 )}
-
-                {!loading && requests.length > 0 && (
-                    <p className="border-t px-4 py-2 text-xs text-muted-foreground">
-                        {requests.length}{" "}
-                        {requests.length === 1 ? "request" : "requests"}
-                    </p>
-                )}
             </CardContent>
 
-            {selected && (
-                <AdminJobRequestReviewDialog
-                    request={selected}
-                    onChanged={load}
-                    onOpenChange={(open) => !open && setSelected(null)}
+            {showFooter && meta && (
+                <PaginationFooter
+                    currentPage={meta.current_page}
+                    lastPage={meta.last_page}
+                    from={meta.from}
+                    to={meta.to}
+                    total={meta.total}
+                    onPageChange={onPageChange}
+                    itemLabel={meta.total === 1 ? "request" : "requests"}
                 />
             )}
         </Card>

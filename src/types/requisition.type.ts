@@ -1,3 +1,4 @@
+import type { Pagination } from "@/types/shared.types";
 import type { Transport } from "@/types/transport.type";
 
 export interface Item {
@@ -199,6 +200,12 @@ export interface JobRequestListResponse {
     stats: JobRequestStats;
 }
 
+/** Paginated admin job-request queue (Laravel paginator + aggregate stats). */
+export interface JobRequestPagination extends Pagination {
+    data: JobRequest[];
+    stats: JobRequestStats;
+}
+
 export interface UpdateJobRequest {
     job_type_id: number;
     description: string;
@@ -384,5 +391,11 @@ export interface CashRequestStats {
 
 export interface CashRequestListResponse<T> {
     requests: T[];
+    stats: CashRequestStats;
+}
+
+/** Paginated admin cash-request queue (Laravel paginator + aggregate stats). */
+export interface CashRequestPagination<T> extends Pagination {
+    data: T[];
     stats: CashRequestStats;
 }
