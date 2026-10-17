@@ -1,4 +1,4 @@
-import { Navigate, type RouteObject } from "react-router-dom"
+import { Navigate, type RouteObject, type LoaderFunctionArgs } from "react-router-dom"
 import RoleGuard from "@/routes/RoleGuard.tsx"
 import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
 import DesignerHome from "@/pages/roles/designer/Home.tsx"
@@ -6,16 +6,26 @@ import DesignerRequest from "@/pages/roles/designer/Request.tsx"
 import ErrorBoundary from "@/pages/errors/ErrorBoundary";
 import EmployeeLayout from "@/layouts/EmployeeLayout";
 import DesignerSettings from "@/pages/roles/designer/Settings.tsx";
-
-// ✅ ADDED IMPORTS
 import DesignerJobs from "@/pages/roles/designer/Jobs.tsx"
 import DesignerHistory from "@/pages/roles/designer/History.tsx"
+import DesignerNotification from "@/pages/roles/designer/Notification.tsx"
 import {
   fetchDesignerDashboard,
   fetchDesignerHistory,
 } from "@/services/manufacturing.service.ts"
 
-// ✅ ADDED LOADERS
+const designerHomeLoader = async ({ request }: LoaderFunctionArgs) => {
+  const url = new URL(request.url)
+  const from = url.searchParams.get("from") ?? undefined
+  const to = url.searchParams.get("to") ?? undefined
+  try {
+    return await fetchDesignerDashboard({ from, to })
+  } catch (error) {
+    console.error("Failed to load designer dashboard:", error)
+    return []
+  }
+}
+
 const designerJobsLoader = async () => {
   try {
     return await fetchDesignerDashboard()
@@ -25,9 +35,12 @@ const designerJobsLoader = async () => {
   }
 }
 
-const designerHistoryLoader = async () => {
+const designerHistoryLoader = async ({ request }: LoaderFunctionArgs) => {
+  const url = new URL(request.url)
+  const from = url.searchParams.get("from") ?? undefined
+  const to = url.searchParams.get("to") ?? undefined
   try {
-    return await fetchDesignerHistory()
+    return await fetchDesignerHistory({ from, to })
   } catch (error) {
     console.error("Failed to load designer history:", error)
     return []
@@ -40,38 +53,17 @@ export const designerRoutes: RouteObject = {
   children: [
     {
       path: "designer",
-        element: <EmployeeLayout />,
-        errorElement: <ErrorBoundary />,
-        children: [
-          {
-            index: true,
-            element: <Navigate to="home" replace />,
-          },
-          {
-            path: "home",
-            Component: DesignerHome,
-          },
-          {
-            path: "request",
-            Component: DesignerRequest,
-          },
-          // ✅ ADDED ROUTE
-          {
-            path: "job-orders",
-            Component: DesignerJobs,
-            loader: designerJobsLoader,
-          },
-          // ✅ ADDED ROUTE
-          {
-            path: "history",
-            Component: DesignerHistory,
-            loader: designerHistoryLoader,
-          },
-          {
-            path: "settings",
-            Component: DesignerSettings,
-          },
-        ],
-      },
+      element: <EmployeeLayout />,
+      errorElement: <ErrorBoundary />,
+      children: [
+        { index: true, element: <Navigate to="home" replace /> },
+        { path: "home", Component: DesignerHome, loader: designerHomeLoader },
+        { path: "request", Component: DesignerRequest },
+        { path: "job-orders", Component: DesignerJobs, loader: designerJobsLoader },
+        { path: "history", Component: DesignerHistory, loader: designerHistoryLoader },
+        { path: "settings", Component: DesignerSettings },
+        { path: "notifications", Component: DesignerNotification },
+      ],
+    },
   ],
-};
+}

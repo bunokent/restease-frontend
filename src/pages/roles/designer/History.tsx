@@ -21,6 +21,7 @@ import {
 import { Palette, Search, CheckCircle2, Clock, Eye } from "lucide-react"
 import type { CasketRequest } from "@/types/manufacturing.type"
 import JobOrderDetails from "@/components/manufacturing/job_orders/JobOrderDetails"
+import { DateRangeFilter } from "@/components/manufacturing/DateRangeFilter"
 
 const History = () => {
   const jobs = useLoaderData<CasketRequest[]>() ?? []
@@ -29,16 +30,15 @@ const History = () => {
   const [selectedJob, setSelectedJob] = useState<CasketRequest | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
 
+  // ✅ Matches Dashboard's counts exactly
   const stats = useMemo(() => {
-    const total = jobs.length
     const completed = jobs.filter(
       (j) => j.manufactured_casket?.designed
     ).length
     const inProgress = jobs.filter(
       (j) => j.manufactured_casket?.status === "designer_accepted"
     ).length
-
-    return { total, completed, inProgress }
+    return { completed, inProgress }
   }, [jobs])
 
   const filtered = useMemo(() => {
@@ -74,20 +74,10 @@ const History = () => {
         </p>
       </div>
 
-      {/* Stats */}
-      <div className="grid gap-4 sm:grid-cols-3">
-        <Card>
-          <CardContent className="flex items-center gap-4 p-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-500/10 text-blue-500">
-              <Palette className="h-6 w-6" />
-            </div>
-            <div>
-              <p className="text-2xl font-bold">{stats.total}</p>
-              <p className="text-xs text-muted-foreground">Total Assigned</p>
-            </div>
-          </CardContent>
-        </Card>
+      <DateRangeFilter />
 
+      {/* Only 2 cards: Completed + In Progress */}
+      <div className="grid gap-4 sm:grid-cols-2">
         <Card>
           <CardContent className="flex items-center gap-4 p-4">
             <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-500/10 text-green-500">
@@ -113,7 +103,6 @@ const History = () => {
         </Card>
       </div>
 
-      {/* Search */}
       <div className="relative w-full max-w-md">
         <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
         <Input
@@ -124,7 +113,6 @@ const History = () => {
         />
       </div>
 
-      {/* Table */}
       <div className="rounded-md border">
         <Table>
           <TableHeader>
@@ -145,7 +133,9 @@ const History = () => {
                   colSpan={7}
                   className="text-center text-muted-foreground"
                 >
-                  {search ? `No results for "${search}"` : "No history yet."}
+                  {search
+                    ? `No results for "${search}"`
+                    : "No history in this date range."}
                 </TableCell>
               </TableRow>
             ) : (
@@ -186,7 +176,6 @@ const History = () => {
         </Table>
       </div>
 
-      {/* Details Dialog */}
       <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
         <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
           <DialogHeader>

@@ -34,6 +34,23 @@ export interface BulkDeleteResponse {
   blocked: string[]
 }
 
+export interface DateRangeParams {
+  from?: string
+  to?: string
+}
+
+// ══════════════════════════════════════════════
+// HELPER: Build query string for date range
+// ══════════════════════════════════════════════
+function dateQuery(params?: DateRangeParams): string {
+  if (!params) return ""
+  const q = new URLSearchParams()
+  if (params.from) q.set("from", params.from)
+  if (params.to) q.set("to", params.to)
+  const s = q.toString()
+  return s ? `?${s}` : ""
+}
+
 // ══════════════════════════════════════════════
 // 1. CASKET CATALOG
 // ══════════════════════════════════════════════
@@ -228,33 +245,45 @@ export const carpenterBuild = async (
 }
 
 // ══════════════════════════════════════════════
-// 5. WORKER DASHBOARDS
+// 5. WORKER DASHBOARDS  (with date range)
 // ══════════════════════════════════════════════
 
-export const fetchCarpenterDashboard = async (): Promise<CasketRequest[]> => {
+export const fetchCarpenterDashboard = async (
+  params?: DateRangeParams
+): Promise<CasketRequest[]> => {
   try {
-    const response = await api.get("/api/manufacturing/dashboard/carpenter")
-    if (response.status === 200) return response.data.data
+    const response = await api.get(
+      `/api/manufacturing/dashboard/carpenter${dateQuery(params)}`
+    )
+    if (response.status === 200) return response.data.data ?? []
     throw new Error("Failed to fetch carpenter dashboard")
   } catch (error) {
     throw error as AxiosError
   }
 }
 
-export const fetchPainterDashboard = async (): Promise<CasketRequest[]> => {
+export const fetchPainterDashboard = async (
+  params?: DateRangeParams
+): Promise<CasketRequest[]> => {
   try {
-    const response = await api.get("/api/manufacturing/dashboard/painter")
-    if (response.status === 200) return response.data.data
+    const response = await api.get(
+      `/api/manufacturing/dashboard/painter${dateQuery(params)}`
+    )
+    if (response.status === 200) return response.data.data ?? []
     throw new Error("Failed to fetch painter dashboard")
   } catch (error) {
     throw error as AxiosError
   }
 }
 
-export const fetchDesignerDashboard = async (): Promise<CasketRequest[]> => {
+export const fetchDesignerDashboard = async (
+  params?: DateRangeParams
+): Promise<CasketRequest[]> => {
   try {
-    const response = await api.get("/api/manufacturing/dashboard/designer")
-    if (response.status === 200) return response.data.data
+    const response = await api.get(
+      `/api/manufacturing/dashboard/designer${dateQuery(params)}`
+    )
+    if (response.status === 200) return response.data.data ?? []
     throw new Error("Failed to fetch designer dashboard")
   } catch (error) {
     throw error as AxiosError
@@ -366,33 +395,45 @@ export const designJob = async (
 }
 
 // ══════════════════════════════════════════════
-// 8. WORKER HISTORY
+// 8. WORKER HISTORY  (with date range)
 // ══════════════════════════════════════════════
 
-export const fetchCarpenterHistory = async (): Promise<CasketRequest[]> => {
+export const fetchCarpenterHistory = async (
+  params?: DateRangeParams
+): Promise<CasketRequest[]> => {
   try {
-    const response = await api.get("/api/manufacturing/history/carpenter")
-    if (response.status === 200) return response.data.data
+    const response = await api.get(
+      `/api/manufacturing/history/carpenter${dateQuery(params)}`
+    )
+    if (response.status === 200) return response.data.data ?? []
     throw new Error("Failed to fetch carpenter history")
   } catch (error) {
     throw error as AxiosError
   }
 }
 
-export const fetchPainterHistory = async (): Promise<CasketRequest[]> => {
+export const fetchPainterHistory = async (
+  params?: DateRangeParams
+): Promise<CasketRequest[]> => {
   try {
-    const response = await api.get("/api/manufacturing/history/painter")
-    if (response.status === 200) return response.data.data
+    const response = await api.get(
+      `/api/manufacturing/history/painter${dateQuery(params)}`
+    )
+    if (response.status === 200) return response.data.data ?? []
     throw new Error("Failed to fetch painter history")
   } catch (error) {
     throw error as AxiosError
   }
 }
 
-export const fetchDesignerHistory = async (): Promise<CasketRequest[]> => {
+export const fetchDesignerHistory = async (
+  params?: DateRangeParams
+): Promise<CasketRequest[]> => {
   try {
-    const response = await api.get("/api/manufacturing/history/designer")
-    if (response.status === 200) return response.data.data
+    const response = await api.get(
+      `/api/manufacturing/history/designer${dateQuery(params)}`
+    )
+    if (response.status === 200) return response.data.data ?? []
     throw new Error("Failed to fetch designer history")
   } catch (error) {
     throw error as AxiosError
