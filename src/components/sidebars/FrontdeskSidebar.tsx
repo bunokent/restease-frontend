@@ -17,12 +17,23 @@ import {
   Archive,
   ConciergeBell,
   MapPin,
+  Megaphone,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
+import { useAuth } from "@/contexts/AuthContext"
+import { FrontdeskPermission } from "@/constants/Permissions"
 
-const sidebarNavigations = [
+type SidebarNav = {
+  name: string
+  url: string
+  icon: ReactNode
+  data: string
+  permission?: string
+}
+
+const sidebarNavigations: SidebarNav[] = [
   {
     name: "Dashboard",
     url: "/frontdesk/dashboard",
@@ -47,10 +58,18 @@ const sidebarNavigations = [
     icon: <MapPin />,
     data: "body-retrievals",
   },
+  {
+    name: "Announcements",
+    url: "/frontdesk/announcements",
+    icon: <Megaphone />,
+    data: "announcements",
+    permission: FrontdeskPermission.CAN_MANAGE_ANNOUNCEMENTS,
+  },
 ]
 
 const FrontdeskSidebar = () => {
   const { pathname } = useLocation()
+  const { user } = useAuth()
   const [now, setNow] = useState(new Date())
 
   useEffect(() => {
@@ -69,6 +88,12 @@ const FrontdeskSidebar = () => {
     minute: "2-digit",
     hour12: true,
   })
+
+  const userPermissions = user?.permissions?.map((p) => p.name) ?? []
+
+  const filteredNavigations = sidebarNavigations.filter(
+    (nav) => !nav.permission || userPermissions.includes(nav.permission)
+  )
 
   return (
     <Sidebar>
@@ -96,7 +121,7 @@ const FrontdeskSidebar = () => {
 
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
-              {sidebarNavigations.map((nav) => {
+              {filteredNavigations.map((nav) => {
                 const isActive =
                   pathname === nav.url || pathname.startsWith(nav.url + "/")
                 return (

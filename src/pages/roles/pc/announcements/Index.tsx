@@ -8,8 +8,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { getAnnouncements } from "@/services/announcement.service"
-import type { Announcement } from "@/types/announcement.types"
+import { getActiveAnnouncements } from "@/services/announcement.service"
+import type { Announcement } from "@/types/announcement.type"
 import AnnouncementsGrid from "@/components/announcements/AnnouncementsGrid"
 
 const PropertyCustodianAnnouncementsIndex = () => {
@@ -22,14 +22,8 @@ const PropertyCustodianAnnouncementsIndex = () => {
     const fetchAnnouncements = async () => {
       setLoading(true)
       try {
-        const response = await getAnnouncements()
-        if (response?.data?.announcements) {
-          // Custodians only see active announcements
-          const visible = response.data.announcements.filter(
-            (a) => a.status === "active"
-          )
-          setAnnouncements(visible)
-        }
+        const response = await getActiveAnnouncements()
+        setAnnouncements(response?.data?.announcements ?? [])
       } catch (error) {
         console.error("Failed to fetch announcements:", error)
       } finally {
@@ -83,7 +77,10 @@ const PropertyCustodianAnnouncementsIndex = () => {
           />
         </div>
 
-        <Select value={typeFilter} onValueChange={setTypeFilter}>
+        <Select
+          value={typeFilter}
+          onValueChange={(value) => setTypeFilter(value ?? "all")}
+        >
           <SelectTrigger className="w-full sm:w-[180px]">
             <SelectValue placeholder="All Types" />
           </SelectTrigger>

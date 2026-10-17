@@ -9,7 +9,6 @@ import {
   Search,
   X,
   ArrowLeft,
-  ArrowRight,
   AlertCircle,
   Clock,
 } from "lucide-react"
@@ -30,7 +29,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import { getActiveAnnouncements } from "@/services/announcement.service"
-import type { Announcement } from "@/types/announcement"
+import type { Announcement } from "@/types/announcement.type"
 import { cn } from "@/lib/utils"
 
 /* ─────────────────────────────────────────────
@@ -148,8 +147,11 @@ export default function AnnouncementsPage() {
         })
 
         setAnnouncements(sorted)
-      } catch (err: any) {
-        setError(err.response?.data?.message ?? "Failed to load announcements")
+      } catch (err) {
+        const error = err as { response?: { data?: { message?: string } } }
+        setError(
+          error.response?.data?.message ?? "Failed to load announcements"
+        )
         setAnnouncements([])
       } finally {
         setLoading(false)
@@ -201,13 +203,11 @@ export default function AnnouncementsPage() {
             <Button
               variant="ghost"
               size="sm"
-              asChild
+              render={<Link to="/" />}
               className="mb-3 -ml-2 h-7 text-muted-foreground hover:text-foreground"
             >
-              <Link to="/">
-                <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
-                Back
-              </Link>
+              <ArrowLeft className="mr-1.5 h-3.5 w-3.5" />
+              Back
             </Button>
 
             <motion.div
