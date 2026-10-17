@@ -6,41 +6,25 @@ import {
     Settings,
     History,
     Home,
+    Bell,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useNotificationsContext } from "@/contexts/NotificationsContext";
 
 export default function EmployeeNavbar() {
     const { pathname } = useLocation();
     const { user } = useAuth();
+    const { unreadCount } = useNotificationsContext();
 
     const role = user?.active_role?.toLowerCase();
 
     const navigations = [
-        {
-            name: "Home",
-            url: `/${role}/home`,
-            icon: Home,
-        },
-        {
-            name: "Jobs",
-            url: `/${role}/job-orders`,
-            icon: BriefcaseBusiness,
-        },
-        {
-            name: "Request",
-            url: `/${role}/request`,
-            icon: FilePlus2,
-        },
-        {
-            name: "History",
-            url: `/${role}/history`,
-            icon: History,
-        },
-        {
-            name: "Settings",
-            url: `/${role}/settings`,
-            icon: Settings,
-        },
+        { name: "Home", url: `/${role}/home`, icon: Home },
+        { name: "Jobs", url: `/${role}/job-orders`, icon: BriefcaseBusiness },
+        { name: "Request", url: `/${role}/request`, icon: FilePlus2 },
+        { name: "Alerts", url: `/${role}/notifications`, icon: Bell },
+        { name: "History", url: `/${role}/history`, icon: History },
+        { name: "Settings", url: `/${role}/settings`, icon: Settings },
     ];
 
     return (
@@ -51,12 +35,13 @@ export default function EmployeeNavbar() {
                 pb-[env(safe-area-inset-bottom)]
             "
         >
-            <div className="grid h-16 grid-cols-5">
+            <div className="grid h-16 grid-cols-6">
                 {navigations.map((nav) => {
                     const Icon = nav.icon;
                     const active =
                         pathname === nav.url ||
                         pathname.startsWith(nav.url + "/");
+                    const isAlerts = nav.name === "Alerts";
 
                     return (
                         <Link
@@ -72,12 +57,20 @@ export default function EmployeeNavbar() {
                             )}
                             aria-current={active ? "page" : undefined}
                         >
-                            <Icon
-                                className={cn(
-                                    "h-5 w-5",
-                                    active && "stroke-[2.2]"
+                            <div className="relative">
+                                <Icon
+                                    className={cn(
+                                        "h-5 w-5",
+                                        active && "stroke-[2.2]"
+                                    )}
+                                />
+
+                                {isAlerts && unreadCount > 0 && (
+                                    <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">
+                                        {unreadCount > 99 ? "99+" : unreadCount}
+                                    </span>
                                 )}
-                            />
+                            </div>
                             <span className="text-[10px] font-medium leading-none">
                                 {nav.name}
                             </span>

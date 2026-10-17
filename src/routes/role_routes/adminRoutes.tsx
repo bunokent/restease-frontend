@@ -47,7 +47,7 @@ import RolesIndex, {
   employeesRolesLoader,
 } from "@/pages/roles/admin/roles/Index.tsx"
 
-// ✅ MANUFACTURING IMPORTS
+
 import ManufacturingIndex from "@/pages/roles/admin/manufacturing/Index.tsx"
 import ManufacturingDetails from "@/pages/roles/admin/manufacturing/Details.tsx"
 import {
@@ -66,16 +66,32 @@ import { PODetailLoader } from "@/pages/roles/pc/purchase_orders/Details"
 import CashRequestsIndex from "@/pages/roles/admin/requisition/cash_requests/Index.tsx"
 import JobRequestsIndex from "@/pages/roles/admin/requisition/job_requests/Index.tsx"
 
+
 const manufacturingIndexLoader = async () => {
-  const [caskets, jobOrders, carpenters, painters, designers] =
-    await Promise.all([
-      fetchCaskets(),
-      fetchJobOrders(),
-      fetchWorkersByRole("carpenter"),
-      fetchWorkersByRole("painter"),
-      fetchWorkersByRole("designer"),
-    ])
-  return { caskets, jobOrders, carpenters, painters, designers }
+  const results = await Promise.allSettled([
+    fetchCaskets(),
+    fetchJobOrders(),
+    fetchWorkersByRole("carpenter"),
+    fetchWorkersByRole("painter"),
+    fetchWorkersByRole("designer"),
+  ])
+
+  const getValue = <T,>(
+    result: PromiseSettledResult<T>,
+    fallback: T
+  ): T => {
+    if (result.status === "fulfilled") return result.value
+    console.error("Loader failed:", result.reason)
+    return fallback
+  }
+
+  return {
+    caskets: getValue(results[0], []),
+    jobOrders: getValue(results[1], []),
+    carpenters: getValue(results[2], []),
+    painters: getValue(results[3], []),
+    designers: getValue(results[4], []),
+  }
 }
 
 const manufacturingDetailsLoader = async ({ params }: any) => {

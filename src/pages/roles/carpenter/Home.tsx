@@ -1,5 +1,5 @@
-import { useLoaderData, useNavigate } from "react-router-dom"
 import { useMemo } from "react"
+import { useLoaderData, useNavigate } from "react-router-dom"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -16,6 +16,7 @@ import {
 } from "lucide-react"
 import type { CasketRequest } from "@/types/manufacturing.type"
 import { useAuth } from "@/contexts/AuthContext"
+import { DateRangeFilter } from "@/components/manufacturing/DateRangeFilter"
 
 const Home = () => {
   const jobs = useLoaderData<CasketRequest[]>() ?? []
@@ -71,7 +72,7 @@ const Home = () => {
   }, [jobs])
 
   // ─────────────────────────────────────
-  // Upcoming deadlines (pending + in-progress, sorted by deadline)
+  // Upcoming deadlines
   // ─────────────────────────────────────
   const upcomingDeadlines = useMemo(() => {
     return [...jobs]
@@ -81,20 +82,15 @@ const Home = () => {
       })
       .filter((j) => j.deadline)
       .sort((a, b) => {
-        return (
-          new Date(a.deadline).getTime() - new Date(b.deadline).getTime()
-        )
+        return new Date(a.deadline).getTime() - new Date(b.deadline).getTime()
       })
       .slice(0, 4)
   }, [jobs])
 
-  // Completion rate (visual motivation)
   const completionRate = useMemo(() => {
-    const totalAssigned = jobs.filter((j) => j.manufactured_casket?.created_by)
-      .length
-    if (totalAssigned === 0) return 0
-    return Math.round((stats.totalCompleted / totalAssigned) * 100)
-  }, [jobs, stats.totalCompleted])
+    if (jobs.length === 0) return 0
+    return Math.round((stats.totalCompleted / jobs.length) * 100)
+  }, [jobs.length, stats.totalCompleted])
 
   return (
     <div className="space-y-6 p-5">
@@ -149,6 +145,9 @@ const Home = () => {
         </div>
       </div>
 
+      {/* ── DATE RANGE FILTER ── */}
+      <DateRangeFilter />
+
       {/* ── STATS GRID ── */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="group relative overflow-hidden border-l-4 border-l-yellow-500 transition-all hover:shadow-md">
@@ -157,9 +156,7 @@ const Home = () => {
               <AlertCircle className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-2xl font-bold leading-none">
-                {stats.pending}
-              </p>
+              <p className="text-2xl font-bold leading-none">{stats.pending}</p>
               <p className="mt-1 text-xs text-muted-foreground">Pending Jobs</p>
             </div>
           </CardContent>
@@ -174,9 +171,7 @@ const Home = () => {
               <p className="text-2xl font-bold leading-none">
                 {stats.inProgress}
               </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                In Progress
-              </p>
+              <p className="mt-1 text-xs text-muted-foreground">In Progress</p>
             </div>
           </CardContent>
         </Card>
@@ -214,7 +209,7 @@ const Home = () => {
 
       {/* ── MAIN GRID: Deadlines + Quick Actions ── */}
       <div className="grid gap-4 lg:grid-cols-3">
-        {/* Upcoming Deadlines (2 cols) */}
+        {/* Upcoming Deadlines */}
         <Card className="lg:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
             <div>
@@ -310,7 +305,7 @@ const Home = () => {
           </CardContent>
         </Card>
 
-        {/* Quick Actions (1 col) */}
+        {/* Quick Actions */}
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Quick Actions</CardTitle>

@@ -1,5 +1,5 @@
-import { useLoaderData, useNavigate } from "react-router-dom"
 import { useMemo } from "react"
+import { useLoaderData, useNavigate } from "react-router-dom"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -16,6 +16,7 @@ import {
 } from "lucide-react"
 import type { CasketRequest } from "@/types/manufacturing.type"
 import { useAuth } from "@/contexts/AuthContext"
+import { DateRangeFilter } from "@/components/manufacturing/DateRangeFilter"
 
 const Home = () => {
   const jobs = useLoaderData<CasketRequest[]>() ?? []
@@ -24,9 +25,6 @@ const Home = () => {
 
   const fName = user?.employee?.f_name ?? "Painter"
 
-  // ─────────────────────────────────────
-  // Stats
-  // ─────────────────────────────────────
   const stats = useMemo(() => {
     const pending = jobs.filter(
       (j) => j.manufactured_casket?.status === "carpented"
@@ -56,9 +54,6 @@ const Home = () => {
     return { pending, inProgress, completedToday, totalCompleted, assigned }
   }, [jobs])
 
-  // ─────────────────────────────────────
-  // Recently completed (last 5)
-  // ─────────────────────────────────────
   const recentJobs = useMemo(() => {
     return [...jobs]
       .filter((j) => j.manufactured_casket?.painted)
@@ -70,9 +65,6 @@ const Home = () => {
       .slice(0, 5)
   }, [jobs])
 
-  // ─────────────────────────────────────
-  // Upcoming deadlines
-  // ─────────────────────────────────────
   const upcomingDeadlines = useMemo(() => {
     return [...jobs]
       .filter((j) => {
@@ -87,23 +79,20 @@ const Home = () => {
       .slice(0, 4)
   }, [jobs])
 
-  // Completion rate
   const completionRate = useMemo(() => {
-    const totalAssigned = jobs.filter((j) => j.manufactured_casket?.painted_by)
-      .length
-    if (totalAssigned === 0) return 0
-    return Math.round((stats.totalCompleted / totalAssigned) * 100)
-  }, [jobs, stats.totalCompleted])
+    if (jobs.length === 0) return 0
+    return Math.round((stats.totalCompleted / jobs.length) * 100)
+  }, [jobs.length, stats.totalCompleted])
 
   return (
     <div className="space-y-6 p-5">
-      {/* Welcome Banner */}
-      <div className="relative overflow-hidden rounded-xl border bg-gradient-to-br from-pink-500/15 via-pink-500/5 to-transparent p-6">
-        <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-pink-500/10 blur-3xl" />
+      {/* ── WELCOME BANNER ── */}
+      <div className="relative overflow-hidden rounded-xl border bg-gradient-to-br from-blue-500/15 via-blue-500/5 to-transparent p-6">
+        <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-blue-500/10 blur-3xl" />
 
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
-            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-pink-500 to-pink-600 text-white shadow-lg">
+            <div className="flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-blue-500 to-blue-600 text-white shadow-lg">
               <Paintbrush className="h-7 w-7" strokeWidth={2.25} />
             </div>
             <div>
@@ -148,7 +137,10 @@ const Home = () => {
         </div>
       </div>
 
-      {/* Stats Grid */}
+      {/* ── DATE RANGE FILTER ── */}
+      <DateRangeFilter />
+
+      {/* ── STATS GRID ── */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card className="group relative overflow-hidden border-l-4 border-l-yellow-500 transition-all hover:shadow-md">
           <CardContent className="flex items-center gap-4 p-4">
@@ -156,26 +148,22 @@ const Home = () => {
               <AlertCircle className="h-6 w-6" />
             </div>
             <div>
-              <p className="text-2xl font-bold leading-none">
-                {stats.pending}
-              </p>
+              <p className="text-2xl font-bold leading-none">{stats.pending}</p>
               <p className="mt-1 text-xs text-muted-foreground">Pending Jobs</p>
             </div>
           </CardContent>
         </Card>
 
-        <Card className="group relative overflow-hidden border-l-4 border-l-pink-500 transition-all hover:shadow-md">
+        <Card className="group relative overflow-hidden border-l-4 border-l-blue-500 transition-all hover:shadow-md">
           <CardContent className="flex items-center gap-4 p-4">
-            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-pink-500/10 text-pink-500">
+            <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-500/10 text-blue-500">
               <Paintbrush className="h-6 w-6" />
             </div>
             <div>
               <p className="text-2xl font-bold leading-none">
                 {stats.inProgress}
               </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                In Progress
-              </p>
+              <p className="mt-1 text-xs text-muted-foreground">In Progress</p>
             </div>
           </CardContent>
         </Card>
@@ -204,14 +192,14 @@ const Home = () => {
                 {stats.totalCompleted}
               </p>
               <p className="mt-1 text-xs text-muted-foreground">
-                Total Painted
+                Total Completed
               </p>
             </div>
           </CardContent>
         </Card>
       </div>
 
-      {/* Main Grid: Deadlines + Quick Actions */}
+      {/* ── MAIN GRID ── */}
       <div className="grid gap-4 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
@@ -265,7 +253,7 @@ const Home = () => {
                               ? "bg-red-500/10 text-red-500"
                               : isSoon
                                 ? "bg-yellow-500/10 text-yellow-500"
-                                : "bg-pink-500/10 text-pink-500"
+                                : "bg-blue-500/10 text-blue-500"
                           }`}
                         >
                           <Clock className="h-5 w-5" />
@@ -308,7 +296,6 @@ const Home = () => {
           </CardContent>
         </Card>
 
-        {/* Quick Actions */}
         <Card>
           <CardHeader className="pb-3">
             <CardTitle className="text-base">Quick Actions</CardTitle>
@@ -323,7 +310,7 @@ const Home = () => {
               onClick={() => navigate("/painter/job-orders")}
             >
               <span className="flex items-center gap-2">
-                <Paintbrush className="h-4 w-4 text-pink-500" />
+                <Paintbrush className="h-4 w-4 text-blue-500" />
                 Go to My Jobs
               </span>
               <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
@@ -356,13 +343,13 @@ const Home = () => {
         </Card>
       </div>
 
-      {/* Recently Completed */}
+      {/* ── RECENTLY COMPLETED ── */}
       <Card>
         <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
           <div>
             <CardTitle className="text-base">Recently Completed</CardTitle>
             <p className="text-xs text-muted-foreground">
-              Your latest finished paintings
+              Your latest finished caskets
             </p>
           </div>
           <Button
@@ -391,15 +378,15 @@ const Home = () => {
               {recentJobs.map((job) => (
                 <div
                   key={job.id}
-                  className="rounded-lg border bg-card p-3 transition-all hover:border-pink-500/50 hover:shadow-sm"
+                  className="rounded-lg border bg-card p-3 transition-all hover:border-green-500/50 hover:shadow-sm"
                 >
                   <div className="mb-2 flex items-center justify-between">
                     <Badge
                       variant="secondary"
-                      className="bg-pink-500/10 text-pink-600 dark:text-pink-400"
+                      className="bg-green-500/10 text-green-600 dark:text-green-400"
                     >
                       <CheckCircle2 className="mr-1 h-3 w-3" />
-                      Painted
+                      Done
                     </Badge>
                   </div>
                   <p className="truncate font-mono text-xs font-semibold">
