@@ -183,7 +183,7 @@ const PayrollDetails = () => {
     )
   }
 
-  const items = payroll.items ?? []
+  const items = payroll.payroll_items ?? []
   const payments = payroll.payments ?? []
   const deductions = payroll.deductions ?? []
   const bonuses = payroll.bonuses ?? []

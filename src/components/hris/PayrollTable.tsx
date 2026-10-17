@@ -148,9 +148,6 @@ const PayrollTable = ({
                 Gross
               </TableHead>
               <TableHead className="h-12 text-right text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                Deductions
-              </TableHead>
-              <TableHead className="h-12 text-right text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                 Net
               </TableHead>
               <TableHead className="h-12 text-center text-xs font-semibold tracking-wider text-muted-foreground uppercase">
@@ -183,16 +180,6 @@ const PayrollTable = ({
 
                   <TableCell className="text-right text-sm text-foreground tabular-nums">
                     {formatPeso(payroll.gross_amount)}
-                  </TableCell>
-
-                  <TableCell className="text-right text-sm text-muted-foreground tabular-nums">
-                    {Number(payroll.total_deductions) > 0 ? (
-                      <span className="text-red-600 dark:text-red-400">
-                        −{formatPeso(payroll.total_deductions)}
-                      </span>
-                    ) : (
-                      "—"
-                    )}
                   </TableCell>
 
                   <TableCell className="text-right font-semibold text-foreground tabular-nums">

@@ -278,7 +278,7 @@ export interface Payroll {
   employee?: Employee
   role?: PayRateRole
   payroll_period?: PayrollPeriod
-  items?: PayrollItem[]
+  payroll_items?: PayrollItem[]
   payments?: PayrollPayment[]
   deductions?: PayrollAdjustment[]
   bonuses?: PayrollAdjustment[]
