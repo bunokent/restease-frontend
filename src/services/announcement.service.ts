@@ -1,14 +1,12 @@
 import { api } from "@/lib/axios"
 import type {
-  Announcement,
   CreateAnnouncementRequest,
   UpdateAnnouncementRequest,
   AnnouncementFilters,
   AnnouncementResponse,
   AnnouncementListResponse,
-  AnnouncementStats,
   AnnouncementRole,
-} from "@/types/announcement.types"
+} from "@/types/announcement.type"
 import { AxiosError } from "axios"
 
 export const getRoles = async (): Promise<AnnouncementRole[]> => {
@@ -101,17 +99,14 @@ export const updateAnnouncement = async (
   data: UpdateAnnouncementRequest
 ) => {
   try {
-    // console.log("📤 PATCH /api/announcements/" + id + "/update", data) // for debugging ^^
     const response = await api.patch<AnnouncementResponse>(
       `/api/announcements/${id}/update`,
       data
     )
-    console.log(" Response:", response.data)
     if (response.status === 200) {
       return response.data
     }
   } catch (error) {
-    console.error(" Update failed:", (error as AxiosError).response?.data)
     throw error as AxiosError
   }
 }

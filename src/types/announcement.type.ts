@@ -4,7 +4,7 @@ export interface Announcement {
   content: string
   type: "general" | "special_offer" | "update" | "event"
   type_label: string
-  publish_date: strin
+  publish_date: string
   expiry_date: string
   status: "draft" | "active" | "archived"
   status_label: string
@@ -55,4 +55,20 @@ export interface AnnouncementFilters {
   page?: number
   sort_by?: "created_at" | "publish_date" | "expiry_date" | "title" | "type"
   sort_order?: "asc" | "desc"
+}
+
+/** Envelope returned by single-announcement endpoints. */
+export interface AnnouncementResponse {
+  data: {
+    announcement: Announcement
+  }
+  message: string
+}
+
+/** Envelope returned by collection endpoints. */
+export interface AnnouncementListResponse {
+  data: {
+    announcements: Announcement[]
+  }
+  message: string
 }

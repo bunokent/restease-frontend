@@ -29,6 +29,7 @@ export const PropertyCustodianPermission = {
 export const FrontdeskPermission = {
   CAN_MANAGE_CLIENTS: "can.manage.clients",
   CAN_MANAGE_CASES: "can.manage.cases",
+  CAN_MANAGE_ANNOUNCEMENTS: "can.manage.announcements",
 } as const
 
 export const HRPersonnelPermission = {

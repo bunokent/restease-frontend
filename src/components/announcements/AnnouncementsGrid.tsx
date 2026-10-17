@@ -1,5 +1,14 @@
 import React, { useState } from "react"
-import { Edit, Trash2, Pin, Calendar, Clock, Megaphone, X } from "lucide-react"
+import {
+  Edit,
+  Trash2,
+  Pin,
+  Calendar,
+  Clock,
+  Megaphone,
+  Globe,
+  Users,
+} from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -18,7 +27,7 @@ import {
 } from "@/components/ui/dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
-import type { Announcement } from "@/types/announcement.types"
+import type { Announcement } from "@/types/announcement.type"
 
 interface AnnouncementsGridProps {
   announcements: Announcement[]
@@ -29,6 +38,10 @@ interface AnnouncementsGridProps {
   emptySubmessage?: string
   skeletonCount?: number
 }
+
+/** "hr_personnel" -> "Hr Personnel" (mirrors the repo's status-label helper). */
+const formatRoleName = (name: string) =>
+  name.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase())
 
 const AnnouncementsGrid: React.FC<AnnouncementsGridProps> = ({
   announcements,
@@ -249,6 +262,41 @@ const AnnouncementsGrid: React.FC<AnnouncementsGridProps> = ({
                         formatDateTime(selectedAnnouncement.expiry_date)}
                     </p>
                   </div>
+                </div>
+
+                <Separator />
+
+                {/* Visibility */}
+                <div>
+                  <h4 className="mb-2 text-sm font-semibold text-muted-foreground">
+                    Visibility
+                  </h4>
+                  {selectedAnnouncement?.is_global ? (
+                    <p className="flex items-center gap-1.5 text-base">
+                      <Globe className="h-4 w-4 text-muted-foreground" />
+                      Everyone
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      <p className="flex items-center gap-1.5 text-sm text-muted-foreground">
+                        <Users className="h-4 w-4" />
+                        Specific roles
+                      </p>
+                      <div className="flex flex-wrap gap-1.5">
+                        {selectedAnnouncement?.roles?.length ? (
+                          selectedAnnouncement.roles.map((role) => (
+                            <Badge key={role.id} variant="secondary">
+                              {formatRoleName(role.name)}
+                            </Badge>
+                          ))
+                        ) : (
+                          <span className="text-sm text-muted-foreground">
+                            No roles targeted
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Additional Info if available */}

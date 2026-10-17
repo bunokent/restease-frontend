@@ -25,7 +25,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import { getActiveAnnouncements } from "@/services/announcement.service"
-import type { Announcement } from "@/types/announcement"
+import type { Announcement } from "@/types/announcement.type"
 import { cn } from "@/lib/utils"
 
 /* ─────────────────────────────────────────────
@@ -190,16 +190,11 @@ export default function AnnouncementsBanner({ limit = 3, className }: Props) {
             <Button
               variant="outline"
               size="sm"
-              asChild
+              render={<Link to="/announcements" />}
               className="shrink-0 whitespace-nowrap"
             >
-              <Link
-                to="/announcements"
-                className="inline-flex items-center gap-2"
-              >
-                View All
-                <ArrowRight className="h-4 w-4" />
-              </Link>
+              View All
+              <ArrowRight className="h-4 w-4" />
             </Button>
           </motion.div>
 
@@ -434,14 +429,16 @@ const AnnouncementDetailDialog = ({
           <Button variant="ghost" onClick={() => onOpenChange(false)}>
             Close
           </Button>
-          <Button asChild>
-            <Link
-              to="/announcements"
-              className="inline-flex items-center gap-2 whitespace-nowrap"
-            >
-              View All Announcements
-              <ArrowRight className="h-4 w-4" />
-            </Link>
+          <Button
+            render={
+              <Link
+                to="/announcements"
+                className="inline-flex items-center gap-2 whitespace-nowrap"
+              />
+            }
+          >
+            View All Announcements
+            <ArrowRight className="h-4 w-4" />
           </Button>
         </DialogFooter>
       </DialogContent>

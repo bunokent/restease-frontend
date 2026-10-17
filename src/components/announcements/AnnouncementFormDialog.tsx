@@ -1,5 +1,7 @@
 // components/announcements/AnnouncementFormDialog.tsx
 import { useEffect, useState } from "react"
+import { toast } from "sonner"
+import type { AxiosError } from "axios"
 import {
   Dialog,
   DialogContent,
@@ -22,7 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { AlertCircle, Globe, Pin, Users } from "lucide-react"
+import { AlertCircle, Pin, Users } from "lucide-react"
 import { getRoles } from "@/services/announcement.service"
 import { cn } from "@/lib/utils"
 import type {
@@ -30,7 +32,7 @@ import type {
   UpdateAnnouncementRequest,
   Announcement,
   AnnouncementRole,
-} from "@/types/announcement"
+} from "@/types/announcement.type"
 
 /* ─────────────────────────────────────────────
    Constants
@@ -75,7 +77,7 @@ const emptyForm: FormState = {
   title: "",
   content: "",
   type: "general",
-  status: "draft",
+  status: "active",
   publish_date: "",
   expiry_date: "",
   is_global: true,
@@ -97,6 +99,57 @@ interface Props {
    Component
    ───────────────────────────────────────────── */
 
+/** Local (not UTC) YYYY-MM-DD, matching what <input type="date"> expects. */
+const formatDateInput = (date: Date): string => {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, "0")
+  const day = String(date.getDate()).padStart(2, "0")
+
+  return `${year}-${month}-${day}`
+}
+
+/**
+ * Sensible defaults for a brand-new announcement: publish now and expire three
+ * weeks later. Computed on each open so the dates are never stale.
+ */
+const buildCreateDefaults = (): FormState => {
+  const publishDate = new Date()
+  const expiryDate = new Date(publishDate)
+  expiryDate.setDate(expiryDate.getDate() + 21)
+
+  return {
+    ...emptyForm,
+    publish_date: formatDateInput(publishDate),
+    expiry_date: formatDateInput(expiryDate),
+  }
+}
+
+const buildInitialForm = (announcement: Announcement | null): FormState =>
+  announcement
+    ? {
+        title: announcement.title ?? "",
+        content: announcement.content ?? "",
+        type: announcement.type ?? "general",
+        status: announcement.status ?? "draft",
+        publish_date: announcement.publish_date
+          ? announcement.publish_date.slice(0, 10)
+          : "",
+        expiry_date: announcement.expiry_date
+          ? announcement.expiry_date.slice(0, 10)
+          : "",
+        is_global: announcement.is_global ?? true,
+        is_pinned: announcement.is_pinned ?? false,
+        role_ids: announcement.roles?.map((role) => role.id) ?? [],
+      }
+    : buildCreateDefaults()
+
+type BodyProps = {
+  announcement: Announcement | null
+  onSubmit: Props["onSubmit"]
+  loading: boolean
+  onClose: () => void
+}
+
 export default function AnnouncementFormDialog({
   open,
   onOpenChange,
@@ -104,17 +157,40 @@ export default function AnnouncementFormDialog({
   onSubmit,
   loading = false,
 }: Props) {
+  // The body owns all form state and is remounted by the parent through its
+  // own `key` every time a create/edit session starts. We intentionally do NOT
+  // re-key it here: swapping the popup's child while it animates out leaves
+  // Base UI's overlay/scroll-lock cleanup un-run, which freezes the page behind
+  // a stuck, empty modal until a hard refresh.
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <AnnouncementFormBody
+        announcement={announcement}
+        onSubmit={onSubmit}
+        loading={loading}
+        onClose={() => onOpenChange(false)}
+      />
+    </Dialog>
+  )
+}
+
+function AnnouncementFormBody({
+  announcement,
+  onSubmit,
+  loading,
+  onClose,
+}: BodyProps) {
   const isEdit = Boolean(announcement)
 
-  const [form, setForm] = useState<FormState>(emptyForm)
+  const [form, setForm] = useState<FormState>(() =>
+    buildInitialForm(announcement)
+  )
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [roles, setRoles] = useState<AnnouncementRole[]>([])
   const [rolesLoading, setRolesLoading] = useState(false)
 
   /* ─────────── Load roles ─────────── */
   useEffect(() => {
-    if (!open) return
-
     const loadRoles = async () => {
       setRolesLoading(true)
       try {
@@ -129,34 +205,7 @@ export default function AnnouncementFormDialog({
     }
 
     loadRoles()
-  }, [open])
-
-  /* ─────────── Sync form with announcement ─────────── */
-  useEffect(() => {
-    if (!open) return
-
-    if (announcement) {
-      setForm({
-        title: announcement.title ?? "",
-        content: announcement.content ?? "",
-        type: announcement.type ?? "general",
-        status: announcement.status ?? "draft",
-        publish_date: announcement.publish_date
-          ? announcement.publish_date.slice(0, 10)
-          : "",
-        expiry_date: announcement.expiry_date
-          ? announcement.expiry_date.slice(0, 10)
-          : "",
-        is_global: announcement.is_global ?? true,
-        is_pinned: announcement.is_pinned ?? false,
-        role_ids: announcement.roles?.map((role) => role.id) ?? [],
-      })
-    } else {
-      setForm({ ...emptyForm })
-    }
-
-    setErrors({})
-  }, [open, announcement])
+  }, [])
 
   /* ─────────── Field update ─────────── */
   const update = <K extends keyof FormState>(field: K, value: FormState[K]) => {
@@ -222,7 +271,26 @@ export default function AnnouncementFormDialog({
       role_ids: form.is_global ? [] : form.role_ids,
     }
 
-    await onSubmit(payload)
+    try {
+      await onSubmit(payload)
+    } catch (error) {
+      const axiosError = error as AxiosError<{
+        message?: string
+        errors?: Record<string, string[]>
+      }>
+      const fieldErrors = axiosError.response?.data?.errors
+      if (fieldErrors) {
+        const flat: Record<string, string> = {}
+        for (const [key, messages] of Object.entries(fieldErrors)) {
+          if (messages?.length) flat[key] = messages[0]
+        }
+        setErrors(flat)
+        return
+      }
+      toast.error(
+        axiosError.response?.data?.message ?? "Failed to save announcement"
+      )
+    }
   }
 
   const selectedRoleNames = roles
@@ -230,7 +298,6 @@ export default function AnnouncementFormDialog({
     .map((r) => r.name)
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[92vh] w-full !max-w-3xl overflow-hidden p-0">
         {/* Header */}
         <DialogHeader className="border-b px-6 pt-6 pb-4">
@@ -301,7 +368,10 @@ export default function AnnouncementFormDialog({
                 }
               >
                 <SelectTrigger>
-                  <SelectValue />
+                  <SelectValue>
+                    {TYPE_OPTIONS.find((option) => option.value === form.type)
+                      ?.label ?? form.type}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {TYPE_OPTIONS.map((option) => (
@@ -322,7 +392,11 @@ export default function AnnouncementFormDialog({
                 }
               >
                 <SelectTrigger>
-                  <SelectValue />
+                  <SelectValue>
+                    {STATUS_OPTIONS.find(
+                      (option) => option.value === form.status
+                    )?.label ?? form.status}
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   {STATUS_OPTIONS.map((option) => (
@@ -509,11 +583,7 @@ export default function AnnouncementFormDialog({
 
         {/* Footer */}
         <DialogFooter className="border-t bg-muted/30 px-6 py-4">
-          <Button
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-            disabled={loading}
-          >
+          <Button variant="outline" onClick={onClose} disabled={loading}>
             Cancel
           </Button>
           <Button onClick={handleSubmit} disabled={loading}>
@@ -521,6 +591,5 @@ export default function AnnouncementFormDialog({
           </Button>
         </DialogFooter>
       </DialogContent>
-    </Dialog>
   )
 }

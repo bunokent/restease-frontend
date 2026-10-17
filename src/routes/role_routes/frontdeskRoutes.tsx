@@ -13,6 +13,9 @@ import CaseIndex, { funeralCasesLoader } from "@/pages/roles/admin/case/Index.ts
 import BodyRetrievalIndex, {
   bodyRetrievalLoader,
 } from "@/pages/roles/admin/body_retrieval/Index.tsx"
+import PermissionRoute from "@/routes/PermissionRoute.tsx"
+import { FrontdeskPermission } from "@/constants/Permissions"
+import FrontdeskAnnouncements from "@/pages/roles/frontdesk/announcements/Index"
 
 export const frontdeskRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["frontdesk"]} />,
@@ -72,6 +75,20 @@ export const frontdeskRoutes: RouteObject = {
               index: true,
               Component: BodyRetrievalIndex,
               loader: bodyRetrievalLoader,
+            },
+          ],
+        },
+        {
+          path: "announcements",
+          element: (
+            <PermissionRoute
+              permission={FrontdeskPermission.CAN_MANAGE_ANNOUNCEMENTS}
+            />
+          ),
+          children: [
+            {
+              index: true,
+              Component: FrontdeskAnnouncements,
             },
           ],
         },
