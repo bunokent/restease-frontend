@@ -24,6 +24,7 @@ interface JobRequestCardProps {
 const statusVariant = {
     pending: "bg-yellow-500/10 text-yellow-600 dark:text-yellow-500 border-yellow-500/20",
     approved: "bg-blue-500/10 text-blue-600 dark:text-blue-500 border-blue-500/20",
+    disapproved: "bg-red-500/10 text-red-600 dark:text-red-500 border-red-500/20",
     completed: "bg-green-500/10 text-green-600 dark:text-green-500 border-green-500/20",
     cancelled: "bg-red-500/10 text-red-600 dark:text-red-500 border-red-500/20",
 };

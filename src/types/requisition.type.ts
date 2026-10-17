@@ -130,6 +130,13 @@ export interface CreateJobRequest {
     needed_at?: string | null;
 }
 
+export type JobRequestStatus =
+    | "pending"
+    | "approved"
+    | "disapproved"
+    | "cancelled"
+    | "completed";
+
 export interface JobRequest {
     id: string;
     employee_id: string;
@@ -140,9 +147,56 @@ export interface JobRequest {
         name: string;
     };
     description: string;
-    status: 'pending' | 'approved' | 'disapproved' | 'cancelled' | 'completed';
+    status: JobRequestStatus;
     needed_at: string | null;
+    rejection_reason?: string | null;
+    remarks?: string | null;
+    reviewed_at?: string | null;
     created_at: string;
+    employee?: JobRequestEmployee;
+    reviewed_by?: JobRequestEmployee | null;
+    job_fulfillment?: JobFulfillment | null;
+}
+
+/** Minimal shape returned by the backend `EmployeeResource`. */
+export interface JobRequestEmployee {
+    id: string;
+    user_id?: string;
+    code?: number;
+    f_name: string;
+    l_name: string;
+    m_name?: string;
+    contact_number?: string;
+}
+
+export type JobFulfillmentMode = "cash" | "credit";
+
+export interface JobFulfillment {
+    id: number;
+    price: number;
+    service_provider: string;
+    mode_of_payment: JobFulfillmentMode;
+}
+
+export interface FulfillJobRequestPayload {
+    price: number;
+    service_provider: string;
+    mode_of_payment: JobFulfillmentMode;
+    remarks?: string | null;
+}
+
+export interface JobRequestStats {
+    total: number;
+    pending: number;
+    approved: number;
+    disapproved: number;
+    completed: number;
+    cancelled: number;
+}
+
+export interface JobRequestListResponse {
+    requests: JobRequest[];
+    stats: JobRequestStats;
 }
 
 export interface UpdateJobRequest {
@@ -150,7 +204,7 @@ export interface UpdateJobRequest {
     description: string;
     needed_at?: string | null;
     emp_role: string;
-    status?: 'pending' | 'approved' | 'disapproved' | 'cancelled' | 'completed';
+    status?: JobRequestStatus;
 }
 
 // REQUEST TYPES

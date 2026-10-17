@@ -1,0 +1,121 @@
+import type { JobFulfillmentMode } from "@/types/requisition.type";
+
+/** Modes of payment offered when recording a job fulfillment. */
+export const JOB_FULFILLMENT_MODES: {
+    value: JobFulfillmentMode;
+    label: string;
+}[] = [
+    { value: "cash", label: "Cash" },
+    { value: "credit", label: "Credit" },
+];
+
+export function jobFulfillmentModeLabel(value?: string | null): string {
+    return (
+        JOB_FULFILLMENT_MODES.find((mode) => mode.value === value)?.label ?? "—"
+    );
+}
+
+interface StatusStyle {
+    label: string;
+    className: string;
+    /** Solid swatch used for the accent rail on mobile cards. */
+    accent: string;
+}
+
+const STATUS_STYLES: Record<string, StatusStyle> = {
+    pending: {
+        label: "Pending",
+        className:
+            "bg-yellow-500/10 text-yellow-600 dark:text-yellow-500 border-yellow-500/20",
+        accent: "bg-yellow-500",
+    },
+    approved: {
+        label: "Approved",
+        className:
+            "bg-blue-500/10 text-blue-600 dark:text-blue-500 border-blue-500/20",
+        accent: "bg-blue-500",
+    },
+    disapproved: {
+        label: "Disapproved",
+        className:
+            "bg-red-500/10 text-red-600 dark:text-red-500 border-red-500/20",
+        accent: "bg-red-500",
+    },
+    completed: {
+        label: "Completed",
+        className:
+            "bg-green-500/10 text-green-600 dark:text-green-500 border-green-500/20",
+        accent: "bg-green-500",
+    },
+    cancelled: {
+        label: "Cancelled",
+        className:
+            "bg-gray-500/10 text-gray-600 dark:text-gray-400 border-gray-500/20",
+        accent: "bg-gray-400",
+    },
+};
+
+export function jobStatusStyle(status: string): StatusStyle {
+    return (
+        STATUS_STYLES[status] ?? {
+            label: status,
+            className: "",
+            accent: "bg-muted-foreground",
+        }
+    );
+}
+
+/** Turn a raw role slug ("property_custodian") into a display label. */
+export function roleLabel(value?: string | null): string {
+    if (!value) return "—";
+
+    return value
+        .split("_")
+        .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+        .join(" ");
+}
+
+export function money(value?: number | string | null): string {
+    const amount = Number(value ?? 0);
+
+    return new Intl.NumberFormat("en-PH", {
+        style: "currency",
+        currency: "PHP",
+    }).format(Number.isFinite(amount) ? amount : 0);
+}
+
+export function shortDate(value?: string | null): string {
+    if (!value) return "—";
+
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "—";
+
+    return date.toLocaleDateString("en-PH", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+    });
+}
+
+export function dateTime(value?: string | null): string {
+    if (!value) return "—";
+
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "—";
+
+    return date.toLocaleString("en-PH", {
+        year: "numeric",
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+    });
+}
+
+export function employeeName(
+    employee?: { f_name?: string; l_name?: string } | null
+): string {
+    if (!employee?.f_name && !employee?.l_name) return "—";
+
+    return `${employee.f_name ?? ""} ${employee.l_name ?? ""}`.trim();
+}

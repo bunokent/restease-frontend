@@ -24,6 +24,7 @@ import {
   Boxes,
   MapPin,
   Wallet,
+  Briefcase,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -122,6 +123,14 @@ const AdminSidebar = () => {
         url: "/admin/cash-requests",
         icon: <Wallet />,
         data: "cash-requests",
+        notif: null as number | null,
+        permission: null,
+      },
+      {
+        name: "Job Requests",
+        url: "/admin/job-requests",
+        icon: <Briefcase />,
+        data: "job-requests",
         notif: null as number | null,
         permission: null,
       },

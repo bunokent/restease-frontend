@@ -3,6 +3,9 @@ import { api } from "@/lib/axios";
 import type {
     CreateJobRequest,
     UpdateJobRequest,
+    JobRequest,
+    JobRequestListResponse,
+    FulfillJobRequestPayload,
     UpdateRequestItemPayload,
     AddRequestItemPayload,
     CancelRequestItemPayload,
@@ -174,6 +177,49 @@ export async function cancelJobRequest(id: string) {
 
 export async function updateJobRequest(id: string, data: Partial<UpdateJobRequest>) {
     return api.put(`/api/job-request/update/${id}`, data);
+}
+
+// ---------- Admin job request processing ----------
+
+interface JobRequestQuery {
+    status?: string;
+    search?: string;
+}
+
+/** Admin processing queue — every job request with optional filters + stats. */
+export async function fetchJobRequests(query: JobRequestQuery = {}) {
+    const response = await api.get<{ data: JobRequestListResponse }>(
+        "/api/job-request",
+        { params: query }
+    );
+    return response.data.data;
+}
+
+export async function approveJobRequest(id: string, remarks?: string) {
+    const response = await api.patch<{ data: JobRequest }>(
+        `/api/job-request/${id}/approve`,
+        { remarks }
+    );
+    return response.data.data;
+}
+
+export async function rejectJobRequest(id: string, rejection_reason: string) {
+    const response = await api.patch<{ data: JobRequest }>(
+        `/api/job-request/${id}/reject`,
+        { rejection_reason }
+    );
+    return response.data.data;
+}
+
+export async function fulfillJobRequest(
+    id: string,
+    payload: FulfillJobRequestPayload
+) {
+    const response = await api.patch<{ data: JobRequest }>(
+        `/api/job-request/${id}/fulfill`,
+        payload
+    );
+    return response.data.data;
 }
 
 // =========== CASH DISBURSEMENT REQUEST SERVICES ===============
