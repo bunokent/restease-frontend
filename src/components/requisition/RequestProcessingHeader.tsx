@@ -96,7 +96,12 @@ export default function RequestProcessingHeader({
                 </div>
             </div>
 
-            <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
+            <div
+                className={cn(
+                    "relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border",
+                    stats.length >= 6 ? "sm:grid-cols-3" : "sm:grid-cols-4"
+                )}
+            >
                 {stats.map((stat) => (
                     <Stat key={stat.label} {...stat} />
                 ))}

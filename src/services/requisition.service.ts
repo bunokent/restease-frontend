@@ -201,6 +201,14 @@ export async function fetchJobRequests(query: JobRequestQuery = {}) {
     return response.data.data;
 }
 
+/** Admin: fetch a single job request (with fulfillment + proofs) for the detail page. */
+export async function fetchJobRequest(id: string) {
+    const response = await api.get<{ data: JobRequest }>(
+        `/api/job-request/details/${id}`
+    );
+    return response.data.data;
+}
+
 export async function approveJobRequest(id: string, remarks?: string) {
     const response = await api.patch<{ data: JobRequest }>(
         `/api/job-request/${id}/approve`,

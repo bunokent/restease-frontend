@@ -5,6 +5,7 @@ import {
     Search,
     ClipboardList,
 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -32,14 +33,14 @@ interface Props {
     search: string;
     onSearchChange: (value: string) => void;
     onRefresh: () => void;
-    onReview: (request: JobRequest) => void;
     meta: JobRequestPagination | null;
     onPageChange: (page: number) => void;
 }
 
 /**
- * Presentational desktop table for the admin job-request queue. Filtering,
- * pagination and the review dialog are owned by {@link AdminJobRequestsPanel}.
+ * Presentational desktop table for the admin job-request queue. Filtering and
+ * pagination are owned by {@link AdminJobRequestsPanel}; clicking a row opens
+ * the full-page workspace at `/admin/job-requests/:id`.
  */
 export default function AdminJobRequestTable({
     requests,
@@ -48,10 +49,10 @@ export default function AdminJobRequestTable({
     search,
     onSearchChange,
     onRefresh,
-    onReview,
     meta,
     onPageChange,
 }: Props) {
+    const navigate = useNavigate();
     const showFooter = !loading && meta !== null && meta.total > 0;
 
     return (
@@ -132,7 +133,9 @@ export default function AdminJobRequestTable({
                                     <TableRow
                                         key={request.id}
                                         className="cursor-pointer"
-                                        onClick={() => onReview(request)}
+                                        onClick={() =>
+                                            navigate(`/admin/job-requests/${request.id}`)
+                                        }
                                     >
                                         <TableCell className="font-mono text-xs text-muted-foreground">
                                             #{request.id.slice(0, 8)}
@@ -184,7 +187,9 @@ export default function AdminJobRequestTable({
                                                 size="sm"
                                                 onClick={(e) => {
                                                     e.stopPropagation();
-                                                    onReview(request);
+                                                    navigate(
+                                                        `/admin/job-requests/${request.id}`
+                                                    );
                                                 }}
                                             >
                                                 <Eye className="mr-1 h-3.5 w-3.5" />
