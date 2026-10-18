@@ -63,6 +63,22 @@ const filters = [
         tint: "bg-red-500/8 data-[highlighted]:bg-red-500/15",
     },
     {
+        value: "in_progress",
+        label: "In Progress",
+        icon: Clock3,
+        accent: "bg-sky-500",
+        text: "text-sky-600 dark:text-sky-400",
+        tint: "bg-sky-500/8 data-[highlighted]:bg-sky-500/15",
+    },
+    {
+        value: "pending_verification",
+        label: "Verify",
+        icon: Clock3,
+        accent: "bg-amber-500",
+        text: "text-amber-600 dark:text-amber-400",
+        tint: "bg-amber-500/8 data-[highlighted]:bg-amber-500/15",
+    },
+    {
         value: "cancelled",
         label: "Cancelled",
         icon: CircleX,
@@ -162,6 +178,18 @@ export default function JobRequests() {
             icon: XCircle,
             title: "No disapproved job requests",
             description: "You don't have any disapproved job requests.",
+        },
+        in_progress: {
+            icon: Clock3,
+            title: "No in-progress job requests",
+            description:
+                "Approved requests awaiting completion will appear here.",
+        },
+        pending_verification: {
+            icon: Clock3,
+            title: "Nothing awaiting verification",
+            description:
+                "Requests you've submitted proof for will appear here.",
         },
         cancelled: {
             icon: CircleX,

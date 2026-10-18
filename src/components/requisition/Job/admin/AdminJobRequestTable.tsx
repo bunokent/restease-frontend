@@ -1,4 +1,10 @@
-import { Eye, Inbox, RefreshCw, Search } from "lucide-react";
+import {
+    Eye,
+    Inbox,
+    RefreshCw,
+    Search,
+    ClipboardList,
+} from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -110,6 +116,7 @@ export default function AdminJobRequestTable({
                                 <TableHead>Employee</TableHead>
                                 <TableHead>Job type</TableHead>
                                 <TableHead>Role</TableHead>
+                                <TableHead>Fulfillment</TableHead>
                                 <TableHead>Needed by</TableHead>
                                 <TableHead>Status</TableHead>
                                 <TableHead className="text-right">
@@ -138,6 +145,27 @@ export default function AdminJobRequestTable({
                                         </TableCell>
                                         <TableCell className="text-muted-foreground">
                                             {roleLabel(request.emp_role)}
+                                        </TableCell>
+                                        <TableCell className="text-muted-foreground">
+                                            {request.job_fulfillment
+                                                ?.fulfillment_number ? (
+                                                <span className="font-mono text-xs">
+                                                    {
+                                                        request.job_fulfillment
+                                                            .fulfillment_number
+                                                    }
+                                                </span>
+                                            ) : request.job_fulfillment?.id ? (
+                                                <span className="font-mono text-xs">
+                                                    #
+                                                    {request.job_fulfillment.id}
+                                                </span>
+                                            ) : (
+                                                <span className="inline-flex items-center gap-1 text-xs">
+                                                    <ClipboardList className="h-3.5 w-3.5" />
+                                                    —
+                                                </span>
+                                            )}
                                         </TableCell>
                                         <TableCell className="text-muted-foreground">
                                             {shortDate(request.needed_at)}

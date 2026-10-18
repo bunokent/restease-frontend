@@ -135,8 +135,10 @@ export type JobRequestStatus =
     | "pending"
     | "approved"
     | "disapproved"
-    | "cancelled"
-    | "completed";
+    | "in_progress"
+    | "pending_verification"
+    | "completed"
+    | "cancelled";
 
 export interface JobRequest {
     id: string;
@@ -153,9 +155,15 @@ export interface JobRequest {
     rejection_reason?: string | null;
     remarks?: string | null;
     reviewed_at?: string | null;
+    submitted_at?: string | null;
+    submission_remarks?: string | null;
+    correction_reason?: string | null;
+    verified_at?: string | null;
     created_at: string;
+    completed_at?: string | null;
     employee?: JobRequestEmployee;
     reviewed_by?: JobRequestEmployee | null;
+    verified_by?: JobRequestEmployee | null;
     job_fulfillment?: JobFulfillment | null;
 }
 
@@ -172,18 +180,88 @@ export interface JobRequestEmployee {
 
 export type JobFulfillmentMode = "cash" | "credit";
 
-export interface JobFulfillment {
-    id: number;
-    price: number;
-    service_provider: string;
-    mode_of_payment: JobFulfillmentMode;
+/** Who performs the work: an in-house employee or an external party. */
+export type ServiceProviderType = "internal" | "external";
+
+/** Lifecycle of a fulfillment record. */
+export type JobFulfillmentStatus =
+    | "in_progress"
+    | "pending_verification"
+    | "completed"
+    | "cancelled";
+
+/** A single completion proof uploaded by the responsible employee. */
+export interface JobFulfillmentProof {
+    id: string;
+    job_fulfillment_id: number;
+    file_path: string;
+    file_url: string;
+    original_name?: string | null;
+    uploaded_by?: string | null;
+    created_at?: string | null;
 }
 
-export interface FulfillJobRequestPayload {
-    price: number;
-    service_provider: string;
-    mode_of_payment: JobFulfillmentMode;
+export interface JobFulfillment {
+    id: number;
+    fulfillment_number?: string | null;
+    job_request_id: string;
+    service_description?: string | null;
+    provider_type: ServiceProviderType;
+    provider_employee_id?: string | null;
+    provider_employee?: JobRequestEmployee | null;
+    /** External provider name (company or individual). */
+    service_provider?: string | null;
+    service_date?: string | null;
+    quantity: number;
+    unit_price: number;
+    estimated_cost?: number | null;
+    total_cost: number;
+    cost_adjustment_reason?: string | null;
+    cost_adjusted_by?: string | null;
+    status: JobFulfillmentStatus;
     remarks?: string | null;
+    created_by?: string | null;
+    created_at?: string | null;
+    completed_at?: string | null;
+    mode_of_payment?: JobFulfillmentMode | null;
+    proofs?: JobFulfillmentProof[];
+    /** Derived display label for whichever provider type is in use. */
+    provider_label?: string | null;
+}
+
+export interface CreateJobFulfillmentPayload {
+    job_request_id: string;
+    service_description: string;
+    provider_type: ServiceProviderType;
+    provider_employee_id?: string | null;
+    service_provider?: string | null;
+    service_date?: string | null;
+    /** Optional — defaults to 1 when omitted. */
+    quantity?: number;
+    /** Optional — the admin records the final cost directly. */
+    unit_price?: number;
+    estimated_cost?: number | null;
+    total_cost: number;
+    remarks?: string | null;
+}
+
+export interface UpdateJobFulfillmentPayload {
+    service_description?: string;
+    provider_type?: ServiceProviderType;
+    provider_employee_id?: string | null;
+    service_provider?: string | null;
+    service_date?: string | null;
+    quantity?: number;
+    unit_price?: number;
+    estimated_cost?: number | null;
+    total_cost?: number;
+    remarks?: string | null;
+    cost_adjustment_reason?: string | null;
+}
+
+export interface SubmitJobProofPayload {
+    submission_remarks?: string | null;
+    proofs: File[];
 }
 
 export interface JobRequestStats {
@@ -191,6 +269,8 @@ export interface JobRequestStats {
     pending: number;
     approved: number;
     disapproved: number;
+    in_progress: number;
+    pending_verification: number;
     completed: number;
     cancelled: number;
 }
