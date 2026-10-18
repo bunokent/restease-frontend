@@ -9,13 +9,14 @@ import type { JobRequest, JobRequestPagination } from "@/types/requisition.type"
 
 import { toast } from "sonner";
 
-import AdminJobRequestReviewDialog from "./AdminJobRequestReviewDialog";
 import AdminJobRequestTable from "./AdminJobRequestTable";
 
 const PAGE_SIZE = 10;
 
 /**
- * Admin-only processing workspace for employee job requests:
+ * Admin-only processing workspace for employee job requests. Each row opens
+ * the full-page workspace at `/admin/job-requests/:id`, where the whole
+ * lifecycle is handled:
  *
  *   pending              -> approve or disapprove (reason required)
  *   approved             -> create the fulfillment record
@@ -31,7 +32,6 @@ export default function AdminJobRequestsPanel() {
     const [requests, setRequests] = useState<JobRequest[]>([]);
     const [meta, setMeta] = useState<JobRequestPagination | null>(null);
     const [loading, setLoading] = useState(true);
-    const [selected, setSelected] = useState<JobRequest | null>(null);
 
     const statusTabs = useMemo(
         () => [
@@ -158,19 +158,10 @@ export default function AdminJobRequestsPanel() {
                     search={search}
                     onSearchChange={setSearch}
                     onRefresh={load}
-                    onReview={setSelected}
                     meta={meta}
                     onPageChange={setPage}
                 />
             </div>
-
-            {selected && (
-                <AdminJobRequestReviewDialog
-                    request={selected}
-                    onChanged={load}
-                    onOpenChange={(open) => !open && setSelected(null)}
-                />
-            )}
         </div>
     );
 }
