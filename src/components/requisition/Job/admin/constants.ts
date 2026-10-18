@@ -1,4 +1,9 @@
-import type { JobFulfillmentMode } from "@/types/requisition.type";
+import type {
+    JobFulfillment,
+    JobFulfillmentMode,
+    JobFulfillmentStatus,
+    ServiceProviderType,
+} from "@/types/requisition.type";
 
 /** Modes of payment offered when recording a job fulfillment. */
 export const JOB_FULFILLMENT_MODES: {
@@ -15,11 +20,89 @@ export function jobFulfillmentModeLabel(value?: string | null): string {
     );
 }
 
+export const SERVICE_PROVIDER_TYPES: {
+    value: ServiceProviderType;
+    label: string;
+}[] = [
+    { value: "internal", label: "Internal Employee" },
+    { value: "external", label: "External" },
+];
+
+/** Statuses an employee can still act on (upload proof). */
+export const EMPLOYEE_ACTIONABLE_STATUSES = new Set([
+    "in_progress",
+    "pending_verification",
+]);
+
+/** Fulfillment statuses that block a duplicate active record. */
+export const ACTIVE_FULFILLMENT_STATUSES: JobFulfillmentStatus[] = [
+    "in_progress",
+    "pending_verification",
+];
+
 interface StatusStyle {
     label: string;
     className: string;
     /** Solid swatch used for the accent rail on mobile cards. */
     accent: string;
+}
+
+const FULFILLMENT_STATUS_STYLES: Record<string, StatusStyle> = {
+    in_progress: {
+        label: "In Progress",
+        className:
+            "bg-blue-500/10 text-blue-600 dark:text-blue-500 border-blue-500/20",
+        accent: "bg-blue-500",
+    },
+    pending_verification: {
+        label: "Awaiting Verification",
+        className:
+            "bg-amber-500/10 text-amber-600 dark:text-amber-500 border-amber-500/20",
+        accent: "bg-amber-500",
+    },
+    completed: {
+        label: "Completed",
+        className:
+            "bg-green-500/10 text-green-600 dark:text-green-500 border-green-500/20",
+        accent: "bg-green-500",
+    },
+    cancelled: {
+        label: "Cancelled",
+        className:
+            "bg-gray-500/10 text-gray-600 dark:text-gray-400 border-gray-500/20",
+        accent: "bg-gray-400",
+    },
+};
+
+export function fulfillmentStatusStyle(status: string): StatusStyle {
+    return (
+        FULFILLMENT_STATUS_STYLES[status] ?? {
+            label: status,
+            className: "",
+            accent: "bg-muted-foreground",
+        }
+    );
+}
+
+/**
+ * Human-readable provider label — an internal employee name, or the external
+ * company/individual name.
+ */
+export function providerLabel(
+    fulfillment?: Pick<
+        JobFulfillment,
+        "provider_type" | "provider_employee" | "service_provider"
+    > | null
+): string {
+    if (!fulfillment) return "—";
+
+    if (fulfillment.provider_type === "internal") {
+        return fulfillment.provider_employee
+            ? employeeName(fulfillment.provider_employee)
+            : "—";
+    }
+
+    return fulfillment.service_provider || "—";
 }
 
 const STATUS_STYLES: Record<string, StatusStyle> = {
@@ -40,6 +123,18 @@ const STATUS_STYLES: Record<string, StatusStyle> = {
         className:
             "bg-red-500/10 text-red-600 dark:text-red-500 border-red-500/20",
         accent: "bg-red-500",
+    },
+    in_progress: {
+        label: "In Progress",
+        className:
+            "bg-blue-500/10 text-blue-600 dark:text-blue-500 border-blue-500/20",
+        accent: "bg-blue-500",
+    },
+    pending_verification: {
+        label: "Awaiting Verification",
+        className:
+            "bg-amber-500/10 text-amber-600 dark:text-amber-500 border-amber-500/20",
+        accent: "bg-amber-500",
     },
     completed: {
         label: "Completed",

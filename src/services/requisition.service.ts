@@ -5,7 +5,10 @@ import type {
     UpdateJobRequest,
     JobRequest,
     JobRequestPagination,
-    FulfillJobRequestPayload,
+    JobFulfillment,
+    CreateJobFulfillmentPayload,
+    UpdateJobFulfillmentPayload,
+    SubmitJobProofPayload,
     UpdateRequestItemPayload,
     AddRequestItemPayload,
     CancelRequestItemPayload,
@@ -214,15 +217,127 @@ export async function rejectJobRequest(id: string, rejection_reason: string) {
     return response.data.data;
 }
 
-export async function fulfillJobRequest(
-    id: string,
-    payload: FulfillJobRequestPayload
-) {
+/**
+ * Admin: verify a pending-verification submission and mark the request
+ * as completed.
+ */
+export async function verifyJobRequest(id: string) {
     const response = await api.patch<{ data: JobRequest }>(
-        `/api/job-request/${id}/fulfill`,
+        `/api/job-request/${id}/verify`
+    );
+    return response.data.data;
+}
+
+/**
+ * Admin: return a submission to the employee with a correction reason.
+ */
+export async function returnJobRequest(id: string, correction_reason: string) {
+    const response = await api.patch<{ data: JobRequest }>(
+        `/api/job-request/${id}/return`,
+        { correction_reason }
+    );
+    return response.data.data;
+}
+
+// =========== JOB FULFILLMENT RECORD SERVICES ===============
+
+interface JobFulfillmentQuery {
+    status?: string;
+    search?: string;
+    page?: number;
+    per_page?: number;
+}
+
+/** Admin listing of every fulfillment record. */
+export async function fetchJobFulfillments(query: JobFulfillmentQuery = {}) {
+    const response = await api.get<{ data: JobRequestPagination }>(
+        "/api/job-fulfillments",
+        { params: query }
+    );
+    return response.data.data;
+}
+
+export async function fetchJobFulfillment(id: number) {
+    const response = await api.get<{ data: JobFulfillment }>(
+        `/api/job-fulfillments/${id}`
+    );
+    return response.data.data;
+}
+
+/** Admin: create the fulfillment record for an approved job request. */
+export async function createJobFulfillment(payload: CreateJobFulfillmentPayload) {
+    const response = await api.post<{ data: JobFulfillment }>(
+        "/api/job-fulfillments/create",
         payload
     );
     return response.data.data;
+}
+
+/**
+ * Admin: edit a fulfillment record. `cost_adjustment_reason` is required by
+ * the backend whenever the cost fields change.
+ */
+export async function updateJobFulfillment(
+    id: number,
+    payload: UpdateJobFulfillmentPayload
+) {
+    const response = await api.patch<{ data: JobFulfillment }>(
+        `/api/job-fulfillments/${id}/update`,
+        payload
+    );
+    return response.data.data;
+}
+
+/**
+ * Employee: upload completion proof(s). Reused for additional proof after the
+ * admin returns a submission for correction.
+ */
+export async function submitJobProof(
+    fulfillmentId: number,
+    payload: SubmitJobProofPayload
+) {
+    const formData = new FormData();
+
+    if (payload.submission_remarks) {
+        formData.append("submission_remarks", payload.submission_remarks);
+    }
+
+    payload.proofs.forEach((file) => formData.append("proofs[]", file));
+
+    const response = await api.post<{ data: JobFulfillment }>(
+        `/api/job-fulfillments/${fulfillmentId}/proofs`,
+        formData,
+        { headers: { "Content-Type": "multipart/form-data" } }
+    );
+    return response.data.data;
+}
+
+/** Remove a single uploaded proof. */
+export async function deleteJobProof(proofId: string) {
+    const response = await api.delete<{ message: string }>(
+        `/api/job-fulfillments/proofs/${proofId}`
+    );
+    return response.data;
+}
+
+/** Download the fulfillment record as a PDF. */
+export async function downloadFulfillmentPdf(
+    id: number,
+    fulfillmentNumber?: string | null
+) {
+    const response = await api.get(`/api/job-fulfillments/${id}/pdf`, {
+        responseType: "blob",
+    });
+
+    const blob = new Blob([response.data], { type: "application/pdf" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${fulfillmentNumber || "fulfillment-record"}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
 }
 
 // =========== CASH DISBURSEMENT REQUEST SERVICES ===============

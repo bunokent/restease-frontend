@@ -15,9 +15,12 @@ import AdminJobRequestTable from "./AdminJobRequestTable";
 const PAGE_SIZE = 10;
 
 /**
- * Admin-only processing workspace for employee job requests. Pending requests
- * can be approved or disapproved, and approved requests can be fulfilled
- * (recording the cost and service provider) which marks them completed.
+ * Admin-only processing workspace for employee job requests:
+ *
+ *   pending              -> approve or disapprove (reason required)
+ *   approved             -> create the fulfillment record
+ *   in_progress          -> the employee is doing the work / correcting proof
+ *   pending_verification -> verify & complete, or return for correction
  */
 export default function AdminJobRequestsPanel() {
     const [status, setStatus] = useState("all");
@@ -35,6 +38,8 @@ export default function AdminJobRequestsPanel() {
             { value: "all", label: "All" },
             { value: "pending", label: "Pending" },
             { value: "approved", label: "Approved" },
+            { value: "in_progress", label: "In Progress" },
+            { value: "pending_verification", label: "Verify" },
             { value: "disapproved", label: "Disapproved" },
             { value: "completed", label: "Completed" },
             { value: "cancelled", label: "Cancelled" },
@@ -113,6 +118,21 @@ export default function AdminJobRequestsPanel() {
                         icon: CheckCircle2,
                         valueClassName: "text-blue-600 dark:text-blue-500",
                         dot: "bg-blue-500",
+                    },
+                    {
+                        label: "In Progress",
+                        value: String(stats?.in_progress ?? 0),
+                        icon: Clock,
+                        valueClassName: "text-sky-600 dark:text-sky-500",
+                        dot: "bg-sky-500",
+                    },
+                    {
+                        label: "Verify",
+                        value: String(stats?.pending_verification ?? 0),
+                        icon: Clock,
+                        valueClassName:
+                            "text-amber-600 dark:text-amber-500",
+                        dot: "bg-amber-500",
                     },
                     {
                         label: "Completed",

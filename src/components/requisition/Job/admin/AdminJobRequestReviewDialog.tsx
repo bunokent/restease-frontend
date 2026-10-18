@@ -1,11 +1,18 @@
 import { useState } from "react";
 import {
+    AlertTriangle,
     Briefcase,
     CalendarClock,
     CheckCircle2,
     CircleX,
+    Download,
+    ExternalLink,
+    FileText,
     Loader2,
-    PackageCheck,
+    Paperclip,
+    Pencil,
+    RotateCcw,
+    ShieldCheck,
 } from "lucide-react";
 
 import { Badge } from "@/components/ui/badge";
@@ -18,38 +25,36 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
 
 import {
     approveJobRequest,
-    fulfillJobRequest,
+    createJobFulfillment,
+    downloadFulfillmentPdf,
     rejectJobRequest,
+    returnJobRequest,
+    updateJobFulfillment,
+    verifyJobRequest,
 } from "@/services/requisition.service";
 import type {
-    JobFulfillmentMode,
+    CreateJobFulfillmentPayload,
     JobRequest,
+    UpdateJobFulfillmentPayload,
 } from "@/types/requisition.type";
 
 import { toast } from "sonner";
 import type { AxiosError } from "axios";
 import { cn } from "@/lib/utils";
 
+import AdminFulfillmentForm from "./AdminFulfillmentForm";
 import {
     dateTime,
     employeeName,
-    jobFulfillmentModeLabel,
-    JOB_FULFILLMENT_MODES,
+    fulfillmentStatusStyle,
     jobStatusStyle,
     money,
+    providerLabel,
     roleLabel,
     shortDate,
 } from "./constants";
@@ -94,9 +99,13 @@ function Detail({
 }
 
 /**
- * Desktop review dialog used by administrators to approve, disapprove, or
- * fulfill a job request. Mirrors the cash request review dialog so the
- * processing workflow stays consistent across modules.
+ * Desktop review dialog for the job request lifecycle:
+ *
+ *   pending            -> approve / disapprove (reason required)
+ *   approved           -> create the fulfillment record
+ *   in_progress        -> view or edit the fulfillment record
+ *   pending_verification -> verify & complete, or return for correction
+ *   completed          -> read-only summary + PDF
  */
 export default function AdminJobRequestReviewDialog({
     request,
@@ -104,45 +113,45 @@ export default function AdminJobRequestReviewDialog({
     onOpenChange,
 }: Props) {
     const [loading, setLoading] = useState(false);
-    const [mode, setMode] = useState<null | "disapprove" | "fulfill">(null);
+    const [mode, setMode] = useState<
+        null | "disapprove" | "create" | "edit" | "return"
+    >(null);
+    const [localRequest, setLocalRequest] = useState<JobRequest>(request);
 
     const [rejectionReason, setRejectionReason] = useState("");
-    const [price, setPrice] = useState("");
-    const [serviceProvider, setServiceProvider] = useState("");
-    const [modeOfPayment, setModeOfPayment] =
-        useState<JobFulfillmentMode>("cash");
-    const [fulfillRemarks, setFulfillRemarks] = useState("");
+    const [correctionReason, setCorrectionReason] = useState("");
+    const [formError, setFormError] = useState<string | null>(null);
 
-    const status = jobStatusStyle(request.status);
-    const isPending = request.status === "pending";
-    const isApproved = request.status === "approved";
-    const isCompleted = request.status === "completed";
-    const fulfillment = request.job_fulfillment;
+    const status = jobStatusStyle(localRequest.status);
+    const fulfillment = localRequest.job_fulfillment;
 
-    function openFulfill() {
-        setPrice(
-            fulfillment?.price !== undefined && fulfillment?.price !== null
-                ? String(fulfillment.price)
-                : ""
-        );
-        setServiceProvider(fulfillment?.service_provider ?? "");
-        setModeOfPayment(fulfillment?.mode_of_payment ?? "cash");
-        setFulfillRemarks("");
-        setMode("fulfill");
-    }
+    const isPending = localRequest.status === "pending";
+    const isApproved = localRequest.status === "approved";
+    const isInProgress = localRequest.status === "in_progress";
+    const isPendingVerification =
+        localRequest.status === "pending_verification";
+    const isCompleted = localRequest.status === "completed";
+    const isCancelled = localRequest.status === "cancelled";
+
+    const canCreateFulfillment =
+        (isApproved || isInProgress) && !fulfillment?.id;
+    const canVerify = isPendingVerification && Boolean(fulfillment?.id);
 
     function closeMode() {
         setMode(null);
         setRejectionReason("");
+        setCorrectionReason("");
+        setFormError(null);
     }
 
     async function runAction(
-        action: () => Promise<unknown>,
+        action: () => Promise<JobRequest>,
         successMessage: string
     ) {
         setLoading(true);
         try {
-            await action();
+            const updated = await action();
+            setLocalRequest(updated);
             toast.success(successMessage);
             onChanged();
             onOpenChange(false);
@@ -155,8 +164,8 @@ export default function AdminJobRequestReviewDialog({
 
     const approve = () =>
         runAction(
-            () => approveJobRequest(request.id),
-            "Job request approved successfully."
+            () => approveJobRequest(localRequest.id),
+            "Job request approved. Create the fulfillment record to begin."
         );
 
     const disapprove = () => {
@@ -166,33 +175,76 @@ export default function AdminJobRequestReviewDialog({
         }
 
         runAction(
-            () => rejectJobRequest(request.id, rejectionReason.trim()),
+            () =>
+                rejectJobRequest(localRequest.id, rejectionReason.trim()),
             "Job request disapproved."
         );
     };
 
-    const fulfill = () => {
-        const amount = Number(price);
+    const verify = () =>
+        runAction(
+            () => verifyJobRequest(localRequest.id),
+            "Submission verified. Job request completed."
+        );
 
-        if (!Number.isFinite(amount) || amount <= 0) {
-            toast.error("Enter a valid fulfillment price.");
-            return;
-        }
-        if (!serviceProvider.trim()) {
-            toast.error("A service provider is required.");
+    const returnForCorrection = () => {
+        if (!correctionReason.trim()) {
+            toast.error("A correction reason is required.");
             return;
         }
 
         runAction(
             () =>
-                fulfillJobRequest(request.id, {
-                    price: amount,
-                    service_provider: serviceProvider.trim(),
-                    mode_of_payment: modeOfPayment,
-                    remarks: fulfillRemarks.trim() || null,
-                }),
-            "Job request fulfilled and marked as completed."
+                returnJobRequest(localRequest.id, correctionReason.trim()),
+            "Submission returned to the employee for correction."
         );
+    };
+
+    const submitFulfillment = async (
+        payload: CreateJobFulfillmentPayload | UpdateJobFulfillmentPayload
+    ) => {
+        setLoading(true);
+        setFormError(null);
+        try {
+            if (mode === "edit" && fulfillment?.id) {
+                await updateJobFulfillment(
+                    fulfillment.id,
+                    payload as UpdateJobFulfillmentPayload
+                );
+                toast.success("Fulfillment record updated.");
+            } else {
+                await createJobFulfillment({
+                    ...(payload as CreateJobFulfillmentPayload),
+                    job_request_id: localRequest.id,
+                });
+                toast.success("Fulfillment record created.");
+            }
+
+            onChanged();
+            closeMode();
+        } catch (error) {
+            const message = extractErrorMessage(error);
+            setFormError(message);
+            toast.error(message);
+        } finally {
+            setLoading(false);
+        }
+    };
+
+    const downloadPdf = async () => {
+        if (!fulfillment?.id) return;
+
+        setLoading(true);
+        try {
+            await downloadFulfillmentPdf(
+                fulfillment.id,
+                fulfillment.fulfillment_number
+            );
+        } catch (error) {
+            toast.error(extractErrorMessage(error));
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -204,17 +256,17 @@ export default function AdminJobRequestReviewDialog({
                             <Briefcase className="h-4 w-4" />
                         </span>
                         <span className="font-mono text-sm text-muted-foreground">
-                            #{request.id.slice(0, 8)}
+                            #{localRequest.id.slice(0, 8)}
                         </span>
                         <Badge variant="outline" className={status.className}>
                             {status.label}
                         </Badge>
                     </div>
                     <DialogTitle>
-                        {request.job_type?.name || "Job Request"}
+                        {localRequest.job_type?.name || "Job Request"}
                     </DialogTitle>
                     <DialogDescription>
-                        {roleLabel(request.emp_role)} job request
+                        {roleLabel(localRequest.emp_role)} job request
                     </DialogDescription>
                 </DialogHeader>
 
@@ -222,39 +274,39 @@ export default function AdminJobRequestReviewDialog({
                     <dl className="grid gap-x-6 gap-y-4 rounded-xl border bg-muted/30 p-4 sm:grid-cols-2">
                         <Detail
                             label="Requested by"
-                            value={employeeName(request.employee)}
+                            value={employeeName(localRequest.employee)}
                         />
                         <Detail
                             label="Role"
-                            value={roleLabel(request.emp_role)}
+                            value={roleLabel(localRequest.emp_role)}
                         />
                         <Detail
                             label="Job type"
-                            value={request.job_type?.name || "—"}
+                            value={localRequest.job_type?.name || "—"}
                         />
                         <Detail
                             label="Needed by"
                             value={
                                 <span className="inline-flex items-center gap-1.5">
                                     <CalendarClock className="h-3.5 w-3.5 text-muted-foreground" />
-                                    {shortDate(request.needed_at)}
+                                    {shortDate(localRequest.needed_at)}
                                 </span>
                             }
                         />
                         <Detail
                             className="sm:col-span-2"
                             label="Description"
-                            value={request.description}
+                            value={localRequest.description}
                         />
                         <Detail
                             label="Submitted"
-                            value={dateTime(request.created_at)}
+                            value={dateTime(localRequest.created_at)}
                         />
-                        {request.remarks && (
+                        {localRequest.remarks && (
                             <Detail
                                 className="sm:col-span-2"
                                 label="Remarks"
-                                value={request.remarks}
+                                value={localRequest.remarks}
                             />
                         )}
                     </dl>
@@ -266,49 +318,225 @@ export default function AdminJobRequestReviewDialog({
                                 Review outcome
                             </p>
                             <div className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
-                                {request.reviewed_at && (
+                                {localRequest.reviewed_at && (
                                     <Detail
                                         label="Reviewed by"
                                         value={`${employeeName(
-                                            request.reviewed_by
-                                        )} · ${dateTime(request.reviewed_at)}`}
+                                            localRequest.reviewed_by
+                                        )} · ${dateTime(localRequest.reviewed_at)}`}
                                     />
                                 )}
-                                {request.rejection_reason && (
+                                {localRequest.rejection_reason && (
                                     <Detail
                                         className="sm:col-span-2"
                                         label="Reason for disapproval"
-                                        value={request.rejection_reason}
+                                        value={localRequest.rejection_reason}
                                     />
                                 )}
-                                {fulfillment && (
-                                    <>
+                                {localRequest.verified_at && (
+                                    <Detail
+                                        label="Verified by"
+                                        value={`${employeeName(
+                                            localRequest.verified_by
+                                        )} · ${dateTime(localRequest.verified_at)}`}
+                                    />
+                                )}
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Fulfillment record summary */}
+                    {fulfillment && (
+                        <div className="rounded-xl border p-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <p className="text-sm font-semibold">
+                                    Fulfillment record
+                                </p>
+                                <div className="flex items-center gap-2">
+                                    <Badge
+                                        variant="outline"
+                                        className={fulfillmentStatusStyle(
+                                            fulfillment.status
+                                        ).className}
+                                    >
+                                        {fulfillmentStatusStyle(
+                                            fulfillment.status
+                                        ).label}
+                                    </Badge>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={downloadPdf}
+                                        disabled={loading}
+                                    >
+                                        {loading ? (
+                                            <Loader2 className="h-4 w-4 animate-spin" />
+                                        ) : (
+                                            <Download className="h-4 w-4" />
+                                        )}
+                                        PDF
+                                    </Button>
+                                </div>
+                            </div>
+
+                            <div className="mt-3 grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                                <Detail
+                                    label="Fulfillment no."
+                                    value={
+                                        <span className="font-mono">
+                                            {fulfillment.fulfillment_number ||
+                                                "—"}
+                                        </span>
+                                    }
+                                />
+                                <Detail
+                                    label="Service provider"
+                                    value={providerLabel(fulfillment)}
+                                />
+                                <Detail
+                                    label="Service date"
+                                    value={shortDate(fulfillment.service_date)}
+                                />
+                                {fulfillment.unit_price != null &&
+                                    fulfillment.unit_price > 0 && (
                                         <Detail
-                                            label="Fulfillment price"
-                                            value={money(fulfillment.price)}
+                                            label="Quantity × unit price"
+                                            value={`${fulfillment.quantity ?? 1} × ${money(
+                                                fulfillment.unit_price
+                                            )}`}
                                         />
-                                        <Detail
-                                            label="Service provider"
-                                            value={fulfillment.service_provider}
-                                        />
-                                        <Detail
-                                            label="Mode of payment"
-                                            value={jobFulfillmentModeLabel(
-                                                fulfillment.mode_of_payment
-                                            )}
-                                        />
-                                    </>
+                                    )}
+                                {fulfillment.estimated_cost != null && (
+                                    <Detail
+                                        label="Estimated / agreed cost"
+                                        value={money(
+                                            fulfillment.estimated_cost
+                                        )}
+                                    />
+                                )}
+                                <Detail
+                                    label="Final cost"
+                                    value={
+                                        <span className="font-semibold">
+                                            {money(fulfillment.total_cost)}
+                                        </span>
+                                    }
+                                />
+                                {fulfillment.cost_adjustment_reason && (
+                                    <Detail
+                                        className="sm:col-span-2"
+                                        label="Cost adjustment reason"
+                                        value={fulfillment.cost_adjustment_reason}
+                                    />
+                                )}
+                                {fulfillment.remarks && (
+                                    <Detail
+                                        className="sm:col-span-2"
+                                        label="Fulfillment remarks"
+                                        value={fulfillment.remarks}
+                                    />
                                 )}
                             </div>
 
-                            {isCompleted && (
-                                <p className="mt-3 text-xs text-muted-foreground">
-                                    This job request has been fulfilled and
-                                    completed.
+                            {(isInProgress || isPendingVerification) && (
+                                <div className="mt-3 flex justify-end">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        onClick={() => setMode("edit")}
+                                        disabled={loading}
+                                    >
+                                        <Pencil className="mr-1 h-4 w-4" />
+                                        Edit record
+                                    </Button>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {/* Completion proof submitted by the employee */}
+                    {localRequest.submission_remarks && (
+                        <div className="rounded-xl border bg-muted/30 p-4">
+                            <p className="text-sm font-semibold">
+                                Employee submission notes
+                            </p>
+                            <p className="mt-2 text-sm text-muted-foreground">
+                                {localRequest.submission_remarks}
+                            </p>
+                            {localRequest.submitted_at && (
+                                <p className="mt-1 text-xs text-muted-foreground">
+                                    {dateTime(localRequest.submitted_at)}
                                 </p>
                             )}
                         </div>
                     )}
+
+                    {/* Returned for correction notice */}
+                    {isInProgress && localRequest.correction_reason && (
+                        <div className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/5 p-4">
+                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                            <div>
+                                <p className="text-sm font-semibold">
+                                    Returned for correction
+                                </p>
+                                <p className="mt-1 text-sm text-muted-foreground">
+                                    {localRequest.correction_reason}
+                                </p>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Proof preview */}
+                    {isPendingVerification &&
+                        (fulfillment?.proofs?.length ?? 0) > 0 && (
+                            <div className="rounded-xl border p-4">
+                                <p className="text-sm font-semibold">
+                                    Completion proof (
+                                    {fulfillment?.proofs?.length})
+                                </p>
+                                <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
+                                    {fulfillment?.proofs?.map((proof) => {
+                                        const isImage = /\.(jpe?g|png|webp)$/i.test(
+                                            proof.file_url ||
+                                                proof.original_name ||
+                                                                    ""
+                                        );
+
+                                        return (
+                                            <a
+                                                key={proof.id}
+                                                href={proof.file_url}
+                                                target="_blank"
+                                                rel="noreferrer"
+                                                className="group relative block aspect-square overflow-hidden rounded-lg border"
+                                            >
+                                                {isImage ? (
+                                                    <img
+                                                        src={proof.file_url}
+                                                        alt={
+                                                            proof.original_name ||
+                                                            "Proof"
+                                                        }
+                                                        className="h-full w-full object-cover"
+                                                    />
+                                                ) : (
+                                                    <div className="flex h-full w-full flex-col items-center justify-center gap-1 bg-muted/50 p-1 text-center">
+                                                        <FileText className="h-6 w-6 text-muted-foreground" />
+                                                        <span className="line-clamp-2 text-[10px] text-muted-foreground">
+                                                            {proof.original_name ||
+                                                                "Document"}
+                                                        </span>
+                                                    </div>
+                                                )}
+                                                <span className="absolute bottom-1 right-1 rounded bg-black/60 p-1 opacity-0 transition group-hover:opacity-100">
+                                                    <ExternalLink className="h-3 w-3 text-white" />
+                                                </span>
+                                            </a>
+                                        );
+                                    })}
+                                </div>
+                            </div>
+                        )}
 
                     {/* Disapprove form */}
                     {mode === "disapprove" && (
@@ -326,86 +554,48 @@ export default function AdminJobRequestReviewDialog({
                         </div>
                     )}
 
-                    {/* Fulfillment form */}
-                    {mode === "fulfill" && (
-                        <div className="space-y-3 rounded-xl border bg-muted/30 p-4">
-                            <p className="text-sm font-semibold">
-                                Record fulfillment
+                    {/* Return for correction form */}
+                    {mode === "return" && (
+                        <div className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/5 p-4">
+                            <Label>Correction reason *</Label>
+                            <Textarea
+                                rows={3}
+                                placeholder="Explain what needs to be corrected..."
+                                value={correctionReason}
+                                onChange={(e) =>
+                                    setCorrectionReason(e.target.value)
+                                }
+                                disabled={loading}
+                            />
+                        </div>
+                    )}
+
+                    {/* Fulfillment create/edit form */}
+                    {(mode === "create" || mode === "edit") && (
+                        <div className="rounded-xl border bg-muted/30 p-4">
+                            <p className="mb-3 text-sm font-semibold">
+                                {mode === "edit"
+                                    ? "Edit fulfillment record"
+                                    : "Create fulfillment record"}
                             </p>
-
-                            <div className="grid gap-3 sm:grid-cols-2">
-                                <div className="space-y-2">
-                                    <Label>Price (₱) *</Label>
-                                    <Input
-                                        type="number"
-                                        min="0"
-                                        step="0.01"
-                                        value={price}
-                                        onChange={(e) =>
-                                            setPrice(e.target.value)
-                                        }
-                                        disabled={loading}
-                                    />
-                                </div>
-                                <div className="space-y-2">
-                                    <Label>Mode of payment *</Label>
-                                    <Select
-                                        value={modeOfPayment}
-                                        onValueChange={(value) =>
-                                            setModeOfPayment(
-                                                (value as JobFulfillmentMode) ||
-                                                    "cash"
-                                            )
-                                        }
-                                        disabled={loading}
-                                    >
-                                        <SelectTrigger className="w-full">
-                                            <SelectValue>
-                                                {jobFulfillmentModeLabel(
-                                                    modeOfPayment
-                                                )}
-                                            </SelectValue>
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {JOB_FULFILLMENT_MODES.map(
-                                                (option) => (
-                                                    <SelectItem
-                                                        key={option.value}
-                                                        value={option.value}
-                                                    >
-                                                        {option.label}
-                                                    </SelectItem>
-                                                )
-                                            )}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                            </div>
-
-                            <div className="space-y-2">
-                                <Label>Service provider *</Label>
-                                <Input
-                                    placeholder="e.g. ABC Services / J. Dela Cruz"
-                                    value={serviceProvider}
-                                    onChange={(e) =>
-                                        setServiceProvider(e.target.value)
-                                    }
-                                    disabled={loading}
-                                />
-                            </div>
-
-                            <div className="space-y-2">
-                                <Label>Remarks</Label>
-                                <Textarea
-                                    rows={2}
-                                    placeholder="Optional notes about the fulfillment..."
-                                    value={fulfillRemarks}
-                                    onChange={(e) =>
-                                        setFulfillRemarks(e.target.value)
-                                    }
-                                    disabled={loading}
-                                />
-                            </div>
+                            <AdminFulfillmentForm
+                                fulfillment={
+                                    mode === "edit" ? fulfillment : null
+                                }
+                                defaultServiceDescription={localRequest.description}
+                                defaultServiceDate={localRequest.needed_at}
+                                loading={loading}
+                                onFieldError={(_field, message) =>
+                                    setFormError(message)
+                                }
+                                onSubmit={submitFulfillment}
+                                onCancel={closeMode}
+                            />
+                            {formError && (
+                                <p className="mt-2 text-sm text-destructive">
+                                    {formError}
+                                </p>
+                            )}
                         </div>
                     )}
                 </div>
@@ -431,7 +621,7 @@ export default function AdminJobRequestReviewDialog({
                                 Confirm Disapproval
                             </Button>
                         </>
-                    ) : mode === "fulfill" ? (
+                    ) : mode === "return" ? (
                         <>
                             <Button
                                 variant="ghost"
@@ -440,20 +630,31 @@ export default function AdminJobRequestReviewDialog({
                             >
                                 Back
                             </Button>
-                            <Button onClick={fulfill} disabled={loading}>
+                            <Button
+                                onClick={returnForCorrection}
+                                disabled={loading}
+                            >
                                 {loading && (
                                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                 )}
-                                Confirm Fulfillment
+                                Return for Correction
                             </Button>
                         </>
+                    ) : mode === "create" || mode === "edit" ? (
+                        <Button
+                            variant="ghost"
+                            onClick={closeMode}
+                            disabled={loading}
+                        >
+                            Cancel
+                        </Button>
                     ) : (
                         <>
                             <Button
                                 variant="outline"
                                 onClick={() => onOpenChange(false)}
                             >
-                                {isPending || isApproved ? "Close" : "Done"}
+                                Close
                             </Button>
 
                             {isPending && (
@@ -467,10 +668,7 @@ export default function AdminJobRequestReviewDialog({
                                         <CircleX className="mr-1 h-4 w-4" />
                                         Disapprove
                                     </Button>
-                                    <Button
-                                        onClick={approve}
-                                        disabled={loading}
-                                    >
+                                    <Button onClick={approve} disabled={loading}>
                                         {loading ? (
                                             <Loader2 className="mr-1 h-4 w-4 animate-spin" />
                                         ) : (
@@ -481,14 +679,43 @@ export default function AdminJobRequestReviewDialog({
                                 </>
                             )}
 
-                            {isApproved && (
+                            {canCreateFulfillment && (
                                 <Button
-                                    onClick={openFulfill}
+                                    onClick={() => setMode("create")}
                                     disabled={loading}
                                 >
-                                    <PackageCheck className="mr-1 h-4 w-4" />
-                                    Record Fulfillment
+                                    <Paperclip className="mr-1 h-4 w-4" />
+                                    Create Fulfillment Record
                                 </Button>
+                            )}
+
+                            {canVerify && (
+                                <>
+                                    <Button
+                                        variant="outline"
+                                        onClick={() => setMode("return")}
+                                        disabled={loading}
+                                    >
+                                        <RotateCcw className="mr-1 h-4 w-4" />
+                                        Return for Correction
+                                    </Button>
+                                    <Button onClick={verify} disabled={loading}>
+                                        {loading ? (
+                                            <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                                        ) : (
+                                            <ShieldCheck className="mr-1 h-4 w-4" />
+                                        )}
+                                        Verify & Complete
+                                    </Button>
+                                </>
+                            )}
+
+                            {(isCompleted || isCancelled) && (
+                                <p className="text-xs text-muted-foreground">
+                                    {isCompleted
+                                        ? "This job request has been verified and completed."
+                                        : "This job request was cancelled."}
+                                </p>
                             )}
                         </>
                     )}
