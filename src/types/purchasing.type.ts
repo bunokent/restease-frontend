@@ -246,6 +246,7 @@ export interface ItemDetail {
   id: string
   item_id: string
   casket_id?: number | null
+  serial_number: string | null
   description: string
   stock: number
   rop: number

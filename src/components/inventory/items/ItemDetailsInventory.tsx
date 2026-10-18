@@ -27,6 +27,7 @@ import {
   Boxes,
   Hash,
   AlertTriangle,
+  Barcode,
 } from "lucide-react"
 import type { ItemDetail } from "@/types/purchasing.type.ts"
 import { format } from "date-fns"
@@ -264,7 +265,7 @@ export function ItemDetailsInventory({
           </div>
         </div>
 
-        <div className="relative mt-8 grid grid-cols-3 gap-px overflow-hidden rounded-xl border bg-border">
+        <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
           <Stat
             label="Current Stock"
             value={String(item?.stock ?? 0)}
@@ -284,6 +285,12 @@ export function ItemDetailsInventory({
             label="Unit"
             value={item?.item?.unit || "—"}
             icon={Hash}
+            valueClassName="text-lg sm:text-xl"
+          />
+          <Stat
+            label="Serial Number"
+            value={item?.serial_number || "—"}
+            icon={Barcode}
             valueClassName="text-lg sm:text-xl"
           />
         </div>
