@@ -288,8 +288,8 @@ export function ItemDetailsInventory({
             valueClassName="text-lg sm:text-xl"
           />
           <Stat
-            label="Serial Number"
-            value={item?.serial_number || "—"}
+            label="Item Number"
+            value={item?.item_number || "—"}
             icon={Barcode}
             valueClassName="text-lg sm:text-xl"
           />
