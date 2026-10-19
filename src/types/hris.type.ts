@@ -148,7 +148,8 @@ export interface PayRateIndex {
 
 export interface GeneratePayrollRequest {
   role_id: number
-  week_start: string
+  start_date: string
+  end_date: string
 }
 
 /**
@@ -178,14 +179,22 @@ export interface UpdatePayrollDeductionsRequest {
   deductions: PayrollAdjustmentInput[]
 }
 
+/**
+ * A payroll period covers a date range for a single role, so each role runs
+ * its own payroll window independently.
+ */
 export interface PayrollPeriod {
   id: string
+  role_id: number
   start_date: string
   end_date: string
   status: string // open, closed
   closed_at: string | null
   created_at?: string
   updated_at?: string
+
+  // relationships
+  role?: PayRateRole
 }
 
 export interface PayslipItem {
@@ -233,7 +242,6 @@ export interface Payslip {
   id: string
   payroll_period_id: string
   employee_id: string
-  role_id: number
   task_count: number
   gross_amount: string
   total_deductions: string
@@ -245,9 +253,9 @@ export interface Payslip {
   created_at?: string
   updated_at?: string
 
-  // relationships
+  // relationships — the role lives on the payslip's period, since periods
+  // are per role
   employee?: Employee
-  role?: PayRateRole
   payroll_period?: PayrollPeriod
   payslip_items?: PayslipItem[]
   deductions?: PayrollAdjustment[]

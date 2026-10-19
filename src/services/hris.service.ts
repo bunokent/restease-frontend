@@ -150,7 +150,8 @@ export const editPayRate = async (id: string, data: EditPayRateRequest) => {
 
 export const fetchPayslips = async (params: {
   role_id?: number
-  week_start?: string
+  start_date?: string
+  end_date?: string
 }) => {
   try {
     const response = await api.get("/api/payrolls", { params })

@@ -20,7 +20,7 @@ import {
   Wallet,
 } from "lucide-react"
 import type { Payslip, PayrollPeriod } from "@/types/hris.type.ts"
-import { formatWeekRange } from "@/lib/week.ts"
+import { formatPeriodRange } from "@/lib/week.ts"
 
 interface Props {
   payslips: Payslip[]
@@ -89,16 +89,16 @@ const PayrollTable = ({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3">
         <div>
           <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-            Weekly Payslips
+            Payslips
           </h2>
           <p className="text-xs text-muted-foreground">
             {period
-              ? `Week of ${formatWeekRange(period.start_date)} · ${
+              ? `${formatPeriodRange(period.start_date, period.end_date)} · ${
                   isEmpty
                     ? "no payslips yet"
                     : `${payslips.length} payslip${payslips.length === 1 ? "" : "s"}`
                 }`
-              : "No period generated for this week yet."}
+              : "No period generated for this range yet."}
           </p>
         </div>
 
@@ -132,8 +132,8 @@ const PayrollTable = ({
           </h3>
           <p className="max-w-sm text-sm text-muted-foreground">
             {period?.status === "closed"
-              ? "This week's payroll period is already closed."
-              : "Generate drafts to create this role's payslips from the week's finished tasks."}
+              ? "This payroll period is already closed."
+              : "Generate drafts to create this role's payslips from the period's finished tasks."}
           </p>
         </div>
       ) : (

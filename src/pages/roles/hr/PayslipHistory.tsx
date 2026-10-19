@@ -25,13 +25,10 @@ import {
   TableRow,
 } from "@/components/ui/table.tsx"
 import PaginationFooter from "@/components/requisition/PaginationFooter.tsx"
-import { formatWeekRange } from "@/lib/week.ts"
+import { formatPeriodRange } from "@/lib/week.ts"
 import { cn } from "@/lib/utils"
 import { fetchPayslipHistory } from "@/services/hris.service.ts"
-import type {
-  Payslip,
-  PayslipHistoryPagination,
-} from "@/types/hris.type.ts"
+import type { Payslip, PayslipHistoryPagination } from "@/types/hris.type.ts"
 import type { AxiosError } from "axios"
 import {
   ArchiveX,
@@ -228,8 +225,8 @@ const PayslipHistoryPage = () => {
           </div>
 
           <p className="max-w-xl text-sm text-muted-foreground">
-            Browse every generated payslip, filter by payroll month or year,
-            and search by payslip number.
+            Browse every generated payslip, filter by payroll month or year, and
+            search by payslip number.
           </p>
         </div>
 
@@ -343,7 +340,9 @@ const PayslipHistoryPage = () => {
                   <TableHead>Employee</TableHead>
                   <TableHead className="w-[140px]">Role</TableHead>
                   <TableHead className="w-[180px]">Period</TableHead>
-                  <TableHead className="w-[140px] text-right">Net Pay</TableHead>
+                  <TableHead className="w-[140px] text-right">
+                    Net Pay
+                  </TableHead>
                   <TableHead className="w-[130px]">Status</TableHead>
                   <TableHead className="w-[90px] pr-6 text-right">
                     Action
@@ -368,11 +367,14 @@ const PayslipHistoryPage = () => {
                       </div>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
-                      {payslip.role?.display_name ?? "—"}
+                      {payslip.payroll_period?.role?.display_name ?? "—"}
                     </TableCell>
                     <TableCell className="text-sm whitespace-nowrap text-muted-foreground">
                       {payslip.payroll_period
-                        ? formatWeekRange(payslip.payroll_period.start_date)
+                        ? formatPeriodRange(
+                            payslip.payroll_period.start_date,
+                            payslip.payroll_period.end_date
+                          )
                         : "—"}
                     </TableCell>
                     <TableCell className="text-right text-sm font-semibold tabular-nums">

@@ -18,12 +18,6 @@ import {
   TabsTrigger,
 } from "@/components/ui/tabs.tsx"
 import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover.tsx"
-import { Calendar } from "@/components/ui/calendar.tsx"
-import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -38,7 +32,6 @@ import {
   Users,
   CalendarClock,
   BadgeCheck,
-  CalendarDays,
   Sparkles,
   RefreshCw,
 } from "lucide-react"
@@ -60,7 +53,7 @@ import type {
   Payslip as PayslipRecord,
   PayslipIndex,
 } from "@/types/hris.type.ts"
-import { formatWeekRange, getWeekStart } from "@/lib/week.ts"
+import { getWeekEnd, getWeekStart } from "@/lib/week.ts"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
@@ -73,7 +66,8 @@ interface PayrollPageData {
   payRates: PayRateIndex
   payslipIndex: PayslipIndex | null
   roleId: number | null
-  weekStart: string | null
+  startDate: string | null
+  endDate: string | null
 }
 
 /** Local (not UTC) YYYY-MM-DD, matching what <input type="date"> expects. */
@@ -111,7 +105,8 @@ export const payrollLoader = async ({ request }: LoaderFunctionArgs) => {
         payRates,
         payslipIndex: null,
         roleId: null,
-        weekStart: null,
+        startDate: null,
+        endDate: null,
       }
     }
 
@@ -119,19 +114,24 @@ export const payrollLoader = async ({ request }: LoaderFunctionArgs) => {
     const roleId = roleIdParam
       ? Number(roleIdParam)
       : (payRates.roles[0]?.id ?? null)
-    const weekStart =
-      url.searchParams.get("week_start") ?? getWeekStart(new Date())
+    // Each role runs its own period, so the range is picked per selection:
+    // default to the current week (Saturday → Friday).
+    const startDate =
+      url.searchParams.get("start_date") ?? getWeekStart(new Date())
+    const endDate = url.searchParams.get("end_date") ?? getWeekEnd(startDate)
 
     const payslipResponse = await fetchPayslips({
       role_id: roleId ?? undefined,
-      week_start: weekStart,
+      start_date: startDate,
+      end_date: endDate,
     })
 
     return {
       payRates,
       payslipIndex: payslipResponse.data as PayslipIndex,
       roleId,
-      weekStart,
+      startDate,
+      endDate,
     }
   } catch (error) {
     console.error(error as AxiosError)
@@ -165,17 +165,23 @@ const Payroll = () => {
     data?.roleId && managementRoles.some((role) => role.id === data.roleId)
       ? data.roleId
       : (managementRoles[0]?.id ?? null)
-  const weekStart = data?.weekStart ?? null
+  const startDate = data?.startDate ?? null
+  const endDate = data?.endDate ?? null
 
-  // The weekly period is shared across roles, so the toolbar action is decided by
-  // whether THIS role already has payslips for the selected week:
-  //   • none yet        → Generate Drafts (creates the role's drafts)
-  //   • already drafted → Refresh (re-scans the week's finished tasks)
+  // Periods belong to a single role, so the toolbar action is decided by
+  // whether THIS role already has payslips for the selected range:
+  //   • none yet        → Generate Drafts (creates the role's period + drafts)
+  //   • already drafted → Refresh (re-scans the period's finished tasks)
   // A closed period is settled, so it offers neither action.
   const hasPayslips = payslips.length > 0
   const periodClosed = period?.status === "closed"
 
-  const [weekPickerOpen, setWeekPickerOpen] = useState<boolean>(false)
+  // Drafts can only be priced from a pay rate, so a role without any is not
+  // allowed to generate — the button makes way for a hint instead.
+  const hasRates =
+    selectedRoleId !== null &&
+    payRates.some((payRate) => payRate.role_id === selectedRoleId)
+
   const [generating, setGenerating] = useState<boolean>(false)
   const [finalizingId, setFinalizingId] = useState<string | null>(null)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
@@ -246,8 +252,12 @@ const Payroll = () => {
     if (!params.get("role_id") && managementRoles[0]) {
       params.set("role_id", String(managementRoles[0].id))
     }
-    if (!params.get("week_start")) {
-      params.set("week_start", getWeekStart(new Date()))
+    if (!params.get("start_date")) {
+      const start = getWeekStart(new Date())
+      params.set("start_date", start)
+      if (!params.get("end_date")) {
+        params.set("end_date", getWeekEnd(start))
+      }
     }
     navigate(`?${params.toString()}`, { replace: true })
   }
@@ -256,30 +266,38 @@ const Payroll = () => {
     navigateWith({ role_id: value })
   }
 
-  const handleWeekChange = (date: Date | undefined) => {
-    if (!date || selectedRoleId === null) return
+  // The range always stays ordered: picking a start past the current end
+  // pulls the end along (and vice versa).
+  const handleStartChange = (value: string) => {
+    if (!value || selectedRoleId === null) return
 
-    setWeekPickerOpen(false)
     navigateWith({
       role_id: String(selectedRoleId),
-      week_start: getWeekStart(date),
+      start_date: value,
+      end_date: endDate && endDate >= value ? endDate : value,
+    })
+  }
+
+  const handleEndChange = (value: string) => {
+    if (!value || selectedRoleId === null) return
+
+    navigateWith({
+      role_id: String(selectedRoleId),
+      start_date: startDate && startDate <= value ? startDate : value,
+      end_date: value,
     })
   }
 
   const runPayrollAction = async (
     action: (
       payload: GeneratePayrollRequest
-    ) => Promise<{ message?: string } | undefined>
+    ) => Promise<{ message?: string } | undefined>,
+    payload: GeneratePayrollRequest
   ) => {
-    if (selectedRoleId === null || !weekStart) return
-
     setGenerating(true)
 
     try {
-      const response = await action({
-        role_id: selectedRoleId,
-        week_start: weekStart,
-      })
+      const response = await action(payload)
 
       toast.success(response?.message)
       revalidator.revalidate()
@@ -290,9 +308,28 @@ const Payroll = () => {
     }
   }
 
-  const handleGenerate = () => runPayrollAction(generatePayslipDrafts)
+  // Generating creates the role's period over the picked range…
+  const handleGenerate = () => {
+    if (selectedRoleId === null || !startDate || !endDate) return
 
-  const handleRefresh = () => runPayrollAction(refreshPayslipItems)
+    runPayrollAction(generatePayslipDrafts, {
+      role_id: selectedRoleId,
+      start_date: startDate,
+      end_date: endDate,
+    })
+  }
+
+  // …while refreshing re-scans the period on display, whose own dates are
+  // the ones the backend already knows.
+  const handleRefresh = () => {
+    if (selectedRoleId === null || !startDate || !endDate) return
+
+    runPayrollAction(refreshPayslipItems, {
+      role_id: selectedRoleId,
+      start_date: period?.start_date ?? startDate,
+      end_date: period?.end_date ?? endDate,
+    })
+  }
 
   const handleFinalize = async (target: PayslipRecord) => {
     setFinalizingId(target.id)
@@ -387,7 +424,7 @@ const Payroll = () => {
           <p className="max-w-xl text-sm text-muted-foreground">
             Set the per-hour day and night rates for drivers and the per-task
             rates for carpenters, painters, and designers, then generate,
-            finalize, and settle their weekly payslips.
+            finalize, and settle their payslips over any date range.
           </p>
         </div>
 
@@ -476,8 +513,8 @@ const Payroll = () => {
                 No Payable Roles Found
               </h3>
               <p className="text-sm text-muted-foreground">
-                Weekly payroll is available for drivers, carpenters, painters,
-                and designers.
+                Payroll is available for drivers, carpenters, painters, and
+                designers.
               </p>
             </div>
           ) : (
@@ -495,38 +532,60 @@ const Payroll = () => {
                 </TabsList>
 
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  {/* Week selector */}
-                  <Popover
-                    open={weekPickerOpen}
-                    onOpenChange={setWeekPickerOpen}
-                  >
-                    <PopoverTrigger
-                      render={
-                        <Button
-                          variant="outline"
-                          className="cursor-pointer justify-start font-normal"
-                        >
-                          <CalendarDays className="mr-2 h-4 w-4" />
-                          {weekStart
-                            ? `Week of ${formatWeekRange(weekStart)}`
-                            : "Select week"}
-                        </Button>
-                      }
-                    />
-                    <PopoverContent className="w-auto p-0" align="end">
-                      <Calendar
-                        mode="single"
-                        selected={weekStart ? parseISO(weekStart) : undefined}
-                        onSelect={handleWeekChange}
+                  {/* Period range picker — each role selects its own dates */}
+                  <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1.5">
+                      <Label
+                        htmlFor="payroll-start-date"
+                        className="text-xs text-muted-foreground"
+                      >
+                        From
+                      </Label>
+                      <Input
+                        id="payroll-start-date"
+                        type="date"
+                        className="w-[9.5rem] cursor-pointer"
+                        value={startDate ?? ""}
+                        disabled={selectedRoleId === null}
+                        onChange={(event) =>
+                          handleStartChange(event.target.value)
+                        }
                       />
-                    </PopoverContent>
-                  </Popover>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Label
+                        htmlFor="payroll-end-date"
+                        className="text-xs text-muted-foreground"
+                      >
+                        To
+                      </Label>
+                      <Input
+                        id="payroll-end-date"
+                        type="date"
+                        className="w-[9.5rem] cursor-pointer"
+                        value={endDate ?? ""}
+                        disabled={selectedRoleId === null}
+                        onChange={(event) =>
+                          handleEndChange(event.target.value)
+                        }
+                      />
+                    </div>
+                  </div>
 
-                  {!periodClosed && (
+                  {!periodClosed && !hasRates && (
+                    <p className="text-xs text-muted-foreground">
+                      Add a pay rate for this role before generating payroll.
+                    </p>
+                  )}
+
+                  {!periodClosed && hasRates && (
                     <Button
                       className="cursor-pointer shadow-sm"
                       disabled={
-                        generating || selectedRoleId === null || !weekStart
+                        generating ||
+                        selectedRoleId === null ||
+                        !startDate ||
+                        !endDate
                       }
                       onClick={hasPayslips ? handleRefresh : handleGenerate}
                     >

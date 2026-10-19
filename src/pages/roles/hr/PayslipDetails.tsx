@@ -25,7 +25,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog.tsx"
 import { useGoBack } from "@/hooks/useGoBack.ts"
-import { formatWeekRange } from "@/lib/week.ts"
+import { formatPeriodRange } from "@/lib/week.ts"
 import { cn } from "@/lib/utils"
 import {
   downloadPayslipPdf,
@@ -161,7 +161,7 @@ const taskReference = (item: PayslipItem) =>
  * column per role (carpenter → carpented, painter → painted, …).
  */
 const taskDate = (payslip: Payslip, item: PayslipItem) => {
-  switch (payslip.role?.name) {
+  switch (payslip.payroll_period?.role?.name) {
     case "driver":
       return item.source?.arrived_at
     case "carpenter":
@@ -293,7 +293,7 @@ const PayslipDetails = () => {
                   className="gap-1.5 rounded-full text-xs font-medium"
                 >
                   <User className="h-3 w-3" />
-                  {payslip.role?.display_name ?? "—"}
+                  {payslip.payroll_period?.role?.display_name ?? "—"}
                 </Badge>
                 <Badge
                   variant="outline"
@@ -311,7 +311,7 @@ const PayslipDetails = () => {
                     className="gap-1.5 rounded-full text-xs font-medium"
                   >
                     <CalendarDays className="h-3 w-3" />
-                    Week of {formatWeekRange(period.start_date)}
+                    {formatPeriodRange(period.start_date, period.end_date)}
                   </Badge>
                 )}
               </div>
@@ -556,11 +556,17 @@ const PayslipDetails = () => {
                 payslip.employee?.code ? `#${payslip.employee.code}` : undefined
               }
             />
-            <InfoRow label="Role" value={payslip.role?.display_name ?? "—"} />
             <InfoRow
-              label="Payroll Week"
-              value={period ? formatWeekRange(period.start_date) : "—"}
-              hint={period ? `Ends ${period.end_date}` : undefined}
+              label="Role"
+              value={payslip.payroll_period?.role?.display_name ?? "—"}
+            />
+            <InfoRow
+              label="Payroll Period"
+              value={
+                period
+                  ? formatPeriodRange(period.start_date, period.end_date)
+                  : "—"
+              }
             />
             <InfoRow
               label="Payslip Number"
