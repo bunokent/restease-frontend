@@ -9,24 +9,44 @@ import {
   CheckCircle2,
   Info,
   ChevronRight,
+  FileText,
+  XCircle,
+  PackageCheck,
+  Ban,
 } from "lucide-react"
 import { useNotificationsContext } from "@/contexts/NotificationsContext"
 import type { AppNotification, NotificationType } from "@/types/notification.types"
 
 const ICONS: Record<NotificationType, React.ReactNode> = {
-  job_assigned: <Paintbrush className="h-5 w-5" />,
-  job_accepted: <Paintbrush className="h-5 w-5" />,
+  // Manufacturing (Jobs)
+  job_assigned: <Paintbrush className="h-5 w-5" />, // 👈 Painter Icon
+  job_accepted: <Paintbrush className="h-5 w-5" />, // 👈 Painter Icon
   job_completed: <CheckCircle2 className="h-5 w-5" />,
-  job_status_changed: <Paintbrush className="h-5 w-5" />,
+  job_status_changed: <Paintbrush className="h-5 w-5" />, // 👈 Painter Icon
   general: <Info className="h-5 w-5" />,
+  
+  // Requisition (Requests)
+  request_submitted: <FileText className="h-5 w-5" />,
+  request_approved: <CheckCircle2 className="h-5 w-5" />,
+  request_declined: <XCircle className="h-5 w-5" />,
+  request_completed: <PackageCheck className="h-5 w-5" />,
+  request_cancelled: <Ban className="h-5 w-5" />,
 }
 
 const COLORS: Record<NotificationType, string> = {
+  // Manufacturing (Jobs)
   job_assigned: "bg-blue-500/10 text-blue-500",
   job_accepted: "bg-yellow-500/10 text-yellow-500",
   job_completed: "bg-green-500/10 text-green-500",
   job_status_changed: "bg-purple-500/10 text-purple-500",
   general: "bg-gray-500/10 text-gray-500",
+  
+  // Requisition (Requests)
+  request_submitted: "bg-indigo-500/10 text-indigo-500",
+  request_approved: "bg-green-500/10 text-green-500",
+  request_declined: "bg-red-500/10 text-red-500",
+  request_completed: "bg-emerald-500/10 text-emerald-500",
+  request_cancelled: "bg-zinc-500/10 text-zinc-500",
 }
 
 function formatTimeAgo(iso: string) {
@@ -58,6 +78,7 @@ const PainterNotification = () => {
 
   return (
     <div className="space-y-6 p-5">
+      {/* Header */}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold">Notifications</h1>
@@ -80,12 +101,14 @@ const PainterNotification = () => {
         )}
       </div>
 
+      {/* Loading State */}
       {loading && (
         <div className="rounded-md border py-12 text-center text-sm text-muted-foreground">
           Loading notifications...
         </div>
       )}
 
+      {/* Empty State */}
       {!loading && notifications.length === 0 && (
         <div className="flex flex-col items-center justify-center gap-3 rounded-md border py-16">
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
@@ -98,6 +121,7 @@ const PainterNotification = () => {
         </div>
       )}
 
+      {/* Notification List */}
       {!loading && notifications.length > 0 && (
         <div className="space-y-3">
           {notifications.map((notif) => (

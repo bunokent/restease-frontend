@@ -9,24 +9,44 @@ import {
   CheckCircle2,
   Info,
   ChevronRight,
+  FileText,
+  XCircle,
+  PackageCheck,
+  Ban,
 } from "lucide-react"
-import { useNotificationsContext } from "@/contexts/NotificationsContext" // 👈 CHANGED
+import { useNotificationsContext } from "@/contexts/NotificationsContext"
 import type { AppNotification, NotificationType } from "@/types/notification.types"
 
 const ICONS: Record<NotificationType, React.ReactNode> = {
+  // Manufacturing (Jobs)
   job_assigned: <Hammer className="h-5 w-5" />,
   job_accepted: <Hammer className="h-5 w-5" />,
   job_completed: <CheckCircle2 className="h-5 w-5" />,
   job_status_changed: <Hammer className="h-5 w-5" />,
   general: <Info className="h-5 w-5" />,
+  
+  // Requisition (Requests)
+  request_submitted: <FileText className="h-5 w-5" />,
+  request_approved: <CheckCircle2 className="h-5 w-5" />,
+  request_declined: <XCircle className="h-5 w-5" />,
+  request_completed: <PackageCheck className="h-5 w-5" />,
+  request_cancelled: <Ban className="h-5 w-5" />,
 }
 
 const COLORS: Record<NotificationType, string> = {
+  // Manufacturing (Jobs)
   job_assigned: "bg-blue-500/10 text-blue-500",
   job_accepted: "bg-yellow-500/10 text-yellow-500",
   job_completed: "bg-green-500/10 text-green-500",
   job_status_changed: "bg-purple-500/10 text-purple-500",
   general: "bg-gray-500/10 text-gray-500",
+  
+  // Requisition (Requests)
+  request_submitted: "bg-indigo-500/10 text-indigo-500",
+  request_approved: "bg-green-500/10 text-green-500",
+  request_declined: "bg-red-500/10 text-red-500",
+  request_completed: "bg-emerald-500/10 text-emerald-500",
+  request_cancelled: "bg-zinc-500/10 text-zinc-500",
 }
 
 function formatTimeAgo(iso: string) {
@@ -49,7 +69,7 @@ const Notification = () => {
     unreadCount,
     markAsRead,
     markAllAsRead,
-  } = useNotificationsContext() // 👈 CHANGED from useNotifications()
+  } = useNotificationsContext()
 
   function handleClick(notif: AppNotification) {
     if (!notif.isRead) markAsRead(notif.id)

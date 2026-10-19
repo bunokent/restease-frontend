@@ -4,7 +4,12 @@ export type NotificationType =
   | "job_completed"
   | "job_status_changed"
   | "general"
-
+  | "request_submitted"
+  | "request_approved"
+  | "request_declined"
+  | "request_completed"
+  | "request_cancelled"
+  
 export interface AppNotification {
   id: string
   type: NotificationType
