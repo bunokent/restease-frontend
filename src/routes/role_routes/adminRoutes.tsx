@@ -59,6 +59,9 @@ import {
 
 import CaseIndex from "@/pages/roles/admin/case/Index.tsx"
 import { funeralCasesLoader } from "@/pages/roles/admin/case/Index.tsx"
+import WakeScheduleIndex from "@/pages/roles/admin/wake/Index.tsx"
+import WakeScheduleDetail from "@/pages/roles/admin/wake/Detail.tsx"
+import DamageLossReport from "@/pages/roles/admin/wake/DamageLoss.tsx"
 import BodyRetrievalIndex, {
   bodyRetrievalLoader,
 } from "@/pages/roles/admin/body_retrieval/Index.tsx"
@@ -359,6 +362,34 @@ export const adminRoutes: RouteObject = {
               path: "new",
               Component: CaseIndex,
               loader: funeralCasesLoader,
+            },
+          ],
+        },
+        {
+          path: "wake-schedule",
+          element: (
+            <PermissionRoute permission={AdminPermission.CAN_MANAGE_CASES} />
+          ),
+          children: [
+            {
+              index: true,
+              Component: WakeScheduleIndex,
+            },
+            {
+              path: ":id",
+              Component: WakeScheduleDetail,
+            },
+          ],
+        },
+        {
+          path: "damage-loss",
+          element: (
+            <PermissionRoute permission={AdminPermission.CAN_MANAGE_CASES} />
+          ),
+          children: [
+            {
+              index: true,
+              Component: DamageLossReport,
             },
           ],
         },

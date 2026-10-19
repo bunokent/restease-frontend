@@ -3,7 +3,13 @@ import { api } from "@/lib/axios";
 import type {
     FuneralCase,
     CreateFuneralCaseRequest,
-    ApproveFuneralCasePayload
+    ApproveFuneralCasePayload,
+    FuneralCaseEquipmentDispatch,
+    FixedItemDetail,
+    DispatchEquipmentPayload,
+    ReturnEquipmentPayload,
+    WakeSchedulePagination,
+    DamageLossPagination,
 } from "@/types/case.type";
 
 /**
@@ -64,6 +70,103 @@ export const approveFuneralCase = async (
         return response.status === 200 || response.status === 201
             ? response.data
             : null
+    } catch (error) {
+        throw error as AxiosError
+    }
+}
+
+/**
+ *  =============== WAKE SCHEDULE =======================
+ */
+
+export const fetchWakeSchedule = async (
+    params: string,
+): Promise<WakeSchedulePagination> => {
+    try {
+        const response = await api.get(`/api/case/schedule-board${params}`)
+
+        if (response.status === 200) {
+            return response.data.data
+        }
+
+        throw new Error("Unexpected response")
+    } catch (error) {
+        throw error as AxiosError
+    }
+}
+
+export const fetchFuneralCase = async (
+    caseId: string,
+): Promise<FuneralCase> => {
+    try {
+        const response = await api.get(`/api/case/get/${caseId}`)
+        return response.data.data
+    } catch (error) {
+        throw error as AxiosError
+    }
+}
+
+/**
+ *  =============== WAKE EQUIPMENT =======================
+ */
+
+export const fetchFixedItems = async (): Promise<FixedItemDetail[]> => {
+    try {
+        const response = await api.get(`/api/case/equipment/fixed-items`)
+        return response.data.data
+    } catch (error) {
+        throw error as AxiosError
+    }
+}
+
+export const fetchFuneralCaseEquipment = async (
+    caseId: string,
+): Promise<FuneralCaseEquipmentDispatch[]> => {
+    try {
+        const response = await api.get(`/api/case/${caseId}/equipment`)
+        return response.data.data.dispatches
+    } catch (error) {
+        throw error as AxiosError
+    }
+}
+
+export const dispatchEquipment = async (
+    caseId: string,
+    payload: DispatchEquipmentPayload,
+): Promise<FuneralCaseEquipmentDispatch[]> => {
+    try {
+        const response = await api.post(
+            `/api/case/${caseId}/equipment/dispatch`,
+            payload,
+        )
+        return response.data.data.dispatches
+    } catch (error) {
+        throw error as AxiosError
+    }
+}
+
+export const returnEquipment = async (
+    caseId: string,
+    payload: ReturnEquipmentPayload,
+): Promise<FuneralCaseEquipmentDispatch[]> => {
+    try {
+        const response = await api.post(
+            `/api/case/${caseId}/equipment/return`,
+            payload,
+        )
+        return response.data.data.dispatches
+    } catch (error) {
+        throw error as AxiosError
+    }
+}
+
+/** Admin-only report of every damaged / lost unit recorded on returns. */
+export const fetchDamageLossReport = async (
+    params = "",
+): Promise<DamageLossPagination> => {
+    try {
+        const response = await api.get(`/api/case/equipment/damage-loss${params}`)
+        return response.data.data
     } catch (error) {
         throw error as AxiosError
     }
