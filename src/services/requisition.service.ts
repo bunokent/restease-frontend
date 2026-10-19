@@ -18,6 +18,8 @@ import type {
     CashRequestPagination,
     CreateCashDisbursementRequest,
     CreateCashReimbursementRequest,
+    UpdateCashDisbursementRequest,
+    UpdateCashReimbursementRequest,
     ReleaseCashDisbursementPayload,
     ReleaseCashReimbursementPayload,
 } from "@/types/requisition.type";
@@ -439,6 +441,38 @@ export async function cancelCashDisbursementRequest(id: string) {
     return response.data.data;
 }
 
+/**
+ * Owner: edit a disbursement request while it is still `pending` or was
+ * `returned` for correction. Sent as multipart so a new supporting document
+ * (or its removal) can travel with the field changes.
+ */
+export async function updateCashDisbursementRequest(
+    id: string,
+    payload: UpdateCashDisbursementRequest
+) {
+    const { supporting_document, remove_supporting_document, ...rest } = payload;
+
+    const formData = buildCashRequestFormData(
+        {
+            ...rest,
+            remove_supporting_document: remove_supporting_document ? 1 : undefined,
+        },
+        "supporting_document",
+        supporting_document
+    );
+
+    // Laravel only parses multipart bodies on POST/PUT — spoof the PATCH.
+    formData.append("_method", "PATCH");
+
+    const response = await api.post<{ data: CashDisbursementRequest }>(
+        `/api/cash-disbursement-request/${id}/update`,
+        formData,
+        { headers: { "Content-Type": "multipart/form-data" } }
+    );
+
+    return response.data.data;
+}
+
 export async function approveCashDisbursementRequest(id: string, remarks?: string) {
     const response = await api.patch<{ data: CashDisbursementRequest }>(
         `/api/cash-disbursement-request/${id}/approve`,
@@ -557,6 +591,35 @@ export async function cancelCashReimbursementRequest(id: string) {
     const response = await api.patch<{ data: CashReimbursementRequest }>(
         `/api/cash-reimbursement-request/${id}/cancel`
     );
+    return response.data.data;
+}
+
+/**
+ * Owner: edit a reimbursement request while it is still `pending` or was
+ * `returned` for correction. Sent as multipart so a new receipt (or its
+ * removal) can travel with the field changes.
+ */
+export async function updateCashReimbursementRequest(
+    id: string,
+    payload: UpdateCashReimbursementRequest
+) {
+    const { receipt, remove_receipt, ...rest } = payload;
+
+    const formData = buildCashRequestFormData(
+        { ...rest, remove_receipt: remove_receipt ? 1 : undefined },
+        "receipt",
+        receipt
+    );
+
+    // Laravel only parses multipart bodies on POST/PUT — spoof the PATCH.
+    formData.append("_method", "PATCH");
+
+    const response = await api.post<{ data: CashReimbursementRequest }>(
+        `/api/cash-reimbursement-request/${id}/update`,
+        formData,
+        { headers: { "Content-Type": "multipart/form-data" } }
+    );
+
     return response.data.data;
 }
 
