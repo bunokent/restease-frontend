@@ -20,6 +20,7 @@ import {
   Truck,
   Boxes,
   RotateCcw,
+  CalendarDays,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -206,6 +207,14 @@ const PCSidebar = () => {
         data: "returns",
         notif: null as number | null,
         permission: PropertyCustodianPermission.CAN_MANAGE_RETURNS,
+      },
+      {
+        name: "Wake Schedule",
+        url: "/pc/wake-schedule",
+        icon: <CalendarDays />,
+        data: "wake-schedule",
+        notif: null as number | null,
+        permission: null,
       },
       {
         name: "Announcements",

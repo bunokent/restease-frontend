@@ -25,6 +25,8 @@ import {
   MapPin,
   Wallet,
   Briefcase,
+  CalendarDays,
+  AlertTriangle,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -187,6 +189,22 @@ const AdminSidebar = () => {
         url: "/admin/cases",
         icon: <ShieldCheck />,
         data: "cases",
+        permission: AdminPermission.CAN_MANAGE_CASES,
+      },
+      {
+        name: "Wake Schedule",
+        url: "/admin/wake-schedule",
+        icon: <CalendarDays />,
+        data: "wake-schedule",
+        notif: null as number | null,
+        permission: AdminPermission.CAN_MANAGE_CASES,
+      },
+      {
+        name: "Damage & Loss",
+        url: "/admin/damage-loss",
+        icon: <AlertTriangle />,
+        data: "damage-loss",
+        notif: null as number | null,
         permission: AdminPermission.CAN_MANAGE_CASES,
       },
       {

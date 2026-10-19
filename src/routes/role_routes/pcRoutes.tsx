@@ -70,6 +70,8 @@ import ReturnSlipDetails, {
 
 import TransportListPage from "@/pages/roles/pc/transports/Index"
 import TransportDetailsPage from "@/pages/roles/pc/transports/Details"
+import WakeScheduleIndex from "@/pages/roles/admin/wake/Index.tsx"
+import WakeScheduleDetail from "@/pages/roles/admin/wake/Detail.tsx"
 
 export const pcRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["property_custodian"]} />,
@@ -238,6 +240,19 @@ export const pcRoutes: RouteObject = {
               path: ":id",
               Component: DeliveryDetails,
               loader: deliveryDetailsLoader,
+            },
+          ],
+        },
+        {
+          path: "wake-schedule",
+          children: [
+            {
+              index: true,
+              Component: WakeScheduleIndex,
+            },
+            {
+              path: ":id",
+              Component: WakeScheduleDetail,
             },
           ],
         },

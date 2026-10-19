@@ -18,6 +18,7 @@ import {
   ConciergeBell,
   MapPin,
   Megaphone,
+  CalendarDays,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -51,6 +52,12 @@ const sidebarNavigations: SidebarNav[] = [
     url: "/frontdesk/cases",
     icon: <Archive />,
     data: "cases",
+  },
+  {
+    name: "Wake Schedule",
+    url: "/frontdesk/wake-schedule",
+    icon: <CalendarDays />,
+    data: "wake-schedule",
   },
   {
     name: "Body Retrieval",

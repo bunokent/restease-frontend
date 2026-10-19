@@ -16,6 +16,8 @@ import BodyRetrievalIndex, {
 import PermissionRoute from "@/routes/PermissionRoute.tsx"
 import { FrontdeskPermission } from "@/constants/Permissions"
 import FrontdeskAnnouncements from "@/pages/roles/frontdesk/announcements/Index"
+import WakeScheduleIndex from "@/pages/roles/admin/wake/Index.tsx"
+import WakeScheduleDetail from "@/pages/roles/admin/wake/Detail.tsx"
 
 export const frontdeskRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["frontdesk"]} />,
@@ -75,6 +77,19 @@ export const frontdeskRoutes: RouteObject = {
               index: true,
               Component: BodyRetrievalIndex,
               loader: bodyRetrievalLoader,
+            },
+          ],
+        },
+        {
+          path: "wake-schedule",
+          children: [
+            {
+              index: true,
+              Component: WakeScheduleIndex,
+            },
+            {
+              path: ":id",
+              Component: WakeScheduleDetail,
             },
           ],
         },

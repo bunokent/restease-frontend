@@ -157,3 +157,130 @@ export interface FuneralCasePagination extends Pagination {
   data: FuneralCase[]
   stats?: FuneralCaseStats
 }
+
+/**
+ *  =============== WAKE EQUIPMENT =======================
+ */
+
+export type EquipmentDispatchStatus =
+    | 'dispatched'
+    | 'partially_returned'
+    | 'returned';
+
+export interface FuneralCaseEquipmentReturn {
+    id: string;
+    quantity: number;
+    quantity_damaged: number;
+    quantity_lost: number;
+    notes: string | null;
+    returned_by: string | null;
+    returned_at: string | null;
+}
+
+export interface FuneralCaseEquipmentDispatcher {
+    id: string;
+    name: string;
+}
+
+export interface FuneralCaseEquipmentDispatch {
+    id: string;
+    funeral_case_id: string;
+    item_detail_id: string;
+    item_name: string | null;
+    description: string | null;
+    item_number: string | null;
+    unit: string | null;
+    quantity: number;
+    quantity_returned: number;
+    quantity_damaged: number;
+    quantity_lost: number;
+    outstanding_quantity: number;
+    /** True when any unit of this item was damaged or lost. */
+    has_damage_or_loss: boolean;
+    status: EquipmentDispatchStatus;
+    status_label: string;
+    dispatcher?: FuneralCaseEquipmentDispatcher | null;
+    dispatched_at: string | null;
+    returned_at: string | null;
+    returns?: FuneralCaseEquipmentReturn[];
+}
+
+/** A `fixed` (reusable) item detail that can be dispatched to a wake. */
+export interface FixedItemDetail {
+    id: string;
+    name: string | null;
+    description: string | null;
+    item_number: string | null;
+    unit: string | null;
+    stock: number;
+    /** How many times this item has been dispatched, across all cases. */
+    dispatch_count: number;
+}
+
+export interface DispatchEquipmentPayload {
+    /** Echoed back by the client so a double-submit can be ignored. */
+    client_request_id?: string;
+    items: { item_detail_id: string; quantity: number }[];
+}
+
+export interface ReturnEquipmentPayload {
+    returns: {
+        dispatch_id: string;
+        quantity?: number;
+        quantity_damaged?: number;
+        quantity_lost?: number;
+        notes?: string | null;
+    }[];
+}
+
+/**
+ *  =============== WAKE SCHEDULE BOARD =======================
+ */
+
+export interface WakeScheduleEntry {
+    id: string;
+    case_number: string;
+    /** Date the wake/case was filed. */
+    date: string | null;
+    name: string | null;
+    address: string | null;
+    internment_date: string | null;
+    internment_time: string | null;
+    internment_place: string | null;
+    service: string | null;
+    contact_person: string | null;
+    contact_number: string | null;
+    status: FuneralCaseStatus;
+}
+
+export interface WakeSchedulePagination extends Pagination {
+    data: WakeScheduleEntry[];
+}
+
+/**
+ *  =============== DAMAGE & LOSS REPORT =======================
+ */
+
+export interface DamageLossEntry {
+    id: string;
+    funeral_case_id: string | null;
+    case_number: string | null;
+    item_name: string | null;
+    description: string | null;
+    item_number: string | null;
+    unit: string | null;
+    quantity_damaged: number;
+    quantity_lost: number;
+    notes: string | null;
+    reported_by: string | null;
+    returned_at: string | null;
+}
+
+export interface DamageLossPagination extends Pagination {
+    data: DamageLossEntry[];
+    /** Totals across every row matching the current filter. */
+    totals?: {
+        damaged: number;
+        lost: number;
+    };
+}
