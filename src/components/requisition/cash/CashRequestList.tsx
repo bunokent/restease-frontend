@@ -20,7 +20,6 @@ import { toast } from "sonner";
 
 import CashRequestCard from "./CashRequestCard";
 import CashRequestDetailsSheet from "./CashRequestDetailsSheet";
-import { releaseStatusForKind } from "./constants";
 
 interface Props {
     kind: CashRequestKind;
@@ -33,21 +32,31 @@ interface Props {
  * open in a bottom sheet — all optimised for one-handed phone use.
  */
 export default function CashRequestList({ kind, currentUserId }: Props) {
-    const releaseStatus = releaseStatusForKind(kind);
+    const isDisbursement = kind === "disbursement";
 
     const filters = useMemo(
         () => [
             { value: "all", label: "All" },
             { value: "pending", label: "Pending" },
-            { value: "approved", label: "Approved" },
-            { value: "rejected", label: "Rejected" },
             {
-                value: releaseStatus,
-                label: releaseStatus === "disbursed" ? "Disbursed" : "Paid",
+                value: isDisbursement
+                    ? "awaiting_disbursement"
+                    : "awaiting_payment",
+                label: isDisbursement
+                    ? "Awaiting Disbursement"
+                    : "Awaiting Payment",
             },
+            { value: "form_generated", label: "Form Generated" },
+            { value: "awaiting_signed_form", label: "Awaiting Signed Form" },
+            {
+                value: "completed",
+                label: isDisbursement ? "Disbursed" : "Paid",
+            },
+            { value: "returned", label: "Returned" },
+            { value: "rejected", label: "Rejected" },
             { value: "cancelled", label: "Cancelled" },
         ],
-        [releaseStatus]
+        [isDisbursement]
     );
 
     const [requests, setRequests] = useState<CashRequest[]>([]);

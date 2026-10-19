@@ -348,6 +348,22 @@ export async function downloadFulfillmentPdf(
     URL.revokeObjectURL(url);
 }
 
+// =========== PDF DOWNLOAD HELPER ===============
+
+async function downloadPdf(url: string, filename: string) {
+    const response = await api.get(url, { responseType: "blob" });
+
+    const blob = new Blob([response.data], { type: "application/pdf" });
+    const objectUrl = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = objectUrl;
+    link.download = `${filename}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(objectUrl);
+}
+
 // =========== CASH DISBURSEMENT REQUEST SERVICES ===============
 
 interface CashRequestQuery {
@@ -450,6 +466,53 @@ export async function disburseCashDisbursementRequest(
     return response.data.data;
 }
 
+export async function returnCashDisbursementRequest(
+    id: string,
+    return_reason: string
+) {
+    const response = await api.patch<{ data: CashDisbursementRequest }>(
+        `/api/cash-disbursement-request/${id}/return`,
+        { return_reason }
+    );
+    return response.data.data;
+}
+
+export async function resubmitCashDisbursementRequest(id: string) {
+    const response = await api.patch<{ data: CashDisbursementRequest }>(
+        `/api/cash-disbursement-request/${id}/resubmit`
+    );
+    return response.data.data;
+}
+
+export async function awaitCashDisbursementSignature(id: string) {
+    const response = await api.patch<{ data: CashDisbursementRequest }>(
+        `/api/cash-disbursement-request/${id}/await-signature`
+    );
+    return response.data.data;
+}
+
+export async function completeCashDisbursementRequest(
+    id: string,
+    signed_at?: string
+) {
+    const response = await api.patch<{ data: CashDisbursementRequest }>(
+        `/api/cash-disbursement-request/${id}/complete`,
+        { signed_at }
+    );
+    return response.data.data;
+}
+
+/** Download the generated disbursement form as a PDF. */
+export async function downloadCashDisbursementForm(
+    id: string,
+    requestNumber?: string | null
+) {
+    await downloadPdf(
+        `/api/cash-disbursement-request/${id}/form`,
+        requestNumber || "cash-disbursement-form"
+    );
+}
+
 // =========== CASH REIMBURSEMENT REQUEST SERVICES ===============
 
 export async function fetchCashReimbursementRequests(query: CashRequestQuery = {}) {
@@ -522,4 +585,51 @@ export async function payCashReimbursementRequest(
         payload
     );
     return response.data.data;
+}
+
+export async function returnCashReimbursementRequest(
+    id: string,
+    return_reason: string
+) {
+    const response = await api.patch<{ data: CashReimbursementRequest }>(
+        `/api/cash-reimbursement-request/${id}/return`,
+        { return_reason }
+    );
+    return response.data.data;
+}
+
+export async function resubmitCashReimbursementRequest(id: string) {
+    const response = await api.patch<{ data: CashReimbursementRequest }>(
+        `/api/cash-reimbursement-request/${id}/resubmit`
+    );
+    return response.data.data;
+}
+
+export async function awaitCashReimbursementSignature(id: string) {
+    const response = await api.patch<{ data: CashReimbursementRequest }>(
+        `/api/cash-reimbursement-request/${id}/await-signature`
+    );
+    return response.data.data;
+}
+
+export async function completeCashReimbursementRequest(
+    id: string,
+    signed_at?: string
+) {
+    const response = await api.patch<{ data: CashReimbursementRequest }>(
+        `/api/cash-reimbursement-request/${id}/complete`,
+        { signed_at }
+    );
+    return response.data.data;
+}
+
+/** Download the generated reimbursement form as a PDF. */
+export async function downloadCashReimbursementForm(
+    id: string,
+    reimbursementNumber?: string | null
+) {
+    await downloadPdf(
+        `/api/cash-reimbursement-request/${id}/form`,
+        reimbursementNumber || "cash-reimbursement-form"
+    );
 }

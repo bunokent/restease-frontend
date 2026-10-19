@@ -1,10 +1,12 @@
 import { useState } from "react";
 import {
     CalendarDays,
+    Download,
     FileText,
     ImageIcon,
     Loader2,
     ReceiptText,
+    RotateCcw,
     Wallet,
     X,
     XCircle,
@@ -24,6 +26,10 @@ import {
 import {
     cancelCashDisbursementRequest,
     cancelCashReimbursementRequest,
+    downloadCashDisbursementForm,
+    downloadCashReimbursementForm,
+    resubmitCashDisbursementRequest,
+    resubmitCashReimbursementRequest,
 } from "@/services/requisition.service";
 import type {
     CashDisbursementRequest,
@@ -211,14 +217,18 @@ export default function CashRequestDetailsSheet({
                   justification: request.business_justification,
                   releaseAmount: request.actual_reimbursed_amount,
                   releaseDate: request.paid_at,
-                  releaseMethod: null as PaymentMethod | null,
+                  releaseMethod:
+                      request.actual_payment_method as PaymentMethod | null,
                   reference: request.payment_reference_number,
               };
 
-    const status = cashStatusStyle(request.status);
+    const status = cashStatusStyle(request.status, kind);
     const isOwner =
         !!currentUserId && request.employee?.user_id === currentUserId;
     const isPending = request.status === "pending";
+    const isReturned = request.status === "returned";
+    const canCancel = isOwner && (isPending || isReturned);
+    const canDownloadForm = !!request.form_generated_at;
 
     const attachmentIsImage =
         !!detail.documentUrl && isImageUrl(detail.documentUrl);
@@ -234,6 +244,45 @@ export default function CashRequestDetailsSheet({
             toast.success("Request cancelled successfully.");
             onChanged();
             onOpenChange(false);
+        } catch (error) {
+            toast.error(extractErrorMessage(error));
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    async function resubmit() {
+        setLoading(true);
+        try {
+            if (isDisbursement) {
+                await resubmitCashDisbursementRequest(request.id);
+            } else {
+                await resubmitCashReimbursementRequest(request.id);
+            }
+            toast.success("Request resubmitted successfully.");
+            onChanged();
+            onOpenChange(false);
+        } catch (error) {
+            toast.error(extractErrorMessage(error));
+        } finally {
+            setLoading(false);
+        }
+    }
+
+    async function downloadForm() {
+        setLoading(true);
+        try {
+            if (isDisbursement) {
+                await downloadCashDisbursementForm(
+                    request.id,
+                    (request as CashDisbursementRequest).request_number
+                );
+            } else {
+                await downloadCashReimbursementForm(
+                    request.id,
+                    (request as CashReimbursementRequest).reimbursement_number
+                );
+            }
         } catch (error) {
             toast.error(extractErrorMessage(error));
         } finally {
@@ -465,6 +514,50 @@ export default function CashRequestDetailsSheet({
                                             value={request.rejection_reason}
                                         />
                                     )}
+                                    {request.return_reason && (
+                                        <Row
+                                            label="Returned for correction"
+                                            value={request.return_reason}
+                                        />
+                                    )}
+                                    {request.form_generated_at && (
+                                        <Row
+                                            label="Form generated"
+                                            value={`${dateTime(
+                                                request.form_generated_at,
+                                            )}${
+                                                request.form_generated_by
+                                                    ? ` · ${employeeName(
+                                                          request.form_generated_by,
+                                                      )}`
+                                                    : ""
+                                            }`}
+                                        />
+                                    )}
+                                    {request.signed_at && (
+                                        <Row
+                                            label="Form signed"
+                                            value={dateTime(request.signed_at)}
+                                        />
+                                    )}
+                                    {request.completed_at && (
+                                        <Row
+                                            label={
+                                                isDisbursement
+                                                    ? "Completed (Disbursed)"
+                                                    : "Completed (Paid)"
+                                            }
+                                            value={`${dateTime(
+                                                request.completed_at,
+                                            )}${
+                                                request.completed_by
+                                                    ? ` · ${employeeName(
+                                                          request.completed_by,
+                                                      )}`
+                                                    : ""
+                                            }`}
+                                        />
+                                    )}
                                     {detail.releaseAmount !== null && (
                                         <>
                                             <Row
@@ -517,29 +610,64 @@ export default function CashRequestDetailsSheet({
                             "pb-[max(1rem,env(safe-area-inset-bottom))]",
                         )}
                     >
-                        {isPending && isOwner ? (
-                            <Button
-                                variant="outline"
-                                className="h-12 w-full rounded-xl border-destructive/30 text-destructive hover:bg-destructive/5 hover:text-destructive active:bg-destructive/10"
-                                onClick={cancel}
-                                disabled={loading}
-                            >
-                                {loading ? (
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                ) : (
-                                    <XCircle className="mr-2 h-4 w-4" />
-                                )}
-                                Cancel Request
-                            </Button>
-                        ) : (
-                            <Button
-                                variant="outline"
-                                className="h-12 w-full rounded-xl"
-                                onClick={() => onOpenChange(false)}
-                            >
-                                Close
-                            </Button>
-                        )}
+                        <div className="flex w-full flex-col gap-2">
+                            {canDownloadForm && (
+                                <Button
+                                    className="h-12 w-full rounded-xl"
+                                    onClick={downloadForm}
+                                    disabled={loading}
+                                >
+                                    {loading ? (
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    ) : (
+                                        <Download className="mr-2 h-4 w-4" />
+                                    )}
+                                    Download {isDisbursement ? "Disbursement" : "Reimbursement"} Form
+                                </Button>
+                            )}
+
+                            {isReturned && isOwner && (
+                                <Button
+                                    className="h-12 w-full rounded-xl"
+                                    onClick={resubmit}
+                                    disabled={loading}
+                                >
+                                    {loading ? (
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    ) : (
+                                        <RotateCcw className="mr-2 h-4 w-4" />
+                                    )}
+                                    Resubmit Request
+                                </Button>
+                            )}
+
+                            {canCancel ? (
+                                <Button
+                                    variant="outline"
+                                    className="h-12 w-full rounded-xl border-destructive/30 text-destructive hover:bg-destructive/5 hover:text-destructive active:bg-destructive/10"
+                                    onClick={cancel}
+                                    disabled={loading}
+                                >
+                                    {loading ? (
+                                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    ) : (
+                                        <XCircle className="mr-2 h-4 w-4" />
+                                    )}
+                                    Cancel Request
+                                </Button>
+                            ) : (
+                                !canDownloadForm &&
+                                !(isReturned && isOwner) && (
+                                    <Button
+                                        variant="outline"
+                                        className="h-12 w-full rounded-xl"
+                                        onClick={() => onOpenChange(false)}
+                                    >
+                                        Close
+                                    </Button>
+                                )
+                            )}
+                        </div>
                     </SheetFooter>
                 </SheetContent>
             </Sheet>

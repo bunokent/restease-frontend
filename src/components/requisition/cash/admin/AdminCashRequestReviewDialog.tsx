@@ -2,9 +2,11 @@ import { useState } from "react";
 import {
     CheckCircle2,
     CircleX,
+    Download,
     FileText,
     Loader2,
     ReceiptText,
+    Undo2,
     Wallet,
 } from "lucide-react";
 
@@ -32,10 +34,18 @@ import {
 import {
     approveCashDisbursementRequest,
     approveCashReimbursementRequest,
+    awaitCashDisbursementSignature,
+    awaitCashReimbursementSignature,
+    completeCashDisbursementRequest,
+    completeCashReimbursementRequest,
     disburseCashDisbursementRequest,
+    downloadCashDisbursementForm,
+    downloadCashReimbursementForm,
     payCashReimbursementRequest,
     rejectCashDisbursementRequest,
     rejectCashReimbursementRequest,
+    returnCashDisbursementRequest,
+    returnCashReimbursementRequest,
 } from "@/services/requisition.service";
 import type {
     CashDisbursementRequest,
@@ -121,10 +131,13 @@ export default function AdminCashRequestReviewDialog({
     onOpenChange,
 }: Props) {
     const [loading, setLoading] = useState(false);
-    const [mode, setMode] = useState<null | "reject" | "release">(null);
+    const [mode, setMode] = useState<null | "reject" | "return" | "release">(
+        null
+    );
     const [previewOpen, setPreviewOpen] = useState(false);
 
     const [rejectionReason, setRejectionReason] = useState("");
+    const [returnReason, setReturnReason] = useState("");
 
     const [releaseAmount, setReleaseAmount] = useState("");
     const [releaseDate, setReleaseDate] = useState(today());
@@ -164,14 +177,24 @@ export default function AdminCashRequestReviewDialog({
                   justification: request.business_justification,
                   releaseAmount: request.actual_reimbursed_amount,
                   releaseDate: request.paid_at,
-                  releaseMethod: null as PaymentMethod | null,
+                  releaseMethod:
+                      request.actual_payment_method as PaymentMethod | null,
                   reference: request.payment_reference_number,
               };
 
-    const status = cashStatusStyle(request.status);
+    const status = cashStatusStyle(request.status, kind);
     const isPending = request.status === "pending";
-    const isApproved = request.status === "approved";
-    const isReleased = request.status === releaseStatusForKind(kind);
+    const isAwaiting =
+        request.status === "approved" ||
+        request.status ===
+            (isDisbursement ? "awaiting_disbursement" : "awaiting_payment");
+    const isFormGenerated = request.status === "form_generated";
+    const isAwaitingSignature = request.status === "awaiting_signed_form";
+    const isCompleted =
+        request.status === "completed" ||
+        request.status === releaseStatusForKind(kind);
+    const hasForm = !!request.form_generated_at;
+    const canReturn = isPending || isAwaiting;
 
     function openRelease() {
         setReleaseAmount(String(detail.amount ?? ""));
@@ -190,6 +213,7 @@ export default function AdminCashRequestReviewDialog({
     function closeMode() {
         setMode(null);
         setRejectionReason("");
+        setReturnReason("");
     }
 
     async function runAction(
@@ -239,15 +263,32 @@ export default function AdminCashRequestReviewDialog({
         );
     };
 
+    const returnForCorrection = () => {
+        if (!returnReason.trim()) {
+            toast.error("A reason for returning the request is required.");
+            return;
+        }
+
+        runAction(
+            () =>
+                isDisbursement
+                    ? returnCashDisbursementRequest(
+                          request.id,
+                          returnReason.trim()
+                      )
+                    : returnCashReimbursementRequest(
+                          request.id,
+                          returnReason.trim()
+                      ),
+            "Request returned for correction."
+        );
+    };
+
     const release = () => {
         const amount = Number(releaseAmount);
 
         if (!amount || amount <= 0) {
             toast.error("Enter a valid amount.");
-            return;
-        }
-        if (!reference.trim()) {
-            toast.error("A payment reference number is required.");
             return;
         }
 
@@ -264,13 +305,52 @@ export default function AdminCashRequestReviewDialog({
                     : payCashReimbursementRequest(request.id, {
                           actual_reimbursed_amount: amount,
                           paid_at: releaseDate,
+                          actual_payment_method: releaseMethod,
                           payment_reference_number: reference.trim(),
                           remarks: releaseRemarks || null,
                       }),
-            isDisbursement
-                ? "Request marked as disbursed."
-                : "Request marked as paid."
+            "Release details recorded. The form is ready to download."
         );
+    };
+
+    const markAwaitingSignature = () =>
+        runAction(
+            () =>
+                isDisbursement
+                    ? awaitCashDisbursementSignature(request.id)
+                    : awaitCashReimbursementSignature(request.id),
+            "Form marked as awaiting signature."
+        );
+
+    const complete = () =>
+        runAction(
+            () =>
+                isDisbursement
+                    ? completeCashDisbursementRequest(request.id)
+                    : completeCashReimbursementRequest(request.id),
+            isDisbursement
+                ? "Transaction marked as disbursed."
+                : "Transaction marked as paid."
+        );
+
+    const downloadForm = async () => {
+        setLoading(true);
+        try {
+            await (isDisbursement
+                ? downloadCashDisbursementForm(
+                      request.id,
+                      (request as CashDisbursementRequest).request_number
+                  )
+                : downloadCashReimbursementForm(
+                      request.id,
+                      (request as CashReimbursementRequest)
+                          .reimbursement_number
+                  ));
+        } catch (error) {
+            toast.error(extractErrorMessage(error));
+        } finally {
+            setLoading(false);
+        }
     };
 
     return (
@@ -402,6 +482,43 @@ export default function AdminCashRequestReviewDialog({
                                         value={request.rejection_reason}
                                     />
                                 )}
+                                {request.return_reason && (
+                                    <Detail
+                                        className="sm:col-span-2"
+                                        label="Returned for correction"
+                                        value={request.return_reason}
+                                    />
+                                )}
+                                {request.form_generated_at && (
+                                    <Detail
+                                        label="Form generated"
+                                        value={`${dateTime(
+                                            request.form_generated_at
+                                        )}${
+                                            request.form_generated_by
+                                                ? ` · ${employeeName(
+                                                      request.form_generated_by
+                                                  )}`
+                                                : ""
+                                        }`}
+                                    />
+                                )}
+                                {request.signed_at && (
+                                    <Detail
+                                        label="Form signed"
+                                        value={dateTime(request.signed_at)}
+                                    />
+                                )}
+                                {request.completed_at && (
+                                    <Detail
+                                        label={
+                                            isDisbursement
+                                                ? "Disbursed on"
+                                                : "Paid on"
+                                        }
+                                        value={dateTime(request.completed_at)}
+                                    />
+                                )}
                                 {detail.releaseAmount !== null && (
                                     <>
                                         <Detail
@@ -438,10 +555,18 @@ export default function AdminCashRequestReviewDialog({
                                 )}
                             </div>
 
-                            {isReleased && (
+                            {isCompleted && (
                                 <p className="mt-3 text-xs text-muted-foreground">
-                                    This request has already been{" "}
-                                    {isDisbursement ? "disbursed" : "paid"}.
+                                    This transaction is complete — the request
+                                    was {isDisbursement ? "disbursed" : "paid"}
+                                    .
+                                </p>
+                            )}
+                            {isAwaitingSignature && (
+                                <p className="mt-3 text-xs text-muted-foreground">
+                                    The form is awaiting the employee's
+                                    signature. Mark the transaction complete
+                                    once the signed form is returned.
                                 </p>
                             )}
                         </div>
@@ -457,6 +582,22 @@ export default function AdminCashRequestReviewDialog({
                                 value={rejectionReason}
                                 onChange={(e) =>
                                     setRejectionReason(e.target.value)
+                                }
+                                disabled={loading}
+                            />
+                        </div>
+                    )}
+
+                    {/* Return-for-correction form */}
+                    {mode === "return" && (
+                        <div className="space-y-2 rounded-xl border border-orange-500/40 bg-orange-500/5 p-4">
+                            <Label>Reason for returning *</Label>
+                            <Textarea
+                                rows={3}
+                                placeholder="Tell the employee what needs to be corrected..."
+                                value={returnReason}
+                                onChange={(e) =>
+                                    setReturnReason(e.target.value)
                                 }
                                 disabled={loading}
                             />
@@ -504,44 +645,39 @@ export default function AdminCashRequestReviewDialog({
                                 </div>
                             </div>
 
-                            {isDisbursement && (
-                                <div className="space-y-2">
-                                    <Label>Payment method *</Label>
-                                    <Select
-                                        value={releaseMethod}
-                                        onValueChange={(value) =>
-                                            setReleaseMethod(
-                                                (value as PaymentMethod) ||
-                                                    "cash"
-                                            )
-                                        }
-                                        disabled={loading}
-                                    >
-                                        <SelectTrigger className="w-full">
-                                            <SelectValue>
-                                                {paymentMethodLabel(
-                                                    releaseMethod
-                                                )}
-                                            </SelectValue>
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            {PAYMENT_METHODS.map((method) => (
-                                                <SelectItem
-                                                    key={method.value}
-                                                    value={method.value}
-                                                >
-                                                    {method.label}
-                                                </SelectItem>
-                                            ))}
-                                        </SelectContent>
-                                    </Select>
-                                </div>
-                            )}
+                            <div className="space-y-2">
+                                <Label>Payment method *</Label>
+                                <Select
+                                    value={releaseMethod}
+                                    onValueChange={(value) =>
+                                        setReleaseMethod(
+                                            (value as PaymentMethod) || "cash"
+                                        )
+                                    }
+                                    disabled={loading}
+                                >
+                                    <SelectTrigger className="w-full">
+                                        <SelectValue>
+                                            {paymentMethodLabel(releaseMethod)}
+                                        </SelectValue>
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        {PAYMENT_METHODS.map((method) => (
+                                            <SelectItem
+                                                key={method.value}
+                                                value={method.value}
+                                            >
+                                                {method.label}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
 
                             <div className="space-y-2">
-                                <Label>Reference number *</Label>
+                                <Label>Reference number</Label>
                                 <Input
-                                    placeholder="e.g. Voucher / cheque / transaction no."
+                                    placeholder="e.g. Voucher / cheque / transaction no. (if applicable)"
                                     value={reference}
                                     onChange={(e) =>
                                         setReference(e.target.value)
@@ -586,6 +722,28 @@ export default function AdminCashRequestReviewDialog({
                                 Confirm Rejection
                             </Button>
                         </>
+                    ) : mode === "return" ? (
+                        <>
+                            <Button
+                                variant="ghost"
+                                onClick={closeMode}
+                                disabled={loading}
+                            >
+                                Back
+                            </Button>
+                            <Button
+                                className="bg-orange-600 text-white hover:bg-orange-700"
+                                onClick={returnForCorrection}
+                                disabled={loading}
+                            >
+                                {loading ? (
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                ) : (
+                                    <Undo2 className="mr-2 h-4 w-4" />
+                                )}
+                                Return for Correction
+                            </Button>
+                        </>
                     ) : mode === "release" ? (
                         <>
                             <Button
@@ -599,8 +757,7 @@ export default function AdminCashRequestReviewDialog({
                                 {loading && (
                                     <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                 )}
-                                Confirm{" "}
-                                {isDisbursement ? "Disbursement" : "Payment"}
+                                Record &amp; Generate Form
                             </Button>
                         </>
                     ) : (
@@ -609,8 +766,20 @@ export default function AdminCashRequestReviewDialog({
                                 variant="outline"
                                 onClick={() => onOpenChange(false)}
                             >
-                                {isPending || isApproved ? "Close" : "Done"}
+                                Close
                             </Button>
+
+                            {canReturn && (
+                                <Button
+                                    variant="outline"
+                                    className="text-orange-600 dark:text-orange-500"
+                                    onClick={() => setMode("return")}
+                                    disabled={loading}
+                                >
+                                    <Undo2 className="mr-1 h-4 w-4" />
+                                    Return
+                                </Button>
+                            )}
 
                             {isPending && (
                                 <>
@@ -637,12 +806,38 @@ export default function AdminCashRequestReviewDialog({
                                 </>
                             )}
 
-                            {isApproved && (
+                            {isAwaiting && (
                                 <Button onClick={openRelease} disabled={loading}>
                                     <Wallet className="mr-1 h-4 w-4" />
-                                    {isDisbursement
-                                        ? "Mark as Disbursed"
-                                        : "Mark as Paid"}
+                                    Record Release
+                                </Button>
+                            )}
+
+                            {hasForm && (
+                                <Button
+                                    variant="secondary"
+                                    onClick={downloadForm}
+                                    disabled={loading}
+                                >
+                                    <Download className="mr-1 h-4 w-4" />
+                                    Download Form
+                                </Button>
+                            )}
+
+                            {isFormGenerated && (
+                                <Button
+                                    onClick={markAwaitingSignature}
+                                    disabled={loading}
+                                >
+                                    <FileText className="mr-1 h-4 w-4" />
+                                    Awaiting Signature
+                                </Button>
+                            )}
+
+                            {isAwaitingSignature && (
+                                <Button onClick={complete} disabled={loading}>
+                                    <CheckCircle2 className="mr-1 h-4 w-4" />
+                                    Mark as {isDisbursement ? "Disbursed" : "Paid"}
                                 </Button>
                             )}
                         </>
