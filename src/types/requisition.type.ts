@@ -344,19 +344,30 @@ export interface CancelRequestItemPayload {
 
 export type PaymentMethod = "cash" | "cheque" | "bank_transfer" | "online";
 
-export type CashDisbursementStatus =
+/**
+ * Shared approval/release workflow:
+ * pending -> awaiting_* -> form_generated -> awaiting_signed_form -> completed
+ * A request may also be rejected, returned for correction, or cancelled.
+ */
+export type CashRequestWorkflowStatus =
     | "pending"
     | "approved"
+    | "awaiting_disbursement"
+    | "awaiting_payment"
+    | "form_generated"
+    | "awaiting_signed_form"
+    | "completed"
+    | "returned"
     | "rejected"
-    | "disbursed"
     | "cancelled";
 
+export type CashDisbursementStatus =
+    | CashRequestWorkflowStatus
+    | "disbursed";
+
 export type CashReimbursementStatus =
-    | "pending"
-    | "approved"
-    | "rejected"
-    | "paid"
-    | "cancelled";
+    | CashRequestWorkflowStatus
+    | "paid";
 
 export type CashRequestKind = "disbursement" | "reimbursement";
 
@@ -385,15 +396,23 @@ export interface CashDisbursementRequest {
     status: CashDisbursementStatus;
     reviewed_at: string | null;
     rejection_reason: string | null;
+    return_reason: string | null;
+    returned_at: string | null;
     actual_disbursed_amount: number | null;
     disbursed_at: string | null;
     actual_payment_method: PaymentMethod | null;
     reference_number: string | null;
+    form_generated_at: string | null;
+    awaiting_signature_at: string | null;
+    signed_at: string | null;
+    completed_at: string | null;
     remarks: string | null;
     created_at: string;
     updated_at: string;
     employee?: CashRequestEmployee;
     reviewed_by?: CashRequestEmployee | null;
+    form_generated_by?: CashRequestEmployee | null;
+    completed_by?: CashRequestEmployee | null;
 }
 
 export interface CashReimbursementRequest {
@@ -411,14 +430,23 @@ export interface CashReimbursementRequest {
     status: CashReimbursementStatus;
     reviewed_at: string | null;
     rejection_reason: string | null;
+    return_reason: string | null;
+    returned_at: string | null;
     actual_reimbursed_amount: number | null;
     paid_at: string | null;
+    actual_payment_method: PaymentMethod | null;
     payment_reference_number: string | null;
+    form_generated_at: string | null;
+    awaiting_signature_at: string | null;
+    signed_at: string | null;
+    completed_at: string | null;
     remarks: string | null;
     created_at: string;
     updated_at: string;
     employee?: CashRequestEmployee;
     reviewed_by?: CashRequestEmployee | null;
+    form_generated_by?: CashRequestEmployee | null;
+    completed_by?: CashRequestEmployee | null;
 }
 
 export type CashRequest = CashDisbursementRequest | CashReimbursementRequest;
@@ -455,6 +483,7 @@ export interface ReleaseCashDisbursementPayload {
 export interface ReleaseCashReimbursementPayload {
     actual_reimbursed_amount: number;
     paid_at: string;
+    actual_payment_method: PaymentMethod;
     payment_reference_number: string;
     remarks?: string | null;
 }
@@ -463,6 +492,12 @@ export interface CashRequestStats {
     total: number;
     pending: number;
     approved: number;
+    awaiting_disbursement?: number;
+    awaiting_payment?: number;
+    form_generated?: number;
+    awaiting_signed_form?: number;
+    completed?: number;
+    returned?: number;
     rejected: number;
     cancelled: number;
     disbursed?: number;

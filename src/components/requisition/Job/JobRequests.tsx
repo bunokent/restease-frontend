@@ -4,11 +4,8 @@ import {
     Clock3,
     CheckCircle2,
     CircleX,
-    ClipboardList,
     CheckCheck,
     XCircle,
-    Filter,
-    ChevronDown,
 } from "lucide-react";
 
 import { useAuth } from "@/contexts/AuthContext";
@@ -18,82 +15,20 @@ import type { AxiosError } from "axios";
 import { toast } from "sonner";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
-import {
-    DropdownMenu,
-    DropdownMenuContent,
-    DropdownMenuItem,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 
 import JobRequestCard from "./JobRequestCard";
 import JobRequestUpdateDialog from "./JobRequestUpdate";
 
 const filters = [
-    {
-        value: "all",
-        label: "All",
-        icon: ClipboardList,
-        accent: "bg-foreground/60",
-        text: "text-foreground",
-        tint: "bg-foreground/5 data-[highlighted]:bg-foreground/10",
-    },
-    {
-        value: "pending",
-        label: "Pending",
-        icon: Clock3,
-        accent: "bg-amber-500",
-        text: "text-amber-600 dark:text-amber-400",
-        tint: "bg-amber-500/8 data-[highlighted]:bg-amber-500/15",
-    },
-    {
-        value: "approved",
-        label: "Approved",
-        icon: CheckCircle2,
-        accent: "bg-blue-500",
-        text: "text-blue-600 dark:text-blue-400",
-        tint: "bg-blue-500/8 data-[highlighted]:bg-blue-500/15",
-    },
-    {
-        value: "disapproved",
-        label: "Disapproved",
-        icon: XCircle,
-        accent: "bg-red-500",
-        text: "text-red-600 dark:text-red-400",
-        tint: "bg-red-500/8 data-[highlighted]:bg-red-500/15",
-    },
-    {
-        value: "in_progress",
-        label: "In Progress",
-        icon: Clock3,
-        accent: "bg-sky-500",
-        text: "text-sky-600 dark:text-sky-400",
-        tint: "bg-sky-500/8 data-[highlighted]:bg-sky-500/15",
-    },
-    {
-        value: "pending_verification",
-        label: "Verify",
-        icon: Clock3,
-        accent: "bg-amber-500",
-        text: "text-amber-600 dark:text-amber-400",
-        tint: "bg-amber-500/8 data-[highlighted]:bg-amber-500/15",
-    },
-    {
-        value: "cancelled",
-        label: "Cancelled",
-        icon: CircleX,
-        accent: "bg-zinc-400",
-        text: "text-zinc-500 dark:text-zinc-400",
-        tint: "bg-zinc-500/8 data-[highlighted]:bg-zinc-500/15",
-    },
-    {
-        value: "completed",
-        label: "Completed",
-        icon: CheckCheck,
-        accent: "bg-emerald-500",
-        text: "text-emerald-600 dark:text-emerald-400",
-        tint: "bg-emerald-500/8 data-[highlighted]:bg-emerald-500/15",
-    },
+    { value: "all", label: "All" },
+    { value: "pending", label: "Pending" },
+    { value: "approved", label: "Approved" },
+    { value: "disapproved", label: "Disapproved" },
+    { value: "in_progress", label: "In Progress" },
+    { value: "pending_verification", label: "Verify" },
+    { value: "cancelled", label: "Cancelled" },
+    { value: "completed", label: "Completed" },
 ] as const;
 
 type FilterValue = (typeof filters)[number]["value"];
@@ -132,7 +67,6 @@ export default function JobRequests() {
         }
     }
 
-    // Counts per status — computed once, used in dropdown + active label
     const statusCounts = useMemo(() => {
         if (!Array.isArray(requests)) return {} as Record<string, number>;
         return requests.reduce((acc, req) => {
@@ -207,11 +141,6 @@ export default function JobRequests() {
     const state = emptyStates[filter];
     const EmptyIcon = state.icon;
 
-    const activeFilter =
-        filters.find((f) => f.value === filter) ?? filters[0];
-    const activeCount =
-        filter === "all" ? requests.length : statusCounts[filter] || 0;
-
     const handleRequestUpdated = async () => {
         await getRequests();
     };
@@ -223,117 +152,42 @@ export default function JobRequests() {
 
     return (
         <div className="space-y-3">
-            {/* Compact status filter row */}
-            <div className="flex items-center gap-2">
-                <DropdownMenu>
-                    <DropdownMenuTrigger
-                        render={
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                className="h-8 gap-1.5 text-xs flex-1 justify-start"
-                            />
-                        }
-                    >
-                        <Filter className="h-3.5 w-3.5 text-muted-foreground" />
-
-                        {/* Active label with color carried by the text itself */}
-                        <span
+            {/* Horizontal pill filter tabs */}
+            <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+                {filters.map((f) => {
+                    const active = filter === f.value;
+                    const count =
+                        f.value === "all"
+                            ? requests.length
+                            : statusCounts[f.value] || 0;
+                    return (
+                        <button
+                            key={f.value}
+                            type="button"
+                            onClick={() => setFilter(f.value)}
                             className={cn(
-                                "font-medium truncate",
-                                activeFilter.text
+                                "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-medium whitespace-nowrap transition-colors",
+                                active
+                                    ? "border-primary bg-primary text-primary-foreground shadow-sm"
+                                    : "border-border bg-background text-muted-foreground hover:border-primary/40 hover:text-foreground"
                             )}
                         >
-                            {activeFilter.label}
-                        </span>
-
-                        <span className="text-muted-foreground shrink-0">
-                            {activeCount}
-                        </span>
-
-                        <ChevronDown className="h-3.5 w-3.5 opacity-50 ml-auto shrink-0" />
-                    </DropdownMenuTrigger>
-
-                    <DropdownMenuContent align="start" className="w-52 p-1">
-                        {filters.map((f) => {
-                            const Icon = f.icon;
-                            const count =
-                                f.value === "all"
-                                    ? requests.length
-                                    : statusCounts[f.value] || 0;
-                            const isActive = filter === f.value;
-
-                            return (
-                                <DropdownMenuItem
-                                    key={f.value}
-                                    onClick={() => setFilter(f.value)}
+                            {f.label}
+                            {count > 0 && (
+                                <span
                                     className={cn(
-                                        "relative gap-2.5 pl-3 pr-2 py-2 cursor-pointer",
-                                        "transition-colors duration-100",
-                                        
-                                        isActive ? f.tint : "bg-transparent",
-                                        
-                                        !isActive &&
-                                            "`data-highlighted:bg-muted/60`"
+                                        "ml-1.5 rounded-full px-1.5 py-0.5 text-[10px]",
+                                        active
+                                            ? "bg-primary-foreground/20"
+                                            : "bg-muted text-muted-foreground"
                                     )}
                                 >
-                                    {/* Left accent bar — visible only when active */}
-                                    {isActive && (
-                                        <span
-                                            className={cn(
-                                                "absolute left-0 top-1/2 -translate-y-1/2",
-                                                "h-4 `w-[3px]` rounded-r-full",
-                                                f.accent
-                                            )}
-                                        />
-                                    )}
-
-                                    <Icon
-                                        className={cn(
-                                            "h-3.5 w-3.5 shrink-0",
-                                            isActive
-                                                ? f.text
-                                                : "text-muted-foreground"
-                                        )}
-                                    />
-
-                                    <span
-                                        className={cn(
-                                            "flex-1 text-sm",
-                                            isActive
-                                                ? cn("font-medium", f.text)
-                                                : "text-foreground/80"
-                                        )}
-                                    >
-                                        {f.label}
-                                    </span>
-
-                                    <span
-                                        className={cn(
-                                            "text-xs tabular-nums shrink-0",
-                                            isActive
-                                                ? cn("font-medium", f.text)
-                                                : "text-muted-foreground/70"
-                                        )}
-                                    >
-                                        {count}
-                                    </span>
-                                </DropdownMenuItem>
-                            );
-                        })}
-                    </DropdownMenuContent>
-                </DropdownMenu>
-
-                {filter !== "all" && (
-                    <Button
-                        variant="ghost"
-                        size="sm"
-                        className="h-8 text-xs text-muted-foreground hover:text-foreground"
-                        onClick={() => setFilter("all")}
-                    >
-                        Clear
-                    </Button>
-                )}
+                                    {count}
+                                </span>
+                            )}
+                        </button>
+                    );
+                })}
             </div>
 
             {/* Loading State */}

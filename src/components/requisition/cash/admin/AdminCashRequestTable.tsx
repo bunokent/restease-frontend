@@ -138,7 +138,8 @@ export default function AdminCashRequestTable({
                         <TableBody>
                             {requests.map((request) => {
                                 const status_ = cashStatusStyle(
-                                    request.status
+                                    request.status,
+                                    kind
                                 );
                                 const number =
                                     kind === "disbursement"

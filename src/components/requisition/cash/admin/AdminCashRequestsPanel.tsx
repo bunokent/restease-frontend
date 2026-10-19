@@ -43,21 +43,28 @@ export default function AdminCashRequestsPanel() {
     const [loading, setLoading] = useState(true);
     const [selected, setSelected] = useState<CashRequest | null>(null);
 
-    const releaseStatus = kind === "disbursement" ? "disbursed" : "paid";
+    const isDisbursement = kind === "disbursement";
+    const awaitingStatus = isDisbursement
+        ? "awaiting_disbursement"
+        : "awaiting_payment";
+    const awaitingLabel = isDisbursement
+        ? "Awaiting Disbursement"
+        : "Awaiting Payment";
+    const completedLabel = isDisbursement ? "Disbursed" : "Paid";
 
     const statusTabs = useMemo(
         () => [
             { value: "all", label: "All" },
             { value: "pending", label: "Pending" },
-            { value: "approved", label: "Approved" },
+            { value: awaitingStatus, label: awaitingLabel },
+            { value: "form_generated", label: "Form Generated" },
+            { value: "awaiting_signed_form", label: "Awaiting Signed Form" },
+            { value: "completed", label: completedLabel },
+            { value: "returned", label: "Returned" },
             { value: "rejected", label: "Rejected" },
-            {
-                value: releaseStatus,
-                label: releaseStatus === "disbursed" ? "Disbursed" : "Paid",
-            },
             { value: "cancelled", label: "Cancelled" },
         ],
-        [releaseStatus]
+        [awaitingStatus, awaitingLabel, completedLabel]
     );
 
     // Debounce the search box so we don't refetch on every keystroke.
@@ -138,20 +145,16 @@ export default function AdminCashRequestsPanel() {
                         dot: "bg-orange-500",
                     },
                     {
-                        label: "Approved",
-                        value: String(stats?.approved ?? 0),
+                        label: awaitingLabel,
+                        value: String(stats?.[awaitingStatus] ?? 0),
                         icon: CheckCircle2,
                         valueClassName: "text-blue-600 dark:text-blue-500",
                         dot: "bg-blue-500",
                     },
                     {
-                        label:
-                            releaseStatus === "disbursed" ? "Disbursed" : "Paid",
-                        value: String(stats?.[releaseStatus] ?? 0),
-                        icon:
-                            releaseStatus === "disbursed"
-                                ? Wallet
-                                : ReceiptText,
+                        label: completedLabel,
+                        value: String(stats?.completed ?? 0),
+                        icon: isDisbursement ? Wallet : ReceiptText,
                         valueClassName: "text-green-600 dark:text-green-500",
                         dot: "bg-green-500",
                     },

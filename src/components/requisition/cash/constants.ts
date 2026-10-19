@@ -54,6 +54,42 @@ const STATUS_STYLES: Record<string, StatusStyle> = {
             "bg-red-500/10 text-red-600 dark:text-red-500 border-red-500/20",
         accent: "bg-red-500",
     },
+    returned: {
+        label: "Returned for Correction",
+        className:
+            "bg-orange-500/10 text-orange-600 dark:text-orange-500 border-orange-500/20",
+        accent: "bg-orange-500",
+    },
+    awaiting_disbursement: {
+        label: "Awaiting Disbursement",
+        className:
+            "bg-amber-500/10 text-amber-600 dark:text-amber-500 border-amber-500/20",
+        accent: "bg-amber-500",
+    },
+    awaiting_payment: {
+        label: "Awaiting Payment",
+        className:
+            "bg-amber-500/10 text-amber-600 dark:text-amber-500 border-amber-500/20",
+        accent: "bg-amber-500",
+    },
+    form_generated: {
+        label: "Form Generated",
+        className:
+            "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20",
+        accent: "bg-indigo-500",
+    },
+    awaiting_signed_form: {
+        label: "Awaiting Signed Form",
+        className:
+            "bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-500/20",
+        accent: "bg-violet-500",
+    },
+    completed: {
+        label: "Completed",
+        className:
+            "bg-green-500/10 text-green-600 dark:text-green-500 border-green-500/20",
+        accent: "bg-green-500",
+    },
     disbursed: {
         label: "Disbursed",
         className:
@@ -74,8 +110,28 @@ const STATUS_STYLES: Record<string, StatusStyle> = {
     },
 };
 
-export function cashStatusStyle(status: string): StatusStyle {
-    return STATUS_STYLES[status] ?? { label: status, className: "", accent: "bg-muted-foreground" };
+export function cashStatusStyle(
+    status: string,
+    kind?: CashRequestKind
+): StatusStyle {
+    if (status === "completed") {
+        const label =
+            kind === "reimbursement"
+                ? "Paid"
+                : kind === "disbursement"
+                  ? "Disbursed"
+                  : "Completed";
+
+        return { ...STATUS_STYLES.completed, label };
+    }
+
+    return (
+        STATUS_STYLES[status] ?? {
+            label: status,
+            className: "",
+            accent: "bg-muted-foreground",
+        }
+    );
 }
 
 /** The status a request reaches once its funds are actually released. */

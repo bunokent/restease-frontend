@@ -25,7 +25,7 @@ type Props =
  * The whole card is a button so it behaves well on touch devices.
  */
 export default function CashRequestCard({ kind, request, onView }: Props) {
-    const status = cashStatusStyle(request.status);
+    const status = cashStatusStyle(request.status, kind);
 
     const number =
         kind === "disbursement"
