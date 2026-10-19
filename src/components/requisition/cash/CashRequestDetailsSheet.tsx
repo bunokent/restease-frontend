@@ -5,6 +5,7 @@ import {
     FileText,
     ImageIcon,
     Loader2,
+    Pencil,
     ReceiptText,
     RotateCcw,
     Wallet,
@@ -14,6 +15,13 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from "@/components/ui/dialog";
 import {
     Sheet,
     SheetContent,
@@ -40,6 +48,8 @@ import type {
 import { toast } from "sonner";
 import type { AxiosError } from "axios";
 
+import CashDisbursementForm from "./CashDisbursementForm";
+import CashReimbursementForm from "./CashReimbursementForm";
 import {
     cashStatusStyle,
     dateTime,
@@ -185,6 +195,7 @@ export default function CashRequestDetailsSheet({
 }: Props) {
     const [loading, setLoading] = useState(false);
     const [previewOpen, setPreviewOpen] = useState(false);
+    const [editOpen, setEditOpen] = useState(false);
 
     const isDisbursement = kind === "disbursement";
 
@@ -228,6 +239,7 @@ export default function CashRequestDetailsSheet({
     const isPending = request.status === "pending";
     const isReturned = request.status === "returned";
     const canCancel = isOwner && (isPending || isReturned);
+    const canEdit = isOwner && (isPending || isReturned);
     const canDownloadForm = !!request.form_generated_at;
 
     const attachmentIsImage =
@@ -626,8 +638,21 @@ export default function CashRequestDetailsSheet({
                                 </Button>
                             )}
 
+                            {canEdit && (
+                                <Button
+                                    variant="outline"
+                                    className="h-12 w-full rounded-xl"
+                                    onClick={() => setEditOpen(true)}
+                                    disabled={loading}
+                                >
+                                    <Pencil className="mr-2 h-4 w-4" />
+                                    Edit Request
+                                </Button>
+                            )}
+
                             {isReturned && isOwner && (
                                 <Button
+                                    variant={canEdit ? "outline" : "default"}
                                     className="h-12 w-full rounded-xl"
                                     onClick={resubmit}
                                     disabled={loading}
@@ -656,8 +681,7 @@ export default function CashRequestDetailsSheet({
                                     Cancel Request
                                 </Button>
                             ) : (
-                                !canDownloadForm &&
-                                !(isReturned && isOwner) && (
+                                !canDownloadForm && !canEdit && (
                                     <Button
                                         variant="outline"
                                         className="h-12 w-full rounded-xl"
@@ -671,6 +695,41 @@ export default function CashRequestDetailsSheet({
                     </SheetFooter>
                 </SheetContent>
             </Sheet>
+
+            {/* Edit dialog — create/edit share the same form component */}
+            <Dialog open={editOpen} onOpenChange={setEditOpen}>
+                <DialogContent className="max-h-[92vh] overflow-y-auto rounded-t-3xl max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:w-full max-sm:max-w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none sm:max-w-lg">
+                    <DialogHeader>
+                        <DialogTitle className="pr-6">
+                            Edit {isDisbursement
+                                ? "Cash Disbursement"
+                                : "Cash Reimbursement"}{" "}
+                            Request
+                        </DialogTitle>
+                        <DialogDescription className="font-mono text-[11px] uppercase tracking-wider">
+                            {detail.number}
+                        </DialogDescription>
+                    </DialogHeader>
+
+                    {isDisbursement ? (
+                        <CashDisbursementForm
+                            request={request as CashDisbursementRequest}
+                            onSuccess={() => {
+                                setEditOpen(false);
+                                onChanged();
+                            }}
+                        />
+                    ) : (
+                        <CashReimbursementForm
+                            request={request as CashReimbursementRequest}
+                            onSuccess={() => {
+                                setEditOpen(false);
+                                onChanged();
+                            }}
+                        />
+                    )}
+                </DialogContent>
+            </Dialog>
 
             {/* Full-screen image preview — rendered above the sheet */}
             {previewOpen && detail.documentUrl && (

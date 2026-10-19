@@ -22,8 +22,8 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 
-import { createCashReimbursementRequest } from "@/services/requisition.service";
-import type { PaymentMethod } from "@/types/requisition.type";
+import { createCashReimbursementRequest, updateCashReimbursementRequest } from "@/services/requisition.service";
+import type { CashReimbursementRequest, PaymentMethod } from "@/types/requisition.type";
 import { EXPENSE_CATEGORIES, PAYMENT_METHODS } from "./constants";
 
 import { toast } from "sonner";
@@ -32,6 +32,23 @@ import { cn } from "@/lib/utils";
 
 interface Props {
     onSuccess?: () => void;
+    /**
+     * When provided the form edits the existing request instead of creating a
+     * new one. Only `pending` and `returned` requests may be edited.
+     */
+    request?: CashReimbursementRequest;
+}
+
+/** Resolve the stored receipt's file name from its URL. */
+function receiptNameFromUrl(url: string | null): string {
+    if (!url) return "receipt";
+
+    try {
+        const clean = url.split("?")[0].split("#")[0];
+        return decodeURIComponent(clean.substring(clean.lastIndexOf("/") + 1));
+    } catch {
+        return "receipt";
+    }
 }
 
 function Field({
@@ -83,6 +100,12 @@ const formatFileSize = (bytes: number) => {
 const isImageFile = (file: File) =>
     file.type.startsWith("image/") ||
     /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(file.name);
+
+/** Cheap extension check for an already-stored receipt URL. */
+const isImageUrl = (url: string) => {
+    const clean = url.split("?")[0].split("#")[0].toLowerCase();
+    return /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/.test(clean);
+};
 
 /** Full-screen image preview overlay. Tap anywhere or the X to close. */
 function ImageLightbox({
@@ -137,21 +160,29 @@ function ImageLightbox({
     );
 }
 
-export default function CashReimbursementForm({ onSuccess }: Props) {
+export default function CashReimbursementForm({ onSuccess, request }: Props) {
+    const isEdit = !!request;
     const [loading, setLoading] = useState(false);
     const [errors, setErrors] = useState<Record<string, string[]> | null>(null);
     const [previewOpen, setPreviewOpen] = useState(false);
 
     const [form, setForm] = useState({
-        expense_date: today(),
-        expense_category: "",
-        expense_description: "",
-        business_justification: "",
-        reimbursement_amount: "",
-        payment_method: "cash" as PaymentMethod,
-        remarks: "",
+        expense_date: request ? request.expense_date.split("T")[0] : today(),
+        expense_category: request?.expense_category ?? "",
+        expense_description: request?.expense_description ?? "",
+        business_justification: request?.business_justification ?? "",
+        reimbursement_amount:
+            request?.reimbursement_amount !== undefined
+                ? String(request.reimbursement_amount)
+                : "",
+        payment_method: (request?.payment_method ?? "cash") as PaymentMethod,
+        remarks: request?.remarks ?? "",
     });
     const [receipt, setReceipt] = useState<File | null>(null);
+    const [existingReceiptUrl, setExistingReceiptUrl] = useState<string | null>(
+        request?.receipt_url ?? null,
+    );
+    const [removeReceipt, setRemoveReceipt] = useState(false);
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
     function updateField(field: keyof typeof form, value: string) {
@@ -177,14 +208,33 @@ export default function CashReimbursementForm({ onSuccess }: Props) {
         setPreviewOpen(false);
 
         setReceipt(file);
+        setRemoveReceipt(false);
+
+        if (file) {
+            // A fresh upload supersedes whatever was stored before.
+            setExistingReceiptUrl(null);
+        }
 
         if (file && isImageFile(file)) {
             setPreviewUrl(URL.createObjectURL(file));
         }
     }
 
-    function removeReceipt() {
-        handleFileChange(null);
+    /** Owner: drop the previously uploaded receipt (on save). */
+    function removeExistingReceipt() {
+        setPreviewUrl(null);
+        setExistingReceiptUrl(null);
+        setRemoveReceipt(true);
+    }
+
+    /** Owner: detach the currently attached receipt (uploaded or stored). */
+    function detachReceipt() {
+        if (receipt) {
+            handleFileChange(null);
+            return;
+        }
+
+        removeExistingReceipt();
     }
 
     function resetForm() {
@@ -205,20 +255,35 @@ export default function CashReimbursementForm({ onSuccess }: Props) {
         setLoading(true);
         setErrors(null);
 
-        try {
-            await createCashReimbursementRequest({
-                expense_date: form.expense_date,
-                expense_category: form.expense_category,
-                expense_description: form.expense_description,
-                business_justification: form.business_justification,
-                reimbursement_amount: Number(form.reimbursement_amount),
-                payment_method: form.payment_method,
-                receipt,
-                remarks: form.remarks || null,
-            });
+        const payload = {
+            expense_date: form.expense_date,
+            expense_category: form.expense_category,
+            expense_description: form.expense_description,
+            business_justification: form.business_justification,
+            reimbursement_amount: Number(form.reimbursement_amount),
+            payment_method: form.payment_method,
+            remarks: form.remarks || null,
+        };
 
-            toast.success("Cash reimbursement request created successfully!");
-            resetForm();
+        try {
+            if (request) {
+                await updateCashReimbursementRequest(request.id, {
+                    ...payload,
+                    receipt,
+                    remove_receipt: removeReceipt,
+                });
+
+                toast.success("Cash reimbursement request updated successfully!");
+            } else {
+                await createCashReimbursementRequest({
+                    ...payload,
+                    receipt,
+                });
+
+                toast.success("Cash reimbursement request created successfully!");
+                resetForm();
+            }
+
             onSuccess?.();
         } catch (error) {
             const axiosError = error as AxiosError;
@@ -251,6 +316,11 @@ export default function CashReimbursementForm({ onSuccess }: Props) {
 
     const hasErrors = !!errors && Object.keys(errors).length > 0;
     const showPreview = !!receipt && isImageFile(receipt) && !!previewUrl;
+    const storedName = existingReceiptUrl
+        ? receiptNameFromUrl(existingReceiptUrl)
+        : null;
+    const storedIsImage = !!existingReceiptUrl && isImageUrl(storedName ?? "");
+    const hasAttachment = !!receipt || !!existingReceiptUrl;
 
     return (
         <>
@@ -260,8 +330,9 @@ export default function CashReimbursementForm({ onSuccess }: Props) {
                     <div className="flex items-start gap-2.5 rounded-xl border border-primary/15 bg-primary/5 p-3">
                         <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                         <p className="text-xs leading-relaxed text-muted-foreground">
-                            Submit your out-of-pocket expense for reimbursement.
-                            An administrator will review and pay it.
+                            {isEdit
+                                ? "Update the details below, then save. Your request stays with the administrator for review."
+                                : "Submit your out-of-pocket expense for reimbursement. An administrator will review and pay it."}
                         </p>
                     </div>
 
@@ -464,13 +535,13 @@ export default function CashReimbursementForm({ onSuccess }: Props) {
                         error={errors?.["receipt"]?.[0]}
                         hint="Optional. PDF, JPG, JPEG, or PNG up to 5MB."
                     >
-                        {receipt ? (
+                        {hasAttachment ? (
                             <div className="space-y-2">
                                 {showPreview && (
                                     <button
                                         type="button"
                                         onClick={() => setPreviewOpen(true)}
-                                        aria-label={`Preview ${receipt.name}`}
+                                        aria-label={`Preview ${receipt?.name}`}
                                         className={cn(
                                             "group relative block w-full overflow-hidden rounded-xl border border-border/70 bg-card",
                                             "transition-all active:scale-[0.99]",
@@ -479,8 +550,8 @@ export default function CashReimbursementForm({ onSuccess }: Props) {
                                     >
                                         <div className="relative aspect-[4/3] w-full bg-muted/40">
                                             <img
-                                                src={previewUrl}
-                                                alt={receipt.name}
+                                                src={previewUrl ?? undefined}
+                                                alt={receipt?.name}
                                                 className="h-full w-full object-cover"
                                             />
                                             <span
@@ -498,21 +569,58 @@ export default function CashReimbursementForm({ onSuccess }: Props) {
                                     </button>
                                 )}
 
+                                {/* Stored image receipts open in a new tab. */}
+                                {!receipt &&
+                                    storedIsImage &&
+                                    existingReceiptUrl && (
+                                        <a
+                                            href={existingReceiptUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className={cn(
+                                                "group relative block w-full overflow-hidden rounded-xl border border-border/70 bg-card",
+                                                "transition-all active:scale-[0.99]",
+                                                "hover:border-primary/40",
+                                            )}
+                                        >
+                                            <div className="relative aspect-[4/3] w-full bg-muted/40">
+                                                <img
+                                                    src={existingReceiptUrl}
+                                                    alt={storedName ?? ""}
+                                                    className="h-full w-full object-cover"
+                                                />
+                                                <span
+                                                    className={cn(
+                                                        "absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5",
+                                                        "bg-gradient-to-t from-black/60 to-transparent",
+                                                        "px-3 pb-2.5 pt-8",
+                                                        "text-xs font-medium text-white",
+                                                    )}
+                                                >
+                                                    <ZoomIn className="h-3.5 w-3.5" />
+                                                    Stored · tap to open
+                                                </span>
+                                            </div>
+                                        </a>
+                                    )}
+
                                 <div className="flex items-center gap-3 rounded-xl border border-border/70 bg-card p-3">
                                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                                         <FileText className="h-4 w-4" />
                                     </span>
                                     <div className="flex min-w-0 flex-1 flex-col">
                                         <span className="truncate text-sm font-medium">
-                                            {receipt.name}
+                                            {receipt?.name ?? storedName}
                                         </span>
                                         <span className="text-[11px] text-muted-foreground">
-                                            {formatFileSize(receipt.size)}
+                                            {receipt
+                                                ? formatFileSize(receipt.size)
+                                                : "Stored file · replace or remove"}
                                         </span>
                                     </div>
                                     <button
                                         type="button"
-                                        onClick={removeReceipt}
+                                        onClick={detachReceipt}
                                         disabled={loading}
                                         aria-label="Remove file"
                                         className={cn(
@@ -596,8 +704,10 @@ export default function CashReimbursementForm({ onSuccess }: Props) {
                         {loading ? (
                             <>
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                Submitting...
+                                {isEdit ? "Saving..." : "Submitting..."}
                             </>
+                        ) : isEdit ? (
+                            "Save Changes"
                         ) : (
                             "Submit Request"
                         )}

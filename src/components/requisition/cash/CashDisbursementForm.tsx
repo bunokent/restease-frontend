@@ -22,8 +22,8 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 
-import { createCashDisbursementRequest } from "@/services/requisition.service";
-import type { PaymentMethod } from "@/types/requisition.type";
+import { createCashDisbursementRequest, updateCashDisbursementRequest } from "@/services/requisition.service";
+import type { CashDisbursementRequest, PaymentMethod } from "@/types/requisition.type";
 import { EXPENSE_CATEGORIES, PAYMENT_METHODS } from "./constants";
 
 import { toast } from "sonner";
@@ -32,6 +32,23 @@ import { cn } from "@/lib/utils";
 
 interface Props {
     onSuccess?: () => void;
+    /**
+     * When provided the form edits the existing request instead of creating a
+     * new one. Only `pending` and `returned` requests may be edited.
+     */
+    request?: CashDisbursementRequest;
+}
+
+/** Resolve the stored supporting document's file name from its URL. */
+function documentNameFromUrl(url: string | null): string {
+    if (!url) return "supporting-document";
+
+    try {
+        const clean = url.split("?")[0].split("#")[0];
+        return decodeURIComponent(clean.substring(clean.lastIndexOf("/") + 1));
+    } catch {
+        return "supporting-document";
+    }
 }
 
 function Field({
@@ -88,6 +105,12 @@ const isImageFile = (file: File) =>
     file.type.startsWith("image/") ||
     /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/i.test(file.name);
 
+/** Cheap extension check for an already-stored document URL. */
+const isImageUrl = (url: string) => {
+    const clean = url.split("?")[0].split("#")[0].toLowerCase();
+    return /\.(png|jpe?g|gif|webp|avif|bmp|svg)$/.test(clean);
+};
+
 /** Full-screen image preview overlay. Tap anywhere or the X to close. */
 function ImageLightbox({
     src,
@@ -141,22 +164,32 @@ function ImageLightbox({
     );
 }
 
-export default function CashDisbursementForm({ onSuccess }: Props) {
+export default function CashDisbursementForm({ onSuccess, request }: Props) {
+    const isEdit = !!request;
     const [loading, setLoading] = useState(false);
     const [errors, setErrors] = useState<Record<string, string[]> | null>(null);
     const [previewOpen, setPreviewOpen] = useState(false);
 
     const [form, setForm] = useState({
-        purpose: "",
-        expense_category: "",
-        requested_amount: "",
-        required_disbursement_date: getDefaultDate(),
-        payment_method: "cash" as PaymentMethod,
-        remarks: "",
+        purpose: request?.purpose ?? "",
+        expense_category: request?.expense_category ?? "",
+        requested_amount:
+            request?.requested_amount !== undefined
+                ? String(request.requested_amount)
+                : "",
+        required_disbursement_date: request
+            ? request.required_disbursement_date.split("T")[0]
+            : getDefaultDate(),
+        payment_method: (request?.payment_method ?? "cash") as PaymentMethod,
+        remarks: request?.remarks ?? "",
     });
     const [supportingDocument, setSupportingDocument] = useState<File | null>(
         null,
     );
+    const [existingDocumentUrl, setExistingDocumentUrl] = useState<string | null>(
+        request?.supporting_document_url ?? null,
+    );
+    const [removeDocument, setRemoveDocument] = useState(false);
     const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
     function updateField(field: keyof typeof form, value: string) {
@@ -182,14 +215,33 @@ export default function CashDisbursementForm({ onSuccess }: Props) {
         setPreviewOpen(false);
 
         setSupportingDocument(file);
+        setRemoveDocument(false);
+
+        if (file) {
+            // A fresh upload supersedes whatever was stored before.
+            setExistingDocumentUrl(null);
+        }
 
         if (file && isImageFile(file)) {
             setPreviewUrl(URL.createObjectURL(file));
         }
     }
 
-    function removeDocument() {
-        handleFileChange(null);
+    /** Owner: drop the previously uploaded supporting document (on save). */
+    function removeExistingDocument() {
+        setPreviewUrl(null);
+        setExistingDocumentUrl(null);
+        setRemoveDocument(true);
+    }
+
+    /** Owner: detach the currently attached file (uploaded or stored). */
+    function detachDocument() {
+        if (supportingDocument) {
+            handleFileChange(null);
+            return;
+        }
+
+        removeExistingDocument();
     }
 
     function resetForm() {
@@ -209,19 +261,34 @@ export default function CashDisbursementForm({ onSuccess }: Props) {
         setLoading(true);
         setErrors(null);
 
-        try {
-            await createCashDisbursementRequest({
-                purpose: form.purpose,
-                expense_category: form.expense_category,
-                requested_amount: Number(form.requested_amount),
-                required_disbursement_date: form.required_disbursement_date,
-                payment_method: form.payment_method,
-                supporting_document: supportingDocument,
-                remarks: form.remarks || null,
-            });
+        const payload = {
+            purpose: form.purpose,
+            expense_category: form.expense_category,
+            requested_amount: Number(form.requested_amount),
+            required_disbursement_date: form.required_disbursement_date,
+            payment_method: form.payment_method,
+            remarks: form.remarks || null,
+        };
 
-            toast.success("Cash disbursement request created successfully!");
-            resetForm();
+        try {
+            if (request) {
+                await updateCashDisbursementRequest(request.id, {
+                    ...payload,
+                    supporting_document: supportingDocument,
+                    remove_supporting_document: removeDocument,
+                });
+
+                toast.success("Cash disbursement request updated successfully!");
+            } else {
+                await createCashDisbursementRequest({
+                    ...payload,
+                    supporting_document: supportingDocument,
+                });
+
+                toast.success("Cash disbursement request created successfully!");
+                resetForm();
+            }
+
             onSuccess?.();
         } catch (error) {
             const axiosError = error as AxiosError;
@@ -255,6 +322,12 @@ export default function CashDisbursementForm({ onSuccess }: Props) {
     const hasErrors = !!errors && Object.keys(errors).length > 0;
     const showPreview =
         !!supportingDocument && isImageFile(supportingDocument) && !!previewUrl;
+    const storedName = existingDocumentUrl
+        ? documentNameFromUrl(existingDocumentUrl)
+        : null;
+    const storedIsImage =
+        !!existingDocumentUrl && isImageUrl(storedName ?? "");
+    const hasAttachment = !!supportingDocument || !!existingDocumentUrl;
 
     return (
         <>
@@ -264,8 +337,9 @@ export default function CashDisbursementForm({ onSuccess }: Props) {
                     <div className="flex items-start gap-2.5 rounded-xl border border-primary/15 bg-primary/5 p-3">
                         <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
                         <p className="text-xs leading-relaxed text-muted-foreground">
-                            Your request will be sent to an administrator for
-                            approval and fund release.
+                            {isEdit
+                                ? "Update the details below, then save. Your request stays with the administrator for review."
+                                : "Your request will be sent to an administrator for approval and fund release."}
                         </p>
                     </div>
 
@@ -434,13 +508,14 @@ export default function CashDisbursementForm({ onSuccess }: Props) {
                         error={errors?.["supporting_document"]?.[0]}
                         hint="Optional. PDF, JPG, JPEG, or PNG up to 5MB."
                     >
-                        {supportingDocument ? (
+                        {hasAttachment ? (
                             <div className="space-y-2">
+                                {/* A newly picked image gets a local preview… */}
                                 {showPreview && (
                                     <button
                                         type="button"
                                         onClick={() => setPreviewOpen(true)}
-                                        aria-label={`Preview ${supportingDocument.name}`}
+                                        aria-label={`Preview ${supportingDocument?.name}`}
                                         className={cn(
                                             "group relative block w-full overflow-hidden rounded-xl border border-border/70 bg-card",
                                             "transition-all active:scale-[0.99]",
@@ -449,9 +524,9 @@ export default function CashDisbursementForm({ onSuccess }: Props) {
                                     >
                                         <div className="relative aspect-[4/3] w-full bg-muted/40">
                                             <img
-                                                src={previewUrl}
+                                                src={previewUrl ?? undefined}
                                                 alt={
-                                                    supportingDocument.name
+                                                    supportingDocument?.name
                                                 }
                                                 className="h-full w-full object-cover"
                                             />
@@ -470,23 +545,61 @@ export default function CashDisbursementForm({ onSuccess }: Props) {
                                     </button>
                                 )}
 
+                                {/* …while a stored image opens in a new tab. */}
+                                {!supportingDocument &&
+                                    storedIsImage &&
+                                    existingDocumentUrl && (
+                                        <a
+                                            href={existingDocumentUrl}
+                                            target="_blank"
+                                            rel="noreferrer"
+                                            className={cn(
+                                                "group relative block w-full overflow-hidden rounded-xl border border-border/70 bg-card",
+                                                "transition-all active:scale-[0.99]",
+                                                "hover:border-primary/40",
+                                            )}
+                                        >
+                                            <div className="relative aspect-[4/3] w-full bg-muted/40">
+                                                <img
+                                                    src={existingDocumentUrl}
+                                                    alt={storedName ?? ""}
+                                                    className="h-full w-full object-cover"
+                                                />
+                                                <span
+                                                    className={cn(
+                                                        "absolute inset-x-0 bottom-0 flex items-center justify-center gap-1.5",
+                                                        "bg-gradient-to-t from-black/60 to-transparent",
+                                                        "px-3 pb-2.5 pt-8",
+                                                        "text-xs font-medium text-white",
+                                                    )}
+                                                >
+                                                    <ZoomIn className="h-3.5 w-3.5" />
+                                                    Stored · tap to open
+                                                </span>
+                                            </div>
+                                        </a>
+                                    )}
+
                                 <div className="flex items-center gap-3 rounded-xl border border-border/70 bg-card p-3">
                                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
                                         <FileText className="h-4 w-4" />
                                     </span>
                                     <div className="flex min-w-0 flex-1 flex-col">
                                         <span className="truncate text-sm font-medium">
-                                            {supportingDocument.name}
+                                            {supportingDocument?.name ??
+                                                storedName}
                                         </span>
                                         <span className="text-[11px] text-muted-foreground">
-                                            {formatFileSize(
-                                                supportingDocument.size,
-                                            )}
+                                            {supportingDocument
+                                                ? formatFileSize(
+                                                      supportingDocument.size,
+                                                  )
+                                                : "Stored file · replace or remove"}
                                         </span>
                                     </div>
                                     <button
                                         type="button"
-                                        onClick={removeDocument}
+                                        onClick={detachDocument}
                                         disabled={loading}
                                         aria-label="Remove file"
                                         className={cn(
@@ -570,8 +683,10 @@ export default function CashDisbursementForm({ onSuccess }: Props) {
                         {loading ? (
                             <>
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                Submitting...
+                                {isEdit ? "Saving..." : "Submitting..."}
                             </>
+                        ) : isEdit ? (
+                            "Save Changes"
                         ) : (
                             "Submit Request"
                         )}

@@ -472,6 +472,35 @@ export interface CreateCashReimbursementRequest {
     remarks?: string | null;
 }
 
+/**
+ * Editable fields of a cash request. Only allowed while the request is
+ * `pending` or `returned`; the owner (requester) performs the update.
+ */
+export interface UpdateCashDisbursementRequest {
+    purpose?: string;
+    expense_category?: string;
+    requested_amount?: number;
+    required_disbursement_date?: string;
+    payment_method?: PaymentMethod;
+    supporting_document?: File | null;
+    /** Set to true to detach the currently stored supporting document. */
+    remove_supporting_document?: boolean;
+    remarks?: string | null;
+}
+
+export interface UpdateCashReimbursementRequest {
+    expense_date?: string;
+    expense_category?: string;
+    expense_description?: string;
+    business_justification?: string;
+    reimbursement_amount?: number;
+    payment_method?: PaymentMethod;
+    receipt?: File | null;
+    /** Set to true to detach the currently stored receipt. */
+    remove_receipt?: boolean;
+    remarks?: string | null;
+}
+
 export interface ReleaseCashDisbursementPayload {
     actual_disbursed_amount: number;
     disbursed_at: string;
