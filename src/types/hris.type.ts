@@ -146,6 +146,22 @@ export interface PayRateIndex {
  *  =============== PAYROLL =======================
  */
 
+/**
+ * Global payroll settings (singleton row). The night window decides which
+ * task timestamps are priced at the night rate — it may span midnight,
+ * e.g. the default 18:00 → 01:00.
+ */
+export interface PayrollSetting {
+  id: number
+  night_starts: string // "HH:mm"
+  night_ends: string // "HH:mm"
+}
+
+export interface UpdatePayrollSettingsRequest {
+  night_starts: string
+  night_ends: string
+}
+
 export interface GeneratePayrollRequest {
   role_id: number
   start_date: string

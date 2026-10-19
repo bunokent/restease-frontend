@@ -20,15 +20,22 @@ import {
   CalendarClock,
   CalendarDays,
   Coins,
+  Settings,
   Users,
 } from "lucide-react"
 import { parseISO } from "date-fns"
-import { fetchPayRates } from "@/services/hris.service.ts"
-import type { PayRate, PayRateIndex, PayRateRole } from "@/types/hris.type.ts"
+import { fetchPayRates, fetchPayrollSettings } from "@/services/hris.service.ts"
+import type {
+  PayRate,
+  PayRateIndex,
+  PayRateRole,
+  PayrollSetting,
+} from "@/types/hris.type.ts"
 import { cn } from "@/lib/utils"
 import type { AxiosError } from "axios"
 import PayRatesTable from "@/components/hris/PayRatesTable.tsx"
 import PayRateDialog from "@/components/hris/PayRateDialog.tsx"
+import PayrollSettingsDialog from "@/components/hris/PayrollSettingsDialog.tsx"
 
 const MONTHS = [
   "January",
@@ -54,6 +61,7 @@ const YEARS = (() => {
 
 interface PayRatesPageData {
   payRates: PayRateIndex | null
+  setting: PayrollSetting | null
   roleId: number | null
   month: string
   year: string
@@ -65,11 +73,15 @@ export const payRatesLoader = async ({ request }: LoaderFunctionArgs) => {
     const url = new URL(request.url)
     const roleIdParam = url.searchParams.get("role_id")
 
-    const response = await fetchPayRates()
-    const payRates = response.data as PayRateIndex
+    const [ratesResponse, settingsResponse] = await Promise.all([
+      fetchPayRates(),
+      fetchPayrollSettings(),
+    ])
+    const payRates = ratesResponse.data as PayRateIndex
 
     return {
       payRates,
+      setting: (settingsResponse.data as PayrollSetting) ?? null,
       roleId: roleIdParam
         ? Number(roleIdParam)
         : (payRates.roles[0]?.id ?? null),
@@ -102,6 +114,7 @@ const PayRatesPage = () => {
   const [openRateDialog, setOpenRateDialog] = useState<boolean>(false)
   const [editingRate, setEditingRate] = useState<PayRate | null>(null)
   const [rateDialogRole, setRateDialogRole] = useState<PayRateRole | null>(null)
+  const [openSettingsDialog, setOpenSettingsDialog] = useState<boolean>(false)
 
   // ─── Navigation (URL is the state) ───
   const navigateWith = (updates: Record<string, string | null>) => {
@@ -317,6 +330,18 @@ const PayRatesPage = () => {
                   Clear filters
                 </Button>
               )}
+
+              {/* Global payroll settings — the night-rate window */}
+              <Button
+                variant="outline"
+                size="icon"
+                className="h-9 w-9 cursor-pointer"
+                title="Payroll settings"
+                onClick={() => setOpenSettingsDialog(true)}
+              >
+                <Settings className="h-4 w-4" />
+                <span className="sr-only">Payroll settings</span>
+              </Button>
             </div>
           </div>
 
@@ -365,6 +390,13 @@ const PayRatesPage = () => {
         setOpen={setOpenRateDialog}
         role={rateDialogRole}
         payRate={editingRate}
+      />
+
+      <PayrollSettingsDialog
+        open={openSettingsDialog}
+        setOpen={setOpenSettingsDialog}
+        nightStarts={data?.setting?.night_starts}
+        nightEnds={data?.setting?.night_ends}
       />
     </div>
   )

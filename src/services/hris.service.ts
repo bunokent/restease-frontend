@@ -8,6 +8,7 @@ import type {
   EditRoleRequest,
   GeneratePayrollRequest,
   UpdatePayrollDeductionsRequest,
+  UpdatePayrollSettingsRequest,
 } from "@/types/hris.type.ts"
 
 export const fetchEmployees = async (params?: {
@@ -139,6 +140,32 @@ export const createPayRate = async (data: CreatePayRateRequest) => {
 export const editPayRate = async (id: string, data: EditPayRateRequest) => {
   try {
     const response = await api.patch(`/api/pay-rates/${id}/edit`, data)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchPayrollSettings = async () => {
+  try {
+    const response = await api.get("/api/payroll-settings")
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const updatePayrollSettings = async (
+  data: UpdatePayrollSettingsRequest
+) => {
+  try {
+    const response = await api.patch("/api/payroll-settings", data)
 
     if (response.status === 200) {
       return response.data
