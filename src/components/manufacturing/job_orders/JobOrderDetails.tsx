@@ -1,158 +1,168 @@
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { 
+  CheckCircle2, 
+  XCircle, 
+  Clock, 
+  User
+} from "lucide-react"
 import type { CasketRequest } from "@/types/manufacturing.type"
 
-interface JobOrderDetailsProps {
+interface Props {
   jobOrder: CasketRequest
 }
 
-const formatDate = (value?: string | null) =>
-  value ? new Date(value).toLocaleString() : "—"
+// Helper to safely format prices (Fixes the NaN bug too!)
+const formatPrice = (price: string | number | null | undefined) => {
+  if (price === null || price === undefined || price === "") return "—"
+  const num = Number(price)
+  if (isNaN(num)) return "—"
+  return `₱${num.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+}
 
-const JobOrderDetails = ({ jobOrder }: JobOrderDetailsProps) => {
-  const mc = jobOrder.manufactured_casket
+// Helper to format dates
+const formatDate = (dateStr: string | null | undefined) => {
+  if (!dateStr) return "—"
+  return new Date(dateStr).toLocaleString("en-US", {
+    month: "2-digit",
+    day: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit"
+  })
+}
+
+// ✅ NEW: Reusable component that fixes the "Pending + Painted" mismatch
+const WorkerStatus = ({ 
+  acceptedAt, 
+  completedAt, 
+  actionLabel 
+}: { 
+  acceptedAt?: string | null, 
+  completedAt?: string | null, 
+  actionLabel: string 
+}) => {
+  const isCompleted = !!completedAt
+  // If it's completed, they must have accepted it, even if the DB missed the timestamp
+  const isAccepted = !!acceptedAt || isCompleted
 
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
+    <div className="flex flex-wrap items-center gap-2 mt-1">
+      {isAccepted ? (
+        <Badge className="bg-blue-500 hover:bg-blue-600 gap-1">
+          <CheckCircle2 className="h-3 w-3" /> Accepted
+        </Badge>
+      ) : (
+        <Badge variant="outline" className="text-yellow-600 border-yellow-600 gap-1">
+          <Clock className="h-3 w-3" /> Pending Acceptance
+        </Badge>
+      )}
+
+      {isCompleted ? (
+        <Badge className="bg-indigo-500 hover:bg-indigo-600 gap-1">
+          <CheckCircle2 className="h-3 w-3" /> {actionLabel}
+        </Badge>
+      ) : (
+        <Badge variant="outline" className="text-muted-foreground gap-1">
+          <XCircle className="h-3 w-3" /> Not {actionLabel}
+        </Badge>
+      )}
+    </div>
+  )
+}
+
+export default function JobOrderDetails({ jobOrder }: Props) {
+  const mc = jobOrder.manufactured_casket
+  const casket = jobOrder.casket
+
+  return (
+    <div className="space-y-4">
+      {/* General Specs */}
+      <div className="flex items-center justify-between border-b pb-3">
         <div>
-          <h1 className="text-2xl font-bold">
-            Job Order {mc?.serial_num ?? ""}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            Deadline: {formatDate(jobOrder.deadline)}
-          </p>
+          <p className="text-sm font-semibold">{casket?.type}</p>
+          <p className="text-xs text-muted-foreground">{casket?.color}</p>
         </div>
-        <Badge>{mc?.status ?? "—"}</Badge>
+        <div className="text-right">
+          <p className="text-sm font-semibold">{casket?.size}</p>
+        </div>
       </div>
 
-      {/* Casket Details */}
+      {/* Client Request (Customizations) */}
       <Card>
-        <CardHeader>
-          <CardTitle>Casket Details</CardTitle>
-        </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-4 text-sm">
-          <div>
-            <p className="text-muted-foreground">Type</p>
-            <p className="font-medium">{jobOrder.casket?.type ?? "—"}</p>
-          </div>
-          <div>
-            <p className="text-muted-foreground">Color</p>
-            <p className="font-medium">{jobOrder.casket?.color ?? "—"}</p>
-          </div>
-          <div>
-            <p className="text-muted-foreground">Size</p>
-            <p className="font-medium">{jobOrder.casket?.size ?? "—"}</p>
-          </div>
-          <div>
-            <p className="text-muted-foreground">Price</p>
-            <p className="font-medium">
-              ₱{Number(jobOrder.casket?.price ?? 0).toFixed(2)}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Client Request */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Client Request</CardTitle>
-        </CardHeader>
-        <CardContent className="grid grid-cols-2 gap-4 text-sm">
-          <div>
-            <p className="text-muted-foreground">Custom Size</p>
-            <p className="font-medium">{jobOrder.custom_size ?? "—"}</p>
-          </div>
-          <div>
-            <p className="text-muted-foreground">Custom Color</p>
-            <p className="font-medium">{jobOrder.custom_color ?? "—"}</p>
-          </div>
-          <div>
-            <p className="text-muted-foreground">Custom Price</p>
-            <p className="font-medium">
-              {jobOrder.custom_price
-                ? `₱${Number(jobOrder.custom_price).toFixed(2)}`
-                : "—"}
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* ✅ Production Timeline with Acceptance Badges */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Production Timeline</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-6 text-sm">
-          {/* Carpenter */}
-          <div className="space-y-2">
-            <p className="font-semibold text-foreground">Carpenter</p>
-            <p className="text-muted-foreground">
-              {mc?.carpenter
-                ? `${mc.carpenter.f_name} ${mc.carpenter.l_name}`
-                : "Unassigned"}
-            </p>
-            <div className="flex flex-wrap gap-2 text-xs">
-              <Badge variant={mc?.carpenter_accepted_at ? "default" : "outline"}>
-                {mc?.carpenter_accepted_at ? "✅ Accepted" : "⏳ Pending Acceptance"}
-              </Badge>
-              <Badge variant={mc?.carpented ? "default" : "outline"}>
-                {mc?.carpented ? "✅ Carpented" : "⏳ Not Carpented"}
-              </Badge>
+        <CardContent className="p-4 space-y-3">
+          <h4 className="text-sm font-semibold">Client Request</h4>
+          <div className="grid grid-cols-2 gap-4 text-sm">
+            <div>
+              <p className="text-xs text-muted-foreground">Custom Size</p>
+              <p className="font-medium">{jobOrder.custom_size || "—"}</p>
             </div>
-            <p className="text-xs text-muted-foreground">
-              Accepted: {formatDate(mc?.carpenter_accepted_at)} | Done:{" "}
-              {formatDate(mc?.carpented)}
+            <div>
+              <p className="text-xs text-muted-foreground">Custom Color</p>
+              <p className="font-medium">{jobOrder.custom_color || "—"}</p>
+            </div>
+            <div>
+              <p className="text-xs text-muted-foreground">Custom Price</p>
+              <p className="font-medium">{formatPrice(jobOrder.custom_price)}</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Production Timeline */}
+      <Card>
+        <CardContent className="p-4 space-y-6">
+          <h4 className="text-sm font-semibold">Production Timeline</h4>
+
+          {/* Carpenter */}
+          <div className="space-y-1">
+            <p className="text-sm font-semibold">Carpenter</p>
+            <p className="text-xs text-muted-foreground flex items-center gap-1">
+              <User className="h-3 w-3" /> 
+              {mc?.carpenter ? `${mc.carpenter.f_name} ${mc.carpenter.l_name}` : "Unassigned"}
+            </p>
+            <WorkerStatus 
+              acceptedAt={mc?.carpenter_accepted_at} 
+              completedAt={mc?.carpented} 
+              actionLabel="Carpented" 
+            />
+            <p className="text-[11px] text-muted-foreground pt-1">
+              Accepted: {formatDate(mc?.carpenter_accepted_at)} | Done: {formatDate(mc?.carpented)}
             </p>
           </div>
 
           {/* Painter */}
-          <div className="space-y-2">
-            <p className="font-semibold text-foreground">Painter</p>
-            <p className="text-muted-foreground">
-              {mc?.painter
-                ? `${mc.painter.f_name} ${mc.painter.l_name}`
-                : "Unassigned"}
+          <div className="space-y-1">
+            <p className="text-sm font-semibold">Painter</p>
+            <p className="text-xs text-muted-foreground flex items-center gap-1">
+              <User className="h-3 w-3" /> 
+              {mc?.painter ? `${mc.painter.f_name} ${mc.painter.l_name}` : "Unassigned"}
             </p>
-            <div className="flex flex-wrap gap-2 text-xs">
-              <Badge variant={mc?.painter_accepted_at ? "default" : "outline"}>
-                {mc?.painter_accepted_at ? "✅ Accepted" : "⏳ Pending Acceptance"}
-              </Badge>
-              <Badge variant={mc?.painted ? "default" : "outline"}>
-                {mc?.painted ? "✅ Painted" : "⏳ Not Painted"}
-              </Badge>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Accepted: {formatDate(mc?.painter_accepted_at)} | Done:{" "}
-              {formatDate(mc?.painted)}
+            <WorkerStatus 
+              acceptedAt={mc?.painter_accepted_at} 
+              completedAt={mc?.painted} 
+              actionLabel="Painted" 
+            />
+            <p className="text-[11px] text-muted-foreground pt-1">
+              Accepted: {formatDate(mc?.painter_accepted_at)} | Done: {formatDate(mc?.painted)}
             </p>
           </div>
 
           {/* Designer */}
-          <div className="space-y-2">
-            <p className="font-semibold text-foreground">Designer</p>
-            <p className="text-muted-foreground">
-              {mc?.designer
-                ? `${mc.designer.f_name} ${mc.designer.l_name}`
-                : "Unassigned"}
+          <div className="space-y-1">
+            <p className="text-sm font-semibold">Designer</p>
+            <p className="text-xs text-muted-foreground flex items-center gap-1">
+              <User className="h-3 w-3" /> 
+              {mc?.designer ? `${mc.designer.f_name} ${mc.designer.l_name}` : "Unassigned"}
             </p>
-            <div className="flex flex-wrap gap-2 text-xs">
-              <Badge variant={mc?.designer_accepted_at ? "default" : "outline"}>
-                {mc?.designer_accepted_at ? "✅ Accepted" : "⏳ Pending Acceptance"}
-              </Badge>
-              <Badge variant={mc?.designed ? "default" : "outline"}>
-                {mc?.designed ? "✅ Designed" : "⏳ Not Designed"}
-              </Badge>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Accepted: {formatDate(mc?.designer_accepted_at)} | Done:{" "}
-              {formatDate(mc?.designed)}
+            <WorkerStatus 
+              acceptedAt={mc?.designer_accepted_at} 
+              completedAt={mc?.designed} 
+              actionLabel="Designed" 
+            />
+            <p className="text-[11px] text-muted-foreground pt-1">
+              Accepted: {formatDate(mc?.designer_accepted_at)} | Done: {formatDate(mc?.designed)}
             </p>
           </div>
         </CardContent>
@@ -160,5 +170,3 @@ const JobOrderDetails = ({ jobOrder }: JobOrderDetailsProps) => {
     </div>
   )
 }
-
-export default JobOrderDetails
