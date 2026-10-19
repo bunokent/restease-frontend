@@ -1,4 +1,4 @@
-import { useState, type ComponentType } from "react"
+import { useState } from "react"
 import {
   useLoaderData,
   useNavigate,
@@ -11,12 +11,7 @@ import { Button } from "@/components/ui/button.tsx"
 import { Input } from "@/components/ui/input.tsx"
 import { Label } from "@/components/ui/label.tsx"
 import { Spinner } from "@/components/ui/spinner.tsx"
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs.tsx"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,15 +22,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog.tsx"
-import {
-  ReceiptText,
-  Users,
-  CalendarClock,
-  BadgeCheck,
-  Sparkles,
-  RefreshCw,
-} from "lucide-react"
-import { parseISO } from "date-fns"
+import { ReceiptText, Sparkles, RefreshCw } from "lucide-react"
 import {
   fetchPayslips,
   fetchPayRates,
@@ -47,18 +34,13 @@ import {
 } from "@/services/hris.service.ts"
 import type {
   GeneratePayrollRequest,
-  PayRate,
   PayRateIndex,
-  PayRateRole,
   Payslip as PayslipRecord,
   PayslipIndex,
 } from "@/types/hris.type.ts"
-import { getWeekEnd, getWeekStart } from "@/lib/week.ts"
+import { getWeekEnd, getNextDay } from "@/lib/week.ts"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
-import { cn } from "@/lib/utils"
-import PayRatesTable from "@/components/hris/PayRatesTable.tsx"
-import PayRateDialog from "@/components/hris/PayRateDialog.tsx"
 import PayrollTable from "@/components/hris/PayrollTable.tsx"
 import PayrollAdjustmentDialog from "@/components/hris/PayrollAdjustmentDialog.tsx"
 
@@ -95,40 +77,50 @@ const resolveErrorMessage = (error: unknown, fallback: string) => {
 export const payrollLoader = async ({ request }: LoaderFunctionArgs) => {
   try {
     const url = new URL(request.url)
-    const tab = url.searchParams.get("tab") ?? "management"
 
     const payRatesResponse = await fetchPayRates()
     const payRates = payRatesResponse.data as PayRateIndex
-
-    if (tab !== "management") {
-      return {
-        payRates,
-        payslipIndex: null,
-        roleId: null,
-        startDate: null,
-        endDate: null,
-      }
-    }
 
     const roleIdParam = url.searchParams.get("role_id")
     const roleId = roleIdParam
       ? Number(roleIdParam)
       : (payRates.roles[0]?.id ?? null)
-    // Each role runs its own period, so the range is picked per selection:
-    // default to the current week (Saturday → Friday).
-    const startDate =
-      url.searchParams.get("start_date") ?? getWeekStart(new Date())
-    const endDate = url.searchParams.get("end_date") ?? getWeekEnd(startDate)
 
+    // The range only counts as picked when both ends are in the URL — a
+    // partial selection falls through to the defaults below.
+    const pickedStart = url.searchParams.get("start_date")
+    const pickedEnd = url.searchParams.get("end_date")
+    const pickedRange =
+      pickedStart && pickedEnd ? { start: pickedStart, end: pickedEnd } : null
+
+    // Each role runs its own period; without a picked range the request goes
+    // out date-less so the role's period history can seed the defaults.
     const payslipResponse = await fetchPayslips({
       role_id: roleId ?? undefined,
-      start_date: startDate,
-      end_date: endDate,
+      start_date: pickedRange?.start,
+      end_date: pickedRange?.end,
     })
+    const payslipIndex = payslipResponse.data as PayslipIndex
+
+    // A fresh selection continues where the role's periods left off: the day
+    // after its latest span (or today when it has none), a week long.
+    const latestPeriodEnd = payslipIndex.periods.reduce<string | null>(
+      (latest, payrollPeriod) =>
+        latest === null || payrollPeriod.end_date > latest
+          ? payrollPeriod.end_date
+          : latest,
+      null
+    )
+    const startDate =
+      pickedRange?.start ??
+      (latestPeriodEnd
+        ? getNextDay(latestPeriodEnd)
+        : formatDateInput(new Date()))
+    const endDate = pickedRange?.end ?? getWeekEnd(startDate)
 
     return {
       payRates,
-      payslipIndex: payslipResponse.data as PayslipIndex,
+      payslipIndex,
       roleId,
       startDate,
       endDate,
@@ -148,15 +140,6 @@ const Payroll = () => {
   const payRates = data?.payRates?.pay_rates ?? []
   const roles = data?.payRates?.roles ?? []
 
-  const tab = searchParams.get("tab") ?? "management"
-
-  // ─── Pay rates section state ───
-  const [selectedRateTab, setSelectedRateTab] = useState<string>("")
-  const [openRateDialog, setOpenRateDialog] = useState<boolean>(false)
-  const [editingRate, setEditingRate] = useState<PayRate | null>(null)
-  const [rateDialogRole, setRateDialogRole] = useState<PayRateRole | null>(null)
-
-  // ─── Payroll management state ───
   const payslipIndex = data?.payslipIndex ?? null
   const managementRoles = payslipIndex?.roles ?? roles
   const payslips = payslipIndex?.payslips ?? []
@@ -176,11 +159,19 @@ const Payroll = () => {
   const hasPayslips = payslips.length > 0
   const periodClosed = period?.status === "closed"
 
-  // Drafts can only be priced from a pay rate, so a role without any is not
-  // allowed to generate — the button makes way for a hint instead.
+  // Drafts can only be priced from a pay rate, so generating is only offered
+  // when one of the role's pay rates covers the selected from/to range — the
+  // button makes way for a hint otherwise.
   const hasRates =
     selectedRoleId !== null &&
-    payRates.some((payRate) => payRate.role_id === selectedRoleId)
+    startDate !== null &&
+    endDate !== null &&
+    payRates.some(
+      (payRate) =>
+        payRate.role_id === selectedRoleId &&
+        payRate.effective_from <= startDate &&
+        (payRate.effective_to == null || payRate.effective_to >= endDate)
+    )
 
   const [generating, setGenerating] = useState<boolean>(false)
   const [finalizingId, setFinalizingId] = useState<string | null>(null)
@@ -208,24 +199,6 @@ const Payroll = () => {
       editingPayslip)
     : null
 
-  const activeRateTab = selectedRateTab || String(roles[0]?.id ?? "")
-
-  const ratesForRole = (roleId: number) =>
-    payRates.filter((payRate) => payRate.role_id === roleId)
-
-  // ─── Pay rates section handlers ───
-  const handleCreateRate = (role: PayRateRole) => {
-    setEditingRate(null)
-    setRateDialogRole(role)
-    setOpenRateDialog(true)
-  }
-
-  const handleEditRate = (role: PayRateRole, payRate: PayRate) => {
-    setEditingRate(payRate)
-    setRateDialogRole(role)
-    setOpenRateDialog(true)
-  }
-
   // ─── Navigation (URL is the state) ───
   const navigateWith = (updates: Record<string, string | null>) => {
     const params = new URLSearchParams(searchParams)
@@ -238,46 +211,22 @@ const Payroll = () => {
     navigate(`?${params.toString()}`)
   }
 
-  const handleTabChange = (value: string) => {
-    if (value === "rates") {
-      const params = new URLSearchParams(searchParams)
-      params.set("tab", "rates")
-      navigate(`?${params.toString()}`, { replace: true })
-      return
-    }
-
-    // Payroll Management is the default tab; seed it with defaults on entry.
-    const params = new URLSearchParams(searchParams)
-    params.delete("tab")
-    if (!params.get("role_id") && managementRoles[0]) {
-      params.set("role_id", String(managementRoles[0].id))
-    }
-    if (!params.get("start_date")) {
-      const start = getWeekStart(new Date())
-      params.set("start_date", start)
-      if (!params.get("end_date")) {
-        params.set("end_date", getWeekEnd(start))
-      }
-    }
-    navigate(`?${params.toString()}`, { replace: true })
-  }
-
   const handlePayrollRoleChange = (value: string) => {
     navigateWith({ role_id: value })
   }
 
-  // The range always stays ordered: picking a start past the current end
-  // pulls the end along (and vice versa).
+  // Picking a From date seeds a fresh week-long period (To = From + 6 days).
   const handleStartChange = (value: string) => {
     if (!value || selectedRoleId === null) return
 
     navigateWith({
       role_id: String(selectedRoleId),
       start_date: value,
-      end_date: endDate && endDate >= value ? endDate : value,
+      end_date: getWeekEnd(value),
     })
   }
 
+  // The To date stays free to adjust, but never past an ordered range.
   const handleEndChange = (value: string) => {
     if (!value || selectedRoleId === null) return
 
@@ -300,7 +249,22 @@ const Payroll = () => {
       const response = await action(payload)
 
       toast.success(response?.message)
-      revalidator.revalidate()
+
+      // Pin the acted-on range in the URL so the reload stays on this batch
+      // even once a new period shifts the default (day after the latest).
+      const rangeAlreadyPinned =
+        searchParams.get("start_date") === payload.start_date &&
+        searchParams.get("end_date") === payload.end_date
+
+      if (rangeAlreadyPinned) {
+        revalidator.revalidate()
+      } else {
+        navigateWith({
+          role_id: String(payload.role_id),
+          start_date: payload.start_date,
+          end_date: payload.end_date,
+        })
+      }
     } catch (error) {
       toast.error(resolveErrorMessage(error, "Something went wrong"))
     } finally {
@@ -381,18 +345,6 @@ const Payroll = () => {
     ? `${confirmFinalize.employee?.f_name ?? ""} ${confirmFinalize.employee?.l_name ?? ""}`.trim()
     : ""
 
-  const totalRates = payRates.length
-
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-
-  const activeRates = payRates.filter((payRate) => {
-    const from = parseISO(payRate.effective_from)
-    const to = payRate.effective_to ? parseISO(payRate.effective_to) : null
-
-    return from <= today && (!to || to >= today)
-  }).length
-
   return (
     <div className="container mx-auto max-w-6xl px-4 py-8">
       {/* ─── Hero header ─── */}
@@ -408,7 +360,7 @@ const Payroll = () => {
             className="gap-1.5 rounded-full text-xs font-medium"
           >
             <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-            Task-based Payroll
+            Drafts · Finalize · Settle
           </Badge>
 
           <div>
@@ -422,222 +374,125 @@ const Payroll = () => {
           </div>
 
           <p className="max-w-xl text-sm text-muted-foreground">
-            Set the per-hour day and night rates for drivers and the per-task
-            rates for carpenters, painters, and designers, then generate,
-            finalize, and settle their payslips over any date range.
+            Generate, finalize, and settle payslips per role over any date range
+            — each batch priced from the role's pay rates.
           </p>
-        </div>
-
-        {/* Stat strip */}
-        <div className="relative mt-8 grid grid-cols-1 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3">
-          <Stat
-            label="Eligible Roles"
-            value={String(roles.length)}
-            icon={Users}
-            valueClassName="text-foreground"
-          />
-          <Stat
-            label="Total Rates"
-            value={String(totalRates)}
-            icon={CalendarClock}
-            valueClassName="text-foreground"
-          />
-          <Stat
-            label="Active Rates"
-            value={String(activeRates)}
-            icon={BadgeCheck}
-            valueClassName="text-green-600 dark:text-green-500"
-            dot="bg-green-500"
-          />
         </div>
       </div>
 
-      <Tabs
-        value={tab}
-        onValueChange={(value) => handleTabChange(String(value))}
-      >
-        <TabsList>
-          <TabsTrigger value="management">Payroll Management</TabsTrigger>
-          <TabsTrigger value="rates">Pay Rates</TabsTrigger>
-        </TabsList>
-
-        {/* ─── Pay Rates tab ─── */}
-        <TabsContent value="rates" className="mt-4">
-          {roles.length === 0 ? (
-            <div className="rounded-xl border bg-card px-6 py-16 text-center shadow-sm">
-              <h3 className="mb-1 text-base font-semibold text-foreground">
-                No Payable Roles Found
-              </h3>
-              <p className="text-sm text-muted-foreground">
-                Task-based pay rates are available for drivers, carpenters,
-                painters, and designers.
-              </p>
-            </div>
-          ) : (
+      {managementRoles.length === 0 ? (
+        <div className="rounded-xl border bg-card px-6 py-16 text-center shadow-sm">
+          <h3 className="mb-1 text-base font-semibold text-foreground">
+            No Payable Roles Found
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            Payroll is available for drivers, carpenters, painters, and
+            designers.
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <Tabs
-              value={activeRateTab}
-              onValueChange={(value) => setSelectedRateTab(String(value))}
+              value={String(selectedRoleId ?? "")}
+              onValueChange={(value) => handlePayrollRoleChange(String(value))}
             >
               <TabsList className="w-full sm:w-fit">
-                {roles.map((role) => (
+                {managementRoles.map((role) => (
                   <TabsTrigger key={role.id} value={String(role.id)}>
                     {role.display_name}
                   </TabsTrigger>
                 ))}
               </TabsList>
-
-              {roles.map((role) => (
-                <TabsContent
-                  key={role.id}
-                  value={String(role.id)}
-                  className="mt-2"
-                >
-                  <PayRatesTable
-                    payRates={ratesForRole(role.id)}
-                    roleLabel={role.display_name}
-                    hourly={role.name === "driver"}
-                    onCreate={() => handleCreateRate(role)}
-                    onEdit={(payRate) => handleEditRate(role, payRate)}
-                  />
-                </TabsContent>
-              ))}
             </Tabs>
-          )}
-        </TabsContent>
 
-        {/* ─── Payroll Management tab ─── */}
-        <TabsContent value="management" className="mt-4">
-          {managementRoles.length === 0 ? (
-            <div className="rounded-xl border bg-card px-6 py-16 text-center shadow-sm">
-              <h3 className="mb-1 text-base font-semibold text-foreground">
-                No Payable Roles Found
-              </h3>
-              <p className="text-sm text-muted-foreground">
-                Payroll is available for drivers, carpenters, painters, and
-                designers.
-              </p>
-            </div>
-          ) : (
-            <Tabs
-              value={String(selectedRoleId ?? "")}
-              onValueChange={(value) => handlePayrollRoleChange(String(value))}
-            >
-              <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <TabsList className="w-full sm:w-fit">
-                  {managementRoles.map((role) => (
-                    <TabsTrigger key={role.id} value={String(role.id)}>
-                      {role.display_name}
-                    </TabsTrigger>
-                  ))}
-                </TabsList>
-
-                <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-                  {/* Period range picker — each role selects its own dates */}
-                  <div className="flex items-center gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <Label
-                        htmlFor="payroll-start-date"
-                        className="text-xs text-muted-foreground"
-                      >
-                        From
-                      </Label>
-                      <Input
-                        id="payroll-start-date"
-                        type="date"
-                        className="w-[9.5rem] cursor-pointer"
-                        value={startDate ?? ""}
-                        disabled={selectedRoleId === null}
-                        onChange={(event) =>
-                          handleStartChange(event.target.value)
-                        }
-                      />
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Label
-                        htmlFor="payroll-end-date"
-                        className="text-xs text-muted-foreground"
-                      >
-                        To
-                      </Label>
-                      <Input
-                        id="payroll-end-date"
-                        type="date"
-                        className="w-[9.5rem] cursor-pointer"
-                        value={endDate ?? ""}
-                        disabled={selectedRoleId === null}
-                        onChange={(event) =>
-                          handleEndChange(event.target.value)
-                        }
-                      />
-                    </div>
-                  </div>
-
-                  {!periodClosed && !hasRates && (
-                    <p className="text-xs text-muted-foreground">
-                      Add a pay rate for this role before generating payroll.
-                    </p>
-                  )}
-
-                  {!periodClosed && hasRates && (
-                    <Button
-                      className="cursor-pointer shadow-sm"
-                      disabled={
-                        generating ||
-                        selectedRoleId === null ||
-                        !startDate ||
-                        !endDate
-                      }
-                      onClick={hasPayslips ? handleRefresh : handleGenerate}
-                    >
-                      {generating ? (
-                        <Spinner className="mr-2 spin-in" />
-                      ) : hasPayslips ? (
-                        <RefreshCw className="mr-1.5 h-4 w-4" />
-                      ) : (
-                        <Sparkles className="mr-1.5 h-4 w-4" />
-                      )}
-                      {hasPayslips ? "Refresh" : "Generate Drafts"}
-                    </Button>
-                  )}
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+              {/* Period range picker — each role selects its own dates */}
+              <div className="flex items-center gap-2">
+                <div className="flex items-center gap-1.5">
+                  <Label
+                    htmlFor="payroll-start-date"
+                    className="text-xs text-muted-foreground"
+                  >
+                    From
+                  </Label>
+                  <Input
+                    id="payroll-start-date"
+                    type="date"
+                    className="w-[9.5rem] cursor-pointer"
+                    value={startDate ?? ""}
+                    disabled={selectedRoleId === null}
+                    onChange={(event) => handleStartChange(event.target.value)}
+                  />
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <Label
+                    htmlFor="payroll-end-date"
+                    className="text-xs text-muted-foreground"
+                  >
+                    To
+                  </Label>
+                  <Input
+                    id="payroll-end-date"
+                    type="date"
+                    className="w-[9.5rem] cursor-pointer"
+                    value={endDate ?? ""}
+                    disabled={selectedRoleId === null}
+                    onChange={(event) => handleEndChange(event.target.value)}
+                  />
                 </div>
               </div>
 
-              <TabsContent
-                value={String(selectedRoleId ?? "")}
-                className="mt-0"
-              >
-                <PayrollTable
-                  payslips={payslips}
-                  period={period}
-                  finalizingId={finalizingId}
-                  downloadingId={downloadingId}
-                  onView={(target) => navigate(`${target.id}`)}
-                  onEditDeductions={(target) => {
-                    setEditingPayslip(target)
-                    setOpenAdjustment(true)
-                  }}
-                  onFinalize={(target) => setConfirmFinalize(target)}
-                  onMarkPaid={(target) => {
-                    setPaidDate(formatDateInput(new Date()))
-                    setConfirmMarkPaid(target)
-                  }}
-                  onDownload={handleDownload}
-                />
-              </TabsContent>
-            </Tabs>
-          )}
-        </TabsContent>
-      </Tabs>
+              {!periodClosed && !hasRates && (
+                <p className="text-xs text-muted-foreground">
+                  Add or adjust a pay rate covering the selected dates for this
+                  role.
+                </p>
+              )}
 
-      <PayRateDialog
-        key={
-          editingRate ? editingRate.id : `new-${rateDialogRole?.id ?? "none"}`
-        }
-        open={openRateDialog}
-        setOpen={setOpenRateDialog}
-        role={rateDialogRole}
-        payRate={editingRate}
-      />
+              {!periodClosed && hasRates && (
+                <Button
+                  className="cursor-pointer shadow-sm"
+                  disabled={
+                    generating ||
+                    selectedRoleId === null ||
+                    !startDate ||
+                    !endDate
+                  }
+                  onClick={hasPayslips ? handleRefresh : handleGenerate}
+                >
+                  {generating ? (
+                    <Spinner className="mr-2 spin-in" />
+                  ) : hasPayslips ? (
+                    <RefreshCw className="mr-1.5 h-4 w-4" />
+                  ) : (
+                    <Sparkles className="mr-1.5 h-4 w-4" />
+                  )}
+                  {hasPayslips ? "Refresh" : "Generate Drafts"}
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <PayrollTable
+            payslips={payslips}
+            period={period}
+            finalizingId={finalizingId}
+            downloadingId={downloadingId}
+            onView={(target) => navigate(`${target.id}`)}
+            onEditDeductions={(target) => {
+              setEditingPayslip(target)
+              setOpenAdjustment(true)
+            }}
+            onFinalize={(target) => setConfirmFinalize(target)}
+            onMarkPaid={(target) => {
+              setPaidDate(formatDateInput(new Date()))
+              setConfirmMarkPaid(target)
+            }}
+            onDownload={handleDownload}
+          />
+        </>
+      )}
 
       <PayrollAdjustmentDialog
         key={editingPayslipFresh ? editingPayslipFresh.id : "new-deduction"}
@@ -718,38 +573,6 @@ const Payroll = () => {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </div>
-  )
-}
-
-function Stat({
-  label,
-  value,
-  icon: Icon,
-  valueClassName,
-  dot,
-}: {
-  label: string
-  value: string
-  icon: ComponentType<{ className?: string }>
-  valueClassName?: string
-  dot?: string
-}) {
-  return (
-    <div className="bg-background p-4">
-      <div className="flex items-center gap-2 text-xs font-medium tracking-wider text-muted-foreground uppercase">
-        <Icon className="h-3.5 w-3.5" />
-        {label}
-      </div>
-      <p
-        className={cn(
-          "mt-2 flex items-center gap-2 text-2xl font-semibold",
-          valueClassName
-        )}
-      >
-        {dot && <span className={cn("h-2 w-2 rounded-full", dot)} />}
-        {value}
-      </p>
     </div>
   )
 }

@@ -13,6 +13,7 @@ import RolesIndex, {
   employeesRolesLoader,
 } from "@/pages/roles/hr/roles/Index.tsx"
 import Payroll, { payrollLoader } from "@/pages/roles/hr/Payroll.tsx"
+import PayRates, { payRatesLoader } from "@/pages/roles/hr/PayRates.tsx"
 import PayslipDetails, {
   payslipDetailsLoader,
 } from "@/pages/roles/hr/PayslipDetails.tsx"
@@ -95,6 +96,21 @@ export const hrRoutes: RouteObject = {
               path: ":id",
               Component: PayslipDetails,
               loader: payslipDetailsLoader,
+            },
+          ],
+        },
+        {
+          path: "pay-rates",
+          element: (
+            <PermissionRoute
+              permission={HRPersonnelPermission.CAN_MANAGE_PAY_RATES}
+            />
+          ),
+          children: [
+            {
+              index: true,
+              Component: PayRates,
+              loader: payRatesLoader,
             },
           ],
         },

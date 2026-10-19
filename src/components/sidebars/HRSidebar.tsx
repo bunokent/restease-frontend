@@ -16,6 +16,7 @@ import {
   Users,
   Shield,
   ReceiptText,
+  Coins,
   History,
   UserRound,
 } from "lucide-react"
@@ -65,6 +66,13 @@ const sidebarNavigations: SidebarNavigation[] = [
     permission: HRPersonnelPermission.CAN_MANAGE_PAYROLL,
     // "/hr/payroll/history" belongs to the history tab, not this entry.
     exclude: ["/hr/payroll/history"],
+  },
+  {
+    name: "Pay Rates",
+    url: "/hr/pay-rates",
+    icon: <Coins />,
+    data: "pay-rates",
+    permission: HRPersonnelPermission.CAN_MANAGE_PAY_RATES,
   },
   {
     name: "Payslip History",
