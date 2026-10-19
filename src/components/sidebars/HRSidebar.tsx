@@ -16,13 +16,72 @@ import {
   Users,
   Shield,
   ReceiptText,
+  Coins,
+  History,
   UserRound,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
-import { useEffect, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { useAuth } from "@/contexts/AuthContext"
 import { HRPersonnelPermission } from "@/constants/Permissions"
+
+interface SidebarNavigation {
+  name: string
+  url: string
+  icon: ReactNode
+  data: string
+  permission: string | null
+  /** Paths that start with `url` but should NOT mark this entry active. */
+  exclude?: string[]
+}
+
+const sidebarNavigations: SidebarNavigation[] = [
+  {
+    name: "Dashboard",
+    url: "/hr/dashboard",
+    icon: <LayoutDashboard />,
+    data: "dashboard",
+    permission: null,
+  },
+  {
+    name: "Employees",
+    url: "/hr/employees",
+    icon: <Users />,
+    data: "employees",
+    permission: HRPersonnelPermission.CAN_MANAGE_EMPLOYEES,
+  },
+  {
+    name: "Roles & Permissions",
+    url: "/hr/roles",
+    icon: <Shield />,
+    data: "roles",
+    permission: HRPersonnelPermission.CAN_MANAGE_ROLES,
+  },
+  {
+    name: "Task-based Payroll",
+    url: "/hr/payroll",
+    icon: <ReceiptText />,
+    data: "payroll",
+    permission: HRPersonnelPermission.CAN_MANAGE_PAYROLL,
+    // "/hr/payroll/history" belongs to the history tab, not this entry.
+    exclude: ["/hr/payroll/history"],
+  },
+  {
+    name: "Pay Rates",
+    url: "/hr/pay-rates",
+    icon: <Coins />,
+    data: "pay-rates",
+    permission: HRPersonnelPermission.CAN_MANAGE_PAY_RATES,
+  },
+  {
+    name: "Payslip History",
+    url: "/hr/payroll/history",
+    icon: <History />,
+    data: "payslip-history",
+    permission: HRPersonnelPermission.CAN_MANAGE_PAYROLL,
+  },
+]
 
 const HRSidebar = () => {
   const { pathname } = useLocation()
@@ -35,37 +94,6 @@ const HRSidebar = () => {
     const id = setInterval(() => setNow(new Date()), 30_000)
     return () => clearInterval(id)
   }, [])
-
-  const sidebarNavigations = [
-    {
-      name: "Dashboard",
-      url: "/hr/dashboard",
-      icon: <LayoutDashboard />,
-      data: "dashboard",
-      permission: null,
-    },
-    {
-      name: "Employees",
-      url: "/hr/employees",
-      icon: <Users />,
-      data: "employees",
-      permission: HRPersonnelPermission.CAN_MANAGE_EMPLOYEES,
-    },
-    {
-      name: "Roles & Permissions",
-      url: "/hr/roles",
-      icon: <Shield />,
-      data: "roles",
-      permission: HRPersonnelPermission.CAN_MANAGE_ROLES,
-    },
-    {
-      name: "Task-based Payroll",
-      url: "/hr/payroll",
-      icon: <ReceiptText />,
-      data: "payroll",
-      permission: HRPersonnelPermission.CAN_MANAGE_PAYROLL,
-    },
-  ]
 
   const filteredNavigations = sidebarNavigations.filter(
     (nav) => !nav.permission || userPermissions.includes(nav.permission)
@@ -110,8 +138,12 @@ const HRSidebar = () => {
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
               {filteredNavigations.map((nav) => {
+                const excluded = (nav.exclude ?? []).some(
+                  (path) => pathname === path || pathname.startsWith(path + "/")
+                )
                 const isActive =
-                  pathname === nav.url || pathname.startsWith(nav.url + "/")
+                  !excluded &&
+                  (pathname === nav.url || pathname.startsWith(nav.url + "/"))
                 return (
                   <SidebarMenuItem key={nav.name}>
                     <SidebarMenuButton

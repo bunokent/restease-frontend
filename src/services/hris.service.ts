@@ -3,13 +3,12 @@ import { api } from "@/lib/axios.ts"
 import type {
   CreateEmployeeRequest,
   CreatePayRateRequest,
-  CreatePayrollPaymentRequest,
   EditEmployeeRequest,
   EditPayRateRequest,
   EditRoleRequest,
   GeneratePayrollRequest,
-  UpdatePayrollBonusesRequest,
   UpdatePayrollDeductionsRequest,
+  UpdatePayrollSettingsRequest,
 } from "@/types/hris.type.ts"
 
 export const fetchEmployees = async (params?: {
@@ -150,9 +149,36 @@ export const editPayRate = async (id: string, data: EditPayRateRequest) => {
   }
 }
 
-export const fetchPayrolls = async (params: {
+export const fetchPayrollSettings = async () => {
+  try {
+    const response = await api.get("/api/payroll-settings")
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const updatePayrollSettings = async (
+  data: UpdatePayrollSettingsRequest
+) => {
+  try {
+    const response = await api.patch("/api/payroll-settings", data)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchPayslips = async (params: {
   role_id?: number
-  week_start?: string
+  start_date?: string
+  end_date?: string
 }) => {
   try {
     const response = await api.get("/api/payrolls", { params })
@@ -165,7 +191,29 @@ export const fetchPayrolls = async (params: {
   }
 }
 
-export const fetchPayroll = async (id: string) => {
+/**
+ * Paginated payslip history — filterable by month / year and searchable by
+ * payslip number.
+ */
+export const fetchPayslipHistory = async (params?: {
+  search?: string
+  month?: string | number
+  year?: string | number
+  page?: string | number
+  per_page?: string | number
+}) => {
+  try {
+    const response = await api.get("/api/payrolls/history", { params })
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchPayslip = async (id: string) => {
   try {
     const response = await api.get(`/api/payrolls/${id}`)
 
@@ -177,7 +225,7 @@ export const fetchPayroll = async (id: string) => {
   }
 }
 
-export const generatePayrollDrafts = async (data: GeneratePayrollRequest) => {
+export const generatePayslipDrafts = async (data: GeneratePayrollRequest) => {
   try {
     const response = await api.post("/api/payrolls/generate", data)
 
@@ -189,7 +237,7 @@ export const generatePayrollDrafts = async (data: GeneratePayrollRequest) => {
   }
 }
 
-export const refreshPayrollItems = async (data: GeneratePayrollRequest) => {
+export const refreshPayslipItems = async (data: GeneratePayrollRequest) => {
   try {
     const response = await api.post("/api/payrolls/refresh", data)
 
@@ -201,7 +249,7 @@ export const refreshPayrollItems = async (data: GeneratePayrollRequest) => {
   }
 }
 
-export const updatePayrollDeductions = async (
+export const updatePayslipDeductions = async (
   id: string,
   data: UpdatePayrollDeductionsRequest
 ) => {
@@ -216,22 +264,7 @@ export const updatePayrollDeductions = async (
   }
 }
 
-export const updatePayrollBonuses = async (
-  id: string,
-  data: UpdatePayrollBonusesRequest
-) => {
-  try {
-    const response = await api.patch(`/api/payrolls/${id}/bonuses`, data)
-
-    if (response.status === 200) {
-      return response.data
-    }
-  } catch (error) {
-    throw error as AxiosError
-  }
-}
-
-export const finalizePayroll = async (id: string) => {
+export const finalizePayslip = async (id: string) => {
   try {
     const response = await api.patch(`/api/payrolls/${id}/finalize`)
 
@@ -243,16 +276,45 @@ export const finalizePayroll = async (id: string) => {
   }
 }
 
-export const recordPayrollPayment = async (
-  id: string,
-  data: CreatePayrollPaymentRequest
-) => {
+/**
+ * Flip a finalized payslip to "paid", recording the date it was settled
+ * (defaults to today on the server when none is given).
+ */
+export const markPayslipPaid = async (id: string, datePaid?: string) => {
   try {
-    const response = await api.post(`/api/payrolls/${id}/payments`, data)
+    const response = await api.patch(`/api/payrolls/${id}/mark-paid`, {
+      date_paid: datePaid,
+    })
 
-    if (response.status === 201) {
+    if (response.status === 200) {
       return response.data
     }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+/**
+ * Download the two-page payslip PDF (payslip + acknowledgement) as a file.
+ */
+export const downloadPayslipPdf = async (
+  id: string,
+  payslipNumber?: string | null
+) => {
+  try {
+    const response = await api.get(`/api/payrolls/${id}/payslip-pdf`, {
+      responseType: "blob",
+    })
+
+    const blob = new Blob([response.data], { type: "application/pdf" })
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement("a")
+    link.href = url
+    link.download = `${payslipNumber || "payslip"}.pdf`
+    document.body.appendChild(link)
+    link.click()
+    document.body.removeChild(link)
+    window.URL.revokeObjectURL(url)
   } catch (error) {
     throw error as AxiosError
   }

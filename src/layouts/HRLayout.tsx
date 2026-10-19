@@ -31,7 +31,15 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   },
   payroll: {
     title: "Task-based Payroll",
-    subtitle: "Pay rates & weekly payroll",
+    subtitle: "Generate & manage payslips",
+  },
+  "pay-rates": {
+    title: "Pay Rates",
+    subtitle: "Day & night rates per role",
+  },
+  "payroll/history": {
+    title: "Payslip History",
+    subtitle: "Browse & search past payslips",
   },
 }
 

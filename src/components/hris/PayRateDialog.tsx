@@ -75,6 +75,11 @@ const PayRateDialog = ({ open, setOpen, role, payRate }: Props) => {
 
   const roleLabel = payRate?.role?.display_name ?? role?.display_name ?? ""
 
+  // Drivers are paid by the hour worked; manufacturing roles are paid per task.
+  const hourly =
+    (payRate?.role?.name ?? role?.name) === "driver"
+  const rateUnit = hourly ? " (per hour)" : ""
+
   function resetForm() {
     setData(emptyForm(role?.id ?? 0))
     setFromDate(undefined)
@@ -152,7 +157,7 @@ const PayRateDialog = ({ open, setOpen, role, payRate }: Props) => {
           <DialogDescription>
             {isEdit
               ? `Update the pay rate for ${roleLabel}.`
-              : `Set a task-based pay rate for ${roleLabel || "the selected role"}.`}
+              : `Set a ${hourly ? "per-hour" : "task-based"} pay rate for ${roleLabel || "the selected role"}.`}
           </DialogDescription>
         </DialogHeader>
 
@@ -169,7 +174,7 @@ const PayRateDialog = ({ open, setOpen, role, payRate }: Props) => {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
-                  <Label htmlFor="day_rate">Day Rate</Label>
+                  <Label htmlFor="day_rate">Day Rate{rateUnit}</Label>
                   {errors?.day_rate && (
                     <p className="text-sm text-red-400">{errors.day_rate[0]}</p>
                   )}
@@ -189,7 +194,7 @@ const PayRateDialog = ({ open, setOpen, role, payRate }: Props) => {
 
               <div className="space-y-2">
                 <div className="flex items-center gap-2">
-                  <Label htmlFor="night_rate">Night Rate</Label>
+                  <Label htmlFor="night_rate">Night Rate{rateUnit}</Label>
                   {errors?.night_rate && (
                     <p className="text-sm text-red-400">
                       {errors.night_rate[0]}
@@ -208,7 +213,9 @@ const PayRateDialog = ({ open, setOpen, role, payRate }: Props) => {
                   aria-invalid={!!errors?.night_rate}
                 />
                 <p className="text-xs text-muted-foreground">
-                  Leave blank for flat-rate roles with no shift differential.
+                  {hourly
+                    ? "Charged per hour worked (retrieved_at → arrived_at). Leave blank for no night differential."
+                    : "Leave blank for flat-rate roles with no shift differential."}
                 </p>
               </div>
             </div>

@@ -11,10 +11,10 @@ export const getWeekStart = (date: Date): string =>
 export const getWeekEnd = (weekStart: string): string =>
   format(addDays(parseISO(weekStart), 6), "yyyy-MM-dd")
 
-/** e.g. "Oct 5 - Oct 11, 2026" */
-export const formatWeekRange = (weekStart: string): string => {
-  const start = parseISO(weekStart)
-  const end = addDays(start, 6)
+/** The day after `date`, as `yyyy-MM-dd`. */
+export const getNextDay = (date: string): string =>
+  format(addDays(parseISO(date), 1), "yyyy-MM-dd")
 
-  return `${format(start, "MMM d")} - ${format(end, "MMM d, yyyy")}`
-}
+/** e.g. "Oct 5 - Oct 11, 2026" from an explicit period start and end date. */
+export const formatPeriodRange = (start: string, end: string): string =>
+  `${format(parseISO(start), "MMM d")} - ${format(parseISO(end), "MMM d, yyyy")}`

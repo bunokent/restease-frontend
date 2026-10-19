@@ -146,15 +146,31 @@ export interface PayRateIndex {
  *  =============== PAYROLL =======================
  */
 
+/**
+ * Global payroll settings (singleton row). The night window decides which
+ * task timestamps are priced at the night rate — it may span midnight,
+ * e.g. the default 18:00 → 01:00.
+ */
+export interface PayrollSetting {
+  id: number
+  night_starts: string // "HH:mm"
+  night_ends: string // "HH:mm"
+}
+
+export interface UpdatePayrollSettingsRequest {
+  night_starts: string
+  night_ends: string
+}
+
 export interface GeneratePayrollRequest {
   role_id: number
-  week_start: string
+  start_date: string
+  end_date: string
 }
 
 /**
- * A single deduction or bonus line item on a payroll. Deductions are subtracted
- * from the gross pay and bonuses are added back, which is why net pay is
- * gross − deductions + bonuses.
+ * A single deduction line item on a payslip. Deductions are subtracted from
+ * the gross pay, so net pay is gross − deductions.
  */
 export interface PayrollAdjustment {
   id: string
@@ -166,7 +182,7 @@ export interface PayrollAdjustment {
 }
 
 /**
- * One row as edited in the deduction/bonus dialog. An existing row keeps its id
+ * One row as edited in the deduction dialog. An existing row keeps its id
  * so it is updated in place; a new row has no id and is created on save.
  */
 export interface PayrollAdjustmentInput {
@@ -179,53 +195,51 @@ export interface UpdatePayrollDeductionsRequest {
   deductions: PayrollAdjustmentInput[]
 }
 
-export interface UpdatePayrollBonusesRequest {
-  bonuses: PayrollAdjustmentInput[]
-}
-
-export interface CreatePayrollPaymentRequest {
-  type: "cash" | "cheque"
-  amount: string | number
-  paid_at?: string | null
-  invoice_number?: string | null
-  cheque_number?: string | null
-  bank_name?: string | null
-  account_number?: string | null
-  cheque_date?: string | null
-  remarks?: string | null
-}
-
+/**
+ * A payroll period covers a date range for a single role, so each role runs
+ * its own payroll window independently.
+ */
 export interface PayrollPeriod {
   id: string
+  role_id: number
   start_date: string
   end_date: string
   status: string // open, closed
   closed_at: string | null
   created_at?: string
   updated_at?: string
+
+  // relationships
+  role?: PayRateRole
 }
 
-export interface PayrollItem {
+export interface PayslipItem {
   id: string
-  payroll_id: string
+  payslip_id: string
   source_type: string
   source_id: string
   role_id: number
   rate_type: string // day, night, flat
   rate: string
+  /**
+   * Hours worked, for hourly roles (drivers): the span from retrieved_at to
+   * arrived_at. Per-task roles (manufacturing) leave this null and are paid
+   * one flat rate per finished task.
+   */
+  hours_worked?: string | null
   amount: string
 
   // relationships
   role?: PayRateRole
-  source?: PayrollItemSource
+  source?: PayslipItemSource
 }
 
 /**
- * The task behind a payroll item: a body retrieval (drivers) or a manufactured
+ * The task behind a payslip item: a body retrieval (drivers) or a manufactured
  * casket (carpenters, painters, designers). Only the fields of the matching
  * source type are present.
  */
-export interface PayrollItemSource {
+export interface PayslipItemSource {
   id: string
 
   // Body retrieval tasks (driver)
@@ -240,53 +254,36 @@ export interface PayrollItemSource {
   designed?: string | null
 }
 
-export interface PayrollPayment {
-  id: string
-  payroll_id: string
-  type: string // cash, cheque
-  amount: string
-  paid_at: string
-  invoice_number: string | null
-  cheque_number: string | null
-  bank_name: string | null
-  account_number: string | null
-  cheque_date: string | null
-  remarks: string | null
-  created_at?: string
-  updated_at?: string
-
-  // relationships — the employee who recorded the payment (expanded on the
-  // details endpoint, a raw id on the index endpoint).
-  created_by?: Employee | string | null
-}
-
-export interface Payroll {
+export interface Payslip {
   id: string
   payroll_period_id: string
   employee_id: string
-  role_id: number
   task_count: number
   gross_amount: string
   total_deductions: string
-  total_bonuses: string
   net_amount: string
   status: string // draft, finalized, paid, void
+  payslip_number: string | null // PYN-YYYY-000001, assigned on finalize
+  acknowledgement_number: string | null // ACKPY-YYYY-000001, assigned on finalize
+  date_paid: string | null // YYYY-MM-DD, set when marked as paid
   created_at?: string
   updated_at?: string
 
-  // relationships
+  // relationships — the role lives on the payslip's period, since periods
+  // are per role
   employee?: Employee
-  role?: PayRateRole
   payroll_period?: PayrollPeriod
-  payroll_items?: PayrollItem[]
-  payments?: PayrollPayment[]
+  payslip_items?: PayslipItem[]
   deductions?: PayrollAdjustment[]
-  bonuses?: PayrollAdjustment[]
 }
 
-export interface PayrollIndex {
+export interface PayslipIndex {
   roles: PayRateRole[]
   periods: PayrollPeriod[]
   period: PayrollPeriod | null
-  payrolls: Payroll[]
+  payslips: Payslip[]
+}
+
+export interface PayslipHistoryPagination extends Pagination {
+  data: Payslip[]
 }
