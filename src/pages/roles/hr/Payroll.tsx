@@ -8,6 +8,8 @@ import {
 } from "react-router-dom"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
+import { Input } from "@/components/ui/input.tsx"
+import { Label } from "@/components/ui/label.tsx"
 import { Spinner } from "@/components/ui/spinner.tsx"
 import {
   Tabs,
@@ -42,19 +44,21 @@ import {
 } from "lucide-react"
 import { parseISO } from "date-fns"
 import {
-  fetchPayrolls,
+  fetchPayslips,
   fetchPayRates,
-  finalizePayroll,
-  generatePayrollDrafts,
-  refreshPayrollItems,
+  finalizePayslip,
+  generatePayslipDrafts,
+  refreshPayslipItems,
+  markPayslipPaid,
+  downloadPayslipPdf,
 } from "@/services/hris.service.ts"
 import type {
   GeneratePayrollRequest,
   PayRate,
   PayRateIndex,
   PayRateRole,
-  Payroll as PayrollRecord,
-  PayrollIndex,
+  Payslip as PayslipRecord,
+  PayslipIndex,
 } from "@/types/hris.type.ts"
 import { formatWeekRange, getWeekStart } from "@/lib/week.ts"
 import type { AxiosError } from "axios"
@@ -64,13 +68,21 @@ import PayRatesTable from "@/components/hris/PayRatesTable.tsx"
 import PayRateDialog from "@/components/hris/PayRateDialog.tsx"
 import PayrollTable from "@/components/hris/PayrollTable.tsx"
 import PayrollAdjustmentDialog from "@/components/hris/PayrollAdjustmentDialog.tsx"
-import PaymentDialog from "@/components/hris/PaymentDialog.tsx"
 
 interface PayrollPageData {
   payRates: PayRateIndex
-  payroll: PayrollIndex | null
+  payslipIndex: PayslipIndex | null
   roleId: number | null
   weekStart: string | null
+}
+
+/** Local (not UTC) YYYY-MM-DD, matching what <input type="date"> expects. */
+const formatDateInput = (date: Date): string => {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, "0")
+  const day = String(date.getDate()).padStart(2, "0")
+
+  return `${year}-${month}-${day}`
 }
 
 const resolveErrorMessage = (error: unknown, fallback: string) => {
@@ -97,7 +109,7 @@ export const payrollLoader = async ({ request }: LoaderFunctionArgs) => {
     if (tab !== "management") {
       return {
         payRates,
-        payroll: null,
+        payslipIndex: null,
         roleId: null,
         weekStart: null,
       }
@@ -110,14 +122,14 @@ export const payrollLoader = async ({ request }: LoaderFunctionArgs) => {
     const weekStart =
       url.searchParams.get("week_start") ?? getWeekStart(new Date())
 
-    const payrollResponse = await fetchPayrolls({
+    const payslipResponse = await fetchPayslips({
       role_id: roleId ?? undefined,
       week_start: weekStart,
     })
 
     return {
       payRates,
-      payroll: payrollResponse.data as PayrollIndex,
+      payslipIndex: payslipResponse.data as PayslipIndex,
       roleId,
       weekStart,
     }
@@ -145,10 +157,10 @@ const Payroll = () => {
   const [rateDialogRole, setRateDialogRole] = useState<PayRateRole | null>(null)
 
   // ─── Payroll management state ───
-  const payroll = data?.payroll ?? null
-  const managementRoles = payroll?.roles ?? roles
-  const payrolls = payroll?.payrolls ?? []
-  const period = payroll?.period ?? null
+  const payslipIndex = data?.payslipIndex ?? null
+  const managementRoles = payslipIndex?.roles ?? roles
+  const payslips = payslipIndex?.payslips ?? []
+  const period = payslipIndex?.period ?? null
   const selectedRoleId =
     data?.roleId && managementRoles.some((role) => role.id === data.roleId)
       ? data.roleId
@@ -156,35 +168,38 @@ const Payroll = () => {
   const weekStart = data?.weekStart ?? null
 
   // The weekly period is shared across roles, so the toolbar action is decided by
-  // whether THIS role already has payrolls for the selected week:
+  // whether THIS role already has payslips for the selected week:
   //   • none yet        → Generate Drafts (creates the role's drafts)
   //   • already drafted → Refresh (re-scans the week's finished tasks)
   // A closed period is settled, so it offers neither action.
-  const hasPayrolls = payrolls.length > 0
+  const hasPayslips = payslips.length > 0
   const periodClosed = period?.status === "closed"
 
   const [weekPickerOpen, setWeekPickerOpen] = useState<boolean>(false)
   const [generating, setGenerating] = useState<boolean>(false)
   const [finalizingId, setFinalizingId] = useState<string | null>(null)
+  const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const [openAdjustment, setOpenAdjustment] = useState<boolean>(false)
-  const [adjustmentKind, setAdjustmentKind] = useState<"deduction" | "bonus">(
-    "deduction"
-  )
-  const [editingPayroll, setEditingPayroll] = useState<PayrollRecord | null>(
+  const [editingPayslip, setEditingPayslip] = useState<PayslipRecord | null>(
     null
   )
-  const [confirmFinalize, setConfirmFinalize] = useState<PayrollRecord | null>(
+  const [confirmFinalize, setConfirmFinalize] = useState<PayslipRecord | null>(
     null
   )
-  const [openPayment, setOpenPayment] = useState<boolean>(false)
-  const [payingPayroll, setPayingPayroll] = useState<PayrollRecord | null>(null)
+  const [confirmMarkPaid, setConfirmMarkPaid] = useState<PayslipRecord | null>(
+    null
+  )
+  const [markingId, setMarkingId] = useState<string | null>(null)
+  const [paidDate, setPaidDate] = useState<string>(() =>
+    formatDateInput(new Date())
+  )
 
-  // The dialog seeds its list from the payroll it is handed, so always hand it
+  // The dialog seeds its list from the payslip it is handed, so always hand it
   // the version from the revalidated list rather than the stale snapshot the
   // click captured.
-  const editingPayrollFresh = editingPayroll
-    ? (payrolls.find((record) => record.id === editingPayroll.id) ??
-      editingPayroll)
+  const editingPayslipFresh = editingPayslip
+    ? (payslips.find((record) => record.id === editingPayslip.id) ??
+      editingPayslip)
     : null
 
   const activeRateTab = selectedRateTab || String(roles[0]?.id ?? "")
@@ -275,15 +290,15 @@ const Payroll = () => {
     }
   }
 
-  const handleGenerate = () => runPayrollAction(generatePayrollDrafts)
+  const handleGenerate = () => runPayrollAction(generatePayslipDrafts)
 
-  const handleRefresh = () => runPayrollAction(refreshPayrollItems)
+  const handleRefresh = () => runPayrollAction(refreshPayslipItems)
 
-  const handleFinalize = async (target: PayrollRecord) => {
+  const handleFinalize = async (target: PayslipRecord) => {
     setFinalizingId(target.id)
 
     try {
-      const response = await finalizePayroll(target.id)
+      const response = await finalizePayslip(target.id)
       toast.success(response?.message)
       revalidator.revalidate()
     } catch (error) {
@@ -293,6 +308,37 @@ const Payroll = () => {
       setConfirmFinalize(null)
     }
   }
+
+  const handleMarkPaid = async (target: PayslipRecord) => {
+    setMarkingId(target.id)
+
+    try {
+      const response = await markPayslipPaid(target.id, paidDate || undefined)
+      toast.success(response?.message)
+      revalidator.revalidate()
+    } catch (error) {
+      toast.error(resolveErrorMessage(error, "Something went wrong"))
+    } finally {
+      setMarkingId(null)
+      setConfirmMarkPaid(null)
+    }
+  }
+
+  const handleDownload = async (target: PayslipRecord) => {
+    setDownloadingId(target.id)
+
+    try {
+      await downloadPayslipPdf(target.id, target.payslip_number)
+    } catch (error) {
+      toast.error(resolveErrorMessage(error, "Failed to download payslip"))
+    } finally {
+      setDownloadingId(null)
+    }
+  }
+
+  const markPaidName = confirmMarkPaid
+    ? `${confirmMarkPaid.employee?.f_name ?? ""} ${confirmMarkPaid.employee?.l_name ?? ""}`.trim()
+    : ""
 
   const confirmName = confirmFinalize
     ? `${confirmFinalize.employee?.f_name ?? ""} ${confirmFinalize.employee?.l_name ?? ""}`.trim()
@@ -339,9 +385,9 @@ const Payroll = () => {
           </div>
 
           <p className="max-w-xl text-sm text-muted-foreground">
-            Set the task-based day and night rates for drivers, carpenters,
-            painters, and designers, then generate and finalize their weekly
-            payrolls.
+            Set the per-hour day and night rates for drivers and the per-task
+            rates for carpenters, painters, and designers, then generate,
+            finalize, and settle their weekly payslips.
           </p>
         </div>
 
@@ -412,6 +458,7 @@ const Payroll = () => {
                   <PayRatesTable
                     payRates={ratesForRole(role.id)}
                     roleLabel={role.display_name}
+                    hourly={role.name === "driver"}
                     onCreate={() => handleCreateRate(role)}
                     onEdit={(payRate) => handleEditRate(role, payRate)}
                   />
@@ -481,16 +528,16 @@ const Payroll = () => {
                       disabled={
                         generating || selectedRoleId === null || !weekStart
                       }
-                      onClick={hasPayrolls ? handleRefresh : handleGenerate}
+                      onClick={hasPayslips ? handleRefresh : handleGenerate}
                     >
                       {generating ? (
                         <Spinner className="mr-2 spin-in" />
-                      ) : hasPayrolls ? (
+                      ) : hasPayslips ? (
                         <RefreshCw className="mr-1.5 h-4 w-4" />
                       ) : (
                         <Sparkles className="mr-1.5 h-4 w-4" />
                       )}
-                      {hasPayrolls ? "Refresh" : "Generate Drafts"}
+                      {hasPayslips ? "Refresh" : "Generate Drafts"}
                     </Button>
                   )}
                 </div>
@@ -501,25 +548,21 @@ const Payroll = () => {
                 className="mt-0"
               >
                 <PayrollTable
-                  payrolls={payrolls}
+                  payslips={payslips}
                   period={period}
                   finalizingId={finalizingId}
+                  downloadingId={downloadingId}
                   onView={(target) => navigate(`${target.id}`)}
                   onEditDeductions={(target) => {
-                    setEditingPayroll(target)
-                    setAdjustmentKind("deduction")
-                    setOpenAdjustment(true)
-                  }}
-                  onEditBonuses={(target) => {
-                    setEditingPayroll(target)
-                    setAdjustmentKind("bonus")
+                    setEditingPayslip(target)
                     setOpenAdjustment(true)
                   }}
                   onFinalize={(target) => setConfirmFinalize(target)}
-                  onPay={(target) => {
-                    setPayingPayroll(target)
-                    setOpenPayment(true)
+                  onMarkPaid={(target) => {
+                    setPaidDate(formatDateInput(new Date()))
+                    setConfirmMarkPaid(target)
                   }}
+                  onDownload={handleDownload}
                 />
               </TabsContent>
             </Tabs>
@@ -538,23 +581,10 @@ const Payroll = () => {
       />
 
       <PayrollAdjustmentDialog
-        key={
-          editingPayrollFresh
-            ? `${editingPayrollFresh.id}-${adjustmentKind}`
-            : `new-adjustment-${adjustmentKind}`
-        }
+        key={editingPayslipFresh ? editingPayslipFresh.id : "new-deduction"}
         open={openAdjustment}
         setOpen={setOpenAdjustment}
-        payroll={editingPayrollFresh}
-        kind={adjustmentKind}
-        onSuccess={() => revalidator.revalidate()}
-      />
-
-      <PaymentDialog
-        key={payingPayroll ? payingPayroll.id : "new-payment"}
-        open={openPayment}
-        setOpen={setOpenPayment}
-        payroll={payingPayroll}
+        payslip={editingPayslipFresh}
         onSuccess={() => revalidator.revalidate()}
       />
 
@@ -566,11 +596,11 @@ const Payroll = () => {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Finalize this payroll?</AlertDialogTitle>
+            <AlertDialogTitle>Finalize this payslip?</AlertDialogTitle>
             <AlertDialogDescription>
               {confirmName
-                ? `${confirmName}'s payroll will be locked and can no longer be edited.`
-                : "This payroll will be locked and can no longer be edited."}
+                ? `${confirmName}'s payslip will be locked, assigned a payslip number and acknowledgement number, and can no longer be edited.`
+                : "This payslip will be locked, assigned a payslip number and acknowledgement number, and can no longer be edited."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -583,6 +613,48 @@ const Payroll = () => {
               onClick={() => confirmFinalize && handleFinalize(confirmFinalize)}
             >
               {finalizingId !== null ? "Finalizing…" : "Finalize"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={confirmMarkPaid !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmMarkPaid(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Mark this payslip as paid?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {markPaidName
+                ? `${markPaidName}'s payslip will be settled and recorded as paid on the date below.`
+                : "This payslip will be settled and recorded as paid on the date below."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <div className="space-y-2">
+            <Label htmlFor="payroll-date-paid">Date paid</Label>
+            <Input
+              id="payroll-date-paid"
+              type="date"
+              value={paidDate}
+              disabled={markingId !== null}
+              onChange={(event) => setPaidDate(event.target.value)}
+            />
+          </div>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel className="cursor-pointer">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="cursor-pointer"
+              disabled={markingId !== null}
+              onClick={() => confirmMarkPaid && handleMarkPaid(confirmMarkPaid)}
+            >
+              {markingId !== null ? "Marking…" : "Mark as Paid"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

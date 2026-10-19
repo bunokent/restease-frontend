@@ -33,6 +33,10 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     title: "Task-based Payroll",
     subtitle: "Pay rates & weekly payroll",
   },
+  "payroll/history": {
+    title: "Payslip History",
+    subtitle: "Browse & search past payslips",
+  },
 }
 
 function resolveMeta(pathname: string) {

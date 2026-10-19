@@ -3,11 +3,8 @@ import * as React from "react"
 import { Plus, Trash2 } from "lucide-react"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
-import type { Payroll, PayrollAdjustmentInput } from "@/types/hris.type.ts"
-import {
-  updatePayrollBonuses,
-  updatePayrollDeductions,
-} from "@/services/hris.service.ts"
+import type { Payslip, PayrollAdjustmentInput } from "@/types/hris.type.ts"
+import { updatePayslipDeductions } from "@/services/hris.service.ts"
 import { Input } from "@/components/ui/input.tsx"
 import { Label } from "@/components/ui/label.tsx"
 import { Button } from "@/components/ui/button.tsx"
@@ -29,13 +26,10 @@ import {
   TableRow,
 } from "@/components/ui/table.tsx"
 
-type AdjustmentKind = "deduction" | "bonus"
-
 interface Props {
   open: boolean
   setOpen: React.Dispatch<React.SetStateAction<boolean>>
-  payroll: Payroll | null
-  kind: AdjustmentKind
+  payslip: Payslip | null
   onSuccess?: () => void
 }
 
@@ -46,32 +40,27 @@ const formatPeso = (value: number) =>
   })}`
 
 /**
- * Add or remove the deduction and bonus line items of a draft payroll.
+ * Add or remove the deduction line items of a draft payslip.
  *
- * The same dialog drives both lists: build up several rows in one sitting (note
- * + amount, then "Add") and the whole list is sent to the server in one save,
- * which updates what exists, creates what is new and drops what was removed.
+ * Build up several rows in one sitting (note + amount, then "Add") and the
+ * whole list is sent to the server in one save, which updates what exists,
+ * creates what is new and drops what was removed.
  */
 const PayrollAdjustmentDialog = ({
   open,
   setOpen,
-  payroll,
-  kind,
+  payslip,
   onSuccess,
 }: Props) => {
-  const isBonus = kind === "bonus"
-  const singular = isBonus ? "Bonus" : "Deduction"
-  const title = isBonus ? "Bonuses" : "Deductions"
+  const title = "Deductions"
 
-  // Seed the builder from whichever list this dialog is editing.
+  // Seed the builder from the deduction list this dialog is editing.
   const seedRows = (): PayrollAdjustmentInput[] =>
-    (isBonus ? (payroll?.bonuses ?? []) : (payroll?.deductions ?? [])).map(
-      (row) => ({
-        id: row.id,
-        note: row.note,
-        amount: Number(row.amount),
-      })
-    )
+    (payslip?.deductions ?? []).map((row) => ({
+      id: row.id,
+      note: row.note,
+      amount: Number(row.amount),
+    }))
 
   const [rows, setRows] = useState<PayrollAdjustmentInput[]>(seedRows)
   const [note, setNote] = useState("")
@@ -98,16 +87,22 @@ const PayrollAdjustmentDialog = ({
     }
   }
 
-  const gross = Number(payroll?.gross_amount ?? 0)
+  const gross = Number(payslip?.gross_amount ?? 0)
   const listTotal = rows.reduce((sum, row) => sum + Number(row.amount), 0)
-  // The list being edited contributes its own total; the opposite list still
-  // holds whatever is already saved on the payroll.
-  const otherTotal = Number(
-    isBonus ? (payroll?.total_deductions ?? 0) : (payroll?.total_bonuses ?? 0)
-  )
-  const net = isBonus
-    ? gross - otherTotal + listTotal
-    : gross - listTotal + otherTotal
+  const net = gross - listTotal
+
+  // Nothing to save while the list still matches what the payslip came with —
+  // keeps a no-op "Save Changes" from re-sending the same deductions.
+  const serializeRows = (list: PayrollAdjustmentInput[]) =>
+    JSON.stringify(
+      list.map((row) => ({
+        id: row.id ?? null,
+        note: row.note,
+        amount: Number(row.amount),
+      }))
+    )
+
+  const hasChanges = serializeRows(rows) !== serializeRows(seedRows())
 
   function handleOpenChange(next: boolean) {
     if (loading && !next) return
@@ -119,7 +114,7 @@ const PayrollAdjustmentDialog = ({
     const parsed = Number(amount)
 
     if (trimmed === "") {
-      setRowError(`Enter a note describing the ${singular.toLowerCase()}.`)
+      setRowError(`Enter a note describing the deduction.`)
       noteRef.current?.focus()
       return
     }
@@ -144,14 +139,14 @@ const PayrollAdjustmentDialog = ({
   }
 
   async function handleSubmit() {
-    if (!payroll) return
+    if (!payslip || !hasChanges) return
 
     setLoading(true)
 
     try {
-      const response = isBonus
-        ? await updatePayrollBonuses(payroll.id, { bonuses: rows })
-        : await updatePayrollDeductions(payroll.id, { deductions: rows })
+      const response = await updatePayslipDeductions(payslip.id, {
+        deductions: rows,
+      })
 
       setErrors(null)
       toast.success(response?.message)
@@ -184,13 +179,10 @@ const PayrollAdjustmentDialog = ({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="text-xl">
-            {isBonus ? "Add Bonuses" : "Add Deductions"}
-          </DialogTitle>
+          <DialogTitle className="text-xl">Add Deductions</DialogTitle>
           <DialogDescription>
-            Add any number of {title.toLowerCase()} for{" "}
-            {payroll?.employee?.f_name}{" "}
-            {payroll?.employee?.l_name ?? "this employee"}. Net pay recalculates
+            Add any number of deductions for {payslip?.employee?.f_name}{" "}
+            {payslip?.employee?.l_name ?? "this employee"}. Net pay recalculates
             automatically.
           </DialogDescription>
         </DialogHeader>
@@ -222,11 +214,7 @@ const PayrollAdjustmentDialog = ({
                   id="adjustment_note"
                   name="note"
                   autoFocus
-                  placeholder={
-                    isBonus
-                      ? "e.g. Overtime, attendance bonus"
-                      : "e.g. Cash advance, uniform"
-                  }
+                  placeholder="e.g. Cash advance, uniform"
                   value={note}
                   onChange={(e) => setNote(e.target.value)}
                   disabled={loading}
@@ -371,7 +359,11 @@ const PayrollAdjustmentDialog = ({
             >
               Cancel
             </Button>
-            <Button type="button" onClick={handleSubmit} disabled={loading}>
+            <Button
+              type="button"
+              onClick={handleSubmit}
+              disabled={loading || !hasChanges}
+            >
               {loading ? (
                 <div className="flex items-center gap-2">
                   Saving

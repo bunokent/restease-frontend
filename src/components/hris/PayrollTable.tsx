@@ -11,38 +11,39 @@ import { Button } from "@/components/ui/button.tsx"
 import { Spinner } from "@/components/ui/spinner.tsx"
 import {
   BadgeCheck,
-  Banknote,
   CheckCircle2,
+  Download,
   Eye,
   Lock,
-  Plus,
-  ReceiptText,
   PencilLine,
+  ReceiptText,
+  Wallet,
 } from "lucide-react"
-import type { Payroll, PayrollPeriod } from "@/types/hris.type.ts"
+import type { Payslip, PayrollPeriod } from "@/types/hris.type.ts"
 import { formatWeekRange } from "@/lib/week.ts"
 
 interface Props {
-  payrolls: Payroll[]
+  payslips: Payslip[]
   period: PayrollPeriod | null
   finalizingId: string | null
-  onView: (payroll: Payroll) => void
-  onEditDeductions: (payroll: Payroll) => void
-  onEditBonuses: (payroll: Payroll) => void
-  onFinalize: (payroll: Payroll) => void
-  onPay: (payroll: Payroll) => void
+  downloadingId: string | null
+  onView: (payslip: Payslip) => void
+  onEditDeductions: (payslip: Payslip) => void
+  onFinalize: (payslip: Payslip) => void
+  onMarkPaid: (payslip: Payslip) => void
+  onDownload: (payslip: Payslip) => void
 }
 
-type PayrollStatus = "draft" | "finalized" | "paid" | "void"
+type PayslipStatus = "draft" | "finalized" | "paid" | "void"
 
-const STATUS_STYLES: Record<PayrollStatus, string> = {
+const STATUS_STYLES: Record<PayslipStatus, string> = {
   draft: "bg-amber-500/10 text-amber-700 ring-amber-500/20 dark:text-amber-400",
   finalized: "bg-blue-500/10 text-blue-700 ring-blue-500/20 dark:text-blue-400",
   paid: "bg-green-500/10 text-green-700 ring-green-500/20 dark:text-green-400",
   void: "bg-muted text-muted-foreground ring-border",
 }
 
-const STATUS_LABELS: Record<PayrollStatus, string> = {
+const STATUS_LABELS: Record<PayslipStatus, string> = {
   draft: "Draft",
   finalized: "Finalized",
   paid: "Paid",
@@ -50,10 +51,10 @@ const STATUS_LABELS: Record<PayrollStatus, string> = {
 }
 
 const statusStyle = (status: string) =>
-  STATUS_STYLES[status as PayrollStatus] ?? STATUS_STYLES.void
+  STATUS_STYLES[status as PayslipStatus] ?? STATUS_STYLES.void
 
 const statusLabel = (status: string) =>
-  STATUS_LABELS[status as PayrollStatus] ?? status
+  STATUS_LABELS[status as PayslipStatus] ?? status
 
 const formatPeso = (value: string | number) =>
   `₱${Number(value).toLocaleString("en-PH", {
@@ -61,8 +62,8 @@ const formatPeso = (value: string | number) =>
     maximumFractionDigits: 2,
   })}`
 
-const employeeName = (payroll: Payroll) => {
-  const employee = payroll.employee
+const employeeName = (payslip: Payslip) => {
+  const employee = payslip.employee
 
   if (!employee) return "—"
 
@@ -70,16 +71,17 @@ const employeeName = (payroll: Payroll) => {
 }
 
 const PayrollTable = ({
-  payrolls,
+  payslips,
   period,
   finalizingId,
+  downloadingId,
   onView,
   onEditDeductions,
-  onEditBonuses,
   onFinalize,
-  onPay,
+  onMarkPaid,
+  onDownload,
 }: Props) => {
-  const isEmpty = payrolls.length === 0
+  const isEmpty = payslips.length === 0
 
   return (
     <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
@@ -87,14 +89,14 @@ const PayrollTable = ({
       <div className="flex flex-wrap items-center justify-between gap-3 border-b px-5 py-3">
         <div>
           <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-            Weekly Payroll
+            Weekly Payslips
           </h2>
           <p className="text-xs text-muted-foreground">
             {period
               ? `Week of ${formatWeekRange(period.start_date)} · ${
                   isEmpty
-                    ? "no payrolls yet"
-                    : `${payrolls.length} payroll${payrolls.length === 1 ? "" : "s"}`
+                    ? "no payslips yet"
+                    : `${payslips.length} payslip${payslips.length === 1 ? "" : "s"}`
                 }`
               : "No period generated for this week yet."}
           </p>
@@ -126,12 +128,12 @@ const PayrollTable = ({
             />
           </div>
           <h3 className="mb-1 text-base font-semibold text-foreground">
-            No Payrolls Found
+            No Payslips Found
           </h3>
           <p className="max-w-sm text-sm text-muted-foreground">
             {period?.status === "closed"
               ? "This week's payroll period is already closed."
-              : "Generate drafts to create this role's payroll from the week's finished tasks."}
+              : "Generate drafts to create this role's payslips from the week's finished tasks."}
           </p>
         </div>
       ) : (
@@ -160,38 +162,44 @@ const PayrollTable = ({
           </TableHeader>
 
           <TableBody>
-            {payrolls.map((payroll) => {
-              const isDraft = payroll.status === "draft"
-              const isFinalized = payroll.status === "finalized"
-              const isFinalizing = finalizingId === payroll.id
+            {payslips.map((payslip) => {
+              const isDraft = payslip.status === "draft"
+              const isFinalized = payslip.status === "finalized"
+              const isFinalizing = finalizingId === payslip.id
+              const isDownloading = downloadingId === payslip.id
 
               return (
                 <TableRow
-                  key={payroll.id}
+                  key={payslip.id}
                   className="border-b transition-colors last:border-0 hover:bg-muted/40"
                 >
-                  <TableCell className="pl-5 font-medium text-foreground">
-                    {employeeName(payroll)}
+                  <TableCell className="pl-5">
+                    <p className="font-medium text-foreground">
+                      {employeeName(payslip)}
+                    </p>
+                    <p className="font-mono text-xs text-muted-foreground">
+                      {payslip.payslip_number ?? "—"}
+                    </p>
                   </TableCell>
 
                   <TableCell className="text-center text-sm text-muted-foreground tabular-nums">
-                    {payroll.task_count}
+                    {payslip.task_count}
                   </TableCell>
 
                   <TableCell className="text-right text-sm text-foreground tabular-nums">
-                    {formatPeso(payroll.gross_amount)}
+                    {formatPeso(payslip.gross_amount)}
                   </TableCell>
 
                   <TableCell className="text-right font-semibold text-foreground tabular-nums">
-                    {formatPeso(payroll.net_amount)}
+                    {formatPeso(payslip.net_amount)}
                   </TableCell>
 
                   <TableCell className="text-center">
                     <Badge
                       variant="outline"
-                      className={`rounded-full text-xs font-medium ${statusStyle(payroll.status)}`}
+                      className={`rounded-full text-xs font-medium ${statusStyle(payslip.status)}`}
                     >
-                      {statusLabel(payroll.status)}
+                      {statusLabel(payslip.status)}
                     </Badge>
                   </TableCell>
 
@@ -201,7 +209,7 @@ const PayrollTable = ({
                         size="sm"
                         variant="outline"
                         className="cursor-pointer"
-                        onClick={() => onView(payroll)}
+                        onClick={() => onView(payslip)}
                       >
                         <Eye className="mr-1 h-3.5 w-3.5" />
                         View
@@ -213,25 +221,16 @@ const PayrollTable = ({
                             size="sm"
                             variant="outline"
                             className="cursor-pointer"
-                            onClick={() => onEditDeductions(payroll)}
+                            onClick={() => onEditDeductions(payslip)}
                           >
                             <PencilLine className="mr-1 h-3.5 w-3.5" />
                             Deductions
                           </Button>
                           <Button
                             size="sm"
-                            variant="outline"
-                            className="cursor-pointer"
-                            onClick={() => onEditBonuses(payroll)}
-                          >
-                            <Plus className="mr-1 h-3.5 w-3.5" />
-                            Bonus
-                          </Button>
-                          <Button
-                            size="sm"
                             className="cursor-pointer"
                             disabled={isFinalizing}
-                            onClick={() => onFinalize(payroll)}
+                            onClick={() => onFinalize(payslip)}
                           >
                             {isFinalizing ? (
                               <Spinner className="spin-in" />
@@ -247,10 +246,27 @@ const PayrollTable = ({
                         <Button
                           size="sm"
                           className="cursor-pointer"
-                          onClick={() => onPay(payroll)}
+                          onClick={() => onMarkPaid(payslip)}
                         >
-                          <Banknote className="mr-1 h-3.5 w-3.5" />
-                          Record Payment
+                          <Wallet className="mr-1 h-3.5 w-3.5" />
+                          Mark as Paid
+                        </Button>
+                      )}
+
+                      {isFinalized && (
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          className="cursor-pointer"
+                          disabled={isDownloading}
+                          onClick={() => onDownload(payslip)}
+                        >
+                          {isDownloading ? (
+                            <Spinner className="spin-in" />
+                          ) : (
+                            <Download className="mr-1 h-3.5 w-3.5" />
+                          )}
+                          Download
                         </Button>
                       )}
                     </div>

@@ -15,6 +15,8 @@ import { format, parseISO } from "date-fns"
 interface Props {
   payRates: PayRate[]
   roleLabel: string
+  /** Hourly roles (drivers) are paid per hour worked, not per finished task. */
+  hourly?: boolean
   onCreate: () => void
   onEdit: (payRate: PayRate) => void
 }
@@ -58,8 +60,16 @@ const formatPeso = (value: number) =>
 
 const formatDate = (value: string) => format(parseISO(value), "MMM d, yyyy")
 
-const PayRatesTable = ({ payRates, roleLabel, onCreate, onEdit }: Props) => {
+const PayRatesTable = ({
+  payRates,
+  roleLabel,
+  hourly = false,
+  onCreate,
+  onEdit,
+}: Props) => {
   const isEmpty = payRates.length === 0
+
+  const rateUnit = hourly ? " (per hour)" : ""
 
   return (
     <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
@@ -99,7 +109,7 @@ const PayRatesTable = ({ payRates, roleLabel, onCreate, onEdit }: Props) => {
           </h3>
           <p className="max-w-sm text-sm text-muted-foreground">
             No pay rates have been set for {roleLabel} yet. Create one to start
-            tracking their task-based rates.
+            tracking {hourly ? "their hourly rates" : "their task-based rates"}.
           </p>
         </div>
       ) : (
@@ -107,10 +117,10 @@ const PayRatesTable = ({ payRates, roleLabel, onCreate, onEdit }: Props) => {
           <TableHeader>
             <TableRow className="border-b bg-muted/40 hover:bg-muted/40">
               <TableHead className="h-12 pl-5 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                Day Rate
+                Day Rate{rateUnit}
               </TableHead>
               <TableHead className="h-12 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                Night Rate
+                Night Rate{rateUnit}
               </TableHead>
               <TableHead className="h-12 text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                 Effective From
