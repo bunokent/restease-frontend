@@ -30,6 +30,7 @@ import { cn } from "@/lib/utils"
 import {
   downloadPayslipPdf,
   fetchPayslip,
+  finalizePayslip,
   markPayslipPaid,
 } from "@/services/hris.service.ts"
 import type {
@@ -46,6 +47,7 @@ import {
   BadgeCheck,
   Banknote,
   CalendarDays,
+  CheckCircle2,
   CircleDollarSign,
   Download,
   Hammer,
@@ -183,6 +185,8 @@ const PayslipDetails = () => {
   // Deductions are only editable while the payslip is still a draft; the
   // download unlocks once it has been finalized.
   const [openAdjustment, setOpenAdjustment] = useState<boolean>(false)
+  const [confirmFinalize, setConfirmFinalize] = useState<boolean>(false)
+  const [finalizing, setFinalizing] = useState<boolean>(false)
   const [confirmMarkPaid, setConfirmMarkPaid] = useState<boolean>(false)
   const [paidDate, setPaidDate] = useState<string>(() =>
     formatDateInput(new Date())
@@ -211,6 +215,9 @@ const PayslipDetails = () => {
   const period = payslip.payroll_period ?? null
 
   const canAdjust = payslip.status === "draft"
+  // Finalizing locks the payslip and assigns its numbers; until then it is
+  // still a draft that can be adjusted.
+  const canFinalize = payslip.status === "draft"
   const canMarkPaid = payslip.status === "finalized"
   // The download unlocks on finalize; once the payslip is settled (paid) the
   // acknowledgement has been issued physically, so the button goes away.
@@ -229,6 +236,21 @@ const PayslipDetails = () => {
   const employeeName = payslip.employee
     ? `${payslip.employee.f_name} ${payslip.employee.l_name}`.trim()
     : "Unknown employee"
+
+  const handleFinalize = async () => {
+    setFinalizing(true)
+
+    try {
+      const response = await finalizePayslip(payslip.id)
+      toast.success(response?.message)
+      revalidator.revalidate()
+    } catch (error) {
+      toast.error(resolveErrorMessage(error, "Failed to finalize payslip"))
+    } finally {
+      setFinalizing(false)
+      setConfirmFinalize(false)
+    }
+  }
 
   const handleMarkPaid = async () => {
     setMarking(true)
@@ -317,8 +339,8 @@ const PayslipDetails = () => {
               </div>
             </div>
 
-            {/* Actions — a draft can be adjusted, a finalized payslip can be settled and downloaded. */}
-            {(canAdjust || canMarkPaid || canDownload) && (
+            {/* Actions — a draft can be adjusted and finalized, a finalized payslip can be settled and downloaded. */}
+            {(canAdjust || canFinalize || canMarkPaid || canDownload) && (
               <div className="flex flex-wrap gap-2">
                 {canAdjust && (
                   <Button
@@ -329,6 +351,22 @@ const PayslipDetails = () => {
                   >
                     <Plus className="mr-1 h-3.5 w-3.5" />
                     Add Deduction
+                  </Button>
+                )}
+
+                {canFinalize && (
+                  <Button
+                    size="sm"
+                    className="cursor-pointer"
+                    disabled={finalizing}
+                    onClick={() => setConfirmFinalize(true)}
+                  >
+                    {finalizing ? (
+                      <Spinner className="mr-1.5 spin-in" />
+                    ) : (
+                      <CheckCircle2 className="mr-1 h-3.5 w-3.5" />
+                    )}
+                    Finalize
                   </Button>
                 )}
 
@@ -611,6 +649,36 @@ const PayslipDetails = () => {
         payslip={payslip}
         onSuccess={() => revalidator.revalidate()}
       />
+
+      <AlertDialog
+        open={confirmFinalize}
+        onOpenChange={(open) => {
+          if (!open) setConfirmFinalize(false)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Finalize this payslip?</AlertDialogTitle>
+            <AlertDialogDescription>
+              {employeeName !== "Unknown employee"
+                ? `${employeeName}'s payslip will be locked, assigned a payslip number and acknowledgement number, and can no longer be edited.`
+                : "This payslip will be locked, assigned a payslip number and acknowledgement number, and can no longer be edited."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className="cursor-pointer">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="cursor-pointer"
+              disabled={finalizing}
+              onClick={handleFinalize}
+            >
+              {finalizing ? "Finalizing…" : "Finalize"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog
         open={confirmMarkPaid}
