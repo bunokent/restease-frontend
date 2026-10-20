@@ -5,13 +5,6 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select"
-import {
     Table,
     TableBody,
     TableCell,
@@ -63,15 +56,21 @@ const formatDate = (value?: string | null) => {
 const formatTime = (value?: string | null) => {
     if (!value) return "—"
 
-    const match = /^(\d{1,2}):(\d{2})/.exec(value)
+    const match = /^\s*(\d{1,2}):(\d{2})\s*(AM|PM)?\s*$/i.exec(value)
     if (!match) return value
 
-    const hours = Number(match[1])
+    const meridiem = match[3]?.toUpperCase()
+    let hours = Number(match[1])
     const minutes = match[2]
-    const meridiem = hours >= 12 ? "PM" : "AM"
-    const display = hours % 12 === 0 ? 12 : hours % 12
 
-    return `${display}:${minutes} ${meridiem}`
+    // The API returns `02:30 PM`; without an explicit suffix assume 24-hour.
+    if (meridiem === "PM" && hours < 12) hours += 12
+    if (meridiem === "AM" && hours === 12) hours = 0
+
+    const display = hours % 12 === 0 ? 12 : hours % 12
+    const suffix = meridiem ?? (hours >= 12 ? "PM" : "AM")
+
+    return `${display}:${minutes} ${suffix}`
 }
 
 const statusVariant = (
@@ -112,7 +111,6 @@ const WakeScheduleIndex = () => {
     const [searchParams, setSearchParams] = useSearchParams()
 
     const searchTerm = searchParams.get("search") ?? ""
-    const statusFilter = searchParams.get("status") ?? "all"
 
     const [inputValue, setInputValue] = React.useState(searchTerm)
     React.useEffect(() => {
@@ -127,7 +125,7 @@ const WakeScheduleIndex = () => {
     const [error, setError] = React.useState<string | null>(null)
     const reqIdRef = React.useRef(0)
 
-    const isFiltered = Boolean(searchTerm) || statusFilter !== "all"
+    const isFiltered = Boolean(searchTerm)
 
     /* ---------- Fetch ---------- */
     const fetchBoard = React.useCallback(
@@ -142,11 +140,6 @@ const WakeScheduleIndex = () => {
 
                 const searchVal = searchParams.get("search")
                 if (searchVal) params.set("search", searchVal)
-
-                const statusVal = searchParams.get("status")
-                if (statusVal && statusVal !== "all") {
-                    params.set("status", statusVal)
-                }
 
                 const qs = params.toString()
                 const response = await fetchWakeSchedule(qs ? `?${qs}` : "")
@@ -197,7 +190,6 @@ const WakeScheduleIndex = () => {
         setInputValue("")
         const next = new URLSearchParams(searchParams)
         next.delete("search")
-        next.delete("status")
         next.delete("page")
         setSearchParams(next, { replace: true })
     }
@@ -243,9 +235,9 @@ const WakeScheduleIndex = () => {
                             </h1>
                         </div>
                         <p className="max-w-xl text-sm text-muted-foreground">
-                            A single board of every wake currently on the
-                            books. Open a row to view the full case and record
-                            equipment dispatch or return.
+                            A board of every wake currently in progress. Open a
+                            row to view the full case and record equipment
+                            dispatch or return.
                         </p>
                     </div>
 
@@ -287,36 +279,6 @@ const WakeScheduleIndex = () => {
                                 Search
                             </Button>
                         </div>
-
-                        <Select
-                            value={statusFilter}
-                            onValueChange={(value) =>
-                                commitParam(
-                                    "status",
-                                    !value || value === "all" ? null : value,
-                                )
-                            }
-                        >
-                            <SelectTrigger className="sm:w-[150px]">
-                                <SelectValue>
-                                    {statusFilter === "all"
-                                        ? "All Status"
-                                        : statusFilter
-                                              .replace(/_/g, " ")
-                                              .replace(/\b\w/g, (c) =>
-                                                  c.toUpperCase(),
-                                              )}
-                                </SelectValue>
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectItem value="all">All Status</SelectItem>
-                                <SelectItem value="pending">Pending</SelectItem>
-                                <SelectItem value="ongoing">Ongoing</SelectItem>
-                                <SelectItem value="completed">
-                                    Completed
-                                </SelectItem>
-                            </SelectContent>
-                        </Select>
 
                         <Button
                             variant="outline"
@@ -364,12 +326,12 @@ const WakeScheduleIndex = () => {
                     title={
                         isFiltered
                             ? "No Wakes Match Your Filters"
-                            : "No Wakes Scheduled Yet"
+                            : "No Ongoing Wakes"
                     }
                     description={
                         isFiltered
-                            ? "Try a different search term or clear the status filter."
-                            : "Funeral cases will appear here as soon as they are filed."
+                            ? "Try a different search term or clear the search."
+                            : "Funeral cases appear here once their status is ongoing."
                     }
                     action={
                         isFiltered ? (

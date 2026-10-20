@@ -16,6 +16,7 @@ import {
     Mail,
     MapPin,
     Package,
+    Pencil,
     Phone,
     RefreshCw,
     User,
@@ -23,8 +24,14 @@ import {
     Wrench,
 } from "lucide-react"
 import EmptyState from "@/components/EmptyState"
+import EditDeceasedProfileDialog from "@/components/case/EditDeceasedProfileDialog"
+import EditInternmentDialog from "@/components/case/EditInternmentDialog"
 import FuneralCaseEquipment from "@/components/case/FuneralCaseEquipment"
-import { useCanRecordEquipment, useWakeBasePath } from "@/lib/wakeRoutes"
+import {
+    useCanEditCase,
+    useCanRecordEquipment,
+    useWakeBasePath,
+} from "@/lib/wakeRoutes"
 import type { FuneralCase } from "@/types/case.type"
 import { fetchFuneralCase } from "@/services/case.service"
 import { extractApiError } from "@/lib/apiError"
@@ -50,13 +57,20 @@ const formatDate = (value?: string | null) => {
 
 const formatTime = (value?: string | null) => {
     if (!value) return "—"
-    const match = /^(\d{1,2}):(\d{2})/.exec(value)
+    const match = /^\s*(\d{1,2}):(\d{2})\s*(AM|PM)?\s*$/i.exec(value)
     if (!match) return value
-    const hours = Number(match[1])
+
+    const meridiem = match[3]?.toUpperCase()
+    let hours = Number(match[1])
     const minutes = match[2]
-    const meridiem = hours >= 12 ? "PM" : "AM"
+
+    // The API returns `02:30 PM`; without an explicit suffix assume 24-hour.
+    if (meridiem === "PM" && hours < 12) hours += 12
+    if (meridiem === "AM" && hours === 12) hours = 0
+
     const display = hours % 12 === 0 ? 12 : hours % 12
-    return `${display}:${minutes} ${meridiem}`
+    const suffix = meridiem ?? (hours >= 12 ? "PM" : "AM")
+    return `${display}:${minutes} ${suffix}`
 }
 
 const getInitials = (first?: string | null, last?: string | null) =>
@@ -146,12 +160,15 @@ const WakeScheduleDetail = () => {
     const navigate = useNavigate()
     const basePath = useWakeBasePath()
     const canRecord = useCanRecordEquipment()
+    const canEdit = useCanEditCase()
 
     const [funeralCase, setFuneralCase] = React.useState<FuneralCase | null>(
         null
     )
     const [loading, setLoading] = React.useState(true)
     const [error, setError] = React.useState<string | null>(null)
+    const [showEditProfile, setShowEditProfile] = React.useState(false)
+    const [showEditInternment, setShowEditInternment] = React.useState(false)
 
     const load = React.useCallback(async () => {
         if (!id) return
@@ -318,6 +335,21 @@ const WakeScheduleDetail = () => {
                             <SectionTitle
                                 icon={CalendarDays}
                                 title="Case & Internment"
+                                action={
+                                    canEdit ? (
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="h-8 gap-1.5"
+                                            onClick={() =>
+                                                setShowEditInternment(true)
+                                            }
+                                        >
+                                            <Pencil className="h-3.5 w-3.5" />
+                                            Edit
+                                        </Button>
+                                    ) : undefined
+                                }
                             />
                         </CardHeader>
                         <CardContent className="px-5">
@@ -358,6 +390,21 @@ const WakeScheduleDetail = () => {
                             <SectionTitle
                                 icon={User}
                                 title="Deceased Profile"
+                                action={
+                                    canEdit ? (
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="h-8 gap-1.5"
+                                            onClick={() =>
+                                                setShowEditProfile(true)
+                                            }
+                                        >
+                                            <Pencil className="h-3.5 w-3.5" />
+                                            Edit
+                                        </Button>
+                                    ) : undefined
+                                }
                             />
                         </CardHeader>
                         <CardContent>
@@ -615,6 +662,25 @@ const WakeScheduleDetail = () => {
                     />
                 </CardContent>
             </Card>
+
+            {/* ---------- Admin-only case edits ---------- */}
+            {canEdit && (
+                <>
+                    <EditInternmentDialog
+                        open={showEditInternment}
+                        onOpenChange={setShowEditInternment}
+                        funeralCase={funeralCase}
+                        onSaved={setFuneralCase}
+                    />
+                    <EditDeceasedProfileDialog
+                        open={showEditProfile}
+                        onOpenChange={setShowEditProfile}
+                        funeralCase={funeralCase}
+                        profile={profile}
+                        onSaved={setFuneralCase}
+                    />
+                </>
+            )}
         </div>
     )
 }

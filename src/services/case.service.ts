@@ -8,6 +8,8 @@ import type {
     FixedItemDetail,
     DispatchEquipmentPayload,
     ReturnEquipmentPayload,
+    UpdateDeceasedProfilePayload,
+    UpdateInternmentPayload,
     WakeSchedulePagination,
     DamageLossPagination,
 } from "@/types/case.type";
@@ -100,6 +102,42 @@ export const fetchFuneralCase = async (
 ): Promise<FuneralCase> => {
     try {
         const response = await api.get(`/api/case/get/${caseId}`)
+        return response.data.data
+    } catch (error) {
+        throw error as AxiosError
+    }
+}
+
+/**
+ *  =============== WAKE SCHEDULE EDITS (admin only) =======================
+ */
+
+/** PUT /api/case/{id}/deceased-profile — returns the refreshed case. */
+export const updateDeceasedProfile = async (
+    caseId: string,
+    payload: UpdateDeceasedProfilePayload,
+): Promise<FuneralCase> => {
+    try {
+        const response = await api.put(
+            `/api/case/${caseId}/deceased-profile`,
+            payload,
+        )
+        return response.data.data
+    } catch (error) {
+        throw error as AxiosError
+    }
+}
+
+/** PUT /api/case/{id}/internment — returns the refreshed case. */
+export const updateInternment = async (
+    caseId: string,
+    payload: UpdateInternmentPayload,
+): Promise<FuneralCase> => {
+    try {
+        const response = await api.put(
+            `/api/case/${caseId}/internment`,
+            payload,
+        )
         return response.data.data
     } catch (error) {
         throw error as AxiosError
