@@ -1,129 +1,124 @@
 import type { Client, ClientPackage } from "@/types/plan.type.ts"
 import type { Pagination } from "./shared.types"
 
-
 /**
  *  =============== ENUMS =======================
  */
 
-export type Sex = 'male' | 'female';
+export type Sex = "male" | "female"
 
-export type CivilStatus =
-    | 'single'
-    | 'married'
-    | 'widow'
-    | 'separated';
+export type CivilStatus = "single" | "married" | "widow" | "separated"
 
-export type IntermentType = 'burial' | 'cremation';
+export type IntermentType = "burial" | "cremation"
 
-export type FuneralCaseStatus = 'pending' | 'ongoing' | 'completed';
+export type FuneralCaseStatus = "pending" | "ongoing" | "completed"
 
 export type PaymentMethod =
-    | "cash"
-    | "gcash"
-    | "bank_transfer"
-    | "card"
-    | "check"
+  | "cash"
+  | "gcash"
+  | "bank_transfer"
+  | "card"
+  | "check"
 
 /**
  *  =============== BASE TYPE =======================
  */
 
 export interface DeceasedProfile {
-    id: string;                    
-    client_id: string | null;
-    f_name: string;
-    l_name: string;
-    m_name: string | null;
-    sex: Sex;
-    dob: string | null;                   
-    place_of_death: string | null;
-    civil_status: CivilStatus | null;
-    religion: string | null;
-    nationality: string | null;
-    occupation: string | null;
-    name_of_father: string | null;
-    mother_maid_name: string | null;
-    informant_name: string | null;
-    relationship: string | null;
-    phone_number: string | null;         
+  id: string
+  client_id: string | null
+  f_name: string
+  l_name: string
+  m_name: string | null
+  sex: Sex
+  dob: string | null
+  place_of_death: string | null
+  civil_status: CivilStatus | null
+  religion: string | null
+  nationality: string | null
+  occupation: string | null
+  name_of_father: string | null
+  mother_maid_name: string | null
+  informant_name: string | null
+  relationship: string | null
+  phone_number: string | null
 
-    client?: Client;
+  client?: Client
 }
 
 export interface FuneralCase {
-    id: string;                   
-    deceased_profile_id: string;   
-    case_number: string;
-    address: string;
-    interment_date: string | null;
-    interment_time: string | null;
-    interment_place: string | null;
-    interment_type: IntermentType;
-    status: FuneralCaseStatus;
+  id: string
+  deceased_profile_id: string
+  case_number: string
+  address: string
+  interment_date: string | null
+  interment_time: string | null
+  interment_place: string | null
+  interment_type: IntermentType
+  status: FuneralCaseStatus
 
-    // relationships (only present when loaded)
-    deceased_profile?: DeceasedProfile;
-    client_package?: ClientPackage;
+  // relationships (only present when loaded)
+  deceased_profile?: DeceasedProfile
+  client_package?: ClientPackage
 }
 
 /**
  *  =============== REQUESTS =======================
  */
 export interface NewClientInline {
-    name: string;                 // "l_name, f_name, m_name" format
-    sex: Sex;
-    dob: string;
-    address: string;
-    contact_number: string;
-    civil_status: CivilStatus;
-    email?: string | null;
+  name: string // "l_name, f_name, m_name" format
+  sex: Sex
+  dob: string
+  address: string
+  contact_number: string
+  civil_status: CivilStatus
+  email?: string | null
 }
 
 export interface NewPackageInline {
-    /** ID of the ServicePackage to enroll */
-    service_package_id: number
-    /** When the service starts; payment start = same day, one-time */
-    service_start_date: string
+  /** ID of the ServicePackage to enroll */
+  service_package_id: number
+  /** When the service starts; payment start = same day, one-time */
+  service_start_date: string
 }
 
 export interface CreateFuneralCaseRequest {
-    // Deceased Profile — required
-    f_name: string;
-    l_name: string;
-    sex: Sex;
-    dob: string;
+  // Deceased Profile — required
+  f_name: string
+  l_name: string
+  sex: Sex
+  dob: string
 
-    // Deceased Profile — optional
-    m_name?: string | null;
-    place_of_death?: string | null;
-    civil_status?: CivilStatus | null;
-    religion?: string | null;
-    nationality?: string | null;
-    occupation?: string | null;
-    name_of_father?: string | null;
-    mother_maid_name?: string | null;
-    relationship?: string | null;
+  // Deceased Profile — optional
+  m_name?: string | null
+  place_of_death?: string | null
+  civil_status?: CivilStatus | null
+  religion?: string | null
+  nationality?: string | null
+  occupation?: string | null
+  name_of_father?: string | null
+  mother_maid_name?: string | null
+  relationship?: string | null
 
-    // Funeral Case — required
-    address: string;
-    interment_type: IntermentType;
+  // Funeral Case — required
+  address: string
+  interment_type: IntermentType
 
-    // Funeral Case — optional
-    interment_date?: string | null;
-    interment_time?: string | null;
-    interment_place?: string | null;
+  // Funeral Case — optional
+  interment_date?: string | null
+  interment_time?: string | null
+  interment_place?: string | null
 
-    // Package — mutually exclusive with new_package
-    client_package_id?: number | null;
-    new_package?: NewPackageInline;
+  // Package — mutually exclusive with new_package
+  client_package_id?: number | null
+  new_package?: NewPackageInline
 
-    // Client — inline creation (mutually exclusive with route client)
-    new_client?: NewClientInline;
+  // Client — inline creation (mutually exclusive with route client)
+  new_client?: NewClientInline
 
-    // which beneficiary this case is for (used to mark them deceased)
-    beneficiary_id?: number | null;
-    is_plan_holder?: boolean
+  // which beneficiary this case is for (used to mark them deceased)
+  beneficiary_id?: number | null
+  is_plan_holder?: boolean
 }
 
 /* ============================================================
@@ -131,30 +126,31 @@ export interface CreateFuneralCaseRequest {
  * ============================================================ */
 
 export interface UpdateDeceasedProfilePayload {
-    f_name: string;
-    l_name: string;
-    m_name?: string | null;
-    sex: Sex;
-    dob: string;
-    place_of_death?: string | null;
-    civil_status?: CivilStatus | null;
-    religion?: string | null;
-    nationality?: string | null;
-    occupation?: string | null;
-    name_of_father?: string | null;
-    mother_maid_name?: string | null;
-    informant_name?: string | null;
-    relationship?: string | null;
-    phone_number?: string | null;
+  f_name: string
+  l_name: string
+  m_name?: string | null
+  sex: Sex
+  dob: string
+  place_of_death?: string | null
+  civil_status?: CivilStatus | null
+  religion?: string | null
+  nationality?: string | null
+  occupation?: string | null
+  name_of_father?: string | null
+  mother_maid_name?: string | null
+  informant_name?: string | null
+  relationship?: string | null
+  phone_number?: string | null
 }
 
 export interface UpdateInternmentPayload {
-    /** `YYYY-MM-DD`, or null to clear — may sit in the past for an ongoing wake. */
-    interment_date?: string | null;
-    /** 24-hour `HH:MM` (the API validates `H:i`), or null to clear. */
-    interment_time?: string | null;
-    interment_place?: string | null;
-    interment_type: IntermentType;
+  /** `YYYY-MM-DD`, or null to clear — may sit in the past for an ongoing wake. */
+  interment_date?: string | null
+  /** 24-hour `HH:MM` (the API validates `H:i`), or null to clear. */
+  interment_time?: string | null
+  interment_place?: string | null
+  interment_type: IntermentType
+  address?: string | null
 }
 
 /* ============================================================
@@ -162,21 +158,21 @@ export interface UpdateInternmentPayload {
  * ============================================================ */
 
 export interface FuneralCaseRouteParams {
-    client: number;                
+  client: number
 }
 
 export type CardType = "visa" | "mastercard" | "jcb" | "other"
 
 export interface ApproveFuneralCasePayload {
-    payment_method: PaymentMethod
-    payment_date: string | null
-    account_name: string | null
-    reference_number: string | null
-    bank_name: string | null
-    card_type: CardType | null
-    check_number: string | null
-    check_date: string | null
-    notes: string | null
+  payment_method: PaymentMethod
+  payment_date: string | null
+  account_name: string | null
+  reference_number: string | null
+  bank_name: string | null
+  card_type: CardType | null
+  check_number: string | null
+  check_date: string | null
+  notes: string | null
 }
 
 export interface FuneralCaseStats {
@@ -196,74 +192,74 @@ export interface FuneralCasePagination extends Pagination {
  */
 
 export type EquipmentDispatchStatus =
-    | 'dispatched'
-    | 'partially_returned'
-    | 'returned';
+  | "dispatched"
+  | "partially_returned"
+  | "returned"
 
 export interface FuneralCaseEquipmentReturn {
-    id: string;
-    quantity: number;
-    quantity_damaged: number;
-    quantity_lost: number;
-    notes: string | null;
-    returned_by: string | null;
-    returned_at: string | null;
+  id: string
+  quantity: number
+  quantity_damaged: number
+  quantity_lost: number
+  notes: string | null
+  returned_by: string | null
+  returned_at: string | null
 }
 
 export interface FuneralCaseEquipmentDispatcher {
-    id: string;
-    name: string;
+  id: string
+  name: string
 }
 
 export interface FuneralCaseEquipmentDispatch {
-    id: string;
-    funeral_case_id: string;
-    item_detail_id: string;
-    item_name: string | null;
-    description: string | null;
-    item_number: string | null;
-    unit: string | null;
-    quantity: number;
-    quantity_returned: number;
-    quantity_damaged: number;
-    quantity_lost: number;
-    outstanding_quantity: number;
-    /** True when any unit of this item was damaged or lost. */
-    has_damage_or_loss: boolean;
-    status: EquipmentDispatchStatus;
-    status_label: string;
-    dispatcher?: FuneralCaseEquipmentDispatcher | null;
-    dispatched_at: string | null;
-    returned_at: string | null;
-    returns?: FuneralCaseEquipmentReturn[];
+  id: string
+  funeral_case_id: string
+  item_detail_id: string
+  item_name: string | null
+  description: string | null
+  item_number: string | null
+  unit: string | null
+  quantity: number
+  quantity_returned: number
+  quantity_damaged: number
+  quantity_lost: number
+  outstanding_quantity: number
+  /** True when any unit of this item was damaged or lost. */
+  has_damage_or_loss: boolean
+  status: EquipmentDispatchStatus
+  status_label: string
+  dispatcher?: FuneralCaseEquipmentDispatcher | null
+  dispatched_at: string | null
+  returned_at: string | null
+  returns?: FuneralCaseEquipmentReturn[]
 }
 
 /** A `fixed` (reusable) item detail that can be dispatched to a wake. */
 export interface FixedItemDetail {
-    id: string;
-    name: string | null;
-    description: string | null;
-    item_number: string | null;
-    unit: string | null;
-    stock: number;
-    /** How many times this item has been dispatched, across all cases. */
-    dispatch_count: number;
+  id: string
+  name: string | null
+  description: string | null
+  item_number: string | null
+  unit: string | null
+  stock: number
+  /** How many times this item has been dispatched, across all cases. */
+  dispatch_count: number
 }
 
 export interface DispatchEquipmentPayload {
-    /** Echoed back by the client so a double-submit can be ignored. */
-    client_request_id?: string;
-    items: { item_detail_id: string; quantity: number }[];
+  /** Echoed back by the client so a double-submit can be ignored. */
+  client_request_id?: string
+  items: { item_detail_id: string; quantity: number }[]
 }
 
 export interface ReturnEquipmentPayload {
-    returns: {
-        dispatch_id: string;
-        quantity?: number;
-        quantity_damaged?: number;
-        quantity_lost?: number;
-        notes?: string | null;
-    }[];
+  returns: {
+    dispatch_id: string
+    quantity?: number
+    quantity_damaged?: number
+    quantity_lost?: number
+    notes?: string | null
+  }[]
 }
 
 /**
@@ -271,23 +267,23 @@ export interface ReturnEquipmentPayload {
  */
 
 export interface WakeScheduleEntry {
-    id: string;
-    case_number: string;
-    /** Date the wake/case was filed. */
-    date: string | null;
-    name: string | null;
-    address: string | null;
-    internment_date: string | null;
-    internment_time: string | null;
-    internment_place: string | null;
-    service: string | null;
-    contact_person: string | null;
-    contact_number: string | null;
-    status: FuneralCaseStatus;
+  id: string
+  case_number: string
+  /** Date the wake/case was filed. */
+  date: string | null
+  name: string | null
+  interment_address: string | null
+  internment_date: string | null
+  internment_time: string | null
+  internment_place: string | null
+  service: string | null
+  contact_person: string | null
+  contact_number: string | null
+  status: FuneralCaseStatus
 }
 
 export interface WakeSchedulePagination extends Pagination {
-    data: WakeScheduleEntry[];
+  data: WakeScheduleEntry[]
 }
 
 /**
@@ -295,25 +291,25 @@ export interface WakeSchedulePagination extends Pagination {
  */
 
 export interface DamageLossEntry {
-    id: string;
-    funeral_case_id: string | null;
-    case_number: string | null;
-    item_name: string | null;
-    description: string | null;
-    item_number: string | null;
-    unit: string | null;
-    quantity_damaged: number;
-    quantity_lost: number;
-    notes: string | null;
-    reported_by: string | null;
-    returned_at: string | null;
+  id: string
+  funeral_case_id: string | null
+  case_number: string | null
+  item_name: string | null
+  description: string | null
+  item_number: string | null
+  unit: string | null
+  quantity_damaged: number
+  quantity_lost: number
+  notes: string | null
+  reported_by: string | null
+  returned_at: string | null
 }
 
 export interface DamageLossPagination extends Pagination {
-    data: DamageLossEntry[];
-    /** Totals across every row matching the current filter. */
-    totals?: {
-        damaged: number;
-        lost: number;
-    };
+  data: DamageLossEntry[]
+  /** Totals across every row matching the current filter. */
+  totals?: {
+    damaged: number
+    lost: number
+  }
 }
