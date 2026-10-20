@@ -53,7 +53,6 @@ const EMPTY_BENEFICIARY: BeneficiaryInput = {
 
 const DEFAULT_FORM_DATA: AddPackageRequest = {
     service_package_id: 0,
-    quantity: 1,
     installment_term: null,
     payment_frequency: "monthly",
     payment_start_date: "",
@@ -197,10 +196,6 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
 
         if (formData.service_package_id === 0) {
             errors.service_package_id = ["Please select a service package"]
-        }
-
-        if (!formData.quantity || formData.quantity < 1) {
-            errors.quantity = ["Quantity must be at least 1"]
         }
 
         if (!formData.payment_start_date) {
@@ -380,25 +375,6 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
                             </p>
                         )}
                         <FieldError name="service_package_id" />
-                    </div>
-
-                    {/* Quantity */}
-                    <div className="space-y-1.5">
-                        <Label htmlFor="quantity" className="text-xs font-medium">
-                            Quantity <span className="text-red-500">*</span>
-                        </Label>
-                        <Input
-                            id="quantity"
-                            name="quantity"
-                            type="number"
-                            min="1"
-                            inputMode="numeric"
-                            value={formData.quantity}
-                            onChange={handleInputChange}
-                            aria-invalid={hasError("quantity")}
-                            className={fieldClass("quantity")}
-                        />
-                        <FieldError name="quantity" />
                     </div>
 
                     {/* Mode of Payment */}
