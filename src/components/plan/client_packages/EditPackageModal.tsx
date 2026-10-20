@@ -140,7 +140,6 @@ const EditPackageModal = ({
 
   const [formData, setFormData] = useState<UpdateClientPackageRequest>({
     service_package_id: 0,
-    quantity: 1,
     payment_frequency: "monthly",
     payment_start_date: formatDateForInput(new Date().toISOString()),
     installment_term: null,
@@ -195,8 +194,6 @@ const EditPackageModal = ({
 
       setFormData({
         service_package_id: clientPackage.service_package?.id || 0,
-        // Quantity is fixed at 1 in this modal
-        quantity: 1,
         payment_frequency: initialFrequency,
         payment_start_date: parseDateForInput(detail?.payment_start_date),
         installment_term: detail?.installment_term || null,
@@ -382,8 +379,6 @@ const EditPackageModal = ({
 
     const submitData: UpdateClientPackageRequest = {
       service_package_id: formData.service_package_id,
-      // Quantity is fixed at 1
-      quantity: 1,
       payment_frequency: formData.payment_frequency,
       payment_start_date: formData.payment_start_date,
       installment_term:

@@ -100,7 +100,6 @@ const DEFAULT_FORM_DATA: CreateClientRequest = {
   email: null,
   civil_status: "single",
   service_package_id: 0,
-  quantity: 1,
   installment_term: null,
   payment_frequency: "monthly",
   payment_start_date: "",
@@ -297,9 +296,6 @@ const Create = () => {
 
     if (formData.service_package_id === 0) {
       errors.service_package_id = ["Please select a service package"]
-    }
-    if (!formData.quantity || formData.quantity < 1) {
-      errors.quantity = ["Quantity must be at least 1"]
     }
     if (!formData.payment_start_date) {
       errors.payment_start_date = ["Please select payment start date"]
@@ -770,22 +766,6 @@ const Create = () => {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label htmlFor="quantity" className="text-xs font-medium">
-                  Quantity <span className="text-red-500">*</span>
-                </Label>
-                <Input
-                  id="quantity"
-                  name="quantity"
-                  type="number"
-                  min="1"
-                  value={formData.quantity}
-                  onChange={handleInputChange}
-                  aria-invalid={hasError("quantity")}
-                  className={fieldClass("quantity")}
-                />
-                <FieldError name="quantity" />
-              </div>
-              <div className="space-y-2">
                 <Label htmlFor="payment_frequency" className="text-xs font-medium">
                   Payment Frequency <span className="text-red-500">*</span>
                 </Label>
@@ -874,16 +854,32 @@ const Create = () => {
                 <Label htmlFor="payment_start_date" className="text-xs font-medium">
                   Payment Start Date <span className="text-red-500">*</span>
                 </Label>
-                <Input
-                  id="payment_start_date"
-                  name="payment_start_date"
-                  type="date"
-                  min={todayISO()}
-                  value={formData.payment_start_date}
-                  onChange={handleInputChange}
-                  aria-invalid={hasError("payment_start_date")}
-                  className={fieldClass("payment_start_date")}
-                />
+                <div className="flex gap-2">
+                  <Input
+                    id="payment_start_date"
+                    name="payment_start_date"
+                    type="date"
+                    min={todayISO()}
+                    value={formData.payment_start_date}
+                    onChange={handleInputChange}
+                    aria-invalid={hasError("payment_start_date")}
+                    className={fieldClass("payment_start_date", "flex-1")}
+                  />
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="h-10 shrink-0"
+                    onClick={() => {
+                      clearFieldError("payment_start_date")
+                      setFormData((prev) => ({
+                        ...prev,
+                        payment_start_date: todayISO(),
+                      }))
+                    }}
+                  >
+                    Start Now
+                  </Button>
+                </div>
                 <FieldError name="payment_start_date" />
               </div>
             </div>

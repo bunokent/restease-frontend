@@ -136,7 +136,6 @@ export interface CreateClientRequest {
 
     // Package
     service_package_id: number;
-    quantity: number;
     installment_term: number | null;
     payment_frequency: 'monthly' | 'annually' | 'quarterly' | 'one_time_payment';
     payment_start_date: string;
@@ -151,7 +150,6 @@ export interface CreateClientRequest {
 
 export interface AddPackageRequest {
     service_package_id: number;
-    quantity: number;
     installment_term: number | null;
     payment_frequency: 'monthly' | 'annually' | 'quarterly' | 'one_time_payment';
     payment_start_date: string;
@@ -190,7 +188,6 @@ export interface UpdateClientRequest {
 export interface UpdateClientPackageRequest {
     // Package fields
     service_package_id: number;
-    quantity: number;
     installment_term?: number | null;
     payment_frequency: PaymentFrequency;
     payment_start_date: string;
