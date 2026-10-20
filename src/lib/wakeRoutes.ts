@@ -27,3 +27,13 @@ export const useCanRecordEquipment = (): boolean => {
         user?.active_role === "property_custodian"
     )
 }
+
+/**
+ * Editing case data (deceased profile + internment) from the shared wake
+ * schedule is an admin-only action; frontdesk and property custodian work
+ * the board view-only.
+ */
+export const useCanEditCase = (): boolean => {
+    const { user } = useAuth()
+    return user?.active_role === "admin"
+}

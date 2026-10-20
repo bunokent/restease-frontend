@@ -127,6 +127,37 @@ export interface CreateFuneralCaseRequest {
 }
 
 /* ============================================================
+ * UPDATES — admin edits made from the wake schedule detail view
+ * ============================================================ */
+
+export interface UpdateDeceasedProfilePayload {
+    f_name: string;
+    l_name: string;
+    m_name?: string | null;
+    sex: Sex;
+    dob: string;
+    place_of_death?: string | null;
+    civil_status?: CivilStatus | null;
+    religion?: string | null;
+    nationality?: string | null;
+    occupation?: string | null;
+    name_of_father?: string | null;
+    mother_maid_name?: string | null;
+    informant_name?: string | null;
+    relationship?: string | null;
+    phone_number?: string | null;
+}
+
+export interface UpdateInternmentPayload {
+    /** `YYYY-MM-DD`, or null to clear — may sit in the past for an ongoing wake. */
+    interment_date?: string | null;
+    /** 24-hour `HH:MM` (the API validates `H:i`), or null to clear. */
+    interment_time?: string | null;
+    interment_place?: string | null;
+    interment_type: IntermentType;
+}
+
+/* ============================================================
  * HELPER / OPTIONAL
  * ============================================================ */
 
