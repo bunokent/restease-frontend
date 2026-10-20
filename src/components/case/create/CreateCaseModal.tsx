@@ -68,6 +68,7 @@ const DEFAULTS: CreateFuneralCaseRequest = {
     name_of_father: "",
     mother_maid_name: "",
     relationship: "",
+    address: "",
     interment_type: "burial",
     interment_date: "",
     interment_time: "",
@@ -169,13 +170,23 @@ const CreateCaseModal = ({
         }
     }, [open, clientId, clientsProp.length, clientMode])
 
-    /* ---------- Clear package when client context changes ---------- */
+    /* ---------- Reset package and prefill address when client changes ---------- */
     useEffect(() => {
-        setForm((prev) => ({ ...prev, client_package_id: null }))
+        const clientAddress =
+            clientMode === "existing"
+                ? clients.find((c) => c.id === selectedClientId)?.address
+                : newClient.address
+
+        setForm((prev) => ({
+            ...prev,
+            client_package_id: null,
+            // Default the case address from the client, but keep any manual edit.
+            address: clientAddress?.trim() ? clientAddress : prev.address,
+        }))
         setShowNewPackage(false)
         setSelectedBeneficiaryId(null)
         setIsPlanHolderDeceased(false)
-    }, [selectedClientId, clientMode])
+    }, [selectedClientId, clientMode, clients, newClient.address])
 
     /* ---------- Field updaters ---------- */
     const setField = <K extends keyof CreateFuneralCaseRequest>(
@@ -234,6 +245,9 @@ const CreateCaseModal = ({
             if (!newPackage.service_start_date)
                 next["new_package.service_start_date"] = "Service start date is required"
         }
+
+        // Case address
+        if (!form.address.trim()) next.address = "Address is required"
 
         // Deceased
         if (!form.f_name.trim()) next.f_name = "First name is required"
@@ -326,6 +340,9 @@ const CreateCaseModal = ({
                 name_of_father: form.name_of_father ?? null,
                 mother_maid_name: form.mother_maid_name ?? null,
                 relationship: form.relationship ?? null,
+
+                // Case address (defaulted from the client, still editable)
+                address: form.address.trim(),
 
                 // Interment
                 interment_type: form.interment_type,
