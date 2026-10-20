@@ -191,6 +191,59 @@ export const fetchPayslips = async (params: {
   }
 }
 
+export const fetchPayrollPeriods = async (params?: {
+  search?: string
+  status?: string
+  page?: string | number
+  per_page?: string | number
+}) => {
+  try {
+    const response = await api.get("/api/payrolls/periods", { params })
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchPayrollPeriod = async (id: string) => {
+  try {
+    const response = await api.get(`/api/payrolls/periods/${id}`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const updatePayrollPeriod = async (id: string, data: { start_date: string; end_date: string }) => {
+  try {
+    const response = await api.patch(`/api/payrolls/periods/${id}`, data)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const refreshPayrollByRole = async (periodId: string, data: { role_name: string }) => {
+  try {
+    const response = await api.post(`/api/payrolls/period/${periodId}`, data)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
 /**
  * Paginated payslip history — filterable by month / year and searchable by
  * payslip number.

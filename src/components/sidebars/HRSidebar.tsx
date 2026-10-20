@@ -65,7 +65,7 @@ const sidebarNavigations: SidebarNavigation[] = [
     data: "payroll",
     permission: HRPersonnelPermission.CAN_MANAGE_PAYROLL,
     // "/hr/payroll/history" belongs to the history tab, not this entry.
-    exclude: ["/hr/payroll/history"],
+    exclude: ["/hr/payroll/history", "/hr/payroll/payslip/"],
   },
   {
     name: "Pay Rates",
@@ -76,7 +76,7 @@ const sidebarNavigations: SidebarNavigation[] = [
   },
   {
     name: "Payslip History",
-    url: "/hr/payroll/history",
+    url: "/hr/paylips",
     icon: <History />,
     data: "payslip-history",
     permission: HRPersonnelPermission.CAN_MANAGE_PAYROLL,

@@ -201,7 +201,6 @@ export interface UpdatePayrollDeductionsRequest {
  */
 export interface PayrollPeriod {
   id: string
-  role_id: number
   start_date: string
   end_date: string
   status: string // open, closed
@@ -258,6 +257,7 @@ export interface Payslip {
   id: string
   payroll_period_id: string
   employee_id: string
+  role_id?: number
   task_count: number
   gross_amount: string
   total_deductions: string
@@ -269,10 +269,10 @@ export interface Payslip {
   created_at?: string
   updated_at?: string
 
-  // relationships — the role lives on the payslip's period, since periods
-  // are per role
+  // relationships
   employee?: Employee
   payroll_period?: PayrollPeriod
+  role?: PayRateRole
   payslip_items?: PayslipItem[]
   deductions?: PayrollAdjustment[]
 }
@@ -281,6 +281,24 @@ export interface PayslipIndex {
   roles: PayRateRole[]
   periods: PayrollPeriod[]
   period: PayrollPeriod | null
+  payslips: Payslip[]
+}
+
+export interface PayrollPeriodWithCount extends PayrollPeriod {
+  payslips_count?: number
+}
+
+export interface PayrollPeriodsPagination extends Pagination {
+  data: PayrollPeriodWithCount[]
+  stats?: {
+    total: number
+    open: number
+    closed: number
+  }
+}
+
+export interface PayrollPeriodDetails {
+  period: PayrollPeriod
   payslips: Payslip[]
 }
 
