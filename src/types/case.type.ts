@@ -55,6 +55,7 @@ export interface FuneralCase {
     id: string;                   
     deceased_profile_id: string;   
     case_number: string;
+    address: string;
     interment_date: string | null;
     interment_time: string | null;
     interment_place: string | null;
@@ -105,6 +106,7 @@ export interface CreateFuneralCaseRequest {
     relationship?: string | null;
 
     // Funeral Case — required
+    address: string;
     interment_type: IntermentType;
 
     // Funeral Case — optional

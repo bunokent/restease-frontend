@@ -12,7 +12,11 @@ import TimeField from "./TimeField"
 
 type IntermentField = keyof Pick<
     CreateFuneralCaseRequest,
-    "interment_type" | "interment_date" | "interment_time" | "interment_place"
+    | "address"
+    | "interment_type"
+    | "interment_date"
+    | "interment_time"
+    | "interment_place"
 >
 
 const INTERMENT_TYPE_LABELS: Record<string, string> = {
@@ -41,6 +45,18 @@ const IntermentFields = ({ values, onChange, errors }: Props) => {
     }
     return (
         <div className="grid grid-cols-2 gap-4">
+            <div className="col-span-2 space-y-2">
+                <FieldLabel required>Address</FieldLabel>
+                <Input
+                    placeholder="e.g. 123 Main St, Barangay, City"
+                    value={values.address ?? ""}
+                    onChange={(e) => onChange("address", e.target.value)}
+                />
+                {errors?.address && (
+                    <p className="text-xs text-destructive">{errors.address}</p>
+                )}
+            </div>
+
             <div className="space-y-2">
                 <FieldLabel required>Interment Type</FieldLabel>
                 <Select
