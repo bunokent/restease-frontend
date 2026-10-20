@@ -4,6 +4,7 @@ import type { AxiosError } from "axios"
 import { toast } from "sonner"
 import { logout } from "@/services/auth.service.ts"
 import { useAuth } from "@/contexts/AuthContext.tsx"
+import SettingsPage from "@/components/employees/Settings"
 
 const Settings = () => {
   const { setUser } = useAuth()
@@ -26,11 +27,8 @@ const Settings = () => {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center text-3xl font-extrabold">
-      <div>Rider Settings Page</div>
-      <Button className="mt-2 cursor-pointer" onClick={handleLogout}>
-        Logout
-      </Button>
+    <div className="">
+      <SettingsPage />
     </div>
   )
 }

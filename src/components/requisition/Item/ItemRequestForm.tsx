@@ -31,6 +31,14 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
+import {
+    Combobox,
+    ComboboxContent,
+    ComboboxEmpty,
+    ComboboxInput,
+    ComboboxItem,
+    ComboboxList,
+} from "@/components/ui/combobox";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
@@ -197,18 +205,6 @@ function TruncatedSelectTrigger({
                 "w-full min-w-0 overflow-hidden [&>span]:truncate",
                 className
             )}
-        />
-    );
-}
-
-function TruncatedSelectItem({
-    className,
-    ...props
-}: React.ComponentProps<typeof SelectItem>) {
-    return (
-        <SelectItem
-            {...props}
-            className={cn("max-w-[calc(100vw-4rem)] truncate", className)}
         />
     );
 }
@@ -696,6 +692,32 @@ export default function RequestForm({ onSuccess }: Props) {
         return used;
     };
 
+    /* Combobox choices: server items plus the "Others" pseudo-item, and the
+       still-available details for the currently selected item. */
+    const itemChoices = [
+        { id: "others", name: "Others (Create New Item)" },
+        ...availableItems(),
+    ];
+    const selectedItem =
+        itemChoices.find((item) => item.id === draft.item_id) ?? null;
+
+    const detailChoices: { id: string; description: string }[] = [
+        ...(itemDetails[draft.item_id] ?? [])
+            .filter((detail) => {
+                const used = getUsedItemDetailIds(draft.item_id);
+                if (String(detail.id) === draft.item_detail_id) return true;
+                return !used.has(String(detail.id));
+            })
+            .map((detail) => ({
+                id: String(detail.id),
+                description: detail.description,
+            })),
+        { id: "others", description: "Others (Create New Detail)" },
+    ];
+    const selectedDetail =
+        detailChoices.find((detail) => detail.id === draft.item_detail_id) ??
+        null;
+
     const stagedSummary = (s: StagedItem) => {
         const name = s.isOtherItem
             ? s.item_name || "New item"
@@ -777,36 +799,36 @@ export default function RequestForm({ onSuccess }: Props) {
                     <div className="min-w-0 space-y-3">
                         <div className="min-w-0 space-y-1.5">
                             <Label className="text-xs">Item</Label>
-                            <Select
-                                value={draft.item_id}
-                                onValueChange={(value) =>
-                                    updateDraft("item_id", value ?? "")
+                            <Combobox
+                                items={itemChoices}
+                                itemToStringValue={(item) => item.name}
+                                value={selectedItem}
+                                onValueChange={(next) =>
+                                    updateDraft("item_id", next?.id ?? "")
                                 }
+                                autoHighlight
                             >
-                                <TruncatedSelectTrigger aria-invalid={!!errors?.item_id}>
-                                    <SelectValue placeholder="Select an item">
-                                        {draft.isOtherItem
-                                            ? "Others"
-                                            : draft.item_id
-                                            ? items.find((i) => i.id === draft.item_id)?.name
-                                            : "Select an item"}
-                                    </SelectValue>
-                                </TruncatedSelectTrigger>
-                                <SelectContent
-                                    alignItemWithTrigger={false}
-                                    sideOffset={4}
-                                    className="animate-none! max-h-[min(300px,var(--available-height))] overflow-y-auto"
-                                >
-                                    {availableItems().map((item) => (
-                                        <TruncatedSelectItem key={item.id} value={item.id}>
-                                            {item.name}
-                                        </TruncatedSelectItem>
-                                    ))}
-                                    <SelectItem value="others">
-                                        Others (Create New Item)
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
+                                <ComboboxInput
+                                    placeholder="Search or select an item"
+                                    className="w-full"
+                                    aria-invalid={!!errors?.item_id}
+                                />
+                                <ComboboxContent sideOffset={4}>
+                                    <ComboboxEmpty>
+                                        No item found.
+                                    </ComboboxEmpty>
+                                    <ComboboxList>
+                                        {(item) => (
+                                            <ComboboxItem
+                                                key={item.id}
+                                                value={item}
+                                            >
+                                                {item.name}
+                                            </ComboboxItem>
+                                        )}
+                                    </ComboboxList>
+                                </ComboboxContent>
+                            </Combobox>
                             <FieldError message={errors?.item_id?.[0]} />
                         </div>
 
@@ -819,67 +841,43 @@ export default function RequestForm({ onSuccess }: Props) {
                                         Loading...
                                     </div>
                                 ) : (
-                                    <Select
-                                        value={
-                                            draft.isOtherDetail
-                                                ? "others"
-                                                : draft.item_detail_id
+                                    <Combobox
+                                        items={detailChoices}
+                                        itemToStringValue={(detail) =>
+                                            detail.description
                                         }
-                                        onValueChange={(value) =>
-                                            updateDraft("item_detail_id", value ?? "")
+                                        value={selectedDetail}
+                                        onValueChange={(next) =>
+                                            updateDraft(
+                                                "item_detail_id",
+                                                next?.id ?? ""
+                                            )
                                         }
+                                        autoHighlight
                                     >
-                                        <TruncatedSelectTrigger
-                                            aria-invalid={!!errors?.item_detail_id}
-                                        >
-                                            <SelectValue placeholder="Select item detail">
-                                                {draft.isOtherDetail
-                                                    ? "Others (Create New Detail)"
-                                                    : draft.item_detail_id
-                                                    ? itemDetails[draft.item_id]?.find(
-                                                          (d) =>
-                                                              String(d.id) ===
-                                                              draft.item_detail_id
-                                                      )?.description
-                                                    : "Select item detail"}
-                                            </SelectValue>
-                                        </TruncatedSelectTrigger>
-                                        <SelectContent
-                                            alignItemWithTrigger={false}
-                                            className="max-w-[calc(100vw-2rem)]"
-                                        >
-                                            {itemDetails[draft.item_id] && (
-                                                <>
-                                                    {itemDetails[draft.item_id]
-                                                        .filter((detail) => {
-                                                            const used =
-                                                                getUsedItemDetailIds(
-                                                                    draft.item_id
-                                                                );
-                                                            if (
-                                                                String(detail.id) ===
-                                                                draft.item_detail_id
-                                                            )
-                                                                return true;
-                                                            return !used.has(
-                                                                String(detail.id)
-                                                            );
-                                                        })
-                                                        .map((detail) => (
-                                                            <TruncatedSelectItem
-                                                                key={detail.id}
-                                                                value={String(detail.id)}
-                                                            >
-                                                                {detail.description}
-                                                            </TruncatedSelectItem>
-                                                        ))}
-                                                    <SelectItem value="others">
-                                                        Others (Create New Detail)
-                                                    </SelectItem>
-                                                </>
-                                            )}
-                                        </SelectContent>
-                                    </Select>
+                                        <ComboboxInput
+                                            placeholder="Search or select item detail"
+                                            className="w-full"
+                                            aria-invalid={
+                                                !!errors?.item_detail_id
+                                            }
+                                        />
+                                        <ComboboxContent sideOffset={4}>
+                                            <ComboboxEmpty>
+                                                No detail found.
+                                            </ComboboxEmpty>
+                                            <ComboboxList>
+                                                {(detail) => (
+                                                    <ComboboxItem
+                                                        key={detail.id}
+                                                        value={detail}
+                                                    >
+                                                        {detail.description}
+                                                    </ComboboxItem>
+                                                )}
+                                            </ComboboxList>
+                                        </ComboboxContent>
+                                    </Combobox>
                                 )}
                                 <FieldError message={errors?.item_detail_id?.[0]} />
                             </div>
