@@ -926,7 +926,7 @@ const ViewFuneralCaseModal = ({
                                         className="w-full gap-1.5"
                                     >
                                         <Pencil className="h-3.5 w-3.5" />
-                                        Edit Case
+                                        Edit Deceased Details
                                     </Button>
                                 )}
                             </div>
@@ -952,7 +952,7 @@ const ViewFuneralCaseModal = ({
                         {onEdit && (
                             <Button onClick={onEdit} className="gap-1.5">
                                 <Pencil className="h-3.5 w-3.5" />
-                                Edit
+                                Edit Deceased Details
                             </Button>
                         )}
                     </div>
