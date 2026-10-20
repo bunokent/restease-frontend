@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom"
 import { useAuth } from "@/contexts/AuthContext"
-import { Home, History, Settings } from "lucide-react"
+import { Home, History, Settings, FilePlus2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 export default function RiderNavbar() {
@@ -15,6 +15,7 @@ export default function RiderNavbar() {
       url: `/${role}/home`,
       icon: Home,
     },
+    { name: "Request", url: `/${role}/request`, icon: FilePlus2 },
     {
       name: "History",
       url: `/${role}/history`,
@@ -29,7 +30,7 @@ export default function RiderNavbar() {
 
   return (
     <nav className="fixed right-0 bottom-0 left-0 z-40 border-t bg-background pb-[env(safe-area-inset-bottom)]">
-      <div className="grid h-16 grid-cols-3">
+      <div className="grid h-16 grid-cols-4">
         {navigations.map((nav) => {
           const Icon = nav.icon
 
