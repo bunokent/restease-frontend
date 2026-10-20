@@ -725,9 +725,9 @@ export default function RequestForm({ onSuccess }: Props) {
     return (
         <form
             onSubmit={handleSubmit}
-            className="flex h-full min-h-0 w-full flex-col overflow-hidden"
+            className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden"
         >
-            <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto overflow-x-hidden">
+            <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto overscroll-contain">
                 <p className="text-xs text-muted-foreground">
                     Fill out an item, add it to the list, then submit all at once.
                 </p>
@@ -795,7 +795,7 @@ export default function RequestForm({ onSuccess }: Props) {
                                 <SelectContent
                                     alignItemWithTrigger={false}
                                     sideOffset={4}
-                                    className="animate-none! `w-(--anchor-width)` max-h-[min(300px,var(--available-height))] overflow-y-auto"
+                                    className="animate-none! max-h-[min(300px,var(--available-height))] overflow-y-auto"
                                 >
                                     {availableItems().map((item) => (
                                         <TruncatedSelectItem key={item.id} value={item.id}>
