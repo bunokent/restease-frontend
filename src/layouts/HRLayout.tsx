@@ -41,11 +41,26 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     title: "Payslip History",
     subtitle: "Browse & search past payslips",
   },
+  paylips: {
+    title: "Payslip History",
+    subtitle: "Browse & search past payslips",
+  },
+  payslips: {
+    title: "Payslip History",
+    subtitle: "Browse & search past payslips",
+  },
 }
 
 function resolveMeta(pathname: string) {
   // Drop the role prefix (e.g. "hr")
   const segments = pathname.split("/").filter(Boolean).slice(1)
+
+  if (segments.length > 0 && segments[0] === "payslips") {
+    return { title: "Payslip History", subtitle: "Browse & search past payslips" }
+  }
+  if (segments.length > 0 && segments[0] === "paylips") {
+    return { title: "Payslip History", subtitle: "Browse & search past payslips" }
+  }
 
   // Try longest prefix first, then progressively shorter
   for (let i = segments.length; i >= 1; i--) {

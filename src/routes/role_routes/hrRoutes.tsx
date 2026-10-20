@@ -90,6 +90,16 @@ export const hrRoutes: RouteObject = {
           loader: payslipHistoryLoader,
         },
         {
+          path: "payslips/:id",
+          element: (
+            <PermissionRoute
+              permission={HRPersonnelPermission.CAN_MANAGE_PAYROLL}
+            />
+          ),
+          Component: PayslipDetails,
+          loader: payslipDetailsLoader,
+        },
+        {
           path: "payroll",
           element: (
             <PermissionRoute

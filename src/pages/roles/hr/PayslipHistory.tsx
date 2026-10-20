@@ -397,7 +397,7 @@ const PayslipHistoryPage = () => {
                         size="sm"
                         variant="outline"
                         className="cursor-pointer"
-                        onClick={() => navigate(`/hr/payroll/payslip/${payslip.id}`)}
+                        onClick={() => navigate(`/hr/payslips/${payslip.id}`)}
                       >
                         View
                       </Button>
