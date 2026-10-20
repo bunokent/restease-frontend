@@ -163,7 +163,7 @@ const taskReference = (item: PayslipItem) =>
  * column per role (carpenter → carpented, painter → painted, …).
  */
 const taskDate = (payslip: Payslip, item: PayslipItem) => {
-  switch (payslip.payroll_period?.role?.name) {
+  switch (payslip.role?.name ?? payslip.payroll_period?.role?.name) {
     case "driver":
       return item.source?.arrived_at
     case "carpenter":
@@ -315,7 +315,7 @@ const PayslipDetails = () => {
                   className="gap-1.5 rounded-full text-xs font-medium"
                 >
                   <User className="h-3 w-3" />
-                  {payslip.payroll_period?.role?.display_name ?? "—"}
+                  {payslip.role?.display_name ?? payslip.payroll_period?.role?.display_name ?? "—"}
                 </Badge>
                 <Badge
                   variant="outline"
@@ -596,7 +596,7 @@ const PayslipDetails = () => {
             />
             <InfoRow
               label="Role"
-              value={payslip.payroll_period?.role?.display_name ?? "—"}
+              value={payslip.role?.display_name ?? payslip.payroll_period?.role?.display_name ?? "—"}
             />
             <InfoRow
               label="Payroll Period"

@@ -12,7 +12,12 @@ import EmpDetails, {
 import RolesIndex, {
   employeesRolesLoader,
 } from "@/pages/roles/hr/roles/Index.tsx"
-import Payroll, { payrollLoader } from "@/pages/roles/hr/Payroll.tsx"
+import PayrollPeriods, {
+  payrollPeriodsLoader,
+} from "@/pages/roles/hr/Payroll.tsx"
+import PayrollPeriodDetails, {
+  payrollPeriodDetailsLoader,
+} from "@/pages/roles/hr/PayrollPeriodDetails.tsx"
 import PayRates, { payRatesLoader } from "@/pages/roles/hr/PayRates.tsx"
 import PayslipDetails, {
   payslipDetailsLoader,
@@ -75,6 +80,26 @@ export const hrRoutes: RouteObject = {
           ],
         },
         {
+          path: "paylips",
+          element: (
+            <PermissionRoute
+              permission={HRPersonnelPermission.CAN_MANAGE_PAYROLL}
+            />
+          ),
+          Component: PayslipHistory,
+          loader: payslipHistoryLoader,
+        },
+        {
+          path: "payslips/:id",
+          element: (
+            <PermissionRoute
+              permission={HRPersonnelPermission.CAN_MANAGE_PAYROLL}
+            />
+          ),
+          Component: PayslipDetails,
+          loader: payslipDetailsLoader,
+        },
+        {
           path: "payroll",
           element: (
             <PermissionRoute
@@ -84,8 +109,8 @@ export const hrRoutes: RouteObject = {
           children: [
             {
               index: true,
-              Component: Payroll,
-              loader: payrollLoader,
+              Component: PayrollPeriods,
+              loader: payrollPeriodsLoader,
             },
             {
               path: "history",
@@ -94,6 +119,11 @@ export const hrRoutes: RouteObject = {
             },
             {
               path: ":id",
+              Component: PayrollPeriodDetails,
+              loader: payrollPeriodDetailsLoader,
+            },
+            {
+              path: "payslip/:id",
               Component: PayslipDetails,
               loader: payslipDetailsLoader,
             },

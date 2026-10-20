@@ -1,58 +1,65 @@
-import { useState } from "react"
+import { useState, type ComponentType } from "react"
 import {
   useLoaderData,
   useNavigate,
-  useRevalidator,
   useSearchParams,
   type LoaderFunctionArgs,
 } from "react-router-dom"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
+import { Card, CardContent } from "@/components/ui/card.tsx"
 import { Input } from "@/components/ui/input.tsx"
 import { Label } from "@/components/ui/label.tsx"
 import { Spinner } from "@/components/ui/spinner.tsx"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog.tsx"
-import { ReceiptText, Sparkles, RefreshCw } from "lucide-react"
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog.tsx"
 import {
-  fetchPayslips,
-  fetchPayRates,
-  finalizePayslip,
-  generatePayslipDrafts,
-  refreshPayslipItems,
-  markPayslipPaid,
-  downloadPayslipPdf,
-} from "@/services/hris.service.ts"
-import type {
-  GeneratePayrollRequest,
-  PayRateIndex,
-  Payslip as PayslipRecord,
-  PayslipIndex,
-} from "@/types/hris.type.ts"
-import { getWeekEnd, getNextDay } from "@/lib/week.ts"
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select.tsx"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table.tsx"
+import PaginationFooter from "@/components/requisition/PaginationFooter.tsx"
+import { fetchPayrollPeriods, fetchPayRates, generatePayslipDrafts } from "@/services/hris.service.ts"
+import type { PayrollPeriodsPagination, PayRateIndex } from "@/types/hris.type.ts"
+import { formatPeriodRange, getWeekEnd } from "@/lib/week.ts"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
-import PayrollTable from "@/components/hris/PayrollTable.tsx"
-import PayrollAdjustmentDialog from "@/components/hris/PayrollAdjustmentDialog.tsx"
+import {
+  CalendarDays,
+  CheckCircle2,
+  Clock,
+  FileText,
+  Plus,
+  ReceiptText,
+  Sparkles,
+} from "lucide-react"
 
-interface PayrollPageData {
-  payRates: PayRateIndex
-  payslipIndex: PayslipIndex | null
-  roleId: number | null
-  startDate: string | null
-  endDate: string | null
+const PER_PAGE = 8
+
+interface PayrollPeriodsData {
+  periods: PayrollPeriodsPagination | null
+  year: string
+  month: string
+  status: string
+  payRates: PayRateIndex | null
 }
 
-/** Local (not UTC) YYYY-MM-DD, matching what <input type="date"> expects. */
 const formatDateInput = (date: Date): string => {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, "0")
@@ -74,507 +81,443 @@ const resolveErrorMessage = (error: unknown, fallback: string) => {
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const payrollLoader = async ({ request }: LoaderFunctionArgs) => {
+export const payrollPeriodsLoader = async ({ request }: LoaderFunctionArgs) => {
   try {
     const url = new URL(request.url)
+    const year = url.searchParams.get("year") ?? ""
+    const month = url.searchParams.get("month") ?? ""
+    const status = url.searchParams.get("status") ?? ""
+    const page = url.searchParams.get("page") ?? "1"
 
-    const payRatesResponse = await fetchPayRates()
-    const payRates = payRatesResponse.data as PayRateIndex
-
-    const roleIdParam = url.searchParams.get("role_id")
-    const roleId = roleIdParam
-      ? Number(roleIdParam)
-      : (payRates.roles[0]?.id ?? null)
-
-    // The range only counts as picked when both ends are in the URL — a
-    // partial selection falls through to the defaults below.
-    const pickedStart = url.searchParams.get("start_date")
-    const pickedEnd = url.searchParams.get("end_date")
-    const pickedRange =
-      pickedStart && pickedEnd ? { start: pickedStart, end: pickedEnd } : null
-
-    // Each role runs its own period; without a picked range the request goes
-    // out date-less so the role's period history can seed the defaults.
-    const payslipResponse = await fetchPayslips({
-      role_id: roleId ?? undefined,
-      start_date: pickedRange?.start,
-      end_date: pickedRange?.end,
+    const periodsRes = await fetchPayrollPeriods({
+      year: year || undefined,
+      month: month || undefined,
+      status: status || undefined,
+      page,
+      per_page: PER_PAGE,
     })
-    const payslipIndex = payslipResponse.data as PayslipIndex
-
-    // A fresh selection continues where the role's periods left off: the day
-    // after its latest span (or today when it has none), a week long.
-    const latestPeriodEnd = payslipIndex.periods.reduce<string | null>(
-      (latest, payrollPeriod) =>
-        latest === null || payrollPeriod.end_date > latest
-          ? payrollPeriod.end_date
-          : latest,
-      null
-    )
-    const startDate =
-      pickedRange?.start ??
-      (latestPeriodEnd
-        ? getNextDay(latestPeriodEnd)
-        : formatDateInput(new Date()))
-    const endDate = pickedRange?.end ?? getWeekEnd(startDate)
 
     return {
-      payRates,
-      payslipIndex,
-      roleId,
-      startDate,
-      endDate,
+      periods: periodsRes.data as PayrollPeriodsPagination,
+      year,
+      month,
+      status,
+      payRates: null,
     }
   } catch (error) {
     console.error(error as AxiosError)
-    return null
+    return {
+      periods: null,
+      year: "",
+      month: "",
+      status: "",
+      payRates: null,
+    } as PayrollPeriodsData
   }
 }
 
-const Payroll = () => {
-  const data = useLoaderData<PayrollPageData | null>()
-  const [searchParams] = useSearchParams()
+const PayrollPeriods = () => {
+  const data = useLoaderData<PayrollPeriodsData>()
   const navigate = useNavigate()
-  const revalidator = useRevalidator()
+  const [searchParams] = useSearchParams()
 
-  const payRates = data?.payRates?.pay_rates ?? []
-  const roles = data?.payRates?.roles ?? []
+  const periodsPagination = data.periods
+  const periods = periodsPagination?.data ?? []
+  const stats = periodsPagination?.stats
 
-  const payslipIndex = data?.payslipIndex ?? null
-  const managementRoles = payslipIndex?.roles ?? roles
-  const payslips = payslipIndex?.payslips ?? []
-  const period = payslipIndex?.period ?? null
-  const selectedRoleId =
-    data?.roleId && managementRoles.some((role) => role.id === data.roleId)
-      ? data.roleId
-      : (managementRoles[0]?.id ?? null)
-  const startDate = data?.startDate ?? null
-  const endDate = data?.endDate ?? null
+  const [yearFilter, setYearFilter] = useState<string>(data.year)
+  const [monthFilter, setMonthFilter] = useState<string>(data.month)
+  const [openCreate, setOpenCreate] = useState(false)
+  const [startDate, setStartDate] = useState<string>(formatDateInput(new Date()))
+  const [endDate, setEndDate] = useState<string>(() => getWeekEnd(formatDateInput(new Date())))
+  const [generating, setGenerating] = useState(false)
 
-  // Periods belong to a single role, so the toolbar action is decided by
-  // whether THIS role already has payslips for the selected range:
-  //   • none yet        → Generate Drafts (creates the role's period + drafts)
-  //   • already drafted → Refresh (re-scans the period's finished tasks)
-  // A closed period is settled, so it offers neither action.
-  const hasPayslips = payslips.length > 0
-  const periodClosed = period?.status === "closed"
-
-  // Drafts can only be priced from a pay rate, so generating is only offered
-  // when one of the role's pay rates covers the selected from/to range — the
-  // button makes way for a hint otherwise.
-  const hasRates =
-    selectedRoleId !== null &&
-    startDate !== null &&
-    endDate !== null &&
-    payRates.some(
-      (payRate) =>
-        payRate.role_id === selectedRoleId &&
-        payRate.effective_from <= startDate &&
-        (payRate.effective_to == null || payRate.effective_to >= endDate)
-    )
-
-  const [generating, setGenerating] = useState<boolean>(false)
-  const [finalizingId, setFinalizingId] = useState<string | null>(null)
-  const [downloadingId, setDownloadingId] = useState<string | null>(null)
-  const [openAdjustment, setOpenAdjustment] = useState<boolean>(false)
-  const [editingPayslip, setEditingPayslip] = useState<PayslipRecord | null>(
-    null
-  )
-  const [confirmFinalize, setConfirmFinalize] = useState<PayslipRecord | null>(
-    null
-  )
-  const [confirmMarkPaid, setConfirmMarkPaid] = useState<PayslipRecord | null>(
-    null
-  )
-  const [markingId, setMarkingId] = useState<string | null>(null)
-  const [paidDate, setPaidDate] = useState<string>(() =>
-    formatDateInput(new Date())
-  )
-
-  // The dialog seeds its list from the payslip it is handed, so always hand it
-  // the version from the revalidated list rather than the stale snapshot the
-  // click captured.
-  const editingPayslipFresh = editingPayslip
-    ? (payslips.find((record) => record.id === editingPayslip.id) ??
-      editingPayslip)
-    : null
-
-  // ─── Navigation (URL is the state) ───
   const navigateWith = (updates: Record<string, string | null>) => {
     const params = new URLSearchParams(searchParams)
 
     Object.entries(updates).forEach(([key, value]) => {
-      if (value === null) params.delete(key)
+      if (!value) params.delete(key)
       else params.set(key, value)
     })
+
+    if (!("page" in updates)) params.delete("page")
 
     navigate(`?${params.toString()}`)
   }
 
-  const handlePayrollRoleChange = (value: string) => {
-    navigateWith({ role_id: value })
+  const handleYearChange = (value: string) => {
+    setYearFilter(value)
+    navigateWith({ year: value === "all" ? null : value })
   }
 
-  // Picking a From date seeds a fresh week-long period (To = From + 6 days).
+  const handleMonthChange = (value: string) => {
+    setMonthFilter(value)
+    navigateWith({ month: value === "all" ? null : value })
+  }
+
+  const handleStatusChange = (value: string) => {
+    navigateWith({ status: value === "all" ? null : value })
+  }
+
+  const handlePageChange = (page: number) => {
+    navigateWith({ page: String(page) })
+  }
+
+  const hasFilters = Boolean(data.year || data.month || data.status)
+  const clearFilters = () => {
+    setYearFilter("")
+    setMonthFilter("")
+    navigateWith({ year: null, month: null, status: null })
+  }
+
+  const currentYear = new Date().getFullYear()
+  const yearOptions = Array.from({ length: 6 }, (_, i) => String(currentYear - i))
+  const monthOptions = [
+    { value: "1", label: "January" },
+    { value: "2", label: "February" },
+    { value: "3", label: "March" },
+    { value: "4", label: "April" },
+    { value: "5", label: "May" },
+    { value: "6", label: "June" },
+    { value: "7", label: "July" },
+    { value: "8", label: "August" },
+    { value: "9", label: "September" },
+    { value: "10", label: "October" },
+    { value: "11", label: "November" },
+    { value: "12", label: "December" },
+  ]
+
   const handleStartChange = (value: string) => {
-    if (!value || selectedRoleId === null) return
-
-    navigateWith({
-      role_id: String(selectedRoleId),
-      start_date: value,
-      end_date: getWeekEnd(value),
-    })
+    setStartDate(value)
+    if (value) {
+      setEndDate(getWeekEnd(value))
+    }
   }
 
-  // The To date stays free to adjust, but never past an ordered range.
-  const handleEndChange = (value: string) => {
-    if (!value || selectedRoleId === null) return
+  const handleGenerate = async () => {
+    if (!startDate || !endDate) {
+      toast.error("Please select a date range")
+      return
+    }
 
-    navigateWith({
-      role_id: String(selectedRoleId),
-      start_date: startDate && startDate <= value ? startDate : value,
-      end_date: value,
-    })
-  }
-
-  const runPayrollAction = async (
-    action: (
-      payload: GeneratePayrollRequest
-    ) => Promise<{ message?: string } | undefined>,
-    payload: GeneratePayrollRequest
-  ) => {
     setGenerating(true)
-
     try {
-      const response = await action(payload)
-
-      toast.success(response?.message)
-
-      // Pin the acted-on range in the URL so the reload stays on this batch
-      // even once a new period shifts the default (day after the latest).
-      const rangeAlreadyPinned =
-        searchParams.get("start_date") === payload.start_date &&
-        searchParams.get("end_date") === payload.end_date
-
-      if (rangeAlreadyPinned) {
-        revalidator.revalidate()
+      const response = await generatePayslipDrafts({
+        role_id: 1,
+        start_date: startDate,
+        end_date: endDate,
+      } as any)
+      toast.success(response?.message || "Payslip drafts generated successfully")
+      setOpenCreate(false)
+      const periodId = (response?.data as any)?.period?.id
+      if (periodId) {
+        navigate(`/hr/payroll/${periodId}`)
       } else {
-        navigateWith({
-          role_id: String(payload.role_id),
-          start_date: payload.start_date,
-          end_date: payload.end_date,
-        })
+        navigate(0)
       }
     } catch (error) {
-      toast.error(resolveErrorMessage(error, "Something went wrong"))
+      toast.error(resolveErrorMessage(error, "Failed to generate payslips"))
     } finally {
       setGenerating(false)
     }
   }
 
-  // Generating creates the role's period over the picked range…
-  const handleGenerate = () => {
-    if (selectedRoleId === null || !startDate || !endDate) return
-
-    runPayrollAction(generatePayslipDrafts, {
-      role_id: selectedRoleId,
-      start_date: startDate,
-      end_date: endDate,
-    })
-  }
-
-  // …while refreshing re-scans the period on display, whose own dates are
-  // the ones the backend already knows.
-  const handleRefresh = () => {
-    if (selectedRoleId === null || !startDate || !endDate) return
-
-    runPayrollAction(refreshPayslipItems, {
-      role_id: selectedRoleId,
-      start_date: period?.start_date ?? startDate,
-      end_date: period?.end_date ?? endDate,
-    })
-  }
-
-  const handleFinalize = async (target: PayslipRecord) => {
-    setFinalizingId(target.id)
-
-    try {
-      const response = await finalizePayslip(target.id)
-      toast.success(response?.message)
-      revalidator.revalidate()
-    } catch (error) {
-      toast.error(resolveErrorMessage(error, "Something went wrong"))
-    } finally {
-      setFinalizingId(null)
-      setConfirmFinalize(null)
-    }
-  }
-
-  const handleMarkPaid = async (target: PayslipRecord) => {
-    setMarkingId(target.id)
-
-    try {
-      const response = await markPayslipPaid(target.id, paidDate || undefined)
-      toast.success(response?.message)
-      revalidator.revalidate()
-    } catch (error) {
-      toast.error(resolveErrorMessage(error, "Something went wrong"))
-    } finally {
-      setMarkingId(null)
-      setConfirmMarkPaid(null)
-    }
-  }
-
-  const handleDownload = async (target: PayslipRecord) => {
-    setDownloadingId(target.id)
-
-    try {
-      await downloadPayslipPdf(target.id, target.payslip_number)
-    } catch (error) {
-      toast.error(resolveErrorMessage(error, "Failed to download payslip"))
-    } finally {
-      setDownloadingId(null)
-    }
-  }
-
-  const markPaidName = confirmMarkPaid
-    ? `${confirmMarkPaid.employee?.f_name ?? ""} ${confirmMarkPaid.employee?.l_name ?? ""}`.trim()
-    : ""
-
-  const confirmName = confirmFinalize
-    ? `${confirmFinalize.employee?.f_name ?? ""} ${confirmFinalize.employee?.l_name ?? ""}`.trim()
-    : ""
-
   return (
     <div className="container mx-auto max-w-6xl px-4 py-8">
-      {/* ─── Hero header ─── */}
       <div className="relative mb-6 overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 via-background to-background p-6 sm:p-8">
         <div
           aria-hidden
           className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-primary opacity-20 blur-3xl"
         />
 
-        <div className="relative space-y-3">
-          <Badge
-            variant="outline"
-            className="gap-1.5 rounded-full text-xs font-medium"
-          >
-            <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-            Drafts · Finalize · Settle
-          </Badge>
-
-          <div>
-            <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
-              Human Resources
-            </p>
-            <h1 className="mt-1 flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-              <ReceiptText className="h-7 w-7 text-primary sm:h-8 sm:w-8" />
+        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-3">
+            <Badge
+              variant="outline"
+              className="gap-1.5 rounded-full text-xs font-medium"
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
               Task-based Payroll
-            </h1>
+            </Badge>
+
+            <div>
+              <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
+                Human Resources
+              </p>
+              <h1 className="mt-1 flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+                <ReceiptText className="h-7 w-7 text-primary sm:h-8 sm:w-8" />
+                Payroll Periods
+              </h1>
+            </div>
+
+            <p className="max-w-xl text-sm text-muted-foreground">
+              Generate and manage payroll periods. Create a period to generate payslips for a role over a date range.
+            </p>
           </div>
 
-          <p className="max-w-xl text-sm text-muted-foreground">
-            Generate, finalize, and settle payslips per role over any date range
-            — each batch priced from the role's pay rates.
-          </p>
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <Button
+              size="lg"
+              className="cursor-pointer shadow-sm"
+              onClick={() => setOpenCreate(true)}
+            >
+              <Plus className="mr-1 h-4 w-4" />
+              Create Payroll Period
+            </Button>
+          </div>
+        </div>
+
+        <div className="relative mt-8 grid grid-cols-1 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3">
+          <Stat
+            label="Total Periods"
+            value={String(stats?.total ?? 0)}
+            icon={FileText}
+          />
+          <Stat
+            label="Open"
+            value={String(stats?.open ?? 0)}
+            icon={Clock}
+            valueClassName="text-amber-600 dark:text-amber-400"
+          />
+          <Stat
+            label="Closed"
+            value={String(stats?.closed ?? 0)}
+            icon={CheckCircle2}
+            valueClassName="text-green-600 dark:text-green-400"
+          />
         </div>
       </div>
 
-      {managementRoles.length === 0 ? (
-        <div className="rounded-xl border bg-card px-6 py-16 text-center shadow-sm">
-          <h3 className="mb-1 text-base font-semibold text-foreground">
-            No Payable Roles Found
-          </h3>
-          <p className="text-sm text-muted-foreground">
-            Payroll is available for drivers, carpenters, painters, and
-            designers.
-          </p>
-        </div>
-      ) : (
-        <>
-          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <Tabs
-              value={String(selectedRoleId ?? "")}
-              onValueChange={(value) => handlePayrollRoleChange(String(value))}
-            >
-              <TabsList className="w-full sm:w-fit">
-                {managementRoles.map((role) => (
-                  <TabsTrigger key={role.id} value={String(role.id)}>
-                    {role.display_name}
-                  </TabsTrigger>
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-muted-foreground">Year</span>
+            <Select value={yearFilter || "all"} onValueChange={handleYearChange}>
+              <SelectTrigger className="h-9 w-[110px] cursor-pointer text-xs">
+                <span>{yearFilter && yearFilter !== "all" ? yearFilter : "All"}</span>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Years</SelectItem>
+                {yearOptions.map((y) => (
+                  <SelectItem key={y} value={y}>
+                    {y}
+                  </SelectItem>
                 ))}
-              </TabsList>
-            </Tabs>
+              </SelectContent>
+            </Select>
+          </div>
 
-            <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-              {/* Period range picker — each role selects its own dates */}
-              <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1.5">
-                  <Label
-                    htmlFor="payroll-start-date"
-                    className="text-xs text-muted-foreground"
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-muted-foreground">Month</span>
+            <Select value={monthFilter || "all"} onValueChange={handleMonthChange}>
+              <SelectTrigger className="h-9 w-[140px] cursor-pointer text-xs">
+                <span>
+                  {monthFilter && monthFilter !== "all"
+                    ? monthOptions.find((m) => m.value === monthFilter)?.label
+                    : "All"}
+                </span>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Months</SelectItem>
+                {monthOptions.map((m) => (
+                  <SelectItem key={m.value} value={m.value}>
+                    {m.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-muted-foreground">Status</span>
+            <Select value={data.status || "all"} onValueChange={handleStatusChange}>
+              <SelectTrigger className="h-9 w-[130px] cursor-pointer text-xs">
+                <span>{data.status && data.status !== "all" ? data.status === "open" ? "Open" : "Closed" : "All"}</span>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Status</SelectItem>
+                <SelectItem value="open">Open</SelectItem>
+                <SelectItem value="closed">Closed</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {hasFilters && (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="cursor-pointer text-muted-foreground"
+              onClick={clearFilters}
+            >
+              Clear filters
+            </Button>
+          )}
+        </div>
+      </div>
+
+      <Card className="gap-0 overflow-hidden py-0">
+        <CardContent className="p-0">
+          {!periodsPagination ? (
+            <div className="flex flex-col items-center gap-2 py-16 text-center text-muted-foreground">
+              <FileText className="h-12 w-12 opacity-30" />
+              <p className="text-lg font-medium">Failed to load periods</p>
+              <p className="text-sm">Please try again later.</p>
+            </div>
+          ) : periods.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 py-16 text-center text-muted-foreground">
+              <ReceiptText className="h-12 w-12 opacity-30" />
+              <p className="text-lg font-medium">No payroll periods found</p>
+              <p className="text-sm">
+                {hasFilters
+                  ? "No periods match the current filters."
+                  : "Create a payroll period to get started."}
+              </p>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow className="bg-muted/50 hover:bg-muted/50">
+                  <TableHead className="pl-6">Period</TableHead>
+                  <TableHead className="w-[120px]">Status</TableHead>
+                  <TableHead className="w-[120px] text-center">Payslips</TableHead>
+                  <TableHead className="w-[90px] pr-6 text-right">Action</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {periods.map((period) => (
+                  <TableRow
+                    key={period.id}
+                    className="transition-colors hover:bg-muted/30"
                   >
-                    From
-                  </Label>
-                  <Input
-                    id="payroll-start-date"
-                    type="date"
-                    className="w-[9.5rem] cursor-pointer"
-                    value={startDate ?? ""}
-                    disabled={selectedRoleId === null}
-                    onChange={(event) => handleStartChange(event.target.value)}
-                  />
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Label
-                    htmlFor="payroll-end-date"
-                    className="text-xs text-muted-foreground"
-                  >
-                    To
-                  </Label>
-                  <Input
-                    id="payroll-end-date"
-                    type="date"
-                    className="w-[9.5rem] cursor-pointer"
-                    value={endDate ?? ""}
-                    disabled={selectedRoleId === null}
-                    onChange={(event) => handleEndChange(event.target.value)}
-                  />
-                </div>
+                    <TableCell className="text-sm text-muted-foreground">
+                      <div className="flex items-center gap-2">
+                        <CalendarDays className="h-4 w-4" />
+                        {formatPeriodRange(period.start_date, period.end_date)}
+                      </div>
+                    </TableCell>
+                    <TableCell>
+                      <Badge
+                        variant="outline"
+                        className={
+                          period.status === "closed"
+                            ? "bg-green-500/10 text-green-700 ring-green-500/20 dark:text-green-400"
+                            : "bg-amber-500/10 text-amber-700 ring-amber-500/20 dark:text-amber-400"
+                        }
+                      >
+                        {period.status === "closed" ? "Closed" : "Open"}
+                      </Badge>
+                    </TableCell>
+                    <TableCell className="text-center text-sm">
+                      {(period as any).payslips_count ?? "—"}
+                    </TableCell>
+                    <TableCell className="pr-6 text-right">
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        className="cursor-pointer"
+                        onClick={() => navigate(`/hr/payroll/${period.id}`)}
+                      >
+                        View
+                      </Button>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+
+        {periodsPagination && periods.length > 0 && (
+          <PaginationFooter
+            currentPage={periodsPagination.current_page}
+            lastPage={periodsPagination.last_page}
+            from={periodsPagination.from}
+            to={periodsPagination.to}
+            total={periodsPagination.total}
+            onPageChange={handlePageChange}
+            itemLabel="periods"
+          />
+        )}
+      </Card>
+
+      <Dialog open={openCreate} onOpenChange={setOpenCreate}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Create Payroll Period</DialogTitle>
+            <DialogDescription>
+              Select a date range to generate payslip drafts for all roles.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4">
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-2">
+                <Label htmlFor="start">From</Label>
+                <Input
+                  id="start"
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => handleStartChange(e.target.value)}
+                />
               </div>
-
-              {!periodClosed && !hasRates && (
-                <p className="text-xs text-muted-foreground">
-                  Add or adjust a pay rate covering the selected dates for this
-                  role.
-                </p>
-              )}
-
-              {!periodClosed && hasRates && (
-                <Button
-                  className="cursor-pointer shadow-sm"
-                  disabled={
-                    generating ||
-                    selectedRoleId === null ||
-                    !startDate ||
-                    !endDate
-                  }
-                  onClick={hasPayslips ? handleRefresh : handleGenerate}
-                >
-                  {generating ? (
-                    <Spinner className="mr-2 spin-in" />
-                  ) : hasPayslips ? (
-                    <RefreshCw className="mr-1.5 h-4 w-4" />
-                  ) : (
-                    <Sparkles className="mr-1.5 h-4 w-4" />
-                  )}
-                  {hasPayslips ? "Refresh" : "Generate Drafts"}
-                </Button>
-              )}
+              <div className="space-y-2">
+                <Label htmlFor="end">To</Label>
+                <Input
+                  id="end"
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                />
+              </div>
             </div>
           </div>
 
-          <PayrollTable
-            payslips={payslips}
-            period={period}
-            finalizingId={finalizingId}
-            downloadingId={downloadingId}
-            onView={(target) => navigate(`${target.id}`)}
-            onEditDeductions={(target) => {
-              setEditingPayslip(target)
-              setOpenAdjustment(true)
-            }}
-            onFinalize={(target) => setConfirmFinalize(target)}
-            onMarkPaid={(target) => {
-              setPaidDate(formatDateInput(new Date()))
-              setConfirmMarkPaid(target)
-            }}
-            onDownload={handleDownload}
-          />
-        </>
-      )}
-
-      <PayrollAdjustmentDialog
-        key={editingPayslipFresh ? editingPayslipFresh.id : "new-deduction"}
-        open={openAdjustment}
-        setOpen={setOpenAdjustment}
-        payslip={editingPayslipFresh}
-        onSuccess={() => revalidator.revalidate()}
-      />
-
-      <AlertDialog
-        open={confirmFinalize !== null}
-        onOpenChange={(open) => {
-          if (!open) setConfirmFinalize(null)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Finalize this payslip?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {confirmName
-                ? `${confirmName}'s payslip will be locked, assigned a payslip number and acknowledgement number, and can no longer be edited.`
-                : "This payslip will be locked, assigned a payslip number and acknowledgement number, and can no longer be edited."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel className="cursor-pointer">
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setOpenCreate(false)}>
               Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
-              className="cursor-pointer"
-              disabled={finalizingId !== null}
-              onClick={() => confirmFinalize && handleFinalize(confirmFinalize)}
-            >
-              {finalizingId !== null ? "Finalizing…" : "Finalize"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog
-        open={confirmMarkPaid !== null}
-        onOpenChange={(open) => {
-          if (!open) setConfirmMarkPaid(null)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Mark this payslip as paid?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {markPaidName
-                ? `${markPaidName}'s payslip will be settled and recorded as paid on the date below.`
-                : "This payslip will be settled and recorded as paid on the date below."}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-
-          <div className="space-y-2">
-            <Label htmlFor="payroll-date-paid">Date paid</Label>
-            <Input
-              id="payroll-date-paid"
-              type="date"
-              value={paidDate}
-              disabled={markingId !== null}
-              onChange={(event) => setPaidDate(event.target.value)}
-            />
-          </div>
-
-          <AlertDialogFooter>
-            <AlertDialogCancel className="cursor-pointer">
-              Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
-              className="cursor-pointer"
-              disabled={markingId !== null}
-              onClick={() => confirmMarkPaid && handleMarkPaid(confirmMarkPaid)}
-            >
-              {markingId !== null ? "Marking…" : "Mark as Paid"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+            </Button>
+            <Button onClick={handleGenerate} disabled={generating}>
+              {generating ? (
+                <>
+                  <Spinner className="mr-2" />
+                  Generating...
+                </>
+              ) : (
+                <>
+                  <Sparkles className="mr-2 h-4 w-4" />
+                  Generate
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
 
-export default Payroll
+function Stat({
+  label,
+  value,
+  icon: Icon,
+  valueClassName,
+}: {
+  label: string
+  value: string
+  icon: ComponentType<{ className?: string }>
+  valueClassName?: string
+}) {
+  return (
+    <div className="bg-background p-4">
+      <div className="flex items-center gap-2 text-xs font-medium tracking-wider text-muted-foreground uppercase">
+        <Icon className="h-3.5 w-3.5" />
+        {label}
+      </div>
+      <p className={`mt-2 truncate text-2xl font-semibold ${valueClassName || ""}`}>
+        {value}
+      </p>
+    </div>
+  )
+}
+
+export default PayrollPeriods
