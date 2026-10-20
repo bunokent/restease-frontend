@@ -281,44 +281,50 @@ const PayRatesPage = () => {
 
             <div className="flex flex-wrap items-center gap-2">
               {/* Month/year filter — rates whose effective window overlaps it */}
-              <Select
-                value={month || "all"}
-                onValueChange={(value) =>
-                  navigateWith({ month: value === "all" ? null : value })
-                }
-              >
-                <SelectTrigger className="h-9 w-[140px] cursor-pointer text-xs">
-                  <CalendarDays className="mr-1.5 h-3.5 w-3.5" />
-                  <SelectValue placeholder="Month" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Months</SelectItem>
-                  {MONTHS.map((label, index) => (
-                    <SelectItem key={label} value={String(index + 1)}>
-                      {label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Month</span>
+                <Select
+                  value={month || "all"}
+                  onValueChange={(value) =>
+                    navigateWith({ month: value === "all" ? null : value })
+                  }
+                >
+                  <SelectTrigger className="h-9 w-[140px] cursor-pointer text-xs">
+                    <CalendarDays className="mr-1.5 h-3.5 w-3.5" />
+                    <span>{month && month !== "all" ? MONTHS[Number(month) - 1] : "All"}</span>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Months</SelectItem>
+                    {MONTHS.map((label, index) => (
+                      <SelectItem key={label} value={String(index + 1)}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
-              <Select
-                value={year || "all"}
-                onValueChange={(value) =>
-                  navigateWith({ year: value === "all" ? null : value })
-                }
-              >
-                <SelectTrigger className="h-9 w-[110px] cursor-pointer text-xs">
-                  <SelectValue placeholder="Year" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Years</SelectItem>
-                  {YEARS.map((option) => (
-                    <SelectItem key={option} value={option}>
-                      {option}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-medium text-muted-foreground">Year</span>
+                <Select
+                  value={year || "all"}
+                  onValueChange={(value) =>
+                    navigateWith({ year: value === "all" ? null : value })
+                  }
+                >
+                  <SelectTrigger className="h-9 w-[110px] cursor-pointer text-xs">
+                    <span>{year && year !== "all" ? year : "All"}</span>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Years</SelectItem>
+                    {YEARS.map((option) => (
+                      <SelectItem key={option} value={option}>
+                        {option}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
 
               {hasFilters && (
                 <Button

@@ -290,17 +290,7 @@ export const generatePayslipDrafts = async (data: GeneratePayrollRequest) => {
   }
 }
 
-export const refreshPayslipItems = async (data: GeneratePayrollRequest) => {
-  try {
-    const response = await api.post("/api/payrolls/refresh", data)
-
-    if (response.status === 200) {
-      return response.data
-    }
-  } catch (error) {
-    throw error as AxiosError
-  }
-}
+// refreshPayslipItems removed; use refreshPayrollByRole.
 
 export const updatePayslipDeductions = async (
   id: string,

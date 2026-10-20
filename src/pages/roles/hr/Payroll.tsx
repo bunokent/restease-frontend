@@ -47,7 +47,6 @@ import {
   FileText,
   Plus,
   ReceiptText,
-  Search,
   Sparkles,
 } from "lucide-react"
 
@@ -55,7 +54,8 @@ const PER_PAGE = 8
 
 interface PayrollPeriodsData {
   periods: PayrollPeriodsPagination | null
-  search: string
+  year: string
+  month: string
   status: string
   payRates: PayRateIndex | null
 }
@@ -84,12 +84,14 @@ const resolveErrorMessage = (error: unknown, fallback: string) => {
 export const payrollPeriodsLoader = async ({ request }: LoaderFunctionArgs) => {
   try {
     const url = new URL(request.url)
-    const search = url.searchParams.get("search") ?? ""
+    const year = url.searchParams.get("year") ?? ""
+    const month = url.searchParams.get("month") ?? ""
     const status = url.searchParams.get("status") ?? ""
     const page = url.searchParams.get("page") ?? "1"
 
     const periodsRes = await fetchPayrollPeriods({
-      search: search || undefined,
+      year: year || undefined,
+      month: month || undefined,
       status: status || undefined,
       page,
       per_page: PER_PAGE,
@@ -97,7 +99,8 @@ export const payrollPeriodsLoader = async ({ request }: LoaderFunctionArgs) => {
 
     return {
       periods: periodsRes.data as PayrollPeriodsPagination,
-      search,
+      year,
+      month,
       status,
       payRates: null,
     }
@@ -105,7 +108,8 @@ export const payrollPeriodsLoader = async ({ request }: LoaderFunctionArgs) => {
     console.error(error as AxiosError)
     return {
       periods: null,
-      search: "",
+      year: "",
+      month: "",
       status: "",
       payRates: null,
     } as PayrollPeriodsData
@@ -121,7 +125,8 @@ const PayrollPeriods = () => {
   const periods = periodsPagination?.data ?? []
   const stats = periodsPagination?.stats
 
-  const [searchInput, setSearchInput] = useState<string>(data.search)
+  const [yearFilter, setYearFilter] = useState<string>(data.year)
+  const [monthFilter, setMonthFilter] = useState<string>(data.month)
   const [openCreate, setOpenCreate] = useState(false)
   const [startDate, setStartDate] = useState<string>(formatDateInput(new Date()))
   const [endDate, setEndDate] = useState<string>(() => getWeekEnd(formatDateInput(new Date())))
@@ -140,9 +145,14 @@ const PayrollPeriods = () => {
     navigate(`?${params.toString()}`)
   }
 
-  const handleSearchSubmit = (event: React.FormEvent<HTMLFormElement>) => {
-    event.preventDefault()
-    navigateWith({ search: searchInput.trim() })
+  const handleYearChange = (value: string) => {
+    setYearFilter(value)
+    navigateWith({ year: value === "all" ? null : value })
+  }
+
+  const handleMonthChange = (value: string) => {
+    setMonthFilter(value)
+    navigateWith({ month: value === "all" ? null : value })
   }
 
   const handleStatusChange = (value: string) => {
@@ -153,7 +163,29 @@ const PayrollPeriods = () => {
     navigateWith({ page: String(page) })
   }
 
-  const hasFilters = Boolean(data.search || data.status)
+  const hasFilters = Boolean(data.year || data.month || data.status)
+  const clearFilters = () => {
+    setYearFilter("")
+    setMonthFilter("")
+    navigateWith({ year: null, month: null, status: null })
+  }
+
+  const currentYear = new Date().getFullYear()
+  const yearOptions = Array.from({ length: 6 }, (_, i) => String(currentYear - i))
+  const monthOptions = [
+    { value: "1", label: "January" },
+    { value: "2", label: "February" },
+    { value: "3", label: "March" },
+    { value: "4", label: "April" },
+    { value: "5", label: "May" },
+    { value: "6", label: "June" },
+    { value: "7", label: "July" },
+    { value: "8", label: "August" },
+    { value: "9", label: "September" },
+    { value: "10", label: "October" },
+    { value: "11", label: "November" },
+    { value: "12", label: "December" },
+  ]
 
   const handleStartChange = (value: string) => {
     setStartDate(value)
@@ -257,40 +289,65 @@ const PayrollPeriods = () => {
       </div>
 
       <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <form
-          className="relative w-full sm:max-w-xs"
-          onSubmit={handleSearchSubmit}
-        >
-          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={searchInput}
-            placeholder="Search by role..."
-            className="h-9 pl-9 text-sm"
-            onChange={(event) => setSearchInput(event.target.value)}
-          />
-        </form>
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-muted-foreground">Year</span>
+            <Select value={yearFilter || "all"} onValueChange={handleYearChange}>
+              <SelectTrigger className="h-9 w-[110px] cursor-pointer text-xs">
+                <span>{yearFilter && yearFilter !== "all" ? yearFilter : "All"}</span>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Years</SelectItem>
+                {yearOptions.map((y) => (
+                  <SelectItem key={y} value={y}>
+                    {y}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Select value={data.status || "all"} onValueChange={handleStatusChange}>
-            <SelectTrigger className="h-9 w-[130px] cursor-pointer text-xs">
-              <SelectValue placeholder="Status" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Status</SelectItem>
-              <SelectItem value="open">Open</SelectItem>
-              <SelectItem value="closed">Closed</SelectItem>
-            </SelectContent>
-          </Select>
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-muted-foreground">Month</span>
+            <Select value={monthFilter || "all"} onValueChange={handleMonthChange}>
+              <SelectTrigger className="h-9 w-[140px] cursor-pointer text-xs">
+                <span>
+                  {monthFilter && monthFilter !== "all"
+                    ? monthOptions.find((m) => m.value === monthFilter)?.label
+                    : "All"}
+                </span>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Months</SelectItem>
+                {monthOptions.map((m) => (
+                  <SelectItem key={m.value} value={m.value}>
+                    {m.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-muted-foreground">Status</span>
+            <Select value={data.status || "all"} onValueChange={handleStatusChange}>
+              <SelectTrigger className="h-9 w-[130px] cursor-pointer text-xs">
+                <span>{data.status && data.status !== "all" ? data.status === "open" ? "Open" : "Closed" : "All"}</span>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Status</SelectItem>
+                <SelectItem value="open">Open</SelectItem>
+                <SelectItem value="closed">Closed</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
 
           {hasFilters && (
             <Button
               size="sm"
               variant="ghost"
               className="cursor-pointer text-muted-foreground"
-              onClick={() => {
-                setSearchInput("")
-                navigate({})
-              }}
+              onClick={clearFilters}
             >
               Clear filters
             </Button>

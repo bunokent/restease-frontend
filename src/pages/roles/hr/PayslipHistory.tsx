@@ -269,7 +269,7 @@ const PayslipHistoryPage = () => {
           <Select value={data.month || "all"} onValueChange={handleMonthChange}>
             <SelectTrigger className="h-9 w-[140px] cursor-pointer text-xs">
               <CalendarDays className="mr-1.5 h-3.5 w-3.5" />
-              <SelectValue placeholder="Month" />
+              <span>{data.month && data.month !== "all" ? MONTHS[Number(data.month) - 1] : "All"}</span>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Months</SelectItem>
@@ -283,7 +283,7 @@ const PayslipHistoryPage = () => {
 
           <Select value={data.year || "all"} onValueChange={handleYearChange}>
             <SelectTrigger className="h-9 w-[110px] cursor-pointer text-xs">
-              <SelectValue placeholder="Year" />
+              <span>{data.year && data.year !== "all" ? data.year : "All"}</span>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Years</SelectItem>
@@ -367,7 +367,7 @@ const PayslipHistoryPage = () => {
                       </div>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
-                      {payslip.payroll_period?.role?.display_name ?? "—"}
+                      {payslip.role?.display_name ?? payslip.payroll_period?.role?.display_name ?? "—"}
                     </TableCell>
                     <TableCell className="text-sm whitespace-nowrap text-muted-foreground">
                       {payslip.payroll_period
