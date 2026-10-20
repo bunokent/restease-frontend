@@ -33,7 +33,8 @@ import { extractApiError } from "@/lib/apiError"
 /**
  * Admin-only editor for a case's deceased profile (including the informant
  * block, which lives on the same `deceased_profiles` row), opened from the
- * wake schedule detail view.
+ * wake schedule detail view and from the "Edit Deceased Details" action on
+ * the cases list.
  */
 
 const SEX_LABELS: Record<string, string> = {
@@ -78,6 +79,11 @@ const EditDeceasedProfileDialog = ({
     >({})
     const [error, setError] = React.useState<string | null>(null)
     const [submitting, setSubmitting] = React.useState(false)
+
+    /* Keeps the native date picker from offering future dates,
+       matching the "must be before today" validation. */
+    const now = new Date()
+    const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`
 
     /* Prefill from the profile every time the dialog opens. */
     React.useEffect(() => {
@@ -238,16 +244,19 @@ const EditDeceasedProfileDialog = ({
 
                 <div className="max-h-[70vh] space-y-6 overflow-y-auto px-6 py-5">
                     {/* ---------- Profile ---------- */}
-                    <section className="space-y-4">
+                    <section className="space-y-4 border-t pt-5 first:border-t-0 first:pt-0">
                         <h3 className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
                             Profile
                         </h3>
 
-                        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 md:grid-cols-3">
                             <TextField
                                 id="dp-f-name"
                                 label="First Name"
                                 required
+                                placeholder="e.g. Juan"
+                                maxLength={255}
+                                autoComplete="given-name"
                                 value={values.f_name ?? ""}
                                 error={fieldErrors.f_name}
                                 disabled={submitting}
@@ -257,6 +266,9 @@ const EditDeceasedProfileDialog = ({
                                 id="dp-l-name"
                                 label="Last Name"
                                 required
+                                placeholder="e.g. Dela Cruz"
+                                maxLength={255}
+                                autoComplete="family-name"
                                 value={values.l_name ?? ""}
                                 error={fieldErrors.l_name}
                                 disabled={submitting}
@@ -266,6 +278,9 @@ const EditDeceasedProfileDialog = ({
                                 id="dp-m-name"
                                 label="Middle Name"
                                 optional
+                                placeholder="e.g. Santos"
+                                maxLength={255}
+                                autoComplete="additional-name"
                                 value={values.m_name ?? ""}
                                 error={fieldErrors.m_name}
                                 disabled={submitting}
@@ -273,8 +288,10 @@ const EditDeceasedProfileDialog = ({
                             />
 
                             <SelectField
+                                id="dp-sex"
                                 label="Sex"
                                 required
+                                placeholder="Select sex"
                                 value={values.sex}
                                 labels={SEX_LABELS}
                                 error={fieldErrors.sex}
@@ -296,22 +313,34 @@ const EditDeceasedProfileDialog = ({
                                 <Input
                                     id="dp-dob"
                                     type="date"
+                                    max={todayIso}
                                     value={values.dob ?? ""}
                                     disabled={submitting}
+                                    aria-invalid={
+                                        fieldErrors.dob ? true : undefined
+                                    }
+                                    aria-describedby={
+                                        fieldErrors.dob ? "dp-dob-error" : undefined
+                                    }
                                     onChange={(event) =>
                                         set("dob", event.target.value)
                                     }
                                 />
                                 {fieldErrors.dob && (
-                                    <p className="text-xs text-destructive">
+                                    <p
+                                        id="dp-dob-error"
+                                        className="text-xs text-destructive"
+                                    >
                                         {fieldErrors.dob}
                                     </p>
                                 )}
                             </div>
 
                             <SelectField
+                                id="dp-civil-status"
                                 label="Civil Status"
                                 optional
+                                placeholder="Select civil status"
                                 value={values.civil_status ?? ""}
                                 labels={CIVIL_STATUS_LABELS}
                                 error={fieldErrors.civil_status}
@@ -331,6 +360,8 @@ const EditDeceasedProfileDialog = ({
                                 id="dp-place-of-death"
                                 label="Place of Death"
                                 optional
+                                placeholder="e.g. Manila"
+                                maxLength={255}
                                 value={values.place_of_death ?? ""}
                                 error={fieldErrors.place_of_death}
                                 disabled={submitting}
@@ -340,6 +371,8 @@ const EditDeceasedProfileDialog = ({
                                 id="dp-religion"
                                 label="Religion"
                                 optional
+                                placeholder="e.g. Roman Catholic"
+                                maxLength={100}
                                 value={values.religion ?? ""}
                                 error={fieldErrors.religion}
                                 disabled={submitting}
@@ -349,6 +382,8 @@ const EditDeceasedProfileDialog = ({
                                 id="dp-nationality"
                                 label="Nationality"
                                 optional
+                                placeholder="e.g. Filipino"
+                                maxLength={100}
                                 value={values.nationality ?? ""}
                                 error={fieldErrors.nationality}
                                 disabled={submitting}
@@ -358,6 +393,8 @@ const EditDeceasedProfileDialog = ({
                                 id="dp-occupation"
                                 label="Occupation"
                                 optional
+                                placeholder="e.g. Engineer"
+                                maxLength={255}
                                 value={values.occupation ?? ""}
                                 error={fieldErrors.occupation}
                                 disabled={submitting}
@@ -367,6 +404,8 @@ const EditDeceasedProfileDialog = ({
                                 id="dp-father"
                                 label="Father's Name"
                                 optional
+                                placeholder="e.g. Robert Dela Cruz"
+                                maxLength={255}
                                 value={values.name_of_father ?? ""}
                                 error={fieldErrors.name_of_father}
                                 disabled={submitting}
@@ -376,6 +415,8 @@ const EditDeceasedProfileDialog = ({
                                 id="dp-mother"
                                 label="Mother's Maiden Name"
                                 optional
+                                placeholder="e.g. Maria Santos"
+                                maxLength={255}
                                 value={values.mother_maid_name ?? ""}
                                 error={fieldErrors.mother_maid_name}
                                 disabled={submitting}
@@ -386,50 +427,12 @@ const EditDeceasedProfileDialog = ({
                         </div>
                     </section>
 
-                    {/* ---------- Informant ---------- */}
-                    <section className="space-y-4">
-                        <h3 className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                            Informant
-                        </h3>
-
-                        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-                            <TextField
-                                id="dp-informant"
-                                label="Informant Name"
-                                optional
-                                value={values.informant_name ?? ""}
-                                error={fieldErrors.informant_name}
-                                disabled={submitting}
-                                onChange={(next) => set("informant_name", next)}
-                            />
-                            <TextField
-                                id="dp-relationship"
-                                label="Relationship"
-                                optional
-                                value={values.relationship ?? ""}
-                                error={fieldErrors.relationship}
-                                disabled={submitting}
-                                onChange={(next) => set("relationship", next)}
-                            />
-                            <TextField
-                                id="dp-phone"
-                                label="Phone"
-                                optional
-                                type="tel"
-                                value={values.phone_number ?? ""}
-                                error={fieldErrors.phone_number}
-                                disabled={submitting}
-                                onChange={(next) => set("phone_number", next)}
-                            />
-                        </div>
-                    </section>
-
                     {error && (
                         <p className="text-sm text-destructive">{error}</p>
                     )}
                 </div>
 
-                <DialogFooter className="gap-2 border-t bg-muted/30 px-6 py-4">
+                <DialogFooter className="gap-2 border-t bg-muted/30 px-6 py-4 mb-[-1px]">
                     <Button
                         variant="ghost"
                         onClick={() => onOpenChange(false)}
@@ -495,6 +498,8 @@ const TextField = ({
     error,
     disabled,
     placeholder,
+    maxLength,
+    autoComplete,
     onChange,
 }: {
     id: string
@@ -506,6 +511,8 @@ const TextField = ({
     error?: string
     disabled?: boolean
     placeholder?: string
+    maxLength?: number
+    autoComplete?: string
     onChange: (value: string) => void
 }) => (
     <div className="space-y-2">
@@ -521,13 +528,22 @@ const TextField = ({
             placeholder={placeholder}
             value={value}
             disabled={disabled}
+            maxLength={maxLength}
+            autoComplete={autoComplete}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${id}-error` : undefined}
             onChange={(event) => onChange(event.target.value)}
         />
-        {error && <p className="text-xs text-destructive">{error}</p>}
+        {error && (
+            <p id={`${id}-error`} className="text-xs text-destructive">
+                {error}
+            </p>
+        )}
     </div>
 )
 
 const SelectField = ({
+    id,
     label,
     required,
     optional,
@@ -539,6 +555,7 @@ const SelectField = ({
     placeholder,
     onChange,
 }: {
+    id: string
     label: string
     required?: boolean
     optional?: boolean
@@ -551,13 +568,22 @@ const SelectField = ({
     onChange: (value: string) => void
 }) => (
     <div className="space-y-2">
-        <FieldLabel label={label} required={required} optional={optional} />
+        <FieldLabel
+            htmlFor={id}
+            label={label}
+            required={required}
+            optional={optional}
+        />
         <Select
             value={value}
             onValueChange={(next) => onChange(next ?? "")}
             disabled={disabled}
         >
-            <SelectTrigger>
+            <SelectTrigger
+                id={id}
+                aria-invalid={error ? true : undefined}
+                aria-describedby={error ? `${id}-error` : undefined}
+            >
                 <SelectValue placeholder={placeholder ?? `Select ${label.toLowerCase()}`}>
                     {labels[value] ?? null}
                 </SelectValue>
@@ -570,7 +596,11 @@ const SelectField = ({
                 ))}
             </SelectContent>
         </Select>
-        {error && <p className="text-xs text-destructive">{error}</p>}
+        {error && (
+            <p id={`${id}-error`} className="text-xs text-destructive">
+                {error}
+            </p>
+        )}
     </div>
 )
 

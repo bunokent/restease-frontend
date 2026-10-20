@@ -115,19 +115,7 @@ const RequestPortal = () => {
 
             {/* Creation modal — bottom sheet on mobile, centered on desktop */}
             <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent
-                    className={cn(
-                        
-
-                        // Desktop
-                        "sm:rounded-xl",
-
-                        // Mobile: centered horizontally, near the bottom
-                        "max-sm:fixed max-sm:left-1/2 max-sm:top-auto",
-                        "max-sm:bottom-4 max-sm:translate-x-[-50%]",
-                        "max-sm:translate-y-0 max-sm:rounded-2xl"
-                    )}
-                >
+                <DialogContent className="max-h-[92vh] overflow-y-auto rounded-t-3xl max-sm:top-auto max-sm:bottom-0 max-sm:left-1/2 max-sm:w-[92vw] max-sm:max-w-[450px] max-sm:-translate-x-1/2 max-sm:translate-y-0 max-sm:rounded-b-none sm:max-w-lg">
                     <DialogHeader className="shrink-0 border-b px-4 py-3 sm:px-6">
                         <DialogTitle>
                             New {TAB_TITLES[activeTab]} Request

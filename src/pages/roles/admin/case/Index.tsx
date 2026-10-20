@@ -5,12 +5,13 @@ import { toast } from "sonner"
 import Header from "@/components/case/Header"
 import FuneralCaseTableList from "@/components/case/CaseTableList"
 import ViewFuneralCaseModal from "@/components/case/ViewCaseModal"
-import EditFuneralCaseModal from "@/components/case/EditCaseModal"
+import EditDeceasedProfileDialog from "@/components/case/EditDeceasedProfileDialog"
 import CreateCaseModal from "@/components/case/create/CreateCaseModal"
 import type { FuneralCase, FuneralCasePagination } from "@/types/case.type"
 import type { Client } from "@/types/plan.type"
 import { fetchCases } from "@/services/case.service"
 import { fetchClients } from "@/services/plan.service"
+import { useCanEditCase } from "@/lib/wakeRoutes"
 
 /* ============================================================
  * LOADER
@@ -69,6 +70,10 @@ const Index = () => {
   const [openCreate, setOpenCreate] = useState(Boolean(prefillClientId))
 
   const isLoading = state === "loading"
+
+  // The case-update endpoint is admin-only; the frontdesk shares this page
+  // view-only (matches the wake schedule edit gating).
+  const canEdit = useCanEditCase()
 
   /* ---------- Filter helpers ---------- */
   const commitSearch = (value: string) => {
@@ -170,26 +175,31 @@ const Index = () => {
           setOpenView(false)
           setCurrentCase(null)
         }}
-        onEdit={() => {
-          setOpenView(false)
-          setOpenEdit(true)
-        }}
+        onEdit={
+          canEdit
+            ? () => {
+                setOpenView(false)
+                setOpenEdit(true)
+              }
+            : undefined
+        }
         onApproved={handleApproved}
       />
 
-      <EditFuneralCaseModal
-        open={openEdit}
-        funeralCase={currentCase}
-        onClose={() => {
-          setOpenEdit(false)
-          setCurrentCase(null)
-        }}
-        onSuccess={() => {
-          setOpenEdit(false)
-          setCurrentCase(null)
-          revalidate()
-        }}
-      />
+      {currentCase && (
+        <EditDeceasedProfileDialog
+          open={openEdit}
+          onOpenChange={(next) => {
+            if (!next) {
+              setOpenEdit(false)
+              setCurrentCase(null)
+            }
+          }}
+          funeralCase={currentCase}
+          profile={currentCase.deceased_profile}
+          onSaved={handleApproved}
+        />
+      )}
     </div>
   )
 }

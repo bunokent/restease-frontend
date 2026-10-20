@@ -255,7 +255,7 @@ export default function JobRequestForm({ onSuccess } : Props) {
                 </Card>
 
                 {/* Sticky Submit Button */}
-                <div className="fixed bottom-16 left-0 right-0 border-t bg-background p-4">
+                <div className="fixed bottom-0 left-0 right-0 border-t p-4">
                     <div className="mx-auto max-w-md">
                         <Button
                             type="submit"
