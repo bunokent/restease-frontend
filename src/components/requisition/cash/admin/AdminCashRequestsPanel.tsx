@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { CheckCircle2, Clock, ReceiptText, Wallet } from "lucide-react";
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -10,24 +11,21 @@ import {
     fetchAdminCashReimbursementRequests,
 } from "@/services/requisition.service";
 import type {
-    CashDisbursementRequest,
     CashRequest,
     CashRequestKind,
     CashRequestPagination,
-    CashReimbursementRequest,
 } from "@/types/requisition.type";
 
 import { toast } from "sonner";
 
-import AdminCashRequestReviewDialog from "./AdminCashRequestReviewDialog";
 import AdminCashRequestTable from "./AdminCashRequestTable";
 
 const PAGE_SIZE = 10;
 
 /**
  * Admin-only processing workspace. Disbursement and reimbursement queues live
- * on one page, switched with tabs, each with status tabs, a paginated desktop
- * table, and an inline review dialog.
+ * on one page, switched with tabs, each with status tabs and a paginated
+ * desktop table. Picking a request opens the dedicated processing page.
  */
 export default function AdminCashRequestsPanel() {
     const [kind, setKind] = useState<CashRequestKind>("disbursement");
@@ -41,7 +39,8 @@ export default function AdminCashRequestsPanel() {
         null
     );
     const [loading, setLoading] = useState(true);
-    const [selected, setSelected] = useState<CashRequest | null>(null);
+
+    const navigate = useNavigate();
 
     const isDisbursement = kind === "disbursement";
     const awaitingStatus = isDisbursement
@@ -98,21 +97,17 @@ export default function AdminCashRequestsPanel() {
 
             setRequests(data.data);
             setMeta(data);
-
-            // Keep the open review dialog in sync so the history trail shows
-            // the latest entry of the request being processed.
-            setSelected((current) =>
-                current
-                    ? (data.data.find((request) => request.id === current.id) ??
-                      current)
-                    : current,
-            );
         } catch (error) {
             console.error(error);
             toast.error("Failed to load cash requests.");
         } finally {
             setLoading(false);
         }
+    }
+
+    /** Open the dedicated processing page of a request. */
+    function openRequest(request: CashRequest) {
+        navigate(`/admin/cash-requests/${kind}/${request.id}`);
     }
 
     function changeKind(next: CashRequestKind) {
@@ -207,28 +202,11 @@ export default function AdminCashRequestsPanel() {
                     search={search}
                     onSearchChange={setSearch}
                     onRefresh={load}
-                    onReview={setSelected}
+                    onReview={openRequest}
                     meta={meta}
                     onPageChange={setPage}
                 />
             </div>
-
-            {selected && kind === "disbursement" && (
-                <AdminCashRequestReviewDialog
-                    kind="disbursement"
-                    request={selected as CashDisbursementRequest}
-                    onChanged={load}
-                    onOpenChange={(open) => !open && setSelected(null)}
-                />
-            )}
-            {selected && kind === "reimbursement" && (
-                <AdminCashRequestReviewDialog
-                    kind="reimbursement"
-                    request={selected as CashReimbursementRequest}
-                    onChanged={load}
-                    onOpenChange={(open) => !open && setSelected(null)}
-                />
-            )}
         </div>
     );
 }
