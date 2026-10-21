@@ -50,6 +50,8 @@ export interface FuneralCase {
   id: string
   deceased_profile_id: string
   case_number: string
+  /** Date the wake actually starts; null until staff pick one. */
+  wake_start_date: string | null
   address: string
   interment_date: string | null
   interment_time: string | null
@@ -144,6 +146,8 @@ export interface UpdateDeceasedProfilePayload {
 }
 
 export interface UpdateInternmentPayload {
+  /** `YYYY-MM-DD` the wake starts, or null to clear — drives the board's Date column. */
+  wake_start_date?: string | null
   /** `YYYY-MM-DD`, or null to clear — may sit in the past for an ongoing wake. */
   interment_date?: string | null
   /** 24-hour `HH:MM` (the API validates `H:i`), or null to clear. */
@@ -269,10 +273,10 @@ export interface ReturnEquipmentPayload {
 export interface WakeScheduleEntry {
   id: string
   case_number: string
-  /** Date the wake/case was filed. */
+  /** Date the wake starts (falls back to the case's filing date). */
   date: string | null
   name: string | null
-  interment_address: string | null
+  address: string | null
   internment_date: string | null
   internment_time: string | null
   internment_place: string | null
