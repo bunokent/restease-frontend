@@ -20,15 +20,15 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Archive, CalendarCheck, Loader2, MapPin } from "lucide-react"
+import { CalendarDays, CalendarCheck, Loader2, MapPin } from "lucide-react"
 import TimeField from "@/components/case/create/TimeField"
 import type { FuneralCase, IntermentType } from "@/types/case.type"
 import { updateInternment } from "@/services/case.service"
 import { extractApiError } from "@/lib/apiError"
 
 /**
- * Admin-only editor for a case's internment details, opened from the
- * "Case & Internment" card on the wake schedule detail view.
+ * Admin-only editor for a case's wake start date and internment details,
+ * opened from the "Case & Internment" card on the wake schedule detail view.
  *
  * The API hands `interment_time` back as `02:30 PM` while <TimeField> works
  * in 24-hour `14:30`, so the value is converted on the way in and sent back
@@ -71,6 +71,7 @@ const EditInternmentDialog = ({
   const [place, setPlace] = React.useState("")
   const [type, setType] = React.useState<IntermentType>("burial")
   const [address, setAddress] = React.useState("") // ← NEW
+  const [wakeStartDate, setWakeStartDate] = React.useState("")
 
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>(
     {}
@@ -81,6 +82,7 @@ const EditInternmentDialog = ({
   /* Prefill from the case every time the dialog opens. */
   React.useEffect(() => {
     if (!open) return
+    setWakeStartDate(funeralCase.wake_start_date?.slice(0, 10) ?? "")
     setDate(funeralCase.interment_date?.slice(0, 10) ?? "")
     setTime(to24Hour(funeralCase.interment_time))
     setPlace(funeralCase.interment_place ?? "")
@@ -113,6 +115,7 @@ const EditInternmentDialog = ({
     try {
       setSubmitting(true)
       const updated = await updateInternment(funeralCase.id, {
+        wake_start_date: wakeStartDate || null,
         interment_date: date || null,
         interment_time: time || `00:00`,
         interment_place: place.trim() || null,
@@ -156,15 +159,15 @@ const EditInternmentDialog = ({
         <DialogHeader className="space-y-3 border-b bg-muted/30 px-6 py-5">
           <div className="flex items-start gap-3">
             <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">
-              <Archive className="h-5 w-5" />
+              <CalendarDays className="h-5 w-5" />
             </div>
 
             <div className="space-y-1">
               <DialogTitle className="text-base font-semibold">
-                Edit Internment Details
+                Edit Wake &amp; Internment Details
               </DialogTitle>
               <DialogDescription className="text-sm leading-relaxed">
-                Update when and where the interment for{" "}
+                Set when the wake starts and update where the interment for{" "}
                 <span className="font-medium text-foreground">
                   {funeralCase.case_number}
                 </span>{" "}
@@ -204,6 +207,29 @@ const EditInternmentDialog = ({
           </div>
 
           <div className="grid grid-cols-2 gap-4">
+            <div className="space-y-2">
+              <Label>
+                Wake Start Date
+                <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                  (Optional)
+                </span>
+              </Label>
+              <Input
+                type="date"
+                value={wakeStartDate}
+                disabled={submitting}
+                onChange={(event) => {
+                  setWakeStartDate(event.target.value)
+                  clearFieldError("wake_start_date")
+                }}
+              />
+              {fieldErrors.wake_start_date && (
+                <p className="text-xs text-destructive">
+                  {fieldErrors.wake_start_date}
+                </p>
+              )}
+            </div>
+
             <div className="space-y-2">
               <Label>
                 Interment Type
@@ -265,7 +291,7 @@ const EditInternmentDialog = ({
               error={fieldErrors.interment_time}
             />
 
-            <div className="space-y-2">
+            <div className="col-span-2 space-y-2">
               <Label>
                 Interment Place
                 <span className="ml-1.5 text-xs font-normal text-muted-foreground">

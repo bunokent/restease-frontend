@@ -343,6 +343,11 @@ const WakeScheduleDetail = () => {
             <CardContent className="px-5">
               <div className="grid grid-cols-2 gap-4 rounded-lg border bg-card p-4 sm:grid-cols-2">
                 <Field
+                  label="Wake Start Date"
+                  value={formatDate(funeralCase.wake_start_date)}
+                  icon={CalendarDays}
+                />
+                <Field
                   label="Address"
                   value={funeralCase.address}
                   icon={MapPin}

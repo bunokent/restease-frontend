@@ -25,7 +25,6 @@ import {
   Phone,
   RefreshCw,
   Search,
-  Tag,
   User,
   X,
 } from "lucide-react"
@@ -370,7 +369,6 @@ const WakeScheduleIndex = () => {
                       <TableHead className="min-w-[190px]">
                         Internment
                       </TableHead>
-                      <TableHead className="min-w-[170px]">Service</TableHead>
                       <TableHead className="min-w-[190px]">
                         Contact Person
                       </TableHead>
@@ -431,11 +429,15 @@ const WakeScheduleIndex = () => {
                           </Badge>
                         </TableCell>
 
-                        {/* Address */}
+                        {/* Address — truncated to a single line; the full
+                            value is available via the native tooltip. */}
                         <TableCell>
-                          <div className="flex w-[220px] max-w-[220px] items-start gap-1.5">
-                            <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                            <span className="line-clamp-2 truncate text-sm text-muted-foreground">
+                          <div className="flex w-[220px] max-w-[220px] items-center gap-1.5">
+                            <MapPin className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                            <span
+                              title={row.address ?? undefined}
+                              className="min-w-0 truncate text-sm text-muted-foreground"
+                            >
                               {row.address ?? "—"}
                             </span>
                           </div>
@@ -469,16 +471,6 @@ const WakeScheduleIndex = () => {
                               Not yet scheduled
                             </span>
                           )}
-                        </TableCell>
-
-                        {/* Service */}
-                        <TableCell>
-                          <div className="flex items-start gap-1.5">
-                            <Tag className="mt-0.5 h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                            <span className="text-sm">
-                              {row.service ?? "—"}
-                            </span>
-                          </div>
                         </TableCell>
 
                         {/* Contact */}
