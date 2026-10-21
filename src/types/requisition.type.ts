@@ -371,6 +371,33 @@ export type CashReimbursementStatus =
 
 export type CashRequestKind = "disbursement" | "reimbursement";
 
+/** What happened in a cash request's history trail. */
+export type CashRequestHistoryAction =
+    | "created"
+    | "updated"
+    | "returned"
+    | "resubmitted"
+    | "cancelled";
+
+/** A single field change recorded in the history trail. */
+export interface CashRequestChange {
+    field: string;
+    label: string;
+    from: string | null;
+    to: string | null;
+}
+
+/** One entry of a cash request's history trail. */
+export interface CashRequestUpdate {
+    id: number;
+    action: CashRequestHistoryAction;
+    status: string | null;
+    changes: CashRequestChange[];
+    note: string | null;
+    created_at: string;
+    edited_by?: CashRequestEmployee | null;
+}
+
 /** Minimal shape returned by the backend `EmployeeResource`. */
 export interface CashRequestEmployee {
     id: string;
@@ -413,6 +440,8 @@ export interface CashDisbursementRequest {
     reviewed_by?: CashRequestEmployee | null;
     form_generated_by?: CashRequestEmployee | null;
     completed_by?: CashRequestEmployee | null;
+    /** History trail — every edit and workflow step of the request. */
+    updates?: CashRequestUpdate[];
 }
 
 export interface CashReimbursementRequest {
@@ -447,6 +476,8 @@ export interface CashReimbursementRequest {
     reviewed_by?: CashRequestEmployee | null;
     form_generated_by?: CashRequestEmployee | null;
     completed_by?: CashRequestEmployee | null;
+    /** History trail — every edit and workflow step of the request. */
+    updates?: CashRequestUpdate[];
 }
 
 export type CashRequest = CashDisbursementRequest | CashReimbursementRequest;

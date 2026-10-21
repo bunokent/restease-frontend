@@ -98,6 +98,15 @@ export default function AdminCashRequestsPanel() {
 
             setRequests(data.data);
             setMeta(data);
+
+            // Keep the open review dialog in sync so the history trail shows
+            // the latest entry of the request being processed.
+            setSelected((current) =>
+                current
+                    ? (data.data.find((request) => request.id === current.id) ??
+                      current)
+                    : current,
+            );
         } catch (error) {
             console.error(error);
             toast.error("Failed to load cash requests.");
