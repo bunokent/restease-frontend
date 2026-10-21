@@ -87,6 +87,17 @@ export default function CashRequestList({ kind, currentUserId }: Props) {
                     : await fetchCashReimbursementRequests(params);
 
             setRequests(data.requests);
+
+            // Keep the open details sheet in sync with the refreshed data so
+            // the history trail shows the entry of a request that was just
+            // edited.
+            setSelected((current) =>
+                current
+                    ? (data.requests.find(
+                          (request) => request.id === current.id,
+                      ) ?? current)
+                    : current,
+            );
         } catch (error) {
             console.error(error);
             toast.error("Failed to load cash requests.");

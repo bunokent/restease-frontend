@@ -50,6 +50,7 @@ import type { AxiosError } from "axios";
 
 import CashDisbursementForm from "./CashDisbursementForm";
 import CashReimbursementForm from "./CashReimbursementForm";
+import CashRequestHistory from "./CashRequestHistory";
 import {
     cashStatusStyle,
     dateTime,
@@ -610,6 +611,13 @@ export default function CashRequestDetailsSheet({
                                     )}
                                 </div>
                             </div>
+
+                            {/* History trail — compact for phones */}
+                            <CashRequestHistory
+                                updates={request.updates}
+                                currentEmployeeId={request.employee?.id}
+                                variant="employee"
+                            />
 
                             {/* Bottom breathing room */}
                             <div className="h-4" />

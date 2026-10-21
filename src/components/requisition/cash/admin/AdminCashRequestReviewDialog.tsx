@@ -56,9 +56,11 @@ import type {
 import { toast } from "sonner";
 import type { AxiosError } from "axios";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/contexts/AuthContext";
 
 import DocumentPreviewDialog from "@/components/requisition/DocumentPreviewDialog";
 
+import CashRequestHistory from "../CashRequestHistory";
 import {
     cashStatusStyle,
     dateTime,
@@ -135,6 +137,11 @@ export default function AdminCashRequestReviewDialog({
         null
     );
     const [previewOpen, setPreviewOpen] = useState(false);
+
+    // The signed-in admin — the requester's name is skipped in the trail when
+    // the admin is the one who filed the request.
+    const { user } = useAuth();
+    const currentEmployeeId = user?.employee?.id ?? null;
 
     const [rejectionReason, setRejectionReason] = useState("");
     const [returnReason, setReturnReason] = useState("");
@@ -569,6 +576,18 @@ export default function AdminCashRequestReviewDialog({
                                     once the signed form is returned.
                                 </p>
                             )}
+                        </div>
+                    )}
+
+                    {/* History trail — shared with the requester */}
+                    {(request.updates?.length ?? 0) > 0 && (
+                        <div className="rounded-xl border p-4">
+                            <CashRequestHistory
+                                updates={request.updates}
+                                currentEmployeeId={currentEmployeeId}
+                                variant="admin"
+                                className="mt-0"
+                            />
                         </div>
                     )}
 

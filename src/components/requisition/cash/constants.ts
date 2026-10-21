@@ -190,6 +190,21 @@ export function dateTime(value?: string | null): string {
     });
 }
 
+/** Compact timestamp for narrow (mobile) layouts. */
+export function dateTimeCompact(value?: string | null): string {
+    if (!value) return "—";
+
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "—";
+
+    return date.toLocaleString("en-PH", {
+        month: "short",
+        day: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+    });
+}
+
 export function employeeName(
     employee?: { f_name?: string; l_name?: string } | null
 ): string {
