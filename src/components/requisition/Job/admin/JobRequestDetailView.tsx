@@ -427,13 +427,27 @@ export default function JobRequestDetailView({ request: initial }: Props) {
                             </>
                         )}
 
-                        {(isCompleted || isCancelled) && (
-                            <p className="text-xs text-muted-foreground">
-                                {isCompleted
-                                    ? "This job request has been verified and completed."
-                                    : "This job request was cancelled."}
-                            </p>
-                        )}
+                        <div className="flex flex-col items-end gap-2">
+                            {isCompleted && (
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={downloadPdf}
+                                    disabled={loading}
+                                >
+                                    <Download className="mr-1 h-4 w-4" />
+                                    Download Fulfillment Record
+                                </Button>
+                            )}
+
+                            {(isCompleted || isCancelled) && (
+                                <p className="text-xs text-muted-foreground">
+                                    {isCompleted
+                                        ? "This job request has been verified and completed."
+                                        : "This job request was cancelled."}
+                                </p>
+                            )}
+                        </div>
                     </div>
                 </div>
 
@@ -728,15 +742,6 @@ export default function JobRequestDetailView({ request: initial }: Props) {
                             title="Fulfillment record"
                             actions={
                                 <>
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        onClick={downloadPdf}
-                                        disabled={loading}
-                                    >
-                                        <Download className="mr-1 h-4 w-4" />
-                                        PDF
-                                    </Button>
                                     {canEditFulfillment && (
                                         <Button
                                             variant="outline"

@@ -24,8 +24,8 @@ export const SERVICE_PROVIDER_TYPES: {
     value: ServiceProviderType;
     label: string;
 }[] = [
-    { value: "internal", label: "Internal Employee" },
-    { value: "external", label: "External" },
+    { value: "in-house", label: "In-House" },
+    { value: "third-party", label: "Third-Party" },
 ];
 
 /** Statuses an employee can still act on (upload proof). */
@@ -96,7 +96,7 @@ export function providerLabel(
 ): string {
     if (!fulfillment) return "—";
 
-    if (fulfillment.provider_type === "internal") {
+    if (fulfillment.provider_type === "in-house") {
         return fulfillment.provider_employee
             ? employeeName(fulfillment.provider_employee)
             : "—";
