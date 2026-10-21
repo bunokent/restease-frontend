@@ -40,7 +40,8 @@ interface Props {
 
 /**
  * Presentational desktop table for the admin cash-request queue. Filtering,
- * pagination and the review dialog are owned by {@link AdminCashRequestsPanel}.
+ * pagination and navigation to the processing page are owned by
+ * {@link AdminCashRequestsPanel}.
  */
 export default function AdminCashRequestTable({
     kind,

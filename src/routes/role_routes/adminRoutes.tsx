@@ -67,6 +67,9 @@ import BodyRetrievalIndex, {
 } from "@/pages/roles/admin/body_retrieval/Index.tsx"
 import { PODetailLoader } from "@/pages/roles/pc/purchase_orders/Details"
 import CashRequestsIndex from "@/pages/roles/admin/requisition/cash_requests/Index.tsx"
+import CashRequestProcess, {
+  cashRequestProcessLoader,
+} from "@/pages/roles/admin/requisition/cash_requests/Process.tsx"
 import JobRequestsIndex from "@/pages/roles/admin/requisition/job_requests/Index.tsx"
 import JobRequestDetails, { jobRequestLoader } from "@/pages/roles/admin/requisition/job_requests/Details.tsx"
 
@@ -409,6 +412,11 @@ export const adminRoutes: RouteObject = {
         {
           path: "cash-requests",
           Component: CashRequestsIndex,
+        },
+        {
+          path: "cash-requests/:kind/:id",
+          Component: CashRequestProcess,
+          loader: cashRequestProcessLoader,
         },
         {
           path: "job-requests",
