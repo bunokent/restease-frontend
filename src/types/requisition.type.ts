@@ -181,7 +181,7 @@ export interface JobRequestEmployee {
 export type JobFulfillmentMode = "cash" | "credit";
 
 /** Who performs the work: an in-house employee or an external party. */
-export type ServiceProviderType = "internal" | "external";
+export type ServiceProviderType = "in-house" | "third-party";
 
 /** Lifecycle of a fulfillment record. */
 export type JobFulfillmentStatus =

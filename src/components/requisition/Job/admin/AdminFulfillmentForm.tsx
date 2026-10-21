@@ -57,7 +57,7 @@ export default function AdminFulfillmentForm({
         fulfillment?.service_description ?? defaultServiceDescription
     );
     const [providerType, setProviderType] = useState<ServiceProviderType>(
-        fulfillment?.provider_type ?? "external"
+        fulfillment?.provider_type ?? "third-party"
     );
     const [providerEmployeeId, setProviderEmployeeId] = useState(
         fulfillment?.provider_employee_id ?? ""
@@ -113,7 +113,7 @@ export default function AdminFulfillmentForm({
             : undefined);
 
     useEffect(() => {
-        if (providerType !== "internal") return;
+        if (providerType !== "in-house") return;
 
         let cancelled = false;
         setSearching(true);
@@ -147,12 +147,12 @@ export default function AdminFulfillmentForm({
             onFieldError?.("service_description", "Service description is required.");
             return;
         }
-        if (providerType === "internal" && !providerEmployeeId) {
-            onFieldError?.("provider_employee_id", "Select an internal employee.");
+        if (providerType === "in-house" && !providerEmployeeId) {
+            onFieldError?.("provider_employee_id", "Select an in-house employee.");
             return;
         }
-        if (providerType === "external" && !serviceProvider.trim()) {
-            onFieldError?.("service_provider", "Enter the external provider name.");
+        if (providerType === "third-party" && !serviceProvider.trim()) {
+            onFieldError?.("service_provider", "Enter the third-party provider name.");
             return;
         }
         if (parsedTotal === null || !Number.isFinite(parsedTotal) || parsedTotal < 0) {
@@ -171,9 +171,9 @@ export default function AdminFulfillmentForm({
             service_description: serviceDescription.trim(),
             provider_type: providerType,
             provider_employee_id:
-                providerType === "internal" ? providerEmployeeId : null,
+                providerType === "in-house" ? providerEmployeeId : null,
             service_provider:
-                providerType === "external" ? serviceProvider.trim() : null,
+                providerType === "third-party" ? serviceProvider.trim() : null,
             service_date: serviceDate || null,
             estimated_cost: estimatedCost ? Number(estimatedCost) : null,
             remarks: remarks.trim() || null,
@@ -244,9 +244,9 @@ export default function AdminFulfillmentForm({
                 </div>
             </div>
 
-            {providerType === "internal" ? (
+            {providerType === "in-house" ? (
                 <div className="space-y-2">
-                    <Label>Internal employee *</Label>
+                    <Label>In-House employee *</Label>
                     <div className="relative">
                         <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                         <Input
