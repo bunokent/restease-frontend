@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+    AlertCircle,
     CalendarIcon,
     Check,
     CheckCircle2,
@@ -127,15 +128,22 @@ function completedSteps(status: string): number {
     }
 }
 
-function extractErrorMessage(error: unknown): string {
+function extractErrorMessage(
+    error: unknown,
+    field?: string
+): string {
     const axiosError = error as AxiosError;
     const data = axiosError.response?.data as
         | { message?: string; errors?: Record<string, string[]> }
         | undefined;
 
     if (data?.errors) {
-        const first = Object.values(data.errors)[0]?.[0];
-        if (first) return first;
+        if (field) {
+            const first = data.errors[field]?.[0];
+            if (first) return first;
+        }
+        const firstAny = Object.values(data.errors)[0]?.[0];
+        if (firstAny) return firstAny;
     }
 
     return data?.message || "An error occurred";
@@ -239,6 +247,7 @@ export default function AdminCashRequestProcessView({
     const [releaseMethod, setReleaseMethod] = useState<PaymentMethod>("cash");
     const [reference, setReference] = useState("");
     const [releaseRemarks, setReleaseRemarks] = useState("");
+    const [releaseAmountError, setReleaseAmountError] = useState<string | null>(null);
 
     // The signed-in admin — the requester's name is skipped in the trail when
     // the admin is the one who filed the request.
@@ -332,6 +341,7 @@ export default function AdminCashRequestProcessView({
         setMode(null);
         setRejectionReason("");
         setReturnReason("");
+        setReleaseAmountError(null);
     }
 
     function openRelease() {
@@ -346,15 +356,25 @@ export default function AdminCashRequestProcessView({
     /** Run a workflow action and keep the page in sync with the response. */
     async function runAction(
         action: () => Promise<CashRequest>,
-        successMessage: string
+        successMessage: string,
+        options?: {
+            field?: string;
+            onFieldError?: (message: string) => void;
+        }
     ) {
         setLoading(true);
         try {
             const updated = await action();
             setRequest(updated);
             toast.success(successMessage);
+            options?.onFieldError?.("");
             closeMode();
         } catch (error) {
+            if (options?.onFieldError) {
+                // Prefer the field-specific message, fall back to the generic one.
+                const fieldMsg = extractErrorMessage(error, options.field);
+                options.onFieldError(fieldMsg);
+            }
             toast.error(extractErrorMessage(error));
         } finally {
             setLoading(false);
@@ -415,29 +435,51 @@ export default function AdminCashRequestProcessView({
     const release = () => {
         const amount = Number(releaseAmount);
 
+        setReleaseAmountError(null); // clear any previous backend error
+
         if (!amount || amount <= 0) {
-            toast.error("Enter a valid amount.");
+            setReleaseAmountError("Enter a valid amount.");
             return;
         }
+
+        const maxAmount = Number(detail.amount);
+        if (Number.isFinite(maxAmount) && maxAmount > 0 && amount > maxAmount) {
+            setReleaseAmountError(
+                `The amount released cannot exceed the ${
+                    isDisbursement ? "requested" : "reimbursement"
+                } amount of ${money(maxAmount)}.`
+            );
+            return;
+        }
+
+        // Field name the backend uses for validation errors on the amount.
+        const amountField = isDisbursement
+            ? "actual_disbursed_amount"
+            : "actual_reimbursed_amount";
 
         runAction(
             () =>
                 isDisbursement
                     ? disburseCashDisbursementRequest(request.id, {
-                          actual_disbursed_amount: amount,
-                          disbursed_at: releaseDate,
-                          actual_payment_method: releaseMethod,
-                          reference_number: reference.trim(),
-                          remarks: releaseRemarks || null,
-                      })
+                        actual_disbursed_amount: amount,
+                        disbursed_at: releaseDate,
+                        actual_payment_method: releaseMethod,
+                        reference_number: reference.trim(),
+                        remarks: releaseRemarks || null,
+                    })
                     : payCashReimbursementRequest(request.id, {
-                          actual_reimbursed_amount: amount,
-                          paid_at: releaseDate,
-                          actual_payment_method: releaseMethod,
-                          payment_reference_number: reference.trim(),
-                          remarks: releaseRemarks || null,
-                      }),
-            "Release details recorded. The form is ready to download."
+                        actual_reimbursed_amount: amount,
+                        paid_at: releaseDate,
+                        actual_payment_method: releaseMethod,
+                        payment_reference_number: reference.trim(),
+                        remarks: releaseRemarks || null,
+                    }),
+            "Release details recorded. The form is ready to download.",
+            {
+                field: amountField,
+                onFieldError: (message) =>
+                    setReleaseAmountError(message || null),
+            }
         );
     };
 
@@ -777,13 +819,37 @@ export default function AdminCashRequestProcessView({
                                 id="release-amount"
                                 type="number"
                                 min="0.01"
+                                max={detail.amount}
                                 step="0.01"
                                 value={releaseAmount}
-                                onChange={(e) =>
-                                    setReleaseAmount(e.target.value)
-                                }
+                                onChange={(e) => {
+                                    setReleaseAmount(e.target.value);
+                                    if (releaseAmountError) setReleaseAmountError(null);
+                                }}
                                 disabled={loading}
+                                aria-invalid={!!releaseAmountError}
+                                aria-describedby={
+                                    releaseAmountError ? "release-amount-error" : undefined
+                                }
+                                className={cn(
+                                    releaseAmountError &&
+                                        "border-destructive focus-visible:ring-destructive/30"
+                                )}
                             />
+                            {releaseAmountError ? (
+                                <p
+                                    id="release-amount-error"
+                                    className="flex items-start gap-1.5 text-xs text-destructive"
+                                >
+                                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                    <span>{releaseAmountError}</span>
+                                </p>
+                            ) : (
+                                <p className="text-xs text-muted-foreground">
+                                    Cannot exceed {money(detail.amount)} — releasing less than the
+                                    requested amount is allowed.
+                                </p>
+                            )}
                         </div>
                         <div className="space-y-2">
                             <Label htmlFor="release-date">
