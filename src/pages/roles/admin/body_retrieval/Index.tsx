@@ -6,6 +6,7 @@ import {
 } from "react-router-dom"
 import { toast } from "sonner"
 import {
+    Link2,
     Loader2,
     MapPin,
     Plus,
@@ -14,6 +15,7 @@ import {
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
 import { Input } from "@/components/ui/input"
 import BodyRetrievalTable from "@/components/body_retrieval/BodyRetrievalTable"
 import CreateBodyRetrievalModal from "@/components/body_retrieval/CreateBodyRetrievalModal"
@@ -90,6 +92,7 @@ const Index = () => {
     }, [loaded.records])
 
     const [openCreate, setOpenCreate] = useState(false)
+    const [createMode, setCreateMode] = useState<"new" | "existing">("new")
     const [openView, setOpenView] = useState(false)
     const [editingRecord, setEditingRecord] = useState<BodyRetrievalRecord | null>(
         null,
@@ -100,6 +103,13 @@ const Index = () => {
     const isLoading = state === "loading"
 
     const stats = records.stats
+    const pendingProfiles = stats?.pending_profiles ?? 0
+
+    const openCreateModal = (mode: "new" | "existing") => {
+        setCreateMode(mode)
+        setEditingRecord(null)
+        setOpenCreate(true)
+    }
 
     /* ---------- Search ---------- */
     const commitSearch = (value: string) => {
@@ -152,7 +162,7 @@ const Index = () => {
                         </p>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                         <Button
                             variant="outline"
                             size="sm"
@@ -167,8 +177,24 @@ const Index = () => {
                             Refresh
                         </Button>
                         <Button
+                            variant="outline"
                             size="sm"
-                            onClick={() => setOpenCreate(true)}
+                            onClick={() => openCreateModal("existing")}
+                        >
+                            <Link2 className="mr-2 h-4 w-4" />
+                            Link Existing Profile
+                            {pendingProfiles > 0 && (
+                                <Badge
+                                    variant="secondary"
+                                    className="ml-2 rounded-full px-1.5 text-[11px] tabular-nums"
+                                >
+                                    {pendingProfiles}
+                                </Badge>
+                            )}
+                        </Button>
+                        <Button
+                            size="sm"
+                            onClick={() => openCreateModal("new")}
                         >
                             <Plus className="mr-2 h-4 w-4" />
                             Record Retrieval
@@ -183,6 +209,11 @@ const Index = () => {
                             icon={MapPin}
                             label="Total records"
                             value={stats?.total ?? records.total}
+                        />
+                        <StatChip
+                            icon={Link2}
+                            label="Awaiting retrieval"
+                            value={pendingProfiles}
                         />
                     </div>
 
@@ -230,7 +261,7 @@ const Index = () => {
                         setCurrentRecord(record)
                         setOpenView(true)
                     }}
-                    onCreate={() => setOpenCreate(true)}
+                    onCreate={() => openCreateModal("new")}
                     onClearFilters={handleClearSearch}
                 />
             </div>
@@ -239,6 +270,7 @@ const Index = () => {
             <CreateBodyRetrievalModal
                 open={openCreate || editingRecord !== null}
                 record={editingRecord}
+                initialMode={createMode}
                 onClose={() => {
                     setOpenCreate(false)
                     setEditingRecord(null)

@@ -1,4 +1,4 @@
-import type { DeceasedProfile } from "@/types/case.type"
+import type { DeceasedProfile, FuneralCaseStatus } from "@/types/case.type"
 import type { Pagination } from "@/types/shared.types"
 
 /* ============================================================
@@ -50,6 +50,24 @@ export interface DriverOption {
     contact_number: string | null
 }
 
+/**
+ * A deceased profile that already sits behind a funeral case and still has
+ * no body retrieval record — i.e. one a retrieval can be linked to.
+ */
+export interface AvailableDeceasedProfile {
+    id: string
+    f_name: string
+    l_name: string
+    m_name: string | null
+    sex: DeceasedSex
+    dob: string | null
+    place_of_death: string | null
+    case_id: string | null
+    case_number: string | null
+    case_status: FuneralCaseStatus | null
+    case_count: number
+}
+
 /* ============================================================
  * REQUESTS
  * ============================================================ */
@@ -62,6 +80,13 @@ export type DeceasedCivilStatus =
     | "separated"
 
 export interface CreateBodyRetrievalRequest {
+    /**
+     * When set, the retrieval is linked to this existing deceased profile
+     * (it must already have a funeral case and no retrieval record). The
+     * deceased profile fields below are then ignored by the API.
+     */
+    deceased_profile_id?: string | null
+
     // Deceased profile
     f_name: string
     l_name: string
@@ -107,6 +132,8 @@ export type UpdateBodyRetrievalRequest = Omit<
 
 export interface BodyRetrievalStats {
     total: number
+    /** Deceased profiles with a funeral case but no retrieval yet. */
+    pending_profiles?: number
 }
 
 export interface BodyRetrievalPagination extends Pagination {
