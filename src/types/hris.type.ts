@@ -5,6 +5,75 @@ import type { Pagination } from "./shared.types.ts"
  *  =============== REQUESTS =======================
  */
 
+export interface EducationalBackgroundInput {
+  highest_attainment: string
+  degree_or_program?: string
+  field_of_study?: string
+  institution?: string
+  start_year?: number | string | null
+  end_year?: number | string | null
+  honors?: string
+}
+
+export interface CertificateInput {
+  certificate_name: string
+  issuing_organization: string
+  date_issued?: string | null
+  expiry_date?: string | null
+  credential_id?: string
+}
+
+export interface LicenseInput {
+  license_name: string
+  issuing_authority: string
+  license_number: string
+  date_issued?: string | null
+  expiry_date?: string | null
+  status?: string
+}
+
+/**
+ * The rows returned by the API for the three qualification tables.
+ */
+export interface EducationalBackground {
+  id: number
+  employee_id: string
+  highest_attainment: string
+  degree_or_program?: string | null
+  field_of_study?: string | null
+  institution?: string | null
+  start_year?: number | null
+  end_year?: number | null
+  honors?: string | null
+  created_at?: string
+  updated_at?: string
+}
+
+export interface Certificate {
+  id: number
+  employee_id: string
+  certificate_name: string
+  issuing_organization: string
+  date_issued?: string | null
+  expiry_date?: string | null
+  credential_id?: string | null
+  created_at?: string
+  updated_at?: string
+}
+
+export interface License {
+  id: number
+  employee_id: string
+  license_name: string
+  issuing_authority: string
+  license_number: string
+  date_issued?: string | null
+  expiry_date?: string | null
+  status?: string
+  created_at?: string
+  updated_at?: string
+}
+
 export interface CreateEmployeeRequest {
   email: string
   f_name: string
@@ -17,6 +86,9 @@ export interface CreateEmployeeRequest {
   address: string
   roles: Role["id"][]
   permissions: Permission["id"][]
+  educational_background?: EducationalBackgroundInput
+  certificates?: CertificateInput[]
+  licenses?: LicenseInput[]
 }
 
 export interface EditEmployeeRequest {
@@ -78,6 +150,9 @@ export interface Employee {
 
   // relationships
   user?: User
+  educational_background?: EducationalBackground
+  certificates?: Certificate[]
+  licenses?: License[]
 }
 
 export interface Role {
