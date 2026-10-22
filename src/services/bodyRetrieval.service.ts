@@ -37,6 +37,28 @@ export const fetchBodyRetrieval = async (
     }
 }
 
+/**
+ * Retrieval records that can still back a funeral case — the ones already
+ * used by a case are left out.
+ */
+export const fetchAvailableBodyRetrievals = async (
+    search = "",
+): Promise<BodyRetrievalRecord[]> => {
+    try {
+        const query = new URLSearchParams()
+        if (search) query.set("search", search)
+
+        const response = await api.get(
+            `/api/body-retrieval/available?${query.toString()}`,
+        )
+        if (response.status === 200)
+            return response.data.data.body_retrievals ?? []
+        throw new Error("Failed to fetch available body retrieval records")
+    } catch (error) {
+        throw error as AxiosError
+    }
+}
+
 export const fetchDrivers = async (): Promise<DriverOption[]> => {
     try {
         const response = await api.get("/api/body-retrieval/drivers")

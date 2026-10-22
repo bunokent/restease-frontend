@@ -15,6 +15,7 @@ import {
   Loader2,
   ChevronLeft,
   ChevronRight,
+  Ambulance,
 } from "lucide-react"
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -289,6 +290,7 @@ const FuneralCaseTableList = ({
                 <TableRow className="bg-muted/40 hover:bg-muted/40">
                   <TableHead className="min-w-[220px]">Deceased</TableHead>
                   <TableHead className="w-[150px]">Case #</TableHead>
+                  <TableHead className="min-w-[180px]">Retrieval</TableHead>
                   <TableHead className="w-[200px]">Interment</TableHead>
                   <TableHead className="min-w-[180px]">Location</TableHead>
                   <TableHead className="w-[120px] text-center">Type</TableHead>
@@ -354,6 +356,28 @@ const FuneralCaseTableList = ({
                         <span className="inline-flex items-center rounded-md bg-muted px-2 py-0.5 font-mono text-xs text-foreground">
                           {funeralCase.case_number}
                         </span>
+                      </TableCell>
+
+                      {/* Retrieval */}
+                      <TableCell>
+                        {funeralCase.body_retrieval_record ? (
+                          <div className="flex flex-col gap-0.5">
+                            <div className="flex items-center gap-1.5 text-sm">
+                              <Ambulance className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                              <span className="truncate">
+                                {funeralCase.body_retrieval_record.hospital_or_morgue ||
+                                  "Unknown location"}
+                              </span>
+                            </div>
+                            {!funeralCase.body_retrieval_record.death_certificate_received && (
+                              <span className="text-xs text-amber-600 dark:text-amber-400">
+                                No death certificate
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-sm text-muted-foreground">—</span>
+                        )}
                       </TableCell>
 
                       {/* Interment */}

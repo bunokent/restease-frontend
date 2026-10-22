@@ -80,7 +80,7 @@ const DeceasedProfileFields = ({ values, onChange, errors }: Props) => {
                 <FieldLabel required>First Name</FieldLabel>
                 <Input
                     placeholder="e.g. Juan"
-                    value={values.f_name}
+                    value={values.f_name ?? ""}
                     onChange={(e) => onChange("f_name", e.target.value)}
                 />
                 {errors?.f_name && (
@@ -92,7 +92,7 @@ const DeceasedProfileFields = ({ values, onChange, errors }: Props) => {
                 <FieldLabel required>Last Name</FieldLabel>
                 <Input
                     placeholder="e.g. Dela Cruz"
-                    value={values.l_name}
+                    value={values.l_name ?? ""}
                     onChange={(e) => onChange("l_name", e.target.value)}
                 />
                 {errors?.l_name && (
@@ -112,12 +112,12 @@ const DeceasedProfileFields = ({ values, onChange, errors }: Props) => {
             <div className="space-y-2">
                 <FieldLabel required>Sex</FieldLabel>
                 <Select
-                    value={values.sex}
+                    value={values.sex ?? ""}
                     onValueChange={(v) => onChange("sex", v as typeof values.sex)}
                 >
                     <SelectTrigger>
                         <SelectValue placeholder="Select sex">
-                            {SEX_LABELS[values.sex] ?? null}
+                            {SEX_LABELS[values.sex ?? ""] ?? null}
                         </SelectValue>
                     </SelectTrigger>
                     <SelectContent>
@@ -131,10 +131,10 @@ const DeceasedProfileFields = ({ values, onChange, errors }: Props) => {
             </div>
 
             <div className="space-y-2">
-                <FieldLabel required>Date of Birth</FieldLabel>
+                <FieldLabel optional>Date of Birth</FieldLabel>
                 <Input
                     type="date"
-                    value={values.dob}
+                    value={values.dob ?? ""}
                     onChange={(e) => onChange("dob", e.target.value)}
                 />
                 {errors?.dob && (

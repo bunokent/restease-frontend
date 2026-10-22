@@ -1,4 +1,5 @@
 import type { Client, ClientPackage } from "@/types/plan.type.ts"
+import type { BodyRetrievalRecord } from "@/types/bodyRetrieval.type"
 import type { Pagination } from "./shared.types"
 
 /**
@@ -49,6 +50,8 @@ export interface DeceasedProfile {
 export interface FuneralCase {
   id: string
   deceased_profile_id: string
+  /** The body retrieval record the case was filed from. */
+  body_retrieval_record_id: string | null
   case_number: string
   /** Date the wake actually starts; null until staff pick one. */
   wake_start_date: string | null
@@ -61,6 +64,7 @@ export interface FuneralCase {
 
   // relationships (only present when loaded)
   deceased_profile?: DeceasedProfile
+  body_retrieval_record?: BodyRetrievalRecord | null
   client_package?: ClientPackage
 }
 
@@ -85,14 +89,21 @@ export interface NewPackageInline {
 }
 
 export interface CreateFuneralCaseRequest {
-  // Deceased Profile — required
-  f_name: string
-  l_name: string
-  sex: Sex
-  dob: string
+  /**
+   * The body retrieval record this case is filed from, when one was
+   * picked. It owns the deceased profile, which the case reuses instead
+   * of creating a new one. Without it the deceased details below are
+   * required.
+   */
+  body_retrieval_record_id?: string | null
 
-  // Deceased Profile — optional
+  // Deceased Profile — required without a retrieval record, otherwise
+  // corrections on top of the record
+  f_name?: string | null
+  l_name?: string | null
   m_name?: string | null
+  sex?: Sex | null
+  dob?: string | null
   place_of_death?: string | null
   civil_status?: CivilStatus | null
   religion?: string | null
@@ -120,6 +131,10 @@ export interface CreateFuneralCaseRequest {
 
   // which beneficiary this case is for (used to mark them deceased)
   beneficiary_id?: number | null
+  /**
+   * True when the deceased is the client / plan holder themselves — their
+   * plan holder status then becomes "deceased".
+   */
   is_plan_holder?: boolean
 }
 
