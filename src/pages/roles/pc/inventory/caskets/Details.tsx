@@ -6,10 +6,17 @@ import type { Casket } from "@/types/inventory.type"
 import { ArrowLeftIcon } from "lucide-react"
 import { useLoaderData, type LoaderFunctionArgs } from "react-router-dom"
 
-export const inventoryCasketLoader = async ({ params }: LoaderFunctionArgs) => {
+export const inventoryCasketLoader = async ({
+  request,
+  params,
+}: LoaderFunctionArgs) => {
   try {
     const id = params.id ?? ""
-    const response = await fetchCasket(id)
+    const url = new URL(request.url)
+    const month = url.searchParams.get("month") || undefined
+    const year = url.searchParams.get("year") || undefined
+    const page = url.searchParams.get("page") || undefined
+    const response = await fetchCasket(id, { month, year, page })
     return response.data as Casket
   } catch (error) {
     console.error(error)

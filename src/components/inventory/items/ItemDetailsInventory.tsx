@@ -1,5 +1,5 @@
 import React from "react"
-import { Link } from "react-router-dom"
+import { Link, useSearchParams } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
@@ -11,6 +11,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import {
   Package,
   History,
@@ -53,26 +60,54 @@ export function ItemDetailsInventory({
   openAdjust,
   setOpenAdjust,
 }: ItemDetailsInventoryProps) {
-  const logs = item?.item_inventory_logs || []
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  const currentMonth = searchParams.get("month") || "all"
+  const currentYear = searchParams.get("year") || "all"
+
+  const logsPaginator = item?.item_inventory_logs
+  const logs = !Array.isArray(logsPaginator)
+    ? logsPaginator?.data || []
+    : logsPaginator || []
+
   const { user } = useAuth()
 
   const rolePath =
     user?.active_role === "property_custodian" ? "pc" : user?.active_role
 
-  const filteredLogs = logs.filter((log) => {
-    const type = log.type?.toLowerCase()
-    return (
-      type === "purchase" ||
-      type === "adjustment" ||
-      type === "delivery" ||
-      type === "request" ||
-      type === "return" ||
-      type === "dispatch" ||
-      type === "dispatch_return"
-    )
-  })
+  const handleMonthChange = (value: string) => {
+    const params = new URLSearchParams(searchParams)
+    if (value === "all") {
+      params.delete("month")
+    } else {
+      params.set("month", value)
+    }
+    params.delete("page")
+    setSearchParams(params)
+  }
 
-  const sortedLogs = [...filteredLogs].sort(
+  const handleYearChange = (value: string) => {
+    const params = new URLSearchParams(searchParams)
+    if (value === "all") {
+      params.delete("year")
+    } else {
+      params.set("year", value)
+    }
+    params.delete("page")
+    setSearchParams(params)
+  }
+
+  const handlePageChange = (newPage: number) => {
+    const params = new URLSearchParams(searchParams)
+    if (newPage > 1) {
+      params.set("page", String(newPage))
+    } else {
+      params.delete("page")
+    }
+    setSearchParams(params)
+  }
+
+  const sortedLogs = [...logs].sort(
     (a, b) =>
       new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
   )
@@ -346,14 +381,54 @@ export function ItemDetailsInventory({
         </div>
       </div>
 
-      <div className="mb-4 flex items-baseline justify-between">
+      <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
           <History className="h-4 w-4 text-muted-foreground" />
           Transaction History
         </h2>
-        <span className="text-xs text-muted-foreground">
-          {sortedLogs.length} record{sortedLogs.length === 1 ? "" : "s"}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          {/* Month Select */}
+          <Select value={currentMonth} onValueChange={handleMonthChange}>
+            <SelectTrigger className="h-9 w-[130px]">
+              <SelectValue placeholder="Month" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Months</SelectItem>
+              <SelectItem value="January">January</SelectItem>
+              <SelectItem value="February">February</SelectItem>
+              <SelectItem value="March">March</SelectItem>
+              <SelectItem value="April">April</SelectItem>
+              <SelectItem value="May">May</SelectItem>
+              <SelectItem value="June">June</SelectItem>
+              <SelectItem value="July">July</SelectItem>
+              <SelectItem value="August">August</SelectItem>
+              <SelectItem value="September">September</SelectItem>
+              <SelectItem value="October">October</SelectItem>
+              <SelectItem value="November">November</SelectItem>
+              <SelectItem value="December">December</SelectItem>
+            </SelectContent>
+          </Select>
+
+          {/* Year Select */}
+          <Select value={currentYear} onValueChange={handleYearChange}>
+            <SelectTrigger className="h-9 w-[110px]">
+              <SelectValue placeholder="Year" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Years</SelectItem>
+              <SelectItem value="2024">2024</SelectItem>
+              <SelectItem value="2025">2025</SelectItem>
+              <SelectItem value="2026">2026</SelectItem>
+              <SelectItem value="2027">2027</SelectItem>
+            </SelectContent>
+          </Select>
+
+          <span className="text-xs text-muted-foreground ml-2">
+            {!Array.isArray(logsPaginator)
+              ? `${logsPaginator?.total ?? logs.length} record(s)`
+              : `${logs.length} record(s)`}
+          </span>
+        </div>
       </div>
 
       <Card className="gap-0 overflow-hidden py-0">
@@ -515,6 +590,40 @@ export function ItemDetailsInventory({
             </div>
           )}
         </CardContent>
+
+        {logsPaginator && !Array.isArray(logsPaginator) && logsPaginator.last_page > 1 && (
+          <div className="flex items-center justify-between border-t px-6 py-3 text-sm">
+            <span className="text-muted-foreground">
+              Showing {logsPaginator.from ?? 0}–{logsPaginator.to ?? 0} of {logsPaginator.total}
+            </span>
+
+            <div className="flex items-center gap-2">
+              <Button
+                size="sm"
+                variant="outline"
+                className="cursor-pointer"
+                disabled={logsPaginator.current_page <= 1}
+                onClick={() => handlePageChange(logsPaginator.current_page - 1)}
+              >
+                Previous
+              </Button>
+
+              <span className="text-muted-foreground">
+                Page {logsPaginator.current_page} of {logsPaginator.last_page}
+              </span>
+
+              <Button
+                size="sm"
+                variant="outline"
+                className="cursor-pointer"
+                disabled={logsPaginator.current_page >= logsPaginator.last_page}
+                onClick={() => handlePageChange(logsPaginator.current_page + 1)}
+              >
+                Next
+              </Button>
+            </div>
+          </div>
+        )}
       </Card>
 
       <AdjustItemInventoryDialog

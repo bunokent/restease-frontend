@@ -70,6 +70,14 @@ export interface ItemDetailPagination extends Pagination {
   }
 }
 
+export interface CasketInventoryLogPagination extends Pagination {
+  data: CasketInventoryLog[]
+}
+
+export interface ItemInventoryLogPagination extends Pagination {
+  data: ItemInventoryLog[]
+}
+
 export interface CasketInventoryLog {
   id: number
   casket_id: Casket["id"]
@@ -97,7 +105,7 @@ export interface Casket {
   stock: number
   created_at: string
   updated_at: string | null
-  casket_inventory_logs?: CasketInventoryLog[]
+  casket_inventory_logs?: CasketInventoryLogPagination | CasketInventoryLog[]
   item_detail?: ItemDetail
 }
 
