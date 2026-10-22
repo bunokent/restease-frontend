@@ -1,6 +1,8 @@
 import { useState } from "react"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
+import { addDays, format } from "date-fns" // ✅ Import date-fns helpers
+
 import {
   Dialog,
   DialogContent,
@@ -26,6 +28,11 @@ interface RequestProductionDialogProps {
   onSuccess?: () => void
 }
 
+// ✅ Helper function to get exactly 1 week from today
+const getDefaultDeadline = () => {
+  return format(addDays(new Date(), 7), "yyyy-MM-dd")
+}
+
 const RequestProductionDialog = ({
   open,
   onOpenChange,
@@ -40,7 +47,7 @@ const RequestProductionDialog = ({
 
   const [form, setForm] = useState({
     quantity: 1,
-    deadline: "",
+    deadline: getDefaultDeadline(), // ✅ Apply default here
     carpenter_id: undefined as string | undefined,
     painter_id: undefined as string | undefined,
     designer_id: undefined as string | undefined,
@@ -52,7 +59,7 @@ const RequestProductionDialog = ({
   function resetForm() {
     setForm({
       quantity: 1,
-      deadline: "",
+      deadline: getDefaultDeadline(), // ✅ Apply default here too
       carpenter_id: undefined,
       painter_id: undefined,
       designer_id: undefined,

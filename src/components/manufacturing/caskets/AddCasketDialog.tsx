@@ -1,61 +1,52 @@
 import { useState } from "react"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogFooter,
-  DialogTrigger,
-} from "@/components/ui/dialog"
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogTrigger } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import CasketTypeCombobox from "./CasketTypeCombobox"
+import { Checkbox } from "@/components/ui/checkbox"
 import { createCasket } from "@/services/manufacturing.service"
 import type { CreateCasketRequest } from "@/types/manufacturing.type"
 
 interface AddCasketDialogProps {
-  existingTypes: string[]
+  existingTypes?: string[]
   onSuccess?: () => void
 }
 
-const AddCasketDialog = ({ existingTypes, onSuccess }: AddCasketDialogProps) => {
+const AddCasketDialog = ({ onSuccess }: AddCasketDialogProps) => {
   const [open, setOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  const [form, setForm] = useState<CreateCasketRequest>({
+  const [form, setForm] = useState<Omit<CreateCasketRequest, "mfg_point"> & { is_purchasable: boolean }>({
     type: "",
     color: "",
     size: "",
     price: 0,
+    is_purchasable: false,
   })
 
   function resetForm() {
-    setForm({ type: "", color: "", size: "", price: 0 })
+    setForm({ type: "", color: "", size: "", price: 0, is_purchasable: false })
   }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
-
     if (!form.type || !form.color || !form.size || form.price <= 0) {
-      toast.error("Please fill in all fields correctly.")
+      toast.error("Please fill in all required fields correctly.")
       return
     }
 
     try {
       setIsSubmitting(true)
-      await createCasket(form)
+      await createCasket(form as CreateCasketRequest)
       toast.success(`Casket "${form.type}" created successfully!`)
       setOpen(false)
       resetForm()
       onSuccess?.()
     } catch (error) {
       const axiosError = error as AxiosError<{ message?: string }>
-      toast.error(
-        axiosError.response?.data?.message || "Failed to create casket."
-      )
+      toast.error(axiosError.response?.data?.message || "Failed to create casket.")
     } finally {
       setIsSubmitting(false)
     }
@@ -63,74 +54,44 @@ const AddCasketDialog = ({ existingTypes, onSuccess }: AddCasketDialogProps) => 
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger>
-        <Button className="cursor-pointer">+ Add New Casket</Button>
+      <DialogTrigger render={<Button className="cursor-pointer" />}>
+        + Add New Casket
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Add New Casket</DialogTitle>
         </DialogHeader>
-
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-2">
             <Label>Type *</Label>
-            <CasketTypeCombobox
-              types={existingTypes}
-              value={form.type}
-              onChange={(value) => setForm({ ...form, type: value })}
-              placeholder="Select or type new type..."
-              allowCreate
-            />
+            <Input value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} placeholder="e.g., Cherry, Oak..." />
           </div>
-
           <div className="space-y-2">
             <Label>Color *</Label>
-            <Input
-              value={form.color}
-              onChange={(e) => setForm({ ...form, color: e.target.value })}
-              placeholder="e.g., Dark Red"
-            />
+            <Input value={form.color} onChange={(e) => setForm({ ...form, color: e.target.value })} placeholder="e.g., Dark Red" />
           </div>
-
           <div className="space-y-2">
             <Label>Size *</Label>
-            <Input
-              value={form.size}
-              onChange={(e) => setForm({ ...form, size: e.target.value })}
-              placeholder="e.g., Standard, Large"
-            />
+            <Input value={form.size} onChange={(e) => setForm({ ...form, size: e.target.value })} placeholder="e.g., Standard" />
           </div>
-
           <div className="space-y-2">
             <Label>Price (₱) *</Label>
-            <Input
-              type="number"
-              step="0.01"
-              min="0"
-              value={form.price}
-              onChange={(e) =>
-                setForm({ ...form, price: parseFloat(e.target.value) || 0 })
-              }
-              placeholder="e.g., 1500.00"
-            />
+            <Input type="number" step="0.01" min="0" value={form.price === 0 ? "" : form.price} onChange={(e) => setForm({ ...form, price: parseFloat(e.target.value) || 0 })} placeholder="e.g., 1500.00" />
           </div>
-
+          <div className="flex flex-row items-center space-x-3 space-y-0 rounded-md border p-4">
+            <Checkbox
+              id="is_purchasable"
+              checked={form.is_purchasable}
+              onCheckedChange={(checked) => setForm({ ...form, is_purchasable: checked === true })}
+            />
+            <div className="space-y-1 leading-none">
+              <Label htmlFor="is_purchasable" className="cursor-pointer">Is Purchasable (Imported)</Label>
+              <p className="text-[0.8rem] text-muted-foreground">Check this if bought from suppliers. Leave unchecked if manufactured.</p>
+            </div>
+          </div>
           <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setOpen(false)}
-              className="cursor-pointer"
-            >
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={isSubmitting}
-              className="cursor-pointer"
-            >
-              {isSubmitting ? "Saving..." : "Save Casket"}
-            </Button>
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
+            <Button type="submit" disabled={isSubmitting}>{isSubmitting ? "Saving..." : "Save Casket"}</Button>
           </DialogFooter>
         </form>
       </DialogContent>

@@ -12,7 +12,7 @@ interface Props {
   jobOrder: CasketRequest
 }
 
-// Helper to safely format prices (Fixes the NaN bug too!)
+// Helper to safely format prices
 const formatPrice = (price: string | number | null | undefined) => {
   if (price === null || price === undefined || price === "") return "—"
   const num = Number(price)
@@ -33,18 +33,22 @@ const formatDate = (dateStr: string | null | undefined) => {
   })
 }
 
-// ✅ NEW: Reusable component that fixes the "Pending + Painted" mismatch
+// ✅ UPDATED: Added currentStatus and completedStatuses props
 const WorkerStatus = ({ 
   acceptedAt, 
   completedAt, 
-  actionLabel 
+  actionLabel,
+  currentStatus,
+  completedStatuses
 }: { 
   acceptedAt?: string | null, 
   completedAt?: string | null, 
-  actionLabel: string 
+  actionLabel: string,
+  currentStatus?: string,
+  completedStatuses: string[]
 }) => {
-  const isCompleted = !!completedAt
-  // If it's completed, they must have accepted it, even if the DB missed the timestamp
+  // Fallback to checking the status string if the timestamp is missing
+  const isCompleted = !!completedAt || completedStatuses.includes(currentStatus || "")
   const isAccepted = !!acceptedAt || isCompleted
 
   return (
@@ -126,6 +130,8 @@ export default function JobOrderDetails({ jobOrder }: Props) {
               acceptedAt={mc?.carpenter_accepted_at} 
               completedAt={mc?.carpented} 
               actionLabel="Carpented" 
+              currentStatus={mc?.status}
+              completedStatuses={["carpented", "painter_accepted", "painted", "designer_accepted", "done"]}
             />
             <p className="text-[11px] text-muted-foreground pt-1">
               Accepted: {formatDate(mc?.carpenter_accepted_at)} | Done: {formatDate(mc?.carpented)}
@@ -143,6 +149,8 @@ export default function JobOrderDetails({ jobOrder }: Props) {
               acceptedAt={mc?.painter_accepted_at} 
               completedAt={mc?.painted} 
               actionLabel="Painted" 
+              currentStatus={mc?.status}
+              completedStatuses={["painted", "designer_accepted", "done"]}
             />
             <p className="text-[11px] text-muted-foreground pt-1">
               Accepted: {formatDate(mc?.painter_accepted_at)} | Done: {formatDate(mc?.painted)}
@@ -160,6 +168,8 @@ export default function JobOrderDetails({ jobOrder }: Props) {
               acceptedAt={mc?.designer_accepted_at} 
               completedAt={mc?.designed} 
               actionLabel="Designed" 
+              currentStatus={mc?.status}
+              completedStatuses={["done"]}
             />
             <p className="text-[11px] text-muted-foreground pt-1">
               Accepted: {formatDate(mc?.designer_accepted_at)} | Done: {formatDate(mc?.designed)}

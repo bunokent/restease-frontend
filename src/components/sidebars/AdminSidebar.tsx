@@ -153,12 +153,12 @@ const AdminSidebar = () => {
         permission: AdminPermission.CAN_MANAGE_CASKET_INVENTORY,
       },
       {
-        name: "Casktets",
-        url: "/admin/manufacturing",
+        name: "Caskets",
+        url: "/admin/caskets",
         icon: <Factory />,
-        data: "manufacturing",
+        data: "caskets",
         notif: null as number | null,
-        permission: AdminPermission.CAN_MANAGE_CASKETS,
+        permission: AdminPermission.CAN_MANAGE_MANUFACTURING,
       },
       {
         name: "Clients",

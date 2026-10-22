@@ -69,6 +69,7 @@ import { PODetailLoader } from "@/pages/roles/pc/purchase_orders/Details"
 import CashRequestsIndex from "@/pages/roles/admin/requisition/cash_requests/Index.tsx"
 import JobRequestsIndex from "@/pages/roles/admin/requisition/job_requests/Index.tsx"
 import JobRequestDetails, { jobRequestLoader } from "@/pages/roles/admin/requisition/job_requests/Details.tsx"
+import { CasketDetails, casketDetailsLoader } from "@/components/manufacturing/caskets/CasketDetails"
 
 
 const manufacturingIndexLoader = async () => {
@@ -328,7 +329,7 @@ export const adminRoutes: RouteObject = {
           ],
         },
         {
-          path: "manufacturing",
+          path: "caskets",
           element: (
             <PermissionRoute
               permission={AdminPermission.CAN_MANAGE_MANUFACTURING}
@@ -342,6 +343,16 @@ export const adminRoutes: RouteObject = {
             },
             {
               path: ":id",
+              Component: ManufacturingDetails,
+              loader: manufacturingDetailsLoader,
+            },
+            {
+              path: "view/:id",
+              element: <CasketDetails />,
+              loader: casketDetailsLoader, 
+            },
+            {
+              path: "job-orders/:id",
               Component: ManufacturingDetails,
               loader: manufacturingDetailsLoader,
             },
