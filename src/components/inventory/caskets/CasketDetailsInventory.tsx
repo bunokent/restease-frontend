@@ -58,7 +58,7 @@ export function CasketDetailsInventory({
 
   const filteredLogs = logs.filter((log) => {
     const type = log.type?.toLowerCase()
-    return type === "adjustment" || type === "delivery" || type === "return"
+    return type === "adjustment" || type === "delivery" || type === "return" || type === "manufacture"
   })
 
   const sortedLogs = [...filteredLogs].sort(
@@ -74,6 +74,8 @@ export function CasketDetailsInventory({
         return "default"
       case "return":
         return "secondary"
+      case "manufacture":
+        return "default"
       default:
         return "outline"
     }
@@ -87,6 +89,8 @@ export function CasketDetailsInventory({
         return <Truck className="h-4 w-4" />
       case "return":
         return <RotateCcw className="h-4 w-4" />
+      case "manufacture":
+        return <Boxes className="h-4 w-4" />
       default:
         return <History className="h-4 w-4" />
     }
@@ -100,6 +104,8 @@ export function CasketDetailsInventory({
         return "Delivery"
       case "return":
         return "Return"
+      case "manufacture":
+        return "Manufacture"
       default:
         return type || "N/A"
     }
@@ -368,7 +374,21 @@ export function CasketDetailsInventory({
                               </div>
                             </Link>
                           )}
-                          {type !== "delivery" && type !== "return" && (
+                          {type === "manufacture" && log.manufactured_casket_id && (
+                            <Link
+                              to={`/${rolePath}/manufacturing/${log.manufactured_casket?.casket_request_id ?? log.manufactured_casket_id}`}
+                              className="cursor-pointer hover:underline"
+                            >
+                              <div className="flex items-center gap-1 text-sm">
+                                <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
+                                <span className="font-mono text-xs">
+                                  {log.manufactured_casket?.serial_num ??
+                                    `MC-${log.manufactured_casket_id}`}
+                                </span>
+                              </div>
+                            </Link>
+                          )}
+                          {type !== "delivery" && type !== "return" && type !== "manufacture" && (
                             <span className="text-sm text-muted-foreground">
                               —
                             </span>

@@ -6,6 +6,7 @@ import type {
   Request,
   ReturnSlip,
 } from "@/types/purchasing.type.ts"
+import type { ManufacturedCasket } from "@/types/manufacturing.type.ts"
 import type { Pagination } from "./shared.types"
 
 export interface CreateItemRequest {
@@ -74,6 +75,7 @@ export interface CasketInventoryLog {
   casket_id: Casket["id"]
   return_slip_id?: ReturnSlip["id"] | null
   delivery_id?: Delivery["id"] | null
+  manufactured_casket_id?: number | null
   type: string
   quantity_change: number
   note: string
@@ -81,6 +83,7 @@ export interface CasketInventoryLog {
   casket?: Casket
   delivery?: Delivery
   return_slip?: ReturnSlip
+  manufactured_casket?: ManufacturedCasket | null
 }
 
 export interface Casket {
