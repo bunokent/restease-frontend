@@ -64,7 +64,6 @@ const sidebarNavigations: SidebarNavigation[] = [
     icon: <ReceiptText />,
     data: "payroll",
     permission: HRPersonnelPermission.CAN_MANAGE_PAYROLL,
-    // "/hr/payroll/history" belongs to the history tab, not this entry.
     exclude: ["/hr/payroll/history", "/hr/payroll/payslip/", "/hr/payslips/"],
   },
   {

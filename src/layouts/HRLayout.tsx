@@ -1,6 +1,6 @@
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar.tsx"
-import { Outlet, useLocation, useNavigation } from "react-router-dom"
-import { LoaderPinwheel, LogOut, ChevronDown, WifiOff } from "lucide-react"
+import { Outlet, useLocation, useNavigation, useNavigate } from "react-router-dom" 
+import { LoaderPinwheel, LogOut, ChevronDown, WifiOff, Bell } from "lucide-react" 
 import HRSidebar from "@/components/sidebars/HRSidebar.tsx"
 import {
   DropdownMenu,
@@ -17,42 +17,25 @@ import { useState } from "react"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
 import { useOnlineStatus } from "@/hooks/useOnlineStatus"
+import { useNotificationsContext } from "@/contexts/NotificationsContext"
+
+//  Import your standalone Notification Bell
+import { NotificationBell } from "@/pages/roles/hr/NotificationBell"
 
 // Keys are everything after "/hr/"
 const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   dashboard: { title: "Dashboard", subtitle: "Overview & analytics" },
-  employees: {
-    title: "Employees",
-    subtitle: "Manage employee records",
-  },
-  roles: {
-    title: "Roles & Permissions",
-    subtitle: "Manage access control",
-  },
-  payroll: {
-    title: "Task-based Payroll",
-    subtitle: "Generate & manage payslips",
-  },
-  "pay-rates": {
-    title: "Pay Rates",
-    subtitle: "Day & night rates per role",
-  },
-  "payroll/history": {
-    title: "Payslip History",
-    subtitle: "Browse & search past payslips",
-  },
-  paylips: {
-    title: "Payslip History",
-    subtitle: "Browse & search past payslips",
-  },
-  payslips: {
-    title: "Payslip History",
-    subtitle: "Browse & search past payslips",
-  },
+  notifications: { title: "Notifications", subtitle: "View your recent alerts and updates" },
+  employees: { title: "Employees", subtitle: "Manage employee records" },
+  roles: { title: "Roles & Permissions", subtitle: "Manage access control" },
+  payroll: { title: "Task-based Payroll", subtitle: "Generate & manage payslips" },
+  "pay-rates": { title: "Pay Rates", subtitle: "Day & night rates per role" },
+  "payroll/history": { title: "Payslip History", subtitle: "Browse & search past payslips" },
+  paylips: { title: "Payslip History", subtitle: "Browse & search past payslips" },
+  payslips: { title: "Payslip History", subtitle: "Browse & search past payslips" },
 }
 
 function resolveMeta(pathname: string) {
-  // Drop the role prefix (e.g. "hr")
   const segments = pathname.split("/").filter(Boolean).slice(1)
 
   if (segments.length > 0 && segments[0] === "payslips") {
@@ -62,7 +45,6 @@ function resolveMeta(pathname: string) {
     return { title: "Payslip History", subtitle: "Browse & search past payslips" }
   }
 
-  // Try longest prefix first, then progressively shorter
   for (let i = segments.length; i >= 1; i--) {
     const key = segments.slice(0, i).join("/")
     if (PAGE_META[key]) return PAGE_META[key]
@@ -74,11 +56,13 @@ function resolveMeta(pathname: string) {
 const HRLayout = () => {
   const navigation = useNavigation()
   const { pathname } = useLocation()
+  const navigate = useNavigate() // 
   const { user, setUser } = useAuth()
   const [loggingOut, setLoggingOut] = useState(false)
   const isOnline = useOnlineStatus()
-  const isLoading =
-    navigation.state === "loading" && navigation.location?.pathname !== pathname
+  const { unreadCount } = useNotificationsContext()
+  
+  const isLoading = navigation.state === "loading" && navigation.location?.pathname !== pathname
 
   const meta = resolveMeta(pathname)
 
@@ -106,7 +90,6 @@ const HRLayout = () => {
       <HRSidebar />
 
       <main className="flex min-w-0 flex-1 flex-col">
-        {/* Top bar — background left as-is */}
         <header className="sticky top-0 z-10 flex h-16 items-center justify-between gap-4 border-b border-border bg-background/80 px-6 backdrop-blur-sm">
           <div className="flex min-w-0 items-center gap-3">
             <SidebarTrigger className="-ml-2 shrink-0" />
@@ -121,17 +104,18 @@ const HRLayout = () => {
             </div>
           </div>
 
-          {/* Right side: offline indicator + profile dropdown */}
           <div className="flex items-center gap-3">
             {!isOnline && (
-              <span
-                className="hidden items-center gap-1.5 rounded-full bg-red-500/10 px-3 py-1 text-xs font-medium text-red-600 sm:inline-flex"
-                title="You are offline"
-              >
+              <span className="hidden items-center gap-1.5 rounded-full bg-red-500/10 px-3 py-1 text-xs font-medium text-red-600 sm:inline-flex" title="You are offline">
                 <WifiOff className="h-3.5 w-3.5" />
                 Offline
               </span>
             )}
+
+            {/*  1. STANDALONE BELL IN THE HEADER  */}
+            <NotificationBell />
+            
+            <div className="hidden sm:block h-6 w-px bg-border" />
 
             <DropdownMenu>
               <DropdownMenuTrigger className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
@@ -210,6 +194,24 @@ const HRLayout = () => {
 
                 <DropdownMenuSeparator />
 
+                {/*  2. NOTIFICATION BUTTON IN THE DROPDOWN */}
+                <DropdownMenuItem
+                  onClick={() => navigate("/hr/notifications")}
+                  className="cursor-pointer font-medium flex items-center justify-between"
+                >
+                  <div className="flex items-center">
+                    <Bell className="mr-2 h-4 w-4 text-muted-foreground" />
+                    Notifications
+                  </div>
+                  {unreadCount > 0 && (
+                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  )}
+                </DropdownMenuItem>
+
+                <DropdownMenuSeparator />
+
                 <DropdownMenuItem
                   onClick={handleLogout}
                   disabled={loggingOut}
@@ -224,7 +226,6 @@ const HRLayout = () => {
           </div>
         </header>
 
-        {/* Content */}
         <div className="flex flex-1 flex-col">
           {isLoading ? (
             <div className="flex flex-1 items-center justify-center py-24">

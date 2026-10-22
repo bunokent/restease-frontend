@@ -9,6 +9,11 @@ export type NotificationType =
   | "request_declined"
   | "request_completed"
   | "request_cancelled"
+  | "employee_added"
+  | "employee_status_changed"
+  | "payroll_generated"
+  | "payslip_finalized"
+  | "payslip_paid"
   
 export interface AppNotification {
   id: string
