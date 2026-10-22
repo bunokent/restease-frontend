@@ -3,9 +3,10 @@ import RoleGuard from "@/routes/RoleGuard.tsx"
 import PermissionRoute from "@/routes/PermissionRoute.tsx"
 import { HRPersonnelPermission } from "@/constants/Permissions.ts"
 import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
-import HRHome from "@/pages/roles/hr/Dashboard.tsx"
+import HRDashboard, { hrDashboardLoader } from "@/pages/roles/hr/Dashboard"
 import HRLayout from "@/layouts/HRLayout.tsx"
 import EmpIndex, { empIndexLoader } from "@/pages/roles/hr/employees/Index.tsx"
+import HRNotification from "@/pages/roles/hr/Notification"
 import EmpDetails, {
   empDetailsLoader,
 } from "@/pages/roles/hr/employees/Details.tsx"
@@ -42,7 +43,12 @@ export const hrRoutes: RouteObject = {
         },
         {
           path: "dashboard",
-          Component: HRHome,
+          Component: HRDashboard,
+          loader: hrDashboardLoader,
+        },
+        { 
+          path: "notifications", 
+          element: <HRNotification /> 
         },
         {
           path: "employees",

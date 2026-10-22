@@ -12,28 +12,48 @@ export function useNotifications() {
   const [notifications, setNotifications] = useState<AppNotification[]>([])
   const [loading, setLoading] = useState(false)
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (isBackgroundRefresh = false) => {
     if (!user) {
       setNotifications([])
       return
     }
-    setLoading(true)
+    
+    // Only show the loading state on the initial load, not on background polls
+    if (!isBackgroundRefresh) {
+      setLoading(true)
+    }
+
     try {
       const data = await fetchNotifications()
       setNotifications(data)
     } catch {
-      setNotifications([])
+      // Ignore background fetch errors to prevent UI flashing
     } finally {
-      setLoading(false)
+      if (!isBackgroundRefresh) {
+        setLoading(false)
+      }
     }
   }, [user])
 
+  // 1. Initial load when the app starts or user logs in
   useEffect(() => {
     load()
   }, [load])
 
+  // 2. Polling: Check for new notifications every 15 seconds
   useEffect(() => {
-    const handleFocus = () => load()
+    if (!user) return
+
+    const intervalId = setInterval(() => {
+      load(true) 
+    }, 5000) 
+
+    return () => clearInterval(intervalId)
+  }, [user, load])
+
+  // 3. Also refresh when the user switches back to the tab
+  useEffect(() => {
+    const handleFocus = () => load(true)
     window.addEventListener("focus", handleFocus)
     return () => window.removeEventListener("focus", handleFocus)
   }, [load])
@@ -60,7 +80,7 @@ export function useNotifications() {
     notifications,
     loading,
     unreadCount,
-    reload: load,
+    reload: () => load(false),
     markAsRead: handleMarkAsRead,
     markAllAsRead: handleMarkAllAsRead,
   }
