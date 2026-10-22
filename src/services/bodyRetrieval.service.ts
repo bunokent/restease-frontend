@@ -1,6 +1,7 @@
 import type { AxiosError } from "axios"
 import { api } from "@/lib/axios"
 import type {
+    AvailableDeceasedProfile,
     BodyRetrievalRecord,
     BodyRetrievalPagination,
     CreateBodyRetrievalRequest,
@@ -47,6 +48,28 @@ export const fetchDrivers = async (): Promise<DriverOption[]> => {
     }
 }
 
+/**
+ * Deceased profiles that already have a funeral case and still have no
+ * body retrieval record — the ones a retrieval can be linked to.
+ */
+export const fetchAvailableProfiles = async (
+    search = "",
+): Promise<AvailableDeceasedProfile[]> => {
+    try {
+        const query = new URLSearchParams()
+        if (search.trim()) query.set("search", search.trim())
+        const suffix = query.toString() ? `?${query.toString()}` : ""
+
+        const response = await api.get(
+            `/api/body-retrieval/available-profiles${suffix}`,
+        )
+        if (response.status === 200) return response.data.data ?? []
+        throw new Error("Failed to fetch available deceased profiles")
+    } catch (error) {
+        throw error as AxiosError
+    }
+}
+
 export const checkDuplicate = async (params: {
     f_name?: string
     l_name?: string
@@ -82,6 +105,9 @@ export const createBodyRetrieval = async (
             if (value === undefined || value === null || value === "") return
             form.append(key, String(value))
         }
+
+        // Link to an existing profile (skips profile creation server-side)
+        append("deceased_profile_id", payload.deceased_profile_id)
 
         // Deceased profile
         append("f_name", payload.f_name)
