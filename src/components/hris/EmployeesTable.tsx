@@ -8,6 +8,13 @@ import {
 } from "@/components/ui/table.tsx"
 import { Button } from "../ui/button.tsx"
 import { Input } from "@/components/ui/input.tsx"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select.tsx"
 import { Edit, EyeIcon, Phone, Search, Users, X } from "lucide-react"
 import { Link } from "react-router-dom"
 import type { Employee, EmployeePagination } from "@/types/hris.type.ts"
@@ -17,7 +24,9 @@ import EmployeeEditFormDialog from "./EmployeeEditFormDialog.tsx"
 interface Props {
   employees?: EmployeePagination | null
   initialSearch?: string
+  initialRole?: string
   onSearch?: (term: string) => void
+  onRoleChange?: (role: string) => void
   onPageChange?: (page: number) => void
 }
 
@@ -43,10 +52,13 @@ let pendingSearchFocusAt = 0
 const EmployeesTable = ({
   employees,
   initialSearch = "",
+  initialRole = "",
   onSearch,
+  onRoleChange,
   onPageChange,
 }: Props) => {
   const rows = employees?.data ?? []
+  const roles = employees?.roles ?? []
   const pagination = employees ?? {
     current_page: 1,
     from: 0,
@@ -120,31 +132,53 @@ const EmployeesTable = ({
 
   return (
     <div className="overflow-hidden rounded-xl border bg-card shadow-sm">
-      {/* Search header */}
-      <div className="flex items-center justify-between gap-4 border-b px-5 py-3">
+      {/* Search + role filter header */}
+      <div className="flex flex-col gap-3 border-b px-5 py-3 sm:flex-row sm:items-center sm:justify-between">
         <h2 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
           Employees
         </h2>
 
-        <div className="relative w-full max-w-xs">
-          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            ref={inputRef}
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by first name..."
-            className="h-9 pr-9 pl-9"
-          />
-          {search && (
-            <button
-              type="button"
-              onClick={handleClearSearch}
-              className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
-              aria-label="Clear search"
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+          <Select
+            value={initialRole || "all"}
+            onValueChange={(value) => onRoleChange?.(value ?? "all")}
+          >
+            <SelectTrigger
+              className="h-9 w-full cursor-pointer sm:w-[170px]"
+              aria-label="Filter by role"
             >
-              <X className="h-4 w-4" />
-            </button>
-          )}
+              <SelectValue placeholder="All roles" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All Roles</SelectItem>
+              {roles.map((role) => (
+                <SelectItem key={role.id} value={String(role.id)}>
+                  {role.display_name || role.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          <div className="relative w-full sm:max-w-xs">
+            <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              ref={inputRef}
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by first name..."
+              className="h-9 pr-9 pl-9"
+            />
+            {search && (
+              <button
+                type="button"
+                onClick={handleClearSearch}
+                className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
+                aria-label="Clear search"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -160,8 +194,8 @@ const EmployeesTable = ({
             No Employees Found
           </h3>
           <p className="text-sm text-gray-500 dark:text-gray-400">
-            {search
-              ? `No employees match "${search}".`
+            {search || initialRole
+              ? "No employees match the current search or role filter."
               : "Get started by adding your first employee."}
           </p>
         </div>

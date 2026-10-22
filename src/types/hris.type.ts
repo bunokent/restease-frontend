@@ -202,6 +202,7 @@ export interface EmployeePagination extends Pagination {
     resigned: number
     terminated: number
   }
+  roles?: Role[]
 }
 
 export interface EmployeeRolePagination extends Pagination {
@@ -210,6 +211,7 @@ export interface EmployeeRolePagination extends Pagination {
     total: number
     multi_role: number
   }
+  roles?: Role[]
 }
 
 export interface PayRateIndex {

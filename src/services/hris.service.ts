@@ -14,6 +14,7 @@ import type {
 export const fetchEmployees = async (params?: {
   search?: string
   page?: string | number
+  role?: string
 }) => {
   try {
     const response = await api.get("/api/employees", { params })
@@ -53,6 +54,7 @@ export const fetchRolePermissions = async () => {
 export const fetchEmployeesRoles = async (params?: {
   search?: string
   page?: string | number
+  role?: string
 }) => {
   try {
     const response = await api.get("/api/employees/roles", { params })
