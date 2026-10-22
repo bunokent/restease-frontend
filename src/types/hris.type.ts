@@ -162,10 +162,23 @@ export interface UpdatePayrollSettingsRequest {
   night_ends: string
 }
 
+/**
+ * Generates the draft payslips of every payroll role that has an active pay
+ * rate over the given period.
+ */
 export interface GeneratePayrollRequest {
-  role_id: number
   start_date: string
   end_date: string
+}
+
+/**
+ * A payroll role that has no active pay rate covering the period. It cannot
+ * be priced, so no payslip is generated for it.
+ */
+export interface PayrollRoleWithoutRate {
+  id: number
+  name: string
+  display_name: string
 }
 
 /**
@@ -300,6 +313,21 @@ export interface PayrollPeriodsPagination extends Pagination {
 export interface PayrollPeriodDetails {
   period: PayrollPeriod
   payslips: Payslip[]
+  /**
+   * The payroll roles that have no active pay rate for this period, so they
+   * generate no payslip.
+   */
+  roles_without_pay_rate: PayrollRoleWithoutRate[]
+}
+
+/**
+ * The result of refreshing or generating a period's payslips: every role's
+ * payslips plus the roles that were skipped for lack of an active pay rate.
+ */
+export interface PayrollSyncResult {
+  period: PayrollPeriod
+  payslips: Payslip[]
+  roles_without_pay_rate: PayrollRoleWithoutRate[]
 }
 
 export interface PayslipHistoryPagination extends Pagination {

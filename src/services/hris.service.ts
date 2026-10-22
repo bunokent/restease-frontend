@@ -232,9 +232,13 @@ export const updatePayrollPeriod = async (id: string, data: { start_date: string
   }
 }
 
-export const refreshPayrollByRole = async (periodId: string, data: { role_name: string }) => {
+/**
+ * Refresh the draft payslips of every payroll role in the period. Roles
+ * without an active pay rate are skipped and reported back.
+ */
+export const refreshPayroll = async (periodId: string) => {
   try {
-    const response = await api.post(`/api/payrolls/period/${periodId}`, data)
+    const response = await api.post(`/api/payrolls/period/${periodId}`)
 
     if (response.status === 200) {
       return response.data
@@ -290,7 +294,7 @@ export const generatePayslipDrafts = async (data: GeneratePayrollRequest) => {
   }
 }
 
-// refreshPayslipItems removed; use refreshPayrollByRole.
+// refreshPayslipItems removed; use refreshPayroll.
 
 export const updatePayslipDeductions = async (
   id: string,
