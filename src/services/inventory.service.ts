@@ -32,9 +32,12 @@ export const createItem = async (data: CreateItemRequest) => {
   }
 }
 
-export const fetchItem = async (id: ItemDetail["id"]) => {
+export const fetchItem = async (
+  id: ItemDetail["id"],
+  params?: { month?: string; year?: string; page?: string }
+) => {
   try {
-    const response = await api.get(`api/inventory/items/${id}`)
+    const response = await api.get(`api/inventory/items/${id}`, { params })
 
     if (response.status === 200) {
       return response.data
@@ -118,9 +121,12 @@ export const fetchCaskets = async (search: string, page: string) => {
   }
 }
 
-export const fetchCasket = async (id: string) => {
+export const fetchCasket = async (
+  id: string,
+  params?: { month?: string; year?: string; page?: string }
+) => {
   try {
-    const response = await api.get(`api/inventory/caskets/${id}`)
+    const response = await api.get(`api/inventory/caskets/${id}`, { params })
 
     if (response.status === 200) {
       return response.data

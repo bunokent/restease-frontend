@@ -7,10 +7,17 @@ import { ArrowLeftIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useLoaderData, type LoaderFunctionArgs } from "react-router-dom"
 
-export const inventoryItemLoader = async ({ params }: LoaderFunctionArgs) => {
+export const inventoryItemLoader = async ({
+  request,
+  params,
+}: LoaderFunctionArgs) => {
   try {
     const id = params.id ?? ""
-    const response = await fetchItem(id)
+    const url = new URL(request.url)
+    const month = url.searchParams.get("month") || undefined
+    const year = url.searchParams.get("year") || undefined
+    const page = url.searchParams.get("page") || undefined
+    const response = await fetchItem(id, { month, year, page })
 
     return response.data
   } catch (error) {
