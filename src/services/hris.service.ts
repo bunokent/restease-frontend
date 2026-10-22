@@ -342,7 +342,7 @@ export const markPayslipPaid = async (id: string, datePaid?: string) => {
 }
 
 /**
- * Download the two-page payslip PDF (payslip + acknowledgement) as a file.
+ * Download the payslip PDF as a file.
  */
 export const downloadPayslipPdf = async (
   id: string,

@@ -188,7 +188,7 @@ export interface PayrollRoleWithoutRate {
 export interface PayrollAdjustment {
   id: string
   payroll_id: string
-  note: string
+  name: string
   amount: string
   created_at?: string
   updated_at?: string
@@ -200,7 +200,7 @@ export interface PayrollAdjustment {
  */
 export interface PayrollAdjustmentInput {
   id?: string | null
-  note: string
+  name: string
   amount: number
 }
 
@@ -277,7 +277,6 @@ export interface Payslip {
   net_amount: string
   status: string // draft, finalized, paid, void
   payslip_number: string | null // PYN-YYYY-000001, assigned on finalize
-  acknowledgement_number: string | null // ACKPY-YYYY-000001, assigned on finalize
   date_paid: string | null // YYYY-MM-DD, set when marked as paid
   created_at?: string
   updated_at?: string

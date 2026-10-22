@@ -533,7 +533,7 @@ const PayrollPeriodDetails = () => {
           <AlertDialogHeader>
             <AlertDialogTitle>Finalize this payslip?</AlertDialogTitle>
             <AlertDialogDescription>
-              This payslip will be locked, assigned a payslip number and acknowledgement number, and can no longer be edited.
+              This payslip will be locked, assigned a payslip number, and can no longer be edited.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
