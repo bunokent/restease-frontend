@@ -23,7 +23,7 @@ import {
   CalendarDays,
 } from "lucide-react"
 
-import { Link, useLocation } from "react-router-dom"
+import { Link, useLocation, useRevalidator } from "react-router-dom"
 import { useEffect, useMemo, useState } from "react"
 import { fetchItemsLowStockCount } from "@/services/inventory.service"
 import {
@@ -36,6 +36,7 @@ import { PropertyCustodianPermission } from "@/constants/Permissions"
 
 const PCSidebar = () => {
   const { pathname } = useLocation()
+  const { state } = useRevalidator()
   const { user } = useAuth()
   const [inventoryNotif, setInventoryNotif] = useState<number | null>(null)
   const [purchaseReqNotif, setPurchaseReqNotif] = useState<number | null>(null)
@@ -69,7 +70,7 @@ const PCSidebar = () => {
     return () => {
       isCancelled = true
     }
-  }, [])
+  }, [pathname, state])
 
   useEffect(() => {
     let isCancelled = false
@@ -90,7 +91,7 @@ const PCSidebar = () => {
     return () => {
       isCancelled = true
     }
-  }, [])
+  }, [pathname, state])
 
   useEffect(() => {
     let isCancelled = false
@@ -111,7 +112,7 @@ const PCSidebar = () => {
     return () => {
       isCancelled = true
     }
-  }, [])
+  }, [pathname, state])
 
   useEffect(() => {
     let isCancelled = false
@@ -132,7 +133,7 @@ const PCSidebar = () => {
     return () => {
       isCancelled = true
     }
-  }, [])
+  }, [pathname, state])
 
   const sidebarNavigations = useMemo(
     () => [
