@@ -14,6 +14,7 @@ import type {
 export const fetchEmployees = async (params?: {
   search?: string
   page?: string | number
+  role?: string
 }) => {
   try {
     const response = await api.get("/api/employees", { params })
@@ -53,6 +54,7 @@ export const fetchRolePermissions = async () => {
 export const fetchEmployeesRoles = async (params?: {
   search?: string
   page?: string | number
+  role?: string
 }) => {
   try {
     const response = await api.get("/api/employees/roles", { params })
@@ -232,9 +234,13 @@ export const updatePayrollPeriod = async (id: string, data: { start_date: string
   }
 }
 
-export const refreshPayrollByRole = async (periodId: string, data: { role_name: string }) => {
+/**
+ * Refresh the draft payslips of every payroll role in the period. Roles
+ * without an active pay rate are skipped and reported back.
+ */
+export const refreshPayroll = async (periodId: string) => {
   try {
-    const response = await api.post(`/api/payrolls/period/${periodId}`, data)
+    const response = await api.post(`/api/payrolls/period/${periodId}`)
 
     if (response.status === 200) {
       return response.data
@@ -290,7 +296,7 @@ export const generatePayslipDrafts = async (data: GeneratePayrollRequest) => {
   }
 }
 
-// refreshPayslipItems removed; use refreshPayrollByRole.
+// refreshPayslipItems removed; use refreshPayroll.
 
 export const updatePayslipDeductions = async (
   id: string,
@@ -338,7 +344,7 @@ export const markPayslipPaid = async (id: string, datePaid?: string) => {
 }
 
 /**
- * Download the two-page payslip PDF (payslip + acknowledgement) as a file.
+ * Download the payslip PDF as a file.
  */
 export const downloadPayslipPdf = async (
   id: string,

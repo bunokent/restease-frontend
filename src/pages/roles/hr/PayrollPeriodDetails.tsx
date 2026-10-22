@@ -24,13 +24,17 @@ import {
   fetchPayrollPeriod,
   finalizePayslip,
   markPayslipPaid,
-  refreshPayrollByRole,
+  refreshPayroll,
   downloadPayslipPdf,
 } from "@/services/hris.service.ts"
-import type { PayrollPeriodDetails, Payslip } from "@/types/hris.type.ts"
+import type {
+  PayrollPeriodDetails as PayrollPeriodDetailsData,
+  Payslip,
+} from "@/types/hris.type.ts"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
 import {
+  AlertTriangle,
   ArrowLeftIcon,
   BadgeCheck,
   Banknote,
@@ -60,7 +64,6 @@ import {
 } from "@/components/ui/alert-dialog.tsx"
 import { Input } from "@/components/ui/input.tsx"
 import { Label } from "@/components/ui/label.tsx"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
 import {
   Dialog,
   DialogContent,
@@ -117,12 +120,31 @@ const renderStatusIcon = (status: string) => {
   return <Lock className="h-3 w-3" />
 }
 
+// The payroll roles, in the order they are listed in the period details table.
+const PAYROLL_ROLE_ORDER = ["carpenter", "painter", "driver", "designer"]
+
+const roleSortIndex = (roleName?: string | null) => {
+  const index = PAYROLL_ROLE_ORDER.indexOf((roleName ?? "").toLowerCase())
+
+  return index === -1 ? PAYROLL_ROLE_ORDER.length : index
+}
+
+/**
+ * The role names as a readable list — "Driver and Painter".
+ */
+const joinRoleNames = (names: string[]) => {
+  if (names.length === 0) return ""
+  if (names.length === 1) return names[0]
+
+  return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
+}
+
 // eslint-disable-next-line react-refresh/only-export-components
 export const payrollPeriodDetailsLoader = async ({ params }: LoaderFunctionArgs) => {
   try {
     const id = params.id ?? ""
     const response = await fetchPayrollPeriod(id)
-    return response.data as PayrollPeriodDetails
+    return response.data as PayrollPeriodDetailsData
   } catch (error) {
     console.error(error as AxiosError)
     return null
@@ -130,7 +152,7 @@ export const payrollPeriodDetailsLoader = async ({ params }: LoaderFunctionArgs)
 }
 
 const PayrollPeriodDetails = () => {
-  const data = useLoaderData<PayrollPeriodDetails | null>()
+  const data = useLoaderData<PayrollPeriodDetailsData | null>()
   const navigate = useNavigate()
   const back = useGoBack()
   const revalidator = useRevalidator()
@@ -169,78 +191,31 @@ const PayrollPeriodDetails = () => {
   }
 
   const period = data.period
-  const payslips = data.payslips ?? []
   const isClosed = period.status === "closed"
 
-  // Initialize update dates after period is available
-  if (openUpdatePeriod && updateStartDate === "" && period) {
-    // will set in effect
-  }
+  // Every role's payslips live in one table, grouped by role.
+  const payslips = [...(data.payslips ?? [])].sort(
+    (a, b) =>
+      roleSortIndex(a.role?.name ?? a.role?.display_name) -
+      roleSortIndex(b.role?.name ?? b.role?.display_name)
+  )
 
-  const rolesInPeriod = Array.from(
-    new Map(
-      payslips
-        .filter((p) => p.role)
-        .map((p) => [p.role!.id, p.role!])
-    ).values()
-  ).sort((a, b) => (a.display_name || "").localeCompare(b.display_name || ""))
+  // Roles with no active pay rate for this period produce no payslip.
+  const rolesWithoutPayRate = [...(data.roles_without_pay_rate ?? [])].sort(
+    (a, b) => roleSortIndex(a.name) - roleSortIndex(b.name)
+  )
+  const rolesWithoutPayRateNames = joinRoleNames(
+    rolesWithoutPayRate.map((role) => role.display_name)
+  )
 
-  const [activeRoleTab, setActiveRoleTab] = useState<string>("driver")
-
-  const getRoleForTab = (tab: string) => {
-    const t = tab.toLowerCase()
-    if (t === "driver") {
-      const r = rolesInPeriod.find((x) => x.name?.toLowerCase().includes("driver") || x.display_name?.toLowerCase().includes("driver"))
-      return r ?? null
-    }
-    if (t === "carpenter") {
-      const r = rolesInPeriod.find((x) => x.name?.toLowerCase().includes("carpenter") || x.display_name?.toLowerCase().includes("carpenter"))
-      return r ?? null
-    }
-    if (t === "painter") {
-      const r = rolesInPeriod.find((x) => x.name?.toLowerCase().includes("painter") || x.display_name?.toLowerCase().includes("painter"))
-      return r ?? null
-    }
-    if (t === "designer") {
-      const r = rolesInPeriod.find((x) => x.name?.toLowerCase().includes("designer") || x.display_name?.toLowerCase().includes("designer"))
-      return r ?? null
-    }
-    const byName = rolesInPeriod.find((x) => x.name?.toLowerCase() === t)
-    if (byName) return byName
-    const byDisplay = rolesInPeriod.find((x) => x.display_name?.toLowerCase() === t)
-    if (byDisplay) return byDisplay
-    return null
-  }
-
-  const getRoleIdForTab = (tab: string) => getRoleForTab(tab)?.id ?? null
-  const getRoleNameForTab = (tab: string) => {
-    const r = getRoleForTab(tab)
-    if (r?.name) return r.name
-    const t = tab.toLowerCase()
-    if (["driver", "carpenter", "painter", "designer"].includes(t)) return t
-    return null
-  }
-
-  const filteredPayslips = (() => {
-    const rid = getRoleIdForTab(activeRoleTab)
-    if (rid == null) return []
-    return payslips.filter((p) => Number(p.role_id) === Number(rid) || Number(p.role?.id) === Number(rid))
-  })()
-
-  const totalGross = filteredPayslips.reduce((sum, p) => sum + Number(p.gross_amount), 0)
-  const totalNet = filteredPayslips.reduce((sum, p) => sum + Number(p.net_amount), 0)
+  const totalGross = payslips.reduce((sum, p) => sum + Number(p.gross_amount), 0)
+  const totalNet = payslips.reduce((sum, p) => sum + Number(p.net_amount), 0)
 
   const handleRefresh = async () => {
-    if (period.status === "closed") return
+    if (isClosed) return
     setRefreshing(true)
     try {
-      const roleName = getRoleNameForTab(activeRoleTab)
-      if (roleName == null) {
-        toast.error("No roles to refresh")
-        return
-      }
-
-      await refreshPayrollByRole(period.id, { role_name: roleName })
+      await refreshPayroll(period.id)
       toast.success("Payslip items refreshed")
       revalidator.revalidate()
     } catch (error) {
@@ -311,7 +286,7 @@ const PayrollPeriodDetails = () => {
   }
 
   const editingPayslipFresh = editingPayslip
-    ? filteredPayslips.find((record) => record.id === editingPayslip.id) ?? payslips.find((record) => record.id === editingPayslip.id) ?? editingPayslip
+    ? payslips.find((record) => record.id === editingPayslip.id) ?? editingPayslip
     : null
 
   return (
@@ -387,28 +362,7 @@ const PayrollPeriodDetails = () => {
         </div>
       </div>
 
-      <div className="mb-4 flex items-center justify-between gap-4">
-        <Tabs value={activeRoleTab} onValueChange={setActiveRoleTab}>
-          <TabsList>
-            <TabsTrigger value="driver">Driver</TabsTrigger>
-            <TabsTrigger value="carpenter">Carpenter</TabsTrigger>
-            <TabsTrigger value="painter">Painter</TabsTrigger>
-            <TabsTrigger value="designer">Designer</TabsTrigger>
-            {rolesInPeriod
-              .filter(
-                (r) => {
-                  const n = r.name?.toLowerCase() || ""
-                  const d = r.display_name?.toLowerCase() || ""
-                  return !["driver", "carpenter", "painter", "designer"].includes(n) && !["driver", "carpenter", "painter", "designer"].includes(d)
-                }
-              )
-              .map((role) => (
-                <TabsTrigger key={role.id} value={String(role.id)}>
-                  {role.display_name}
-                </TabsTrigger>
-              ))}
-          </TabsList>
-        </Tabs>
+      <div className="mb-4 flex items-center justify-end gap-4">
         {!isClosed && (
           <Button
             size="sm"
@@ -428,14 +382,24 @@ const PayrollPeriodDetails = () => {
 
       <Card className="gap-0 overflow-hidden py-0">
         <CardContent className="p-0">
-          {filteredPayslips.length === 0 ? (
+          {rolesWithoutPayRate.length > 0 && (
+            <div className="flex items-start gap-3 border-b bg-amber-500/5 px-6 py-3">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+              <p className="text-sm text-muted-foreground">
+                <span className="font-medium text-foreground">Note:</span>{" "}
+                {rolesWithoutPayRateNames} {rolesWithoutPayRate.length > 1 ? "don't" : "doesn't"} have an
+                active pay rate for this period, so {rolesWithoutPayRate.length > 1 ? "they" : "it"} won&apos;t
+                generate a payslip.
+              </p>
+            </div>
+          )}
+          {payslips.length === 0 ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center text-muted-foreground">
               <ReceiptText className="h-12 w-12 opacity-30" />
               <p className="text-lg font-medium">No payslips in this period</p>
               <p className="text-sm">
-                {getRoleNameForTab(activeRoleTab) == null
-                  ? "No roles to refresh"
-                  : "No payslip found. No active pay rate for this role or no tasks completed. Add an active pay rate and click Refresh."}
+                No payslip found. No active pay rate for a role or no tasks completed. Add an active pay rate
+                and click Refresh.
               </p>
             </div>
           ) : (
@@ -453,7 +417,7 @@ const PayrollPeriodDetails = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filteredPayslips.map((payslip) => {
+                {payslips.map((payslip) => {
                   const isDraft = payslip.status === "draft"
                   const isFinalized = payslip.status === "finalized"
                   const isFinalizing = finalizingId === payslip.id
@@ -569,7 +533,7 @@ const PayrollPeriodDetails = () => {
           <AlertDialogHeader>
             <AlertDialogTitle>Finalize this payslip?</AlertDialogTitle>
             <AlertDialogDescription>
-              This payslip will be locked, assigned a payslip number and acknowledgement number, and can no longer be edited.
+              This payslip will be locked, assigned a payslip number, and can no longer be edited.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

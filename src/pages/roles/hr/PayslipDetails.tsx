@@ -429,133 +429,17 @@ const PayslipDetails = () => {
             />
           </div>
 
-          {/* Numbering strip — both numbers are assigned on finalize */}
-          <div className="relative mt-3 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border">
+          {/* Numbering strip — assigned on finalize */}
+          <div className="relative mt-3 grid grid-cols-1 gap-px overflow-hidden rounded-xl border bg-border">
             <Stat
               label="Payslip Number"
               value={payslip.payslip_number ?? "—"}
               icon={Hash}
             />
-            <Stat
-              label="Acknowledgement Number"
-              value={payslip.acknowledgement_number ?? "—"}
-              icon={ReceiptText}
-            />
           </div>
         </div>
 
-        {/* Tasks Done */}
-        <div className="mb-4 flex items-baseline justify-between">
-          <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-            <ListChecks className="h-4 w-4 text-muted-foreground" />
-            Tasks Done
-          </h2>
-          <span className="text-xs text-muted-foreground">
-            {items.length} task{items.length === 1 ? "" : "s"}
-            {totalHours > 0 && <> · {totalHours.toFixed(2)} hrs</>} ·{" "}
-            {formatPeso(tasksTotal)}
-          </span>
-        </div>
 
-        <Card className="mb-8 gap-0 overflow-hidden py-0">
-          <CardContent className="p-0">
-            {items.length === 0 ? (
-              <div className="flex flex-col items-center gap-2 py-16 text-center text-muted-foreground">
-                <ListChecks className="h-12 w-12 opacity-30" />
-                <p className="text-lg font-medium">No tasks priced</p>
-                <p className="text-sm">
-                  No completed tasks were found for this payslip.
-                </p>
-              </div>
-            ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-muted/50 hover:bg-muted/50">
-                    <TableHead className="w-[190px] pl-5">Date</TableHead>
-                    <TableHead>Task</TableHead>
-                    <TableHead className="w-[130px]">Rate Type</TableHead>
-                    {isHourly && (
-                      <TableHead className="w-[100px] text-right">
-                        Hours
-                      </TableHead>
-                    )}
-                    <TableHead className="w-[130px] text-right">
-                      Rate{isHourly ? "/hr" : ""}
-                    </TableHead>
-                    <TableHead className="w-[140px] pr-5 text-right">
-                      Amount
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {items.map((item) => (
-                    <TableRow
-                      key={item.id}
-                      className="transition-colors hover:bg-muted/30"
-                    >
-                      <TableCell className="pl-5 text-sm whitespace-nowrap">
-                        {formatMoment(taskDate(payslip, item))}
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          {isBodyRetrieval(item) ? (
-                            <Truck className="h-4 w-4 shrink-0 text-muted-foreground" />
-                          ) : (
-                            <Hammer className="h-4 w-4 shrink-0 text-muted-foreground" />
-                          )}
-                          <div className="min-w-0">
-                            <p className="text-sm font-medium">
-                              {taskName(item)}
-                            </p>
-                            {taskReference(item) && (
-                              <p className="truncate font-mono text-xs text-muted-foreground">
-                                {taskReference(item)}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <Badge
-                          variant="outline"
-                          className="rounded-full text-xs font-medium capitalize"
-                        >
-                          {item.rate_type}
-                        </Badge>
-                      </TableCell>
-                      {isHourly && (
-                        <TableCell className="text-right text-sm text-muted-foreground tabular-nums">
-                          {item.hours_worked != null
-                            ? Number(item.hours_worked).toFixed(2)
-                            : "—"}
-                        </TableCell>
-                      )}
-                      <TableCell className="text-right text-sm text-muted-foreground tabular-nums">
-                        {formatPeso(item.rate)}
-                      </TableCell>
-                      <TableCell className="pr-5 text-right text-sm font-semibold tabular-nums">
-                        {formatPeso(item.amount)}
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-                <TableFooter>
-                  <TableRow className="hover:bg-transparent">
-                    <TableCell
-                      colSpan={isHourly ? 5 : 4}
-                      className="pl-5 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
-                    >
-                      Tasks Total
-                    </TableCell>
-                    <TableCell className="pr-5 text-right font-semibold tabular-nums">
-                      {formatPeso(tasksTotal)}
-                    </TableCell>
-                  </TableRow>
-                </TableFooter>
-              </Table>
-            )}
-          </CardContent>
-        </Card>
 
         {/* Deductions */}
         <div className="mb-4 flex items-baseline justify-between">
@@ -612,15 +496,6 @@ const PayslipDetails = () => {
               hint={payslip.payslip_number ? undefined : "Assigned on finalize"}
             />
             <InfoRow
-              label="Acknowledgement Number"
-              value={payslip.acknowledgement_number ?? "—"}
-              hint={
-                payslip.acknowledgement_number
-                  ? undefined
-                  : "Assigned on finalize"
-              }
-            />
-            <InfoRow
               label="Payslip Status"
               value={statusLabel(payslip.status)}
             />
@@ -661,8 +536,8 @@ const PayslipDetails = () => {
             <AlertDialogTitle>Finalize this payslip?</AlertDialogTitle>
             <AlertDialogDescription>
               {employeeName !== "Unknown employee"
-                ? `${employeeName}'s payslip will be locked, assigned a payslip number and acknowledgement number, and can no longer be edited.`
-                : "This payslip will be locked, assigned a payslip number and acknowledgement number, and can no longer be edited."}
+                ? `${employeeName}'s payslip will be locked, assigned a payslip number, and can no longer be edited.`
+                : "This payslip will be locked, assigned a payslip number, and can no longer be edited."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -756,7 +631,7 @@ function AdjustmentCard({
             <TableHeader>
               <TableRow className="bg-muted/30 hover:bg-muted/30">
                 <TableHead className="w-12 pl-5">#</TableHead>
-                <TableHead>Note</TableHead>
+                <TableHead>Name</TableHead>
                 <TableHead className="w-[140px] pr-5 text-right">
                   Amount
                 </TableHead>
@@ -772,7 +647,7 @@ function AdjustmentCard({
                     {index + 1}
                   </TableCell>
                   <TableCell className="text-sm font-medium">
-                    {row.note}
+                    {row.name}
                   </TableCell>
                   <TableCell className="pr-5 text-right text-sm font-semibold text-red-600 tabular-nums dark:text-red-400">
                     −{formatPeso(row.amount)}

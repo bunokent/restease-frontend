@@ -36,7 +36,7 @@ import {
 } from "@/components/ui/table.tsx"
 import PaginationFooter from "@/components/requisition/PaginationFooter.tsx"
 import { fetchPayrollPeriods, fetchPayRates, generatePayslipDrafts } from "@/services/hris.service.ts"
-import type { PayrollPeriodsPagination, PayRateIndex } from "@/types/hris.type.ts"
+import type { PayrollPeriodsPagination, PayrollSyncResult, PayRateIndex } from "@/types/hris.type.ts"
 import { formatPeriodRange, getWeekEnd } from "@/lib/week.ts"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
@@ -203,13 +203,12 @@ const PayrollPeriods = () => {
     setGenerating(true)
     try {
       const response = await generatePayslipDrafts({
-        role_id: 1,
         start_date: startDate,
         end_date: endDate,
-      } as any)
+      })
       toast.success(response?.message || "Payslip drafts generated successfully")
       setOpenCreate(false)
-      const periodId = (response?.data as any)?.period?.id
+      const periodId = (response?.data as PayrollSyncResult | undefined)?.period?.id
       if (periodId) {
         navigate(`/hr/payroll/${periodId}`)
       } else {

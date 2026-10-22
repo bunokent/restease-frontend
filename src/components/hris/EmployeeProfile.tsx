@@ -15,6 +15,9 @@ import {
   Loader2,
   Users,
   CheckCircle2,
+  GraduationCap,
+  Award,
+  IdCard,
 } from "lucide-react"
 import { ucwords } from "@/lib/string_helpers.ts"
 import { Button } from "@/components/ui/button.tsx"
@@ -280,6 +283,165 @@ const EmployeeProfile = ({ employee }: Props) => {
                 />
               </div>
             </div>
+          </div>
+
+          <Separator />
+
+          <div>
+            <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold">
+              <GraduationCap className="h-5 w-5 text-primary" />
+              Educational Background
+            </h3>
+            {!employee.educational_background ? (
+              <p className="text-sm text-muted-foreground">No educational background recorded.</p>
+            ) : (
+              <div className="rounded-lg border p-4">
+                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">Highest Attainment</Label>
+                    <Input
+                      value={employee.educational_background.highest_attainment || "—"}
+                      readOnly
+                      className="bg-muted/30"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">Degree/Program</Label>
+                    <Input
+                      value={employee.educational_background.degree_or_program || "—"}
+                      readOnly
+                      className="bg-muted/30"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">Field of Study</Label>
+                    <Input
+                      value={employee.educational_background.field_of_study || "—"}
+                      readOnly
+                      className="bg-muted/30"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">Institution</Label>
+                    <Input
+                      value={employee.educational_background.institution || "—"}
+                      readOnly
+                      className="bg-muted/30"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">Start Year</Label>
+                    <Input
+                      value={employee.educational_background.start_year ?? "—"}
+                      readOnly
+                      className="bg-muted/30"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label className="text-xs text-muted-foreground">End Year</Label>
+                    <Input
+                      value={employee.educational_background.end_year ?? "—"}
+                      readOnly
+                      className="bg-muted/30"
+                    />
+                  </div>
+                  <div className="space-y-1.5 md:col-span-2 lg:col-span-3">
+                    <Label className="text-xs text-muted-foreground">Honors</Label>
+                    <Input
+                      value={employee.educational_background.honors || "—"}
+                      readOnly
+                      className="bg-muted/30"
+                    />
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          <Separator />
+
+          <div>
+            <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold">
+              <Award className="h-5 w-5 text-primary" />
+              Certificates
+            </h3>
+            {(employee.certificates ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">No certificates recorded.</p>
+            ) : (
+              <div className="space-y-4">
+                {(employee.certificates ?? []).map((cert, index) => (
+                  <div key={cert.id ?? index} className="rounded-lg border p-4">
+                    <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-muted-foreground">Certificate Name</Label>
+                        <Input value={cert.certificate_name || "—"} readOnly className="bg-muted/30" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-muted-foreground">Issuing Organization</Label>
+                        <Input value={cert.issuing_organization || "—"} readOnly className="bg-muted/30" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-muted-foreground">Credential ID</Label>
+                        <Input value={cert.credential_id || "—"} readOnly className="bg-muted/30" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-muted-foreground">Date Issued</Label>
+                        <Input value={cert.date_issued || "—"} readOnly className="bg-muted/30" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-muted-foreground">Expiry Date</Label>
+                        <Input value={cert.expiry_date || "—"} readOnly className="bg-muted/30" />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <Separator />
+
+          <div>
+            <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold">
+              <IdCard className="h-5 w-5 text-primary" />
+              Licenses
+            </h3>
+            {(employee.licenses ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">No licenses recorded.</p>
+            ) : (
+              <div className="space-y-4">
+                {(employee.licenses ?? []).map((license, index) => (
+                  <div key={license.id ?? index} className="rounded-lg border p-4">
+                    <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-muted-foreground">License Name</Label>
+                        <Input value={license.license_name || "—"} readOnly className="bg-muted/30" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-muted-foreground">Issuing Authority</Label>
+                        <Input value={license.issuing_authority || "—"} readOnly className="bg-muted/30" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-muted-foreground">License Number</Label>
+                        <Input value={license.license_number || "—"} readOnly className="bg-muted/30" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-muted-foreground">Status</Label>
+                        <Input value={license.status || "—"} readOnly className="bg-muted/30" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-muted-foreground">Date Issued</Label>
+                        <Input value={license.date_issued || "—"} readOnly className="bg-muted/30" />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-muted-foreground">Expiry Date</Label>
+                        <Input value={license.expiry_date || "—"} readOnly className="bg-muted/30" />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>

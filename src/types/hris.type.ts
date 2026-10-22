@@ -5,6 +5,75 @@ import type { Pagination } from "./shared.types.ts"
  *  =============== REQUESTS =======================
  */
 
+export interface EducationalBackgroundInput {
+  highest_attainment: string
+  degree_or_program?: string
+  field_of_study?: string
+  institution?: string
+  start_year?: number | string | null
+  end_year?: number | string | null
+  honors?: string
+}
+
+export interface CertificateInput {
+  certificate_name: string
+  issuing_organization: string
+  date_issued?: string | null
+  expiry_date?: string | null
+  credential_id?: string
+}
+
+export interface LicenseInput {
+  license_name: string
+  issuing_authority: string
+  license_number: string
+  date_issued?: string | null
+  expiry_date?: string | null
+  status?: string
+}
+
+/**
+ * The rows returned by the API for the three qualification tables.
+ */
+export interface EducationalBackground {
+  id: number
+  employee_id: string
+  highest_attainment: string
+  degree_or_program?: string | null
+  field_of_study?: string | null
+  institution?: string | null
+  start_year?: number | null
+  end_year?: number | null
+  honors?: string | null
+  created_at?: string
+  updated_at?: string
+}
+
+export interface Certificate {
+  id: number
+  employee_id: string
+  certificate_name: string
+  issuing_organization: string
+  date_issued?: string | null
+  expiry_date?: string | null
+  credential_id?: string | null
+  created_at?: string
+  updated_at?: string
+}
+
+export interface License {
+  id: number
+  employee_id: string
+  license_name: string
+  issuing_authority: string
+  license_number: string
+  date_issued?: string | null
+  expiry_date?: string | null
+  status?: string
+  created_at?: string
+  updated_at?: string
+}
+
 export interface CreateEmployeeRequest {
   email: string
   f_name: string
@@ -17,6 +86,9 @@ export interface CreateEmployeeRequest {
   address: string
   roles: Role["id"][]
   permissions: Permission["id"][]
+  educational_background?: EducationalBackgroundInput
+  certificates?: CertificateInput[]
+  licenses?: LicenseInput[]
 }
 
 export interface EditEmployeeRequest {
@@ -78,6 +150,9 @@ export interface Employee {
 
   // relationships
   user?: User
+  educational_background?: EducationalBackground
+  certificates?: Certificate[]
+  licenses?: License[]
 }
 
 export interface Role {
@@ -127,6 +202,7 @@ export interface EmployeePagination extends Pagination {
     resigned: number
     terminated: number
   }
+  roles?: Role[]
 }
 
 export interface EmployeeRolePagination extends Pagination {
@@ -135,6 +211,7 @@ export interface EmployeeRolePagination extends Pagination {
     total: number
     multi_role: number
   }
+  roles?: Role[]
 }
 
 export interface PayRateIndex {
@@ -162,10 +239,23 @@ export interface UpdatePayrollSettingsRequest {
   night_ends: string
 }
 
+/**
+ * Generates the draft payslips of every payroll role that has an active pay
+ * rate over the given period.
+ */
 export interface GeneratePayrollRequest {
-  role_id: number
   start_date: string
   end_date: string
+}
+
+/**
+ * A payroll role that has no active pay rate covering the period. It cannot
+ * be priced, so no payslip is generated for it.
+ */
+export interface PayrollRoleWithoutRate {
+  id: number
+  name: string
+  display_name: string
 }
 
 /**
@@ -175,7 +265,7 @@ export interface GeneratePayrollRequest {
 export interface PayrollAdjustment {
   id: string
   payroll_id: string
-  note: string
+  name: string
   amount: string
   created_at?: string
   updated_at?: string
@@ -187,7 +277,7 @@ export interface PayrollAdjustment {
  */
 export interface PayrollAdjustmentInput {
   id?: string | null
-  note: string
+  name: string
   amount: number
 }
 
@@ -264,7 +354,6 @@ export interface Payslip {
   net_amount: string
   status: string // draft, finalized, paid, void
   payslip_number: string | null // PYN-YYYY-000001, assigned on finalize
-  acknowledgement_number: string | null // ACKPY-YYYY-000001, assigned on finalize
   date_paid: string | null // YYYY-MM-DD, set when marked as paid
   created_at?: string
   updated_at?: string
@@ -300,6 +389,21 @@ export interface PayrollPeriodsPagination extends Pagination {
 export interface PayrollPeriodDetails {
   period: PayrollPeriod
   payslips: Payslip[]
+  /**
+   * The payroll roles that have no active pay rate for this period, so they
+   * generate no payslip.
+   */
+  roles_without_pay_rate: PayrollRoleWithoutRate[]
+}
+
+/**
+ * The result of refreshing or generating a period's payslips: every role's
+ * payslips plus the roles that were skipped for lack of an active pay rate.
+ */
+export interface PayrollSyncResult {
+  period: PayrollPeriod
+  payslips: Payslip[]
+  roles_without_pay_rate: PayrollRoleWithoutRate[]
 }
 
 export interface PayslipHistoryPagination extends Pagination {

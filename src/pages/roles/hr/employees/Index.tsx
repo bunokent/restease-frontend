@@ -21,8 +21,9 @@ export const empIndexLoader = async ({ request }: LoaderFunctionArgs) => {
     const url = new URL(request.url)
     const search = url.searchParams.get("search") ?? ""
     const page = url.searchParams.get("page") ?? "1"
+    const role = url.searchParams.get("role") ?? ""
 
-    const response = await fetchEmployees({ search, page })
+    const response = await fetchEmployees({ search, page, role })
 
     return response.data as EmployeePagination
   } catch (error) {
@@ -39,6 +40,8 @@ const Index = () => {
   const [searchParams] = useSearchParams()
 
   const employeeSearchParam = searchParams.get("search") ?? ""
+  const roleParam = searchParams.get("role")
+  const roleSearchParam = roleParam && roleParam !== "all" ? roleParam : ""
 
   const [openCreate, setOpenCreate] = useState(false)
 
@@ -52,6 +55,21 @@ const Index = () => {
     }
 
     // Reset to page 1 on every new search
+    params.delete("page")
+
+    navigate(`?${params.toString()}`, { replace: true })
+  }
+
+  const handleRoleChange = (role: string) => {
+    const params = new URLSearchParams(searchParams)
+
+    if (role && role !== "all") {
+      params.set("role", role)
+    } else {
+      params.delete("role")
+    }
+
+    // Reset to page 1 on every new filter
     params.delete("page")
 
     navigate(`?${params.toString()}`, { replace: true })
@@ -153,7 +171,9 @@ const Index = () => {
       <EmployeesTable
         employees={data}
         initialSearch={employeeSearchParam}
+        initialRole={roleSearchParam}
         onSearch={handleSearch}
+        onRoleChange={handleRoleChange}
         onPageChange={handlePageChange}
       />
 

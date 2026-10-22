@@ -58,19 +58,19 @@ const PayrollAdjustmentDialog = ({
   const seedRows = (): PayrollAdjustmentInput[] =>
     (payslip?.deductions ?? []).map((row) => ({
       id: row.id,
-      note: row.note,
+      name: row.name,
       amount: Number(row.amount),
     }))
 
   const [rows, setRows] = useState<PayrollAdjustmentInput[]>(seedRows)
-  const [note, setNote] = useState("")
+  const [name, setName] = useState("")
   const [amount, setAmount] = useState("")
   const [rowError, setRowError] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string[]> | null>(null)
   const [loading, setLoading] = useState<boolean>(false)
   const [wasOpen, setWasOpen] = useState<boolean>(open)
 
-  const noteRef = useRef<HTMLInputElement>(null)
+  const nameRef = useRef<HTMLInputElement>(null)
 
   // Reseed the list every time the dialog opens. Adjusting state during render
   // keeps the reset in the same pass as the open instead of cascading renders
@@ -80,7 +80,7 @@ const PayrollAdjustmentDialog = ({
 
     if (open) {
       setRows(seedRows())
-      setNote("")
+      setName("")
       setAmount("")
       setRowError(null)
       setErrors(null)
@@ -97,7 +97,7 @@ const PayrollAdjustmentDialog = ({
     JSON.stringify(
       list.map((row) => ({
         id: row.id ?? null,
-        note: row.note,
+        name: row.name,
         amount: Number(row.amount),
       }))
     )
@@ -110,12 +110,12 @@ const PayrollAdjustmentDialog = ({
   }
 
   function addRow() {
-    const trimmed = note.trim()
+    const trimmed = name.trim()
     const parsed = Number(amount)
 
     if (trimmed === "") {
-      setRowError(`Enter a note describing the deduction.`)
-      noteRef.current?.focus()
+      setRowError(`Enter a name describing the deduction.`)
+      nameRef.current?.focus()
       return
     }
 
@@ -126,12 +126,12 @@ const PayrollAdjustmentDialog = ({
 
     setRows((current) => [
       ...current,
-      { note: trimmed, amount: Math.round(parsed * 100) / 100 },
+      { name: trimmed, amount: Math.round(parsed * 100) / 100 },
     ])
-    setNote("")
+    setName("")
     setAmount("")
     setRowError(null)
-    noteRef.current?.focus()
+    nameRef.current?.focus()
   }
 
   function removeRow(index: number) {
@@ -198,7 +198,7 @@ const PayrollAdjustmentDialog = ({
             </span>
           </div>
 
-          {/* Row builder: note + amount, then Add */}
+          {/* Row builder: name + amount, then Add */}
           <form
             onSubmit={(e) => {
               e.preventDefault()
@@ -208,15 +208,15 @@ const PayrollAdjustmentDialog = ({
           >
             <div className="grid gap-4 sm:grid-cols-[1fr_10rem_auto] sm:items-end">
               <div className="space-y-2">
-                <Label htmlFor="adjustment_note">Note</Label>
+                <Label htmlFor="adjustment_name">Name</Label>
                 <Input
-                  ref={noteRef}
-                  id="adjustment_note"
-                  name="note"
+                  ref={nameRef}
+                  id="adjustment_name"
+                  name="name"
                   autoFocus
                   placeholder="e.g. Cash advance, uniform"
-                  value={note}
-                  onChange={(e) => setNote(e.target.value)}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
                   disabled={loading}
                 />
               </div>
@@ -278,7 +278,7 @@ const PayrollAdjustmentDialog = ({
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-12">#</TableHead>
-                  <TableHead>Note</TableHead>
+                  <TableHead>Name</TableHead>
                   <TableHead className="w-32 text-right">Amount</TableHead>
                   <TableHead className="w-16 text-right">Action</TableHead>
                 </TableRow>
@@ -300,7 +300,7 @@ const PayrollAdjustmentDialog = ({
                       <TableCell className="text-muted-foreground tabular-nums">
                         {index + 1}
                       </TableCell>
-                      <TableCell className="font-medium">{row.note}</TableCell>
+                      <TableCell className="font-medium">{row.name}</TableCell>
                       <TableCell className="text-right tabular-nums">
                         {formatPeso(Number(row.amount))}
                       </TableCell>
@@ -311,7 +311,7 @@ const PayrollAdjustmentDialog = ({
                           size="icon-sm"
                           onClick={() => removeRow(index)}
                           disabled={loading}
-                          aria-label={`Remove ${row.note}`}
+                          aria-label={`Remove ${row.name}`}
                         >
                           <Trash2 className="size-4 text-red-500" />
                         </Button>
