@@ -6,7 +6,7 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select"
-import { Package, X, AlertCircle, Loader2, Users, UserCheck } from "lucide-react"
+import { Package, X, AlertCircle, Loader2, Users, UserCheck, Lock } from "lucide-react"
 import type { Beneficiary, Client, ClientPackage } from "@/types/plan.type"
 import NewPackageForm, { type NewPackageValue } from "./NewPackageForm"
 
@@ -28,6 +28,14 @@ interface Props {
 
     onBeneficiarySelect?: (beneficiary: BeneficiaryOption) => void
 
+    /**
+     * Restricts who may be linked as the deceased. When it returns false the
+     * row is shown but cannot be clicked.
+     */
+    canSelectPerson?: (person: BeneficiaryOption) => boolean
+    /** The deceased on the retrieval record, used for the hint. */
+    deceasedName?: string | null
+
     selectedBeneficiaryId?: number | null
     errors?: Record<string, string>
 }
@@ -44,6 +52,8 @@ const ClientPackagePicker = ({
     newPackage,
     onNewPackageChange,
     onBeneficiarySelect,
+    canSelectPerson,
+    deceasedName,
     selectedBeneficiaryId,
     errors,
 }: Props) => {
@@ -81,6 +91,13 @@ const ClientPackagePicker = ({
     const beneficiaries: BeneficiaryOption[] = planHolderAsBeneficiary
         ? [planHolderAsBeneficiary, ...packageBeneficiaries]
         : packageBeneficiaries
+
+    /** Only the person who is the deceased on the record may be linked. */
+    const selectable = (person: BeneficiaryOption) =>
+        canSelectPerson ? canSelectPerson(person) : true
+
+    const selectableCount = beneficiaries.filter(selectable).length
+    const restricted = Boolean(deceasedName)
 
     return (
         <div className="space-y-3">
@@ -180,32 +197,55 @@ const ClientPackagePicker = ({
                         </SelectContent>
                     </Select>
 
-                    {/* ---------- Beneficiaries of the selected package ---------- */}
+                    {/* ---------- Plan holder and beneficiaries ---------- */}
                     {selectedPackage && beneficiaries.length > 0 && (
                         <div className="rounded-lg border bg-background p-3">
                             <div className="mb-2 flex items-center gap-1.5">
                                 <Users className="h-3.5 w-3.5 text-muted-foreground" />
-                                <p className="text-xs font-semibold">Beneficiaries</p>
+                                <p className="text-xs font-semibold">
+                                    Plan Holder &amp; Beneficiaries
+                                </p>
                                 <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
                                     {beneficiaries.length}
                                 </span>
                             </div>
                             <p className="mb-2 text-[11px] text-muted-foreground">
-                                Click one to pre-fill the deceased's details.
+                                {restricted
+                                    ? `Only ${deceasedName} — the deceased on the retrieval record — can be linked.`
+                                    : "Click one to link them as the deceased."}
                             </p>
                             <ul className="space-y-1">
                                 {beneficiaries.map((b) => {
                                     const isSelected = b.id === selectedBeneficiaryId
+                                    const isSelectable = selectable(b)
+
                                     return (
                                         <li key={b.id}>
                                             <button
                                                 type="button"
-                                                onClick={() => onBeneficiarySelect?.(b)}
+                                                disabled={!isSelectable}
+                                                aria-disabled={!isSelectable}
+                                                aria-label={
+                                                    isSelectable
+                                                        ? undefined
+                                                        : `${b.name} (not the deceased on the retrieval record)`
+                                                }
+                                                title={
+                                                    isSelectable
+                                                        ? undefined
+                                                        : "Not the deceased on the retrieval record"
+                                                }
+                                                onClick={() =>
+                                                    isSelectable &&
+                                                    onBeneficiarySelect?.(b)
+                                                }
                                                 className={
                                                     "group flex w-full items-center justify-between gap-2 rounded-md border px-2 py-1.5 text-left text-xs transition-colors " +
-                                                    (isSelected
-                                                        ? "border-primary/60 bg-primary/10"
-                                                        : "border-transparent hover:border-primary/30 hover:bg-primary/5")
+                                                    (!isSelectable
+                                                        ? "cursor-not-allowed border-transparent opacity-45"
+                                                        : isSelected
+                                                          ? "border-primary/60 bg-primary/10"
+                                                          : "border-transparent hover:border-primary/30 hover:bg-primary/5")
                                                 }
                                             >
                                                 <div className="min-w-0 flex-1">
@@ -223,19 +263,31 @@ const ClientPackagePicker = ({
                                                             ` • born ${b.beneficiary_birthdate}`}
                                                     </p>
                                                 </div>
-                                                <UserCheck
-                                                    className={
-                                                        "h-3.5 w-3.5 shrink-0 transition-opacity " +
-                                                        (isSelected
-                                                            ? "text-primary opacity-100"
-                                                            : "text-muted-foreground opacity-0 group-hover:opacity-100")
-                                                    }
-                                                />
+                                                {isSelectable ? (
+                                                    <UserCheck
+                                                        className={
+                                                            "h-3.5 w-3.5 shrink-0 transition-opacity " +
+                                                            (isSelected
+                                                                ? "text-primary opacity-100"
+                                                                : "text-muted-foreground opacity-0 group-hover:opacity-100")
+                                                        }
+                                                    />
+                                                ) : (
+                                                    <Lock className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                                )}
                                             </button>
                                         </li>
                                     )
                                 })}
                             </ul>
+
+                            {restricted && selectableCount === 0 && (
+                                <p className="mt-2 rounded-md border border-dashed px-2 py-1.5 text-[11px] text-muted-foreground">
+                                    None of them is the deceased on the
+                                    retrieval record. The case is filed without
+                                    linking a person.
+                                </p>
+                            )}
                         </div>
                     )}
                 </>
@@ -243,6 +295,10 @@ const ClientPackagePicker = ({
 
             {errors?.client_package_id && !showNewPackage && (
                 <p className="text-xs text-destructive">{errors.client_package_id}</p>
+            )}
+
+            {errors?.beneficiary_id && (
+                <p className="text-xs text-destructive">{errors.beneficiary_id}</p>
             )}
         </div>
     )

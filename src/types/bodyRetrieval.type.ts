@@ -19,6 +19,12 @@ export interface BodyRetrievalEmployeeRef {
     m_name?: string | null
 }
 
+export interface BodyRetrievalCaseRef {
+    id: string
+    case_number: string
+    status: string
+}
+
 export interface BodyRetrievalRecord {
     id: string
     deceased_profile_id: string
@@ -33,11 +39,14 @@ export interface BodyRetrievalRecord {
     notes: string | null
     created_at: string
     updated_at: string | null
+    /** True once the record has been used to file a funeral case. */
+    has_case?: boolean
 
     // relationships (only present when loaded)
     deceased_profile?: DeceasedProfile
     driver?: BodyRetrievalDriverRef | null
     created_by_employee?: BodyRetrievalEmployeeRef | null
+    funeral_case?: BodyRetrievalCaseRef | null
 }
 
 /* ============================================================

@@ -11,6 +11,7 @@ import { Separator } from "@/components/ui/separator"
 import { toast } from "sonner"
 import type { AxiosError } from "axios"
 import {
+    Ambulance,
     Archive,
     Box,
     Calendar,
@@ -377,6 +378,7 @@ const ViewFuneralCaseModal = ({
     if (!funeralCase) return null
 
     const profile = funeralCase.deceased_profile
+    const retrieval = funeralCase.body_retrieval_record
     const fullName =
         `${profile?.f_name || ""} ${profile?.l_name || ""}`.trim() || "Unnamed"
     const status = funeralCase.status || "pending"
@@ -505,6 +507,81 @@ const ViewFuneralCaseModal = ({
                                         />
                                     </div>
                                 </Section>
+
+                                {/* Body retrieval — the record the case was filed from */}
+                                {retrieval && (
+                                    <Section
+                                        icon={Ambulance}
+                                        title="Body Retrieval"
+                                        action={
+                                            <Badge
+                                                variant={
+                                                    retrieval.death_certificate_received
+                                                        ? "default"
+                                                        : "outline"
+                                                }
+                                            >
+                                                {retrieval.death_certificate_received
+                                                    ? "Certificate received"
+                                                    : "No certificate"}
+                                            </Badge>
+                                        }
+                                    >
+                                        <div className="rounded-lg border bg-card p-4">
+                                            <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+                                                <Field
+                                                    label="Hospital / Morgue"
+                                                    value={
+                                                        retrieval.hospital_or_morgue
+                                                    }
+                                                />
+                                                <Field
+                                                    label="Retrieved At"
+                                                    value={formatDate(
+                                                        retrieval.retrieved_at,
+                                                    )}
+                                                />
+                                                <Field
+                                                    label="Arrived At"
+                                                    value={formatDate(
+                                                        retrieval.arrived_at,
+                                                    )}
+                                                />
+                                                <Field
+                                                    label="Driver"
+                                                    value={
+                                                        retrieval.driver
+                                                            ? `${retrieval.driver.f_name} ${retrieval.driver.l_name}`.trim()
+                                                            : null
+                                                    }
+                                                />
+                                                <Field
+                                                    label="Recorded By"
+                                                    value={
+                                                        retrieval.created_by_employee
+                                                            ? `${retrieval.created_by_employee.f_name} ${retrieval.created_by_employee.l_name}`.trim()
+                                                            : null
+                                                    }
+                                                />
+                                                <Field
+                                                    label="Certificate"
+                                                    value={
+                                                        retrieval.death_certificate_received_at
+                                                            ? formatDate(
+                                                                  retrieval.death_certificate_received_at,
+                                                              )
+                                                            : null
+                                                    }
+                                                />
+                                            </div>
+                                            {retrieval.notes && (
+                                                <p className="mt-3 border-t pt-3 text-xs text-muted-foreground">
+                                                    {retrieval.notes}
+                                                </p>
+                                            )}
+                                        </div>
+                                    </Section>
+                                )}
 
                                 {/* Deceased */}
                                 <Section icon={User} title="Deceased Profile">
