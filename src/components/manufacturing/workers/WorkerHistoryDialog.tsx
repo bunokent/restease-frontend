@@ -1,3 +1,4 @@
+import { useState, useMemo } from "react"
 import {
   Dialog,
   DialogContent,
@@ -19,7 +20,16 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { ArrowDown, ArrowUp } from "lucide-react"
 import type { CasketRequest } from "@/types/manufacturing.type"
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationNext,
+  PaginationPrevious,
+} from "@/components/ui/pagination"
 
 export interface WorkerInfo {
   id: string
@@ -35,44 +45,57 @@ interface WorkerHistoryDialogProps {
   jobOrders: CasketRequest[]
 }
 
+const PAGE_SIZE = 5
+
 const WorkerHistoryDialog = ({
   open,
   onOpenChange,
   worker,
   jobOrders,
 }: WorkerHistoryDialogProps) => {
-  if (!worker) return null
+  const [page, setPage] = useState(1)
+  const [sortAsc, setSortAsc] = useState(false) // false = Descending (newest first)
 
   // Filter job orders this worker touched
-  const history = jobOrders.filter((job) => {
-    const mc = job.manufactured_casket
-    return (
-      mc?.carpenter?.id === worker.id ||
-      mc?.painter?.id === worker.id ||
-      mc?.designer?.id === worker.id
-    )
-  })
+  const history = useMemo(() => {
+    if (!worker) return []
+    return jobOrders.filter((job) => {
+      const mc = job.manufactured_casket
+      return (
+        mc?.carpenter?.id === worker.id ||
+        mc?.painter?.id === worker.id ||
+        mc?.designer?.id === worker.id
+      )
+    })
+  }, [jobOrders, worker])
+
+  // Sort history by deadline
+  const sortedHistory = useMemo(() => {
+    return [...history].sort((a, b) => {
+      const dateA = a.deadline ? new Date(a.deadline).getTime() : 0
+      const dateB = b.deadline ? new Date(b.deadline).getTime() : 0
+      return sortAsc ? dateA - dateB : dateB - dateA
+    })
+  }, [history, sortAsc])
+
+  // Pagination
+  const totalPages = Math.ceil(sortedHistory.length / PAGE_SIZE)
+  const startIndex = (page - 1) * PAGE_SIZE
+  const paginatedHistory = sortedHistory.slice(startIndex, startIndex + PAGE_SIZE)
+
+  if (!worker) return null
 
   // ✅ Count ONLY jobs where this worker actually COMPLETED the work
-  // Statuses flow: pending → carpenter_accepted → carpented → painter_accepted → painted → designer_accepted → done
   const completedAsCarpenter = history.filter((j) => {
     const mc = j.manufactured_casket
     if (mc?.carpenter?.id !== worker.id) return false
-    // Carpenter done when status is at least "carpented"
-    const doneStatuses = [
-      "carpented",
-      "painter_accepted",
-      "painted",
-      "designer_accepted",
-      "done",
-    ]
+    const doneStatuses = ["carpented", "painter_accepted", "painted", "designer_accepted", "done"]
     return doneStatuses.includes(mc?.status ?? "")
   }).length
 
   const completedAsPainter = history.filter((j) => {
     const mc = j.manufactured_casket
     if (mc?.painter?.id !== worker.id) return false
-    // Painter done when status is at least "painted"
     const doneStatuses = ["painted", "designer_accepted", "done"]
     return doneStatuses.includes(mc?.status ?? "")
   }).length
@@ -80,7 +103,6 @@ const WorkerHistoryDialog = ({
   const completedAsDesigner = history.filter((j) => {
     const mc = j.manufactured_casket
     if (mc?.designer?.id !== worker.id) return false
-    // Designer done when status is "done"
     return mc?.status === "done"
   }).length
 
@@ -94,6 +116,8 @@ const WorkerHistoryDialog = ({
     if (mc?.designer?.id === activeWorker.id) roles.push("Designer")
     return roles
   }
+
+  const toggleSort = () => setSortAsc((prev) => !prev)
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -127,59 +151,72 @@ const WorkerHistoryDialog = ({
         <div className="grid grid-cols-3 gap-3">
           <Card>
             <CardContent className="flex flex-col items-center p-4">
-              <span className="text-2xl font-bold">
-                {completedAsCarpenter}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                Caskets Carpented
-              </span>
+              <span className="text-2xl font-bold">{completedAsCarpenter}</span>
+              <span className="text-xs text-muted-foreground">Caskets Carpented</span>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="flex flex-col items-center p-4">
               <span className="text-2xl font-bold">{completedAsPainter}</span>
-              <span className="text-xs text-muted-foreground">
-                Caskets Painted
-              </span>
+              <span className="text-xs text-muted-foreground">Caskets Painted</span>
             </CardContent>
           </Card>
           <Card>
             <CardContent className="flex flex-col items-center p-4">
               <span className="text-2xl font-bold">{completedAsDesigner}</span>
-              <span className="text-xs text-muted-foreground">
-                Caskets Designed
-              </span>
+              <span className="text-xs text-muted-foreground">Caskets Designed</span>
             </CardContent>
           </Card>
         </div>
 
         {/* History Table */}
-        <Card>
-          <CardHeader>
+        <Card className="gap-0 overflow-hidden py-0">
+          <CardHeader className="flex flex-row items-center justify-between border-b px-6 py-4">
             <CardTitle className="text-sm">
               Casket History ({history.length})
             </CardTitle>
+            <Button variant="outline" size="sm" onClick={toggleSort} className="h-8">
+              {sortAsc ? (
+                <ArrowUp className="mr-1 h-3.5 w-3.5" />
+              ) : (
+                <ArrowDown className="mr-1 h-3.5 w-3.5" />
+              )}
+              Sort by Date
+            </Button>
           </CardHeader>
-          <CardContent>
+          
+          <CardContent className="p-0">
             {history.length === 0 ? (
-              <p className="py-4 text-center text-sm text-muted-foreground">
+              <p className="py-8 text-center text-sm text-muted-foreground">
                 No caskets worked on yet.
               </p>
             ) : (
               <Table>
                 <TableHeader>
-                  <TableRow>
-                    <TableHead>Serial #</TableHead>
+                  <TableRow className="bg-muted/50 hover:bg-muted/50">
+                    <TableHead className="pl-6">Serial #</TableHead>
                     <TableHead>Type</TableHead>
                     <TableHead>Role(s)</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead>Deadline</TableHead>
+                    <TableHead 
+                      className="cursor-pointer select-none hover:text-foreground pr-6"
+                      onClick={toggleSort}
+                    >
+                      <div className="flex items-center gap-1">
+                        Deadline
+                        {sortAsc ? (
+                          <ArrowUp className="h-3 w-3" />
+                        ) : (
+                          <ArrowDown className="h-3 w-3" />
+                        )}
+                      </div>
+                    </TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {history.map((job) => (
+                  {paginatedHistory.map((job) => (
                     <TableRow key={job.id}>
-                      <TableCell className="font-mono text-xs">
+                      <TableCell className="pl-6 font-mono text-xs">
                         {job.manufactured_casket?.serial_num ?? "—"}
                       </TableCell>
                       <TableCell>{job.casket?.type ?? "—"}</TableCell>
@@ -195,13 +232,43 @@ const WorkerHistoryDialog = ({
                       <TableCell>
                         <Badge>{job.manufactured_casket?.status ?? "—"}</Badge>
                       </TableCell>
-                      <TableCell>{job.deadline ?? "—"}</TableCell>
+                      <TableCell className="pr-6">{job.deadline ?? "—"}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             )}
           </CardContent>
+
+          {/* Pagination Footer */}
+          {history.length > 0 && (
+            <div className="flex flex-col sm:flex-row items-center justify-between border-t px-6 py-3 text-sm gap-4">
+              <span className="text-muted-foreground">
+                Showing {startIndex + 1}–{Math.min(startIndex + PAGE_SIZE, history.length)} of {history.length}
+              </span>
+              <Pagination className="mx-0 w-auto justify-end">
+                <PaginationContent>
+                  <PaginationItem>
+                    <PaginationPrevious 
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                      className={page <= 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                    />
+                  </PaginationItem>
+                  <PaginationItem>
+                    <span className="text-sm font-medium text-muted-foreground px-4">
+                      Page {page} of {totalPages}
+                    </span>
+                  </PaginationItem>
+                  <PaginationItem>
+                    <PaginationNext 
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                      className={page >= totalPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
+                    />
+                  </PaginationItem>
+                </PaginationContent>
+              </Pagination>
+            </div>
+          )}
         </Card>
       </DialogContent>
     </Dialog>
