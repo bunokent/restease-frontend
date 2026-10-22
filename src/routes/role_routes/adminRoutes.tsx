@@ -47,7 +47,6 @@ import RolesIndex, {
   employeesRolesLoader,
 } from "@/pages/roles/admin/roles/Index.tsx"
 
-
 import ManufacturingIndex from "@/pages/roles/admin/manufacturing/Index.tsx"
 import ManufacturingDetails from "@/pages/roles/admin/manufacturing/Details.tsx"
 import {
@@ -59,6 +58,9 @@ import {
 
 import CaseIndex from "@/pages/roles/admin/case/Index.tsx"
 import { funeralCasesLoader } from "@/pages/roles/admin/case/Index.tsx"
+import CaseCreate, {
+  caseCreateLoader,
+} from "@/pages/roles/admin/case/Create.tsx"
 import WakeScheduleIndex from "@/pages/roles/admin/wake/Index.tsx"
 import WakeScheduleDetail from "@/pages/roles/admin/wake/Detail.tsx"
 import DamageLossReport from "@/pages/roles/admin/wake/DamageLoss.tsx"
@@ -71,9 +73,13 @@ import CashRequestProcess, {
   cashRequestProcessLoader,
 } from "@/pages/roles/admin/requisition/cash_requests/Process.tsx"
 import JobRequestsIndex from "@/pages/roles/admin/requisition/job_requests/Index.tsx"
-import JobRequestDetails, { jobRequestLoader } from "@/pages/roles/admin/requisition/job_requests/Details.tsx"
-import { CasketDetails, casketDetailsLoader } from "@/components/manufacturing/caskets/CasketDetails"
-
+import JobRequestDetails, {
+  jobRequestLoader,
+} from "@/pages/roles/admin/requisition/job_requests/Details.tsx"
+import {
+  CasketDetails,
+  casketDetailsLoader,
+} from "@/components/manufacturing/caskets/CasketDetails"
 
 const manufacturingIndexLoader = async () => {
   const results = await Promise.allSettled([
@@ -84,10 +90,7 @@ const manufacturingIndexLoader = async () => {
     fetchWorkersByRole("designer"),
   ])
 
-  const getValue = <T,>(
-    result: PromiseSettledResult<T>,
-    fallback: T
-  ): T => {
+  const getValue = <T,>(result: PromiseSettledResult<T>, fallback: T): T => {
     if (result.status === "fulfilled") return result.value
     console.error("Loader failed:", result.reason)
     return fallback
@@ -352,7 +355,7 @@ export const adminRoutes: RouteObject = {
             {
               path: "view/:id",
               element: <CasketDetails />,
-              loader: casketDetailsLoader, 
+              loader: casketDetailsLoader,
             },
             {
               path: "job-orders/:id",
@@ -374,8 +377,8 @@ export const adminRoutes: RouteObject = {
             },
             {
               path: "new",
-              Component: CaseIndex,
-              loader: funeralCasesLoader,
+              Component: CaseCreate,
+              loader: caseCreateLoader,
             },
           ],
         },

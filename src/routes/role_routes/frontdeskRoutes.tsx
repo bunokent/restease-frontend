@@ -5,11 +5,20 @@ import FrontdeskLayout from "@/layouts/FrontdeskLayout.tsx"
 import FrontdeskHome from "@/pages/roles/frontdesk/Home.tsx"
 import ErrorBoundary from "@/pages/errors/ErrorBoundary.tsx"
 
-import ClientIndex, {clientsLoader} from "@/pages/roles/admin/plan/client/Index.tsx"
+import ClientIndex, {
+  clientsLoader,
+} from "@/pages/roles/admin/plan/client/Index.tsx"
 import ClientCreate from "@/pages/roles/admin/plan/client/Create"
-import ClientPackageIndex, { clientPackagesLoader } from "@/pages/roles/admin/plan/client/client_packages/Index"
+import ClientPackageIndex, {
+  clientPackagesLoader,
+} from "@/pages/roles/admin/plan/client/client_packages/Index"
 
-import CaseIndex, { funeralCasesLoader } from "@/pages/roles/admin/case/Index.tsx"
+import CaseIndex, {
+  funeralCasesLoader,
+} from "@/pages/roles/admin/case/Index.tsx"
+import CaseCreate, {
+  caseCreateLoader,
+} from "@/pages/roles/admin/case/Create.tsx"
 import BodyRetrievalIndex, {
   bodyRetrievalLoader,
 } from "@/pages/roles/admin/body_retrieval/Index.tsx"
@@ -64,9 +73,9 @@ export const frontdeskRoutes: RouteObject = {
               loader: funeralCasesLoader,
             },
             {
-            path: "new",
-                Component: CaseIndex,          
-                loader: funeralCasesLoader,
+              path: "new",
+              Component: CaseCreate,
+              loader: caseCreateLoader,
             },
           ],
         },
