@@ -181,8 +181,6 @@ const Header = ({
                         value={String(total)}
                         icon={UserRound}
                         valueClassName="text-foreground"
-                        onClick={() => onStatusFilterChange("all")}
-                        active={statusFilter === "all"}
                     />
                     <Stat
                         label="Active"
@@ -190,8 +188,6 @@ const Header = ({
                         icon={UserCheck}
                         valueClassName="text-green-600 dark:text-green-500"
                         dot="bg-green-500"
-                        onClick={() => onStatusFilterChange("active")}
-                        active={statusFilter === "active"}
                     />
                     <Stat
                         label="Inactive"
@@ -199,8 +195,6 @@ const Header = ({
                         icon={UserX}
                         valueClassName="text-orange-600 dark:text-orange-500"
                         dot="bg-orange-500"
-                        onClick={() => onStatusFilterChange("inactive")}
-                        active={statusFilter === "inactive"}
                     />
                     <Stat
                         label="Deceased"
@@ -208,8 +202,6 @@ const Header = ({
                         icon={Skull}
                         valueClassName="text-red-600 dark:text-red-500"
                         dot="bg-red-500"
-                        onClick={() => onStatusFilterChange("deceased")}
-                        active={statusFilter === "deceased"}
                     />
                 </div>
             )}
@@ -232,28 +224,15 @@ function Stat({
     icon: Icon,
     valueClassName,
     dot,
-    onClick,
-    active,
 }: {
     label: string
     value: string
     icon: React.ComponentType<{ className?: string }>
     valueClassName?: string
     dot?: string
-    onClick?: () => void
-    active?: boolean
 }) {
-    const interactive = Boolean(onClick)
-
-    const content = (
-        <div
-            className={cn(
-                "bg-background p-4 transition-colors",
-                interactive &&
-                    "cursor-pointer hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none",
-                active && "bg-muted/40"
-            )}
-        >
+    return (
+        <div className="bg-background p-4">
             <div className="mb-1 flex items-center gap-1.5 text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
                 <Icon className="h-3 w-3" />
                 {label}
@@ -275,19 +254,6 @@ function Stat({
                 </p>
             </div>
         </div>
-    )
-
-    if (!interactive) return content
-
-    return (
-        <button
-            type="button"
-            onClick={onClick}
-            aria-pressed={active}
-            className="text-left"
-        >
-            {content}
-        </button>
     )
 }
 

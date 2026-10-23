@@ -14,12 +14,13 @@ import ClientPackageIndex, {
   clientPackagesLoader,
 } from "@/pages/roles/admin/plan/client/client_packages/Index"
 
-import CaseIndex, {
-  funeralCasesLoader,
-} from "@/pages/roles/admin/case/Index.tsx"
+import CaseIndex from "@/pages/roles/frontdesk/case/Index.tsx"
 import CaseCreate, {
   caseCreateLoader,
 } from "@/pages/roles/admin/case/Create.tsx"
+import CaseDetailPage from "@/pages/roles/frontdesk/case/Details.tsx"
+import { funeralCasesLoader } from "@/pages/roles/admin/case/Index.tsx"
+import { caseDetailLoader } from "@/components/case/FuneralCaseDetails.tsx"
 import BodyRetrievalIndex, {
   bodyRetrievalLoader,
 } from "@/pages/roles/admin/body_retrieval/Index.tsx"
@@ -78,6 +79,11 @@ export const frontdeskRoutes: RouteObject = {
               path: "new",
               Component: CaseCreate,
               loader: caseCreateLoader,
+            },
+            {
+              path: ":id",
+              element: <CaseDetailPage />,
+              loader: caseDetailLoader,
             },
           ],
         },

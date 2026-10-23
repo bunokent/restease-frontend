@@ -30,6 +30,11 @@ export const fetchCases = async (params: string) => {
   }
 }
 
+export const fetchCaseById = async (id: string): Promise<FuneralCase> => {
+    const { data } = await api.get(`api/case/get/${id}`)
+    return data.data ?? data
+}
+
 /**
  *  =============== POST =======================
  */
