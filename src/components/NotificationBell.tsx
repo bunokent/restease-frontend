@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router-dom"
+import { useNavigate, useLocation } from "react-router-dom"
 import {
   Bell, CheckCheck, FileText, CheckCircle2, Info, XCircle, PackageCheck,
   UserPlus, UserMinus, Banknote, CalendarDays
@@ -14,9 +14,8 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { useNotificationsContext } from "@/contexts/NotificationsContext"
-import type { NotificationType } from "@/types/notification.types"
 
-const ICONS: Record<NotificationType, React.ReactNode> = {
+const ICONS: Record<string, React.ReactNode> = {
   job_assigned: <FileText className="h-4 w-4" />,
   job_accepted: <FileText className="h-4 w-4" />,
   job_completed: <CheckCircle2 className="h-4 w-4" />,
@@ -32,9 +31,10 @@ const ICONS: Record<NotificationType, React.ReactNode> = {
   payroll_generated: <CalendarDays className="h-4 w-4" />,
   payslip_finalized: <CheckCircle2 className="h-4 w-4" />,
   payslip_paid: <Banknote className="h-4 w-4" />,
+  announcement: <Bell className="h-4 w-4" />,
 }
 
-const COLORS: Record<NotificationType, string> = {
+const COLORS: Record<string, string> = {
   job_assigned: "bg-blue-500/10 text-blue-500",
   job_accepted: "bg-yellow-500/10 text-yellow-500",
   job_completed: "bg-green-500/10 text-green-500",
@@ -50,6 +50,7 @@ const COLORS: Record<NotificationType, string> = {
   payroll_generated: "bg-indigo-500/10 text-indigo-500",
   payslip_finalized: "bg-blue-500/10 text-blue-500",
   payslip_paid: "bg-green-500/10 text-green-500",
+  announcement: "bg-blue-500/10 text-blue-500",
 }
 
 function formatTimeAgo(iso: string) {
@@ -63,7 +64,12 @@ function formatTimeAgo(iso: string) {
 
 export function NotificationBell() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { notifications, loading, unreadCount, markAsRead, markAllAsRead } = useNotificationsContext()
+
+  // 🚨 DYNAMIC PATH: Extracts "/hr" or "/frontdesk" from the current URL
+  const currentRolePath = location.pathname.split("/")[1] || "hr"
+  const viewAllLink = `/${currentRolePath}/notifications`
 
   return (
     <DropdownMenu>
@@ -77,7 +83,6 @@ export function NotificationBell() {
       </DropdownMenuTrigger>
 
       <DropdownMenuContent className="w-80 p-0 sm:w-96" align="end">
-        {/* ✅ Wrapped the label inside DropdownMenuGroup */}
         <DropdownMenuGroup>
           <DropdownMenuLabel className="flex items-center justify-between border-b px-4 py-3">
             <div className="flex items-center gap-2">
@@ -156,7 +161,7 @@ export function NotificationBell() {
 
         <DropdownMenuItem
           className="flex w-full cursor-pointer items-center justify-center rounded-none py-3 text-xs font-medium text-primary focus:bg-primary/10 focus:text-primary"
-          onClick={() => navigate("/hr/notifications")}
+          onClick={() => navigate(viewAllLink)}
         >
           <CheckCheck className="mr-2 h-4 w-4" />
           View All Notifications
