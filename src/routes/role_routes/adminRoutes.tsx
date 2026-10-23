@@ -58,6 +58,8 @@ import {
 
 import CaseIndex from "@/pages/roles/admin/case/Index.tsx"
 import { funeralCasesLoader } from "@/pages/roles/admin/case/Index.tsx"
+import CaseDetailPage from "@/pages/roles/admin/case/Details.tsx"
+import { caseDetailLoader } from "@/components/case/FuneralCaseDetails.tsx"
 import CaseCreate, {
   caseCreateLoader,
 } from "@/pages/roles/admin/case/Create.tsx"
@@ -379,6 +381,11 @@ export const adminRoutes: RouteObject = {
               path: "new",
               Component: CaseCreate,
               loader: caseCreateLoader,
+            },
+            {
+              path: ":id",
+              element: <CaseDetailPage />,
+              loader: caseDetailLoader,
             },
           ],
         },

@@ -26,6 +26,8 @@ import { fetchCases } from "@/services/case.service"
 import { AxiosError } from "axios"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
+import { useNavigate } from "react-router-dom"
+import { useAuth } from "@/contexts/AuthContext"
 
 /* ============================================================
  * PROPS
@@ -34,8 +36,6 @@ import { cn } from "@/lib/utils"
 interface Props {
   cases: FuneralCasePagination
   setCases: React.Dispatch<React.SetStateAction<FuneralCasePagination>>
-  setOpenView: React.Dispatch<React.SetStateAction<boolean>>
-  setCurrentCase: React.Dispatch<React.SetStateAction<FuneralCase | null>>
   searchTerm?: string
   statusFilter?: string
   onClearFilters?: () => void
@@ -126,8 +126,6 @@ const intermentIcon = (type?: string) =>
 const FuneralCaseTableList = ({
   cases,
   setCases,
-  setOpenView,
-  setCurrentCase,
   searchTerm = "",
   statusFilter = "all",
   onClearFilters,
@@ -135,6 +133,11 @@ const FuneralCaseTableList = ({
 }: Props) => {
   const [searchParams] = useSearchParams()
   const { data } = cases
+
+  const navigate = useNavigate()
+  const { user } = useAuth()
+
+  const role = user?.active_role ?? "admin"
 
   const [page, setPage] = React.useState<number>(
     Number(searchParams.get("page") || 1),
@@ -146,10 +149,9 @@ const FuneralCaseTableList = ({
 
   const openCase = React.useCallback(
     (funeralCase: FuneralCase) => {
-      setCurrentCase(funeralCase)
-      setOpenView(true)
+      navigate(`/${role}/cases/${funeralCase.id}`)
     },
-    [setCurrentCase, setOpenView],
+    [navigate],
   )
 
   /* ---------- Query string builder ---------- */

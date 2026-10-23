@@ -165,8 +165,6 @@ const Header = ({
             value={String(total)}
             icon={FileText}
             valueClassName="text-foreground"
-            onClick={() => onStatusFilterChange("all")}
-            active={statusFilter === "all"}
           />
           <Stat
             label="Completed"
@@ -174,8 +172,6 @@ const Header = ({
             icon={CheckCircle2}
             valueClassName="text-green-600 dark:text-green-500"
             dot="bg-green-500"
-            onClick={() => onStatusFilterChange("completed")}
-            active={statusFilter === "completed"}
           />
           <Stat
             label="Ongoing"
@@ -183,8 +179,6 @@ const Header = ({
             icon={Loader}
             valueClassName="text-blue-600 dark:text-blue-500"
             dot="bg-blue-500"
-            onClick={() => onStatusFilterChange("ongoing")}
-            active={statusFilter === "ongoing"}
           />
           <Stat
             label="Pending"
@@ -192,8 +186,6 @@ const Header = ({
             icon={Clock}
             valueClassName="text-amber-600 dark:text-amber-500"
             dot="bg-amber-500"
-            onClick={() => onStatusFilterChange("pending")}
-            active={statusFilter === "pending"}
           />
         </div>
       )}
@@ -216,28 +208,15 @@ function Stat({
   icon: Icon,
   valueClassName,
   dot,
-  onClick,
-  active,
 }: {
   label: string
   value: string
   icon: React.ComponentType<{ className?: string }>
   valueClassName?: string
   dot?: string
-  onClick?: () => void
-  active?: boolean
 }) {
-  const interactive = Boolean(onClick)
-
-  const content = (
-    <div
-      className={cn(
-        "bg-background p-4 transition-colors",
-        interactive &&
-          "cursor-pointer hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none",
-        active && "bg-muted/40"
-      )}
-    >
+  return (
+    <div className="bg-background p-4">
       <div className="mb-1 flex items-center gap-1.5 text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
         <Icon className="h-3 w-3" />
         {label}
@@ -259,19 +238,6 @@ function Stat({
         </p>
       </div>
     </div>
-  )
-
-  if (!interactive) return content
-
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-pressed={active}
-      className="text-left"
-    >
-      {content}
-    </button>
   )
 }
 
