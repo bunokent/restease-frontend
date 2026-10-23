@@ -4,6 +4,7 @@ import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
 import FrontdeskLayout from "@/layouts/FrontdeskLayout.tsx"
 import FrontdeskHome from "@/pages/roles/frontdesk/Home.tsx"
 import ErrorBoundary from "@/pages/errors/ErrorBoundary.tsx"
+import FrontdeskNotification from "@/pages/roles/frontdesk/Notification"
 
 import ClientIndex, {
   clientsLoader,
@@ -27,6 +28,7 @@ import { FrontdeskPermission } from "@/constants/Permissions"
 import FrontdeskAnnouncements from "@/pages/roles/frontdesk/announcements/Index"
 import WakeScheduleIndex from "@/pages/roles/admin/wake/Index.tsx"
 import WakeScheduleDetail from "@/pages/roles/admin/wake/Detail.tsx"
+
 
 export const frontdeskRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["frontdesk"]} />,
@@ -115,6 +117,10 @@ export const frontdeskRoutes: RouteObject = {
               Component: FrontdeskAnnouncements,
             },
           ],
+        },
+        {
+          path: "notifications",
+          element: <FrontdeskNotification />,
         },
       ],
     },

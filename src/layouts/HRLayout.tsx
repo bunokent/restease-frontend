@@ -19,8 +19,7 @@ import { toast } from "sonner"
 import { useOnlineStatus } from "@/hooks/useOnlineStatus"
 import { useNotificationsContext } from "@/contexts/NotificationsContext"
 
-//  Import your standalone Notification Bell
-import { NotificationBell } from "@/pages/roles/hr/NotificationBell"
+import { NotificationBell } from "@/components/NotificationBell"
 
 // Keys are everything after "/hr/"
 const PAGE_META: Record<string, { title: string; subtitle: string }> = {

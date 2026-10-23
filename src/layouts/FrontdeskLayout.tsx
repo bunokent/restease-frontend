@@ -1,6 +1,6 @@
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar.tsx"
-import { Outlet, useLocation, useNavigation } from "react-router-dom"
-import { LoaderPinwheel, LogOut, ChevronDown, WifiOff } from "lucide-react"
+import { Outlet, useLocation, useNavigation, useNavigate } from "react-router-dom"
+import { LoaderPinwheel, LogOut, ChevronDown, WifiOff, Bell } from "lucide-react"
 import FrontdeskSidebar from "@/components/sidebars/FrontdeskSidebar.tsx"
 import {
   DropdownMenu,
@@ -17,12 +17,20 @@ import { useState } from "react"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
 import { useOnlineStatus } from "@/hooks/useOnlineStatus"
+import { useNotificationsContext } from "@/contexts/NotificationsContext"
+
+import { NotificationBell } from "@/components/NotificationBell"
 
 // Keys are everything after "/frontdesk/"
 const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   dashboard: {
     title: "Dashboard",
     subtitle: "Overview & daily activity",
+  },
+  // ADDED NOTIFICATIONS META
+  notifications: {
+    title: "Notifications",
+    subtitle: "View your recent alerts and updates",
   },
   clients: {
     title: "Clients",
@@ -62,10 +70,14 @@ function resolveMeta(pathname: string) {
 const FrontdeskLayout = () => {
   const { state } = useNavigation()
   const { pathname } = useLocation()
+  const navigate = useNavigate()
   const { user, setUser } = useAuth()
   const [loggingOut, setLoggingOut] = useState(false)
   const isOnline = useOnlineStatus()
   const isLoading = state === "loading"
+  
+  //  GET UNREAD COUNT FOR THE DROPDOWN
+  const { unreadCount } = useNotificationsContext()
 
   const meta = resolveMeta(pathname)
 
@@ -117,6 +129,11 @@ const FrontdeskLayout = () => {
                 Offline
               </span>
             )}
+
+            {/*  SHARED NOTIFICATION BELL IN HEADER */}
+            <NotificationBell />
+
+            <div className="hidden sm:block h-6 w-px bg-border" />
 
             <DropdownMenu>
               <DropdownMenuTrigger className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">
@@ -191,6 +208,24 @@ const FrontdeskLayout = () => {
                     {isOnline ? "Online" : "Offline"}
                   </span>
                 </div>
+
+                <DropdownMenuSeparator />
+
+                {/*  NOTIFICATIONS LINK IN DROPDOWN */}
+                <DropdownMenuItem
+                  onClick={() => navigate("/frontdesk/notifications")}
+                  className="cursor-pointer font-medium flex items-center justify-between"
+                >
+                  <div className="flex items-center">
+                    <Bell className="mr-2 h-4 w-4 text-muted-foreground" />
+                    Notifications
+                  </div>
+                  {unreadCount > 0 && (
+                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">
+                      {unreadCount > 99 ? "99+" : unreadCount}
+                    </span>
+                  )}
+                </DropdownMenuItem>
 
                 <DropdownMenuSeparator />
 

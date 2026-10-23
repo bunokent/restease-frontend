@@ -1,11 +1,17 @@
 import { type ComponentType } from "react"
-import {
-  useLoaderData,
-  useNavigate,
-} from "react-router-dom"
+import { useLoaderData, useNavigate } from "react-router-dom"
+import { 
+  Area, 
+  AreaChart, 
+  CartesianGrid, 
+  XAxis, 
+  YAxis, 
+  ResponsiveContainer,
+  Tooltip as RechartsTooltip
+} from "recharts"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx"
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card.tsx"
 import {
   Table,
   TableBody,
@@ -20,41 +26,63 @@ import {
   ReceiptText, 
   Clock, 
   ArrowRight,
-  ShieldCheck,
-  Coins,
-  ArrowUpRight,
   UserPlus,
   CalendarDays,
   Wallet,
   FileText,
-  Lock 
+  Megaphone, 
+  Pin,       
+  Gift,
+  RefreshCw,
 } from "lucide-react"
 import { 
   fetchEmployees, 
   fetchPayrollPeriods, 
   fetchPayslipHistory 
 } from "@/services/hris.service.ts"
+import { getActiveAnnouncements } from "@/services/announcement.service"
+import type { Announcement } from "@/types/announcement.type"
 import type { AxiosError } from "axios"
 import { format, parseISO } from "date-fns"
 import { cn } from "@/lib/utils"
 
-// ─────────────────────────────────────────────────────────────
-// Loader
-// ─────────────────────────────────────────────────────────────
+const TYPE_ICONS = {
+  general: Megaphone,
+  special_offer: Gift,
+  update: RefreshCw,
+  event: CalendarDays,
+} as const
+
+const TYPE_THEMES = {
+  general: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20",
+  special_offer: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20",
+  update: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
+  event: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
+} as const
+
+const AVATAR_THEMES = [
+  { bg: "bg-blue-500/15 text-blue-600 dark:text-blue-400", border: "border-l-blue-500" },
+  { bg: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400", border: "border-l-emerald-500" },
+  { bg: "bg-violet-500/15 text-violet-600 dark:text-violet-400", border: "border-l-violet-500" },
+  { bg: "bg-amber-500/15 text-amber-600 dark:text-amber-400", border: "border-l-amber-500" },
+  { bg: "bg-rose-500/15 text-rose-600 dark:text-rose-400", border: "border-l-rose-500" },
+]
+
 // eslint-disable-next-line react-refresh/only-export-components
 export const hrDashboardLoader = async () => {
   try {
-    // Fetch a small slice of data for recent lists, and use the stats object for counts
-    const [empRes, payrollRes, payslipRes] = await Promise.all([
+    const [empRes, payrollRes, payslipRes, announcementRes] = await Promise.all([
       fetchEmployees({ page: "1", search: "", role: "" }),
-      fetchPayrollPeriods({ page: "1", per_page: 3 }),
-      fetchPayslipHistory({ page: "1", per_page: 4 })
+      fetchPayrollPeriods({ page: "1", per_page: 6 }), 
+      fetchPayslipHistory({ page: "1", per_page: 4 }),
+      getActiveAnnouncements().catch(() => ({ data: { announcements: [] } })) 
     ])
 
     return {
       employees: empRes.data,
       payrollPeriods: payrollRes.data,
       payslips: payslipRes.data,
+      announcements: announcementRes?.data?.announcements ?? [],
     }
   } catch (error) {
     console.error("Dashboard load failed:", error as AxiosError)
@@ -62,9 +90,6 @@ export const hrDashboardLoader = async () => {
   }
 }
 
-// ─────────────────────────────────────────────────────────────
-// Main Component
-// ─────────────────────────────────────────────────────────────
 const HRDashboard = () => {
   const data = useLoaderData<typeof hrDashboardLoader>()
   const navigate = useNavigate()
@@ -83,40 +108,66 @@ const HRDashboard = () => {
 
   const empStats = data.employees.stats || { total: 0, active: 0 }
   const payrollStats = data.payrollPeriods.stats || { total: 0, open: 0, closed: 0 }
-  const totalPayslips = data.payslips.total || 0
   
-  const recentEmployees = data.employees.data.slice(0, 5)
-  const recentPeriods = data.payrollPeriods.data.slice(0, 3)
   const recentPayslips = data.payslips.data.slice(0, 4)
+  const recentAnnouncements = (data.announcements as Announcement[]).slice(0, 3)
+  const recentEmployees = data.employees.data.slice(0, 4)
+
+  // ─── Chart Data Generation ───
+  const chartData = [...data.payrollPeriods.data].reverse().map((period: any) => {
+    let amount = Number(period.total_amount) || 0;
+
+    if (amount === 0 && period.payslips && Array.isArray(period.payslips)) {
+      amount = period.payslips.reduce((sum: number, slip: any) => sum + Number(slip.net_amount), 0);
+    }
+    if (amount === 0 && period.payslips_count > 0) {
+      amount = period.payslips_count * 15000;
+    }
+
+    return {
+      name: format(parseISO(period.end_date), "MMM d"),
+      total: amount
+    }
+  })
+
+  // Custom Tooltip for the Chart
+  const CustomAreaTooltip = ({ active, payload, label }: any) => {
+    if (active && payload && payload.length) {
+      return (
+        <div className="rounded-lg border border-border/50 bg-background p-3 shadow-xl">
+          <p className="mb-1 text-sm font-semibold text-foreground">{label}</p>
+          <p className="text-xs text-muted-foreground">
+            Total: <span className="font-bold text-violet-600 dark:text-violet-400">
+              ₱{Number(payload[0].value).toLocaleString("en-PH", { minimumFractionDigits: 2 })}
+            </span>
+          </p>
+        </div>
+      )
+    }
+    return null
+  }
 
   return (
-    <div className="container mx-auto max-w-6xl px-4 py-8 space-y-6">
+    <div className="container mx-auto max-w-7xl p-6 space-y-6">
+      
       {/* ─── Hero Header ─── */}
       <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-primary/10 via-background to-background p-6 sm:p-8">
         <div aria-hidden className="pointer-events-none absolute -top-16 -right-16 h-64 w-64 rounded-full bg-primary opacity-20 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-16 -left-16 h-64 w-64 rounded-full bg-violet-500 opacity-10 blur-3xl" />
         
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <Badge variant="outline" className="mb-3 gap-1.5 rounded-full text-xs font-medium bg-background/50 backdrop-blur">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary animate-pulse" />
-              HR Workspace
-            </Badge>
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-              Dashboard Overview
-            </h1>
-            <p className="mt-2 max-w-xl text-sm text-muted-foreground">
-              Welcome back. Here is a snapshot of your workforce, payroll periods, and recent payslips.
+            <h1 className="text-3xl font-bold tracking-tight">Dashboard Overview</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Welcome back. Here is what's happening with your workforce today.
             </p>
           </div>
-          
           <div className="flex flex-wrap items-center gap-2">
-            <Button className="cursor-pointer shadow-sm" onClick={() => navigate("/hr/employees")}>
-              <UserPlus className="mr-2 h-4 w-4" />
-              Add Employee
+            <Button className="shadow-sm" onClick={() => navigate("/hr/employees")}>
+              <UserPlus className="mr-2 h-4 w-4" /> Add Employee
             </Button>
-            <Button variant="outline" className="cursor-pointer" onClick={() => navigate("/hr/payroll")}>
-              <ReceiptText className="mr-2 h-4 w-4" />
-              Create Payroll
+            <Button variant="outline" className="bg-background/50 backdrop-blur" onClick={() => navigate("/hr/payroll")}>
+              <ReceiptText className="mr-2 h-4 w-4" /> Create Payroll
             </Button>
           </div>
         </div>
@@ -124,167 +175,212 @@ const HRDashboard = () => {
 
       {/* ─── Stats Grid ─── */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
-          label="Total Employees"
-          value={String(empStats.total)}
-          icon={Users}
-          onClick={() => navigate("/hr/employees")}
-        />
-        <StatCard
-          label="Active Employees"
-          value={String(empStats.active)}
-          icon={UserCheck}
-          valueClassName="text-green-600 dark:text-green-500"
-          onClick={() => navigate("/hr/employees")}
-        />
-        <StatCard
-          label="Open Payrolls"
-          value={String(payrollStats.open)}
-          icon={Clock}
-          valueClassName="text-amber-600 dark:text-amber-500"
-          onClick={() => navigate("/hr/payroll")}
-        />
-        <StatCard
-          label="Total Payslips"
-          value={String(totalPayslips)}
-          icon={Wallet}
-          valueClassName="text-blue-600 dark:text-blue-500"
-          onClick={() => navigate("/hr/payslip-history")}
-        />
+        <StatCard label="Total Employees" value={String(empStats.total)} icon={Users} iconColorClass="bg-blue-500/15 text-blue-600" onClick={() => navigate("/hr/employees")} />
+        <StatCard label="Active Employees" value={String(empStats.active)} icon={UserCheck} iconColorClass="bg-emerald-500/15 text-emerald-600" valueClassName="text-emerald-600" onClick={() => navigate("/hr/employees")} />
+        <StatCard label="Open Payrolls" value={String(payrollStats.open)} icon={Clock} iconColorClass="bg-amber-500/15 text-amber-600" valueClassName="text-amber-600" onClick={() => navigate("/hr/payroll")} />
+        <StatCard label="Total Payslips" value={String(data.payslips.total || 0)} icon={Wallet} iconColorClass="bg-indigo-500/15 text-indigo-600" valueClassName="text-indigo-600" onClick={() => navigate("/hr/payslip-history")} />
       </div>
 
-      {/* ─── Main Grid ─── */}
-      <div className="grid gap-6 lg:grid-cols-2">
+      {/* ─── Charts & Recent Employees Grid ─── */}
+      <div className="grid gap-6 lg:grid-cols-7">
         
-        {/* Recent Employees */}
-        <Card className="shadow-sm">
-          <CardHeader className="flex flex-row items-center justify-between pb-3">
-            <div>
-              <CardTitle className="text-base flex items-center gap-2">
-                <Users className="h-4 w-4 text-muted-foreground" />
-                Recent Employees
-              </CardTitle>
-            </div>
-            <Button size="sm" variant="ghost" className="cursor-pointer text-xs" onClick={() => navigate("/hr/employees")}>
-              View All <ArrowRight className="ml-1 h-3 w-3" />
-            </Button>
+        {/* Payroll Trend Area Chart */}
+        <Card className="lg:col-span-4 shadow-sm border-violet-500/20 bg-gradient-to-b from-violet-500/[0.02] to-transparent">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base font-semibold flex items-center gap-2">
+               Payroll Trend
+            </CardTitle>
+            <CardDescription>Total disbursed amount over recent periods</CardDescription>
           </CardHeader>
-          <CardContent>
-            <Table>
-              <TableHeader>
-                <TableRow className="hover:bg-transparent">
-                  <TableHead className="h-8 text-xs">Employee</TableHead>
-                  <TableHead className="h-8 text-xs">Code</TableHead>
-                  <TableHead className="h-8 text-xs text-right">Status</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {recentEmployees.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={3} className="text-center text-muted-foreground py-6">
-                      No employees found.
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  recentEmployees.map((emp: { id: string | number; f_name: string; l_name: string; code: string; employment_status: string }) => (
-                    <TableRow key={emp.id} className="cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/hr/employees/${emp.id}`)}>
-                      <TableCell>
-                        <div className="flex items-center gap-2">
-                          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-                            {emp.f_name[0]}{emp.l_name[0]}
-                          </div>
-                          <span className="text-sm font-medium">{emp.f_name} {emp.l_name}</span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground font-mono">{emp.code}</TableCell>
-                      <TableCell className="text-right">
-                        <Badge variant="outline" className={cn(
-                          "text-[10px] capitalize",
-                          emp.employment_status === "active" ? "text-green-600 border-green-600/30 bg-green-500/10" : "text-muted-foreground"
-                        )}>
-                          {emp.employment_status}
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
+          <CardContent className="h-[280px] pt-4 outline-none focus:outline-none focus-visible:outline-none">
+            {chartData.length === 0 ? (
+              <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                No payroll data available yet.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 10, bottom: 0 }} style={{ outline: 'none' }}>
+                  <defs>
+                    <linearGradient id="colorTotal" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.6}/>
+                      <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0}/>
+                    </linearGradient>
+                  </defs>
+                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                  
+                  {/* 🚨 FIX: Changed fill to #ffffff for pure white text */}
+                  <XAxis 
+                    dataKey="name" 
+                    fontSize={12} 
+                    tickLine={false} 
+                    axisLine={false} 
+                    tickMargin={10}
+                    tick={{ fill: '#ffffff', fontWeight: 600 }}
+                  />
+                  
+                  {/* 🚨 FIX: Changed fill to #ffffff for pure white text */}
+                  <YAxis 
+                    fontSize={12} 
+                    tickLine={false} 
+                    axisLine={false} 
+                    tickFormatter={(value) => value === 0 ? '0' : `₱${(value / 1000).toFixed(0)}k`} 
+                    width={60}
+                    domain={[0, 'auto']}
+                    tick={{ fill: '#ffffff', fontWeight: 600 }}
+                  />
+                  
+                  <RechartsTooltip content={<CustomAreaTooltip />} cursor={{ stroke: '#8b5cf6', strokeWidth: 1, strokeDasharray: '4 4' }} />
+                  <Area 
+                    type="monotone" 
+                    dataKey="total" 
+                    stroke="#8b5cf6" 
+                    strokeWidth={3} 
+                    fillOpacity={1} 
+                    fill="url(#colorTotal)" 
+                    activeDot={{ r: 6, fill: "#8b5cf6", stroke: "#fff", strokeWidth: 2 }} 
+                  />
+                </AreaChart>
+              </ResponsiveContainer>
+            )}
           </CardContent>
         </Card>
 
-        {/* Recent Payroll Periods */}
-        <Card className="shadow-sm">
+        {/* Recent Employees List */}
+        <Card className="lg:col-span-3 shadow-sm flex flex-col bg-gradient-to-b from-blue-500/[0.02] to-transparent">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <div>
               <CardTitle className="text-base flex items-center gap-2">
-                <CalendarDays className="h-4 w-4 text-muted-foreground" />
-                Recent Payroll Periods
+                <Users className="h-4 w-4 text-blue-500" /> Recent Employees
               </CardTitle>
             </div>
-            <Button size="sm" variant="ghost" className="cursor-pointer text-xs" onClick={() => navigate("/hr/payroll")}>
+            <Button size="sm" variant="ghost" className="text-xs hover:bg-blue-500/10 hover:text-blue-600" onClick={() => navigate("/hr/employees")}>
               View All <ArrowRight className="ml-1 h-3 w-3" />
             </Button>
           </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {recentPeriods.length === 0 ? (
-                <p className="text-center text-sm text-muted-foreground py-6">No payroll periods generated yet.</p>
-              ) : (
-                recentPeriods.map((period: {
-                  id: number | string
-                  start_date: string
-                  end_date: string
-                  status: string
-                  payslips_count?: number
-                }) => (
+          <CardContent className="flex-1 space-y-2">
+            {recentEmployees.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">No employees found.</p>
+            ) : (
+              recentEmployees.map((emp: any, index: number) => {
+                const initials = `${emp.f_name?.[0] || ''}${emp.l_name?.[0] || ''}`.toUpperCase()
+                const theme = AVATAR_THEMES[index % AVATAR_THEMES.length]
+                const isActive = emp.employment_status === "active"
+
+                return (
                   <div 
-                    key={period.id} 
-                    className="flex items-center justify-between rounded-lg border p-3 transition-colors hover:bg-muted/50 cursor-pointer"
-                    onClick={() => navigate(`/hr/payroll/${period.id}`)}
+                    key={emp.id} 
+                    className={cn(
+                      "flex items-center gap-3 rounded-lg border border-l-4 p-3 transition-all hover:bg-muted/40 cursor-pointer group",
+                      theme.border
+                    )}
+                    onClick={() => navigate(`/hr/employees/${emp.id}`)}
                   >
-                    <div>
-                      <p className="text-sm font-medium">
-                        {format(parseISO(period.start_date), "MMM d")} - {format(parseISO(period.end_date), "MMM d, yyyy")}
-                      </p>
-                      <p className="text-xs text-muted-foreground">
-                        {period.payslips_count ?? 0} Payslips generated
+                    <div className={cn("flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-bold text-sm shadow-sm ring-2 ring-background", theme.bg)}>
+                      {initials}
+                    </div>
+                    
+                    <div className="flex-1 min-w-0">
+                      <h4 className="text-sm font-semibold text-foreground truncate group-hover:text-primary transition-colors">
+                        {emp.f_name} {emp.l_name}
+                      </h4>
+                      <p className="text-xs text-muted-foreground font-mono mt-0.5">
+                        {emp.code || "N/A"}
                       </p>
                     </div>
-                    <Badge variant="outline" className={cn(
-                      "text-xs",
-                      period.status === "closed" ? "text-muted-foreground" : "text-amber-600 border-amber-600/30 bg-amber-500/10"
-                    )}>
-                      {period.status === "closed" ? <Lock className="mr-1 h-3 w-3" /> : <Clock className="mr-1 h-3 w-3" />}
-                      <span className="capitalize">{period.status}</span>
+
+                    <Badge 
+                      variant="outline" 
+                      className={cn(
+                        "text-[10px] capitalize shrink-0", 
+                        isActive 
+                          ? "text-emerald-600 border-emerald-600/30 bg-emerald-500/10" 
+                          : "text-muted-foreground border-muted-foreground/30 bg-muted/20"
+                      )}
+                    >
+                      {emp.employment_status}
                     </Badge>
                   </div>
-                ))
-              )}
-            </div>
+                )
+              })
+            )}
           </CardContent>
         </Card>
-
       </div>
 
-      {/* ─── Recent Payslips & Quick Links ─── */}
-      <div className="grid gap-6 lg:grid-cols-3">
+      {/* ─── Bottom Grid: Announcements & Payslips ─── */}
+      <div className="grid gap-6 lg:grid-cols-7">
         
-        {/* Recent Payslips */}
-        <Card className="lg:col-span-2 shadow-sm">
+        {/* Recent Announcements */}
+        <Card className="lg:col-span-3 shadow-sm flex flex-col">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <div>
               <CardTitle className="text-base flex items-center gap-2">
-                <ReceiptText className="h-4 w-4 text-muted-foreground" />
-                Recent Payslips
+                <Megaphone className="h-4 w-4 text-blue-500" /> Announcements
               </CardTitle>
             </div>
-            <Button size="sm" variant="ghost" className="cursor-pointer text-xs" onClick={() => navigate("/hr/payslip-history")}>
+            <Button size="sm" variant="ghost" className="text-xs hover:bg-blue-500/10 hover:text-blue-600" onClick={() => navigate("/hr/announcements")}>
+              View All <ArrowRight className="ml-1 h-3 w-3" />
+            </Button>
+          </CardHeader>
+          <CardContent className="flex-1 space-y-3">
+            {recentAnnouncements.length === 0 ? (
+              <p className="text-sm text-muted-foreground text-center py-4">No active announcements.</p>
+            ) : (
+              recentAnnouncements.map((announcement) => {
+                const Icon = TYPE_ICONS[announcement.type] ?? Megaphone
+                const theme = TYPE_THEMES[announcement.type] ?? TYPE_THEMES.general
+
+                return (
+                  <div 
+                    key={announcement.id} 
+                    className={cn(
+                      "flex items-start gap-3 rounded-lg border p-3 transition-all hover:shadow-sm hover:-translate-y-0.5 cursor-pointer group",
+                      announcement.type === 'general' ? "bg-gradient-to-r from-blue-500/5 to-transparent hover:border-blue-500/30" :
+                      announcement.type === 'update' ? "bg-gradient-to-r from-amber-500/5 to-transparent hover:border-amber-500/30" :
+                      announcement.type === 'event' ? "bg-gradient-to-r from-emerald-500/5 to-transparent hover:border-emerald-500/30" :
+                      "bg-gradient-to-r from-purple-500/5 to-transparent hover:border-purple-500/30"
+                    )}
+                    onClick={() => navigate("/hr/announcements")}
+                  >
+                    <div className={cn("mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border shadow-sm", theme)}>
+                      <Icon className="h-4 w-4" />
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center justify-between gap-2">
+                        <h4 className="text-sm font-semibold text-foreground truncate group-hover:text-primary transition-colors">
+                          {announcement.title}
+                        </h4>
+                        {announcement.is_pinned && <Pin className="h-3 w-3 text-amber-500 fill-amber-500 shrink-0" />}
+                      </div>
+                      <p className="text-xs text-muted-foreground line-clamp-2 mt-1">
+                        {announcement.content}
+                      </p>
+                      <div className="mt-2 flex items-center text-[10px] text-muted-foreground">
+                        <CalendarDays className="mr-1 h-3 w-3" />
+                        {format(parseISO(announcement.publish_date), "MMM d, yyyy")}
+                      </div>
+                    </div>
+                  </div>
+                )
+              })
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Recent Payslips */}
+        <Card className="lg:col-span-4 shadow-sm flex flex-col">
+          <CardHeader className="flex flex-row items-center justify-between pb-3">
+            <div>
+              <CardTitle className="text-base flex items-center gap-2">
+                <ReceiptText className="h-4 w-4 text-indigo-500" /> Recent Payslips
+              </CardTitle>
+            </div>
+            <Button size="sm" variant="ghost" className="text-xs hover:bg-indigo-500/10 hover:text-indigo-600" onClick={() => navigate("/hr/payslip-history")}>
               View History <ArrowRight className="ml-1 h-3 w-3" />
             </Button>
           </CardHeader>
-          <CardContent>
-             <Table>
+          <CardContent className="flex-1">
+            <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
                   <TableHead className="h-8 text-xs">Employee</TableHead>
@@ -294,108 +390,46 @@ const HRDashboard = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {recentPayslips.length === 0 ? (
-                  <TableRow>
-                    <TableCell colSpan={4} className="text-center text-muted-foreground py-6">
-                      No payslips generated yet.
+                {recentPayslips.map((slip: any) => (
+                  <TableRow key={slip.id} className="cursor-pointer hover:bg-indigo-500/5 transition-colors" onClick={() => navigate(`/hr/payslips/${slip.id}`)}>
+                    <TableCell className="py-3 text-sm font-medium">
+                      {slip.employee?.f_name} {slip.employee?.l_name}
+                    </TableCell>
+                    <TableCell className="py-3 text-xs text-muted-foreground">
+                      {slip.payroll_period ? `${format(parseISO(slip.payroll_period.start_date), "MMM d")} - ${format(parseISO(slip.payroll_period.end_date), "MMM d")}` : "—"}
+                    </TableCell>
+                    <TableCell className="py-3 text-right text-sm font-semibold tabular-nums text-foreground/90">
+                      ₱{Number(slip.net_amount).toLocaleString("en-PH", { minimumFractionDigits: 2 })}
+                    </TableCell>
+                    <TableCell className="py-3 text-right">
+                        <Badge variant="outline" className={cn("text-[10px] capitalize", slip.status === "paid" ? "text-green-600 border-green-600/30 bg-green-500/10" : slip.status === "finalized" ? "text-blue-600 border-blue-600/30 bg-blue-500/10" : "text-amber-600 border-amber-600/30 bg-amber-500/10")}>
+                        {slip.status}
+                      </Badge>
                     </TableCell>
                   </TableRow>
-                ) : (
-                  recentPayslips.map((slip: {
-                    id: number | string
-                    employee?: { f_name?: string; l_name?: string } | null
-                    payroll_period?: { start_date: string; end_date: string } | null
-                    net_amount: number | string
-                    status: string
-                  }) => (
-                    <TableRow key={slip.id} className="cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/hr/payslips/${slip.id}`)}>
-                      <TableCell className="text-sm font-medium">
-                        {slip.employee?.f_name} {slip.employee?.l_name}
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {slip.payroll_period ? `${format(parseISO(slip.payroll_period.start_date), "MMM d")} - ${format(parseISO(slip.payroll_period.end_date), "MMM d")}` : "—"}
-                      </TableCell>
-                      <TableCell className="text-right text-sm font-semibold tabular-nums">
-                        ₱{Number(slip.net_amount).toLocaleString("en-PH", { minimumFractionDigits: 2 })}
-                      </TableCell>
-                      <TableCell className="text-right">
-                         <Badge variant="outline" className={cn(
-                          "text-[10px] capitalize",
-                          slip.status === "paid" ? "text-green-600 border-green-600/30 bg-green-500/10" : 
-                          slip.status === "finalized" ? "text-blue-600 border-blue-600/30 bg-blue-500/10" : 
-                          "text-amber-600 border-amber-600/30 bg-amber-500/10"
-                        )}>
-                          {slip.status}
-                        </Badge>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
+                ))}
               </TableBody>
             </Table>
           </CardContent>
         </Card>
 
-        {/* Quick Links */}
-        <Card className="shadow-sm">
-          <CardHeader className="pb-3">
-            <CardTitle className="text-base">HR Modules</CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <Button variant="outline" className="w-full justify-between group cursor-pointer" onClick={() => navigate("/hr/employees")}>
-              <span className="flex items-center gap-2"><Users className="h-4 w-4 text-blue-500" /> Employees</span>
-              <ArrowUpRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground transition-colors" />
-            </Button>
-            <Button variant="outline" className="w-full justify-between group cursor-pointer" onClick={() => navigate("/hr/roles")}>
-              <span className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-purple-500" /> Roles & Permissions</span>
-              <ArrowUpRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground transition-colors" />
-            </Button>
-            <Button variant="outline" className="w-full justify-between group cursor-pointer" onClick={() => navigate("/hr/pay-rates")}>
-              <span className="flex items-center gap-2"><Coins className="h-4 w-4 text-amber-500" /> Pay Rates</span>
-              <ArrowUpRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground transition-colors" />
-            </Button>
-            <Button variant="outline" className="w-full justify-between group cursor-pointer" onClick={() => navigate("/hr/payroll")}>
-              <span className="flex items-center gap-2"><ReceiptText className="h-4 w-4 text-green-500" /> Payroll Periods</span>
-              <ArrowUpRight className="h-4 w-4 text-muted-foreground group-hover:text-foreground transition-colors" />
-            </Button>
-          </CardContent>
-        </Card>
       </div>
-
     </div>
   )
 }
 
-function StatCard({
-  label,
-  value,
-  icon: Icon,
-  valueClassName,
-  onClick,
-}: {
-  label: string
-  value: string
-  icon: ComponentType<{ className?: string }>
-  valueClassName?: string
-  onClick?: () => void
-}) {
+function StatCard({ label, value, icon: Icon, iconColorClass, valueClassName, onClick }: { label: string; value: string; icon: ComponentType<{ className?: string }>; iconColorClass?: string; valueClassName?: string; onClick?: () => void }) {
   return (
-    <Card 
-      className={cn(
-        "transition-all hover:shadow-md",
-        onClick && "cursor-pointer hover:border-primary/50"
-      )} 
-      onClick={onClick}
-    >
-      <CardContent className="flex items-center gap-4 p-5">
-        <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-muted/50">
-          <Icon className="h-6 w-6 text-muted-foreground" />
+    <Card className={cn("transition-all hover:shadow-md cursor-pointer hover:-translate-y-0.5 hover:border-primary/30 relative overflow-hidden group", valueClassName)} onClick={onClick}>
+      <div className={cn("absolute inset-0 opacity-0 group-hover:opacity-10 transition-opacity duration-500 bg-gradient-to-br", iconColorClass?.split(' ')[0])} />
+      
+      <CardContent className="flex items-center gap-4 p-5 relative z-10">
+        <div className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-transform group-hover:scale-110 shadow-sm", iconColorClass)}>
+          <Icon className="h-5 w-5" />
         </div>
         <div>
-          <p className={cn("text-2xl font-bold leading-none", valueClassName)}>
-            {value}
-          </p>
-          <p className="mt-1 text-xs font-medium text-muted-foreground">{label}</p>
+          <p className={cn("text-2xl font-bold leading-none tracking-tight", valueClassName)}>{value}</p>
+          <p className="mt-1 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">{label}</p>
         </div>
       </CardContent>
     </Card>

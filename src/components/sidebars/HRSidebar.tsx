@@ -19,7 +19,6 @@ import {
   Coins,
   History,
   UserRound,
-  Megaphone, 
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -80,13 +79,6 @@ const sidebarNavigations: SidebarNavigation[] = [
     icon: <History />,
     data: "payslip-history",
     permission: HRPersonnelPermission.CAN_MANAGE_PAYROLL,
-  },
-  {
-    name: "Announcements",
-    url: "/hr/announcements",
-    icon: <Megaphone />,
-    data: "announcements",
-    permission: null,
   },
 ]
 
