@@ -253,6 +253,14 @@ export function ItemDetailsInventory({
                 />
                 {item?.item?.type || "N/A"}
               </Badge>
+              {item?.item?.is_wake_item && (
+                <Badge
+                  variant="outline"
+                  className="gap-1.5 rounded-full text-xs font-medium border-primary/50 text-primary bg-primary/5"
+                >
+                  Wake Item
+                </Badge>
+              )}
               {isLowStock && (
                 <Badge
                   variant="destructive"
