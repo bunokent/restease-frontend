@@ -59,6 +59,13 @@ const EmployeesTable = ({
 }: Props) => {
   const rows = employees?.data ?? []
   const roles = employees?.roles ?? []
+
+  const roleLabel = (value: unknown) => {
+    const selected = roles.find((role) => String(role.id) === String(value))
+
+    return selected?.display_name ?? selected?.name ?? "All Roles"
+  }
+
   const pagination = employees ?? {
     current_page: 1,
     from: 0,
@@ -139,25 +146,32 @@ const EmployeesTable = ({
         </h2>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <Select
-            value={initialRole || "all"}
-            onValueChange={(value) => onRoleChange?.(value ?? "all")}
-          >
-            <SelectTrigger
-              className="h-9 w-full cursor-pointer sm:w-[170px]"
-              aria-label="Filter by role"
+          <div className="flex items-center gap-2">
+            <span className="text-xs font-medium text-muted-foreground">
+              Role
+            </span>
+            <Select
+              value={initialRole || "all"}
+              onValueChange={(value) => onRoleChange?.(value ?? "all")}
             >
-              <SelectValue placeholder="All roles" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Roles</SelectItem>
-              {roles.map((role) => (
-                <SelectItem key={role.id} value={String(role.id)}>
-                  {role.display_name || role.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+              <SelectTrigger
+                className="h-9 w-full cursor-pointer sm:w-[170px]"
+                aria-label="Filter by role"
+              >
+                <SelectValue placeholder="All Roles">
+                  {(value) => roleLabel(value)}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Roles</SelectItem>
+                {roles.map((role) => (
+                  <SelectItem key={role.id} value={String(role.id)}>
+                    {role.display_name || role.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
 
           <div className="relative w-full sm:max-w-xs">
             <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />

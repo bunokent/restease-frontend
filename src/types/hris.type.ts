@@ -6,6 +6,7 @@ import type { Pagination } from "./shared.types.ts"
  */
 
 export interface EducationalBackgroundInput {
+  id?: number
   highest_attainment: string
   degree_or_program?: string
   field_of_study?: string
@@ -16,6 +17,7 @@ export interface EducationalBackgroundInput {
 }
 
 export interface CertificateInput {
+  id?: number
   certificate_name: string
   issuing_organization: string
   date_issued?: string | null
@@ -24,6 +26,7 @@ export interface CertificateInput {
 }
 
 export interface LicenseInput {
+  id?: number
   license_name: string
   issuing_authority: string
   license_number: string
@@ -102,6 +105,9 @@ export interface EditEmployeeRequest {
   employment_status: string
   contact_number: string
   address: string
+  educational_background?: EducationalBackgroundInput | null
+  certificates?: CertificateInput[]
+  licenses?: LicenseInput[]
 }
 
 export interface EditRoleRequest {
