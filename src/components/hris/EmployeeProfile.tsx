@@ -18,6 +18,7 @@ import {
   GraduationCap,
   Award,
   IdCard,
+  UserPlus,
 } from "lucide-react"
 import { ucwords } from "@/lib/string_helpers.ts"
 import { Button } from "@/components/ui/button.tsx"
@@ -305,54 +306,76 @@ const EmployeeProfile = ({ employee }: Props) => {
                       className="bg-muted/30"
                     />
                   </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">Degree/Program</Label>
-                    <Input
-                      value={employee.educational_background.degree_or_program || "—"}
-                      readOnly
-                      className="bg-muted/30"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">Field of Study</Label>
-                    <Input
-                      value={employee.educational_background.field_of_study || "—"}
-                      readOnly
-                      className="bg-muted/30"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">Institution</Label>
-                    <Input
-                      value={employee.educational_background.institution || "—"}
-                      readOnly
-                      className="bg-muted/30"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">Start Year</Label>
-                    <Input
-                      value={employee.educational_background.start_year ?? "—"}
-                      readOnly
-                      className="bg-muted/30"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">End Year</Label>
-                    <Input
-                      value={employee.educational_background.end_year ?? "—"}
-                      readOnly
-                      className="bg-muted/30"
-                    />
-                  </div>
-                  <div className="space-y-1.5 md:col-span-2 lg:col-span-3">
-                    <Label className="text-xs text-muted-foreground">Honors</Label>
-                    <Input
-                      value={employee.educational_background.honors || "—"}
-                      readOnly
-                      className="bg-muted/30"
-                    />
-                  </div>
+                  {["Vocational", "College", "Post Graduate"].includes(employee.educational_background.highest_attainment) && (
+                    <div className="space-y-1.5">
+                      <Label className="text-xs text-muted-foreground">
+                        {employee.educational_background.highest_attainment === "Vocational" ? "Certificate / Diploma" : "Degree / Program"}
+                      </Label>
+                      <Input
+                        value={employee.educational_background.degree_or_program || "—"}
+                        readOnly
+                        className="bg-muted/30"
+                      />
+                    </div>
+                  )}
+                  {employee.educational_background.highest_attainment === "Senior High School" && (
+                    <div className="space-y-1.5">
+                      <Label className="text-xs text-muted-foreground">Strand / Track</Label>
+                      <Input
+                        value={employee.educational_background.strand || "—"}
+                        readOnly
+                        className="bg-muted/30"
+                      />
+                    </div>
+                  )}
+                  {["Vocational", "College", "Post Graduate"].includes(employee.educational_background.highest_attainment) && (
+                    <div className="space-y-1.5">
+                      <Label className="text-xs text-muted-foreground">
+                        {employee.educational_background.highest_attainment === "Vocational" ? "Specialization" : "Field of Study"}
+                      </Label>
+                      <Input
+                        value={employee.educational_background.field_of_study || "—"}
+                        readOnly
+                        className="bg-muted/30"
+                      />
+                    </div>
+                  )}
+                  {employee.educational_background.highest_attainment !== "None" && (
+                    <>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-muted-foreground">Institution</Label>
+                        <Input
+                          value={employee.educational_background.institution || "—"}
+                          readOnly
+                          className="bg-muted/30"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-muted-foreground">Start Year</Label>
+                        <Input
+                          value={employee.educational_background.start_year ?? "—"}
+                          readOnly
+                          className="bg-muted/30"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-muted-foreground">End Year</Label>
+                        <Input
+                          value={employee.educational_background.end_year ?? "—"}
+                          readOnly
+                          className="bg-muted/30"
+                        />
+                      </div>
+                      <div className="space-y-1.5 md:col-span-2 lg:col-span-3">
+                        <Label className="text-xs text-muted-foreground">Honors</Label>
+                        <Input
+                          value={employee.educational_background.honors || "—"}
+                          readOnly
+                          className="bg-muted/30"
+                        />
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             )}
@@ -440,6 +463,103 @@ const EmployeeProfile = ({ employee }: Props) => {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+          </div>
+
+          <Separator />
+
+          <div>
+            <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold">
+              <UserPlus className="h-5 w-5 text-primary" />
+              Referrals
+            </h3>
+            {(employee.referrals ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No referrals recorded.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {(employee.referrals ?? []).map((referral, index) => {
+                  const referred = referral.referred_employee
+                  const referredName = referred
+                    ? `${referred.l_name}, ${referred.f_name}${
+                        referred.m_name ? ` ${referred.m_name}` : ""
+                      }`
+                    : "—"
+
+                  return (
+                    <div
+                      key={referral.id ?? index}
+                      className="rounded-lg border p-4"
+                    >
+                      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                        <div className="space-y-1.5">
+                          <Label className="text-xs text-muted-foreground">
+                            Referral Type
+                          </Label>
+                          <Input
+                            value={
+                              referral.type === "internal"
+                                ? "Internal"
+                                : "External"
+                            }
+                            readOnly
+                            className="bg-muted/30"
+                          />
+                        </div>
+
+                        {referral.type === "internal" ? (
+                          <>
+                            <div className="space-y-1.5">
+                              <Label className="text-xs text-muted-foreground">
+                                Referred Employee
+                              </Label>
+                              <Input
+                                value={referredName}
+                                readOnly
+                                className="bg-muted/30"
+                              />
+                            </div>
+                            <div className="space-y-1.5">
+                              <Label className="text-xs text-muted-foreground">
+                                Employee Code
+                              </Label>
+                              <Input
+                                value={referred?.code || "—"}
+                                readOnly
+                                className="bg-muted/30"
+                              />
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="space-y-1.5">
+                              <Label className="text-xs text-muted-foreground">
+                                Referral Name
+                              </Label>
+                              <Input
+                                value={referral.referral_name || "—"}
+                                readOnly
+                                className="bg-muted/30"
+                              />
+                            </div>
+                            <div className="space-y-1.5">
+                              <Label className="text-xs text-muted-foreground">
+                                Contact Number
+                              </Label>
+                              <Input
+                                value={referral.referral_contact_number || "—"}
+                                readOnly
+                                className="bg-muted/30"
+                              />
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
             )}
           </div>

@@ -1,5 +1,12 @@
-import { useCallback, useEffect, useState } from "react"
-import type { EditEmployeeRequest, Employee } from "@/types/hris.type.ts"
+import { useCallback, useEffect, useRef, useState } from "react"
+import type {
+  CertificateInput,
+  EditEmployeeRequest,
+  EducationalBackgroundInput,
+  Employee,
+  LicenseInput,
+  ReferralInput,
+} from "@/types/hris.type.ts"
 import { Input } from "@/components/ui/input.tsx"
 import { Label } from "@/components/ui/label.tsx"
 import { Calendar } from "@/components/ui/calendar.tsx"
@@ -9,7 +16,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover.tsx"
 import { Button } from "../ui/button"
-import { CalendarIcon, UserCog } from "lucide-react"
+import { CalendarIcon, Plus, Trash2, UserCog } from "lucide-react"
 import { format, parse } from "date-fns"
 import {
   Select,
@@ -22,7 +29,11 @@ import {
 import { cn } from "@/lib/utils.ts"
 import * as React from "react"
 import type { AxiosError } from "axios"
-import { editEmployee, fetchEmployee } from "@/services/hris.service.ts"
+import { editEmployee, fetchEmployee, fetchReferralOptions } from "@/services/hris.service.ts"
+import EmployeeReferralsField, {
+  type ReferralEmployeeOption,
+} from "@/components/hris/EmployeeReferralsField.tsx"
+import { EducationalBackgroundForm } from "@/components/hris/EducationalBackgroundForm.tsx"
 import { Spinner } from "@/components/ui/spinner.tsx"
 import { toast } from "sonner"
 import {
@@ -34,15 +45,95 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog.tsx"
 import { useRevalidator } from "react-router-dom"
+import {
+  FieldError,
+  civil_status_options,
+  employment_status_options,
+  highest_attainment_options,
+  license_status_options,
+  scrollToFirstError,
+  sex_options,
+} from "@/components/hris/EmployeeFormFields.tsx"
 
-const sex_options: string[] = ["male", "female"]
-const civil_status_options: string[] = [
-  "single",
-  "married",
-  "widowed",
-  "separated",
-]
-const emp_status_options: string[] = ["active", "terminated", "resigned"]
+const emptyEducation = (): EducationalBackgroundInput => ({
+  highest_attainment: "",
+  degree_or_program: "",
+  field_of_study: "",
+  institution: "",
+  start_year: "",
+  end_year: "",
+  honors: "",
+})
+
+const emptyCertificate = (): CertificateInput => ({
+  certificate_name: "",
+  issuing_organization: "",
+  date_issued: "",
+  expiry_date: "",
+  credential_id: "",
+})
+
+const emptyLicense = (): LicenseInput => ({
+  license_name: "",
+  issuing_authority: "",
+  license_number: "",
+  date_issued: "",
+  expiry_date: "",
+  status: "Active",
+})
+
+/**
+ * Shape the API record into the form state, keeping the row ids so the update
+ * can tell an edited row from a new or removed one.
+ */
+const toFormData = (employee: Employee): EditEmployeeRequest => ({
+  email: employee.user?.email ?? "",
+  f_name: employee.f_name,
+  l_name: employee.l_name,
+  m_name: employee.m_name ?? "",
+  sex: employee.sex,
+  dob: employee.dob,
+  employment_status: employee.employment_status,
+  civil_status: employee.civil_status,
+  contact_number: employee.contact_number,
+  address: employee.address,
+  educational_background: employee.educational_background
+    ? {
+        id: employee.educational_background.id,
+        highest_attainment: employee.educational_background.highest_attainment,
+        degree_or_program: employee.educational_background.degree_or_program ?? "",
+        field_of_study: employee.educational_background.field_of_study ?? "",
+        institution: employee.educational_background.institution ?? "",
+        start_year: employee.educational_background.start_year ?? "",
+        end_year: employee.educational_background.end_year ?? "",
+        honors: employee.educational_background.honors ?? "",
+      }
+    : undefined,
+  certificates: (employee.certificates ?? []).map((certificate) => ({
+    id: certificate.id,
+    certificate_name: certificate.certificate_name,
+    issuing_organization: certificate.issuing_organization,
+    date_issued: certificate.date_issued ?? "",
+    expiry_date: certificate.expiry_date ?? "",
+    credential_id: certificate.credential_id ?? "",
+  })),
+  licenses: (employee.licenses ?? []).map((license) => ({
+    id: license.id,
+    license_name: license.license_name,
+    issuing_authority: license.issuing_authority,
+    license_number: license.license_number,
+    date_issued: license.date_issued ?? "",
+    expiry_date: license.expiry_date ?? "",
+    status: license.status ?? "Active",
+  })),
+  referrals: (employee.referrals ?? []).map((referral) => ({
+    id: referral.id,
+    type: referral.type,
+    referred_employee_id: referral.referred_employee_id ?? "",
+    referral_name: referral.referral_name ?? "",
+    referral_contact_number: referral.referral_contact_number ?? "",
+  })),
+})
 
 interface Props {
   employeeId: string
@@ -59,7 +150,11 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
   const [errors, setErrors] = useState<Record<string, string[]> | null>()
   const [loading, setLoading] = useState<boolean>(false)
   const [loadingEmployee, setLoadingEmployee] = useState<boolean>(false)
+  const [referralOptions, setReferralOptions] = useState<
+    ReferralEmployeeOption[]
+  >([])
   const revalidator = useRevalidator()
+  const formRef = useRef<HTMLDivElement>(null)
 
   // Fetch employee data whenever the dialog opens (or the id changes)
   useEffect(() => {
@@ -74,19 +169,7 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
 
         const response = await fetchEmployee(employeeId)
         const employee: Employee = response.data
-
-        const mapped: EditEmployeeRequest = {
-          email: employee.user?.email ?? "",
-          f_name: employee.f_name,
-          l_name: employee.l_name,
-          m_name: employee.m_name,
-          sex: employee.sex,
-          dob: employee.dob,
-          employment_status: employee.employment_status,
-          civil_status: employee.civil_status,
-          contact_number: employee.contact_number,
-          address: employee.address,
-        }
+        const mapped = toFormData(employee)
 
         if (isMounted) {
           setOldData(mapped)
@@ -114,6 +197,37 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
     }
   }, [open, employeeId])
 
+  // The internal referral picker can point at any employee, so it uses its own
+  // unpaginated endpoint rather than the employee table's paginated search.
+  useEffect(() => {
+    if (!open) return
+
+    let isMounted = true
+
+    const loadReferralOptions = async () => {
+      try {
+        const response = await fetchReferralOptions()
+
+        if (isMounted) {
+          setReferralOptions(response.data?.employees ?? [])
+        }
+      } catch (error) {
+        const axiosError = error as AxiosError
+
+        if (isMounted) {
+          toast.error("Failed to load employees for referrals")
+        }
+        console.error(axiosError)
+      }
+    }
+
+    loadReferralOptions()
+
+    return () => {
+      isMounted = false
+    }
+  }, [open])
+
   const hasChanged = useCallback(
     (
       currentData: EditEmployeeRequest | null,
@@ -121,9 +235,25 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
     ): boolean => {
       if (!currentData || !previousData) return false
 
-      return (
-        Object.keys(currentData) as Array<keyof EditEmployeeRequest>
-      ).some((key) => currentData[key] !== previousData[key])
+      return (Object.keys(currentData) as Array<keyof EditEmployeeRequest>).some(
+        (key) => {
+          // The qualification sections are objects and arrays, so they are
+          // compared by value instead of by reference.
+          if (
+            key === "educational_background" ||
+            key === "certificates" ||
+            key === "licenses" ||
+            key === "referrals"
+          ) {
+            return (
+              JSON.stringify(currentData[key] ?? null) !==
+              JSON.stringify(previousData[key] ?? null)
+            )
+          }
+
+          return currentData[key] !== previousData[key]
+        }
+      )
     },
     []
   )
@@ -148,6 +278,114 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
       setData((prev) => (prev ? { ...prev, employment_status: value } : prev))
   }
 
+  const addEducationalBackground = () => {
+    setData((prev) =>
+      prev ? { ...prev, educational_background: emptyEducation() } : prev
+    )
+  }
+
+  const updateEducationalBackground = (
+    field: keyof EducationalBackgroundInput,
+    value: EducationalBackgroundInput[keyof EducationalBackgroundInput]
+  ) => {
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            educational_background: {
+              highest_attainment: "",
+              ...prev.educational_background,
+              [field]: value,
+            },
+          }
+        : prev
+    )
+  }
+
+  const removeEducationalBackground = () => {
+    // null tells the API to delete the stored row.
+    setData((prev) =>
+      prev ? { ...prev, educational_background: null } : prev
+    )
+  }
+
+  const addCertificate = () => {
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            certificates: [...(prev.certificates ?? []), emptyCertificate()],
+          }
+        : prev
+    )
+  }
+
+  const updateCertificate = (
+    index: number,
+    field: keyof CertificateInput,
+    value: CertificateInput[keyof CertificateInput]
+  ) => {
+    setData((prev) => {
+      if (!prev) return prev
+
+      const list = [...(prev.certificates ?? [])]
+      list[index] = { ...list[index], [field]: value }
+
+      return { ...prev, certificates: list }
+    })
+  }
+
+  const removeCertificate = (index: number) => {
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            certificates: (prev.certificates ?? []).filter(
+              (_, i) => i !== index
+            ),
+          }
+        : prev
+    )
+  }
+
+  const addLicense = () => {
+    setData((prev) =>
+      prev
+        ? { ...prev, licenses: [...(prev.licenses ?? []), emptyLicense()] }
+        : prev
+    )
+  }
+
+  const updateLicense = (
+    index: number,
+    field: keyof LicenseInput,
+    value: LicenseInput[keyof LicenseInput]
+  ) => {
+    setData((prev) => {
+      if (!prev) return prev
+
+      const list = [...(prev.licenses ?? [])]
+      list[index] = { ...list[index], [field]: value }
+
+      return { ...prev, licenses: list }
+    })
+  }
+
+  const removeLicense = (index: number) => {
+    setData((prev) =>
+      prev
+        ? {
+            ...prev,
+            licenses: (prev.licenses ?? []).filter((_, i) => i !== index),
+          }
+        : prev
+    )
+  }
+
+  const handleReferralsChange = (referrals: ReferralInput[]) => {
+    setData((prev) => (prev ? { ...prev, referrals } : prev))
+  }
+
   function handleOpenChange(next: boolean) {
     // Don't allow dismissing the dialog mid-request
     if ((loading || loadingEmployee) && !next) return
@@ -165,28 +403,17 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
     if (!data) return
 
     setLoading(true)
+    setErrors(null)
 
     try {
       const response = await editEmployee(employeeId, data)
 
       toast.success(response?.message)
 
-      const apiData: EditEmployeeRequest = {
-        email: response.data?.user.email,
-        f_name: response.data?.f_name,
-        l_name: response.data?.l_name,
-        m_name: response.data?.m_name,
-        sex: response.data?.sex,
-        dob: response.data?.dob,
-        civil_status: response.data?.civil_status,
-        employment_status: response.data?.employment_status,
-        contact_number: response.data?.contact_number,
-        address: response.data?.address,
-      }
+      const updated = toFormData(response.data as Employee)
 
-      setOldData(apiData)
-      setData(apiData)
-
+      setOldData(updated)
+      setData(updated)
       setErrors(null)
       setDate(parse(response.data?.dob, "yyyy-MM-dd", new Date()))
       setOpen(false)
@@ -194,10 +421,21 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
     } catch (error) {
       const axiosError = error as AxiosError
 
-      if (axiosError.status === 422) {
+      if (axiosError.status === 400) {
         // eslint-disable-next-line @typescript-eslint/ban-ts-comment
         // @ts-expect-error
-        setErrors(axiosError.response?.data.errors)
+        toast.error(axiosError.response?.data.message ?? "")
+        setErrors(null)
+      } else if (axiosError.status === 422) {
+        // eslint-disable-next-line @typescript-eslint/ban-ts-comment
+        // @ts-expect-error
+        const validationErrors = axiosError.response?.data.errors
+        setErrors(validationErrors)
+        // Bring the first offending field into view so the user does not have
+        // to hunt for what failed.
+        requestAnimationFrame(() =>
+          scrollToFirstError(validationErrors, formRef.current)
+        )
       } else {
         setErrors(null)
       }
@@ -207,6 +445,7 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
   }
 
   const isBusy = loading || loadingEmployee
+  const education = data?.educational_background
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -217,8 +456,8 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
             Edit Employee
           </DialogTitle>
           <DialogDescription>
-            Update the personal information and employment status for this
-            employee.
+            Update the personal information, employment status, education,
+            certificates and licenses of this employee.
           </DialogDescription>
         </DialogHeader>
 
@@ -240,20 +479,18 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
             onSubmit={handleSubmit}
             className="flex min-h-0 flex-1 flex-col"
           >
-            <div className="flex-1 space-y-8 overflow-y-auto px-6 py-6">
+            <div
+              ref={formRef}
+              className="flex-1 space-y-8 overflow-y-auto px-6 py-6"
+            >
               {/* Personal Information */}
               <section className="space-y-4">
                 <h3 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
                   Personal Information
                 </h3>
 
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <Label htmlFor="email">Email</Label>
-                    {errors?.email && (
-                      <p className="text-sm text-red-400">{errors.email[0]}</p>
-                    )}
-                  </div>
+                <div className="space-y-2" data-field="email">
+                  <Label htmlFor="email">Email</Label>
                   <Input
                     name="email"
                     id="email"
@@ -262,18 +499,12 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
                     onChange={handleChange}
                     aria-invalid={!!errors?.email}
                   />
+                  <FieldError message={errors?.email} />
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <Label htmlFor="f_name">First Name</Label>
-                      {errors?.f_name && (
-                        <p className="text-sm text-red-400">
-                          {errors.f_name[0]}
-                        </p>
-                      )}
-                    </div>
+                  <div className="space-y-2" data-field="f_name">
+                    <Label htmlFor="f_name">First Name</Label>
                     <Input
                       name="f_name"
                       id="f_name"
@@ -282,16 +513,10 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
                       onChange={handleChange}
                       aria-invalid={!!errors?.f_name}
                     />
+                    <FieldError message={errors?.f_name} />
                   </div>
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <Label htmlFor="m_name">Middle Name</Label>
-                      {errors?.m_name && (
-                        <p className="text-sm text-red-400">
-                          {errors.m_name[0]}
-                        </p>
-                      )}
-                    </div>
+                  <div className="space-y-2" data-field="m_name">
+                    <Label htmlFor="m_name">Middle Name (Optional)</Label>
                     <Input
                       name="m_name"
                       id="m_name"
@@ -300,16 +525,10 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
                       onChange={handleChange}
                       aria-invalid={!!errors?.m_name}
                     />
+                    <FieldError message={errors?.m_name} />
                   </div>
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <Label htmlFor="l_name">Last Name</Label>
-                      {errors?.l_name && (
-                        <p className="text-sm text-red-400">
-                          {errors.l_name[0]}
-                        </p>
-                      )}
-                    </div>
+                  <div className="space-y-2" data-field="l_name">
+                    <Label htmlFor="l_name">Last Name</Label>
                     <Input
                       name="l_name"
                       id="l_name"
@@ -318,17 +537,13 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
                       onChange={handleChange}
                       aria-invalid={!!errors?.l_name}
                     />
+                    <FieldError message={errors?.l_name} />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <Label htmlFor="dob">Date of Birth</Label>
-                      {errors?.dob && (
-                        <p className="text-sm text-red-400">{errors.dob[0]}</p>
-                      )}
-                    </div>
+                  <div className="space-y-2" data-field="dob">
+                    <Label htmlFor="dob">Date of Birth</Label>
                     <Popover open={openDate} onOpenChange={setOpenDate}>
                       <PopoverTrigger
                         render={
@@ -374,15 +589,11 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
                         />
                       </PopoverContent>
                     </Popover>
+                    <FieldError message={errors?.dob} />
                   </div>
 
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <Label htmlFor="sex">Sex</Label>
-                      {errors?.sex && (
-                        <p className="text-sm text-red-400">{errors.sex[0]}</p>
-                      )}
-                    </div>
+                  <div className="space-y-2" data-field="sex">
+                    <Label htmlFor="sex">Sex</Label>
                     <Select
                       name="sex"
                       id="sex"
@@ -405,19 +616,13 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
                         </SelectGroup>
                       </SelectContent>
                     </Select>
+                    <FieldError message={errors?.sex} />
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <Label htmlFor="civil-status">Civil Status</Label>
-                      {errors?.civil_status && (
-                        <p className="text-sm text-red-400">
-                          {errors.civil_status[0]}
-                        </p>
-                      )}
-                    </div>
+                  <div className="space-y-2" data-field="civil_status">
+                    <Label htmlFor="civil-status">Civil Status</Label>
                     <Select
                       name="civil_status"
                       id="civil-status"
@@ -440,17 +645,11 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
                         </SelectGroup>
                       </SelectContent>
                     </Select>
+                    <FieldError message={errors?.civil_status} />
                   </div>
 
-                  <div className="space-y-2">
-                    <div className="flex items-center gap-2">
-                      <Label htmlFor="contact_number">Contact Number</Label>
-                      {errors?.contact_number && (
-                        <p className="text-sm text-red-400">
-                          {errors.contact_number[0]}
-                        </p>
-                      )}
-                    </div>
+                  <div className="space-y-2" data-field="contact_number">
+                    <Label htmlFor="contact_number">Contact Number</Label>
                     <Input
                       name="contact_number"
                       id="contact_number"
@@ -459,18 +658,12 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
                       onChange={handleChange}
                       aria-invalid={!!errors?.contact_number}
                     />
+                    <FieldError message={errors?.contact_number} />
                   </div>
                 </div>
 
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <Label htmlFor="address">Address</Label>
-                    {errors?.address && (
-                      <p className="text-sm text-red-400">
-                        {errors.address[0]}
-                      </p>
-                    )}
-                  </div>
+                <div className="space-y-2" data-field="address">
+                  <Label htmlFor="address">Address</Label>
                   <Input
                     name="address"
                     id="address"
@@ -479,6 +672,7 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
                     onChange={handleChange}
                     aria-invalid={!!errors?.address}
                   />
+                  <FieldError message={errors?.address} />
                 </div>
               </section>
 
@@ -488,15 +682,8 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
                   Employment
                 </h3>
 
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2">
-                    <Label htmlFor="employment-status">Employment Status</Label>
-                    {errors?.employment_status && (
-                      <p className="text-sm text-red-400">
-                        {errors.employment_status[0]}
-                      </p>
-                    )}
-                  </div>
+                <div className="space-y-2" data-field="employment_status">
+                  <Label htmlFor="employment-status">Employment Status</Label>
                   <Select
                     name="employment_status"
                     id="employment-status"
@@ -511,7 +698,7 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
                     </SelectTrigger>
                     <SelectContent>
                       <SelectGroup>
-                        {emp_status_options.map((option) => (
+                        {employment_status_options.map((option) => (
                           <SelectItem key={option} value={option}>
                             <span className="capitalize">{option}</span>
                           </SelectItem>
@@ -519,8 +706,442 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
                       </SelectGroup>
                     </SelectContent>
                   </Select>
+                  <FieldError message={errors?.employment_status} />
                 </div>
               </section>
+
+              {/* Educational Background */}
+              <section className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <h3 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+                      Educational Background
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Optional — an employee has at most one educational
+                      background.
+                    </p>
+                  </div>
+                  {!education && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={addEducationalBackground}
+                    >
+                      <Plus className="mr-1 h-4 w-4" />
+                      Add Education
+                    </Button>
+                  )}
+                </div>
+
+                {!education ? (
+                  <p className="text-sm text-muted-foreground">
+                    No educational background added.
+                  </p>
+                ) : (
+                  <div className="space-y-4 rounded-lg border p-4">
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-medium">
+                        Educational Background
+                      </p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={removeEducationalBackground}
+                        aria-label="Remove educational background"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                      <EducationalBackgroundForm
+                        education={education}
+                        updateEducationalBackground={updateEducationalBackground}
+                        errors={errors}
+                      />
+                  </div>
+                )}
+              </section>
+
+              {/* Certificates */}
+              <section className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <h3 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+                      Certificates
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Optional — add a row for each certificate.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={addCertificate}
+                  >
+                    <Plus className="mr-1 h-4 w-4" />
+                    Add Certificate
+                  </Button>
+                </div>
+                {(data.certificates ?? []).length === 0 && (
+                  <p className="text-sm text-muted-foreground">
+                    No certificates added.
+                  </p>
+                )}
+                {(data.certificates ?? []).map((cert, index) => (
+                  <div
+                    key={cert.id ?? `new-certificate-${index}`}
+                    className="space-y-4 rounded-lg border p-4"
+                  >
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-medium">
+                        Certificate #{index + 1}
+                      </p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => removeCertificate(index)}
+                        aria-label={`Remove certificate #${index + 1}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div
+                        className="space-y-2"
+                        data-field={`certificates.${index}.certificate_name`}
+                      >
+                        <Label>Certificate Name</Label>
+                        <Input
+                          value={cert.certificate_name}
+                          onChange={(e) =>
+                            updateCertificate(
+                              index,
+                              "certificate_name",
+                              e.target.value
+                            )
+                          }
+                          placeholder="e.g. Carpentry NC II"
+                          aria-invalid={
+                            !!errors?.[
+                              `certificates.${index}.certificate_name`
+                            ]
+                          }
+                        />
+                        <FieldError
+                          message={
+                            errors?.[`certificates.${index}.certificate_name`]
+                          }
+                        />
+                      </div>
+                      <div
+                        className="space-y-2"
+                        data-field={`certificates.${index}.issuing_organization`}
+                      >
+                        <Label>Issuing Organization</Label>
+                        <Input
+                          value={cert.issuing_organization}
+                          onChange={(e) =>
+                            updateCertificate(
+                              index,
+                              "issuing_organization",
+                              e.target.value
+                            )
+                          }
+                          placeholder="e.g. TESDA"
+                          aria-invalid={
+                            !!errors?.[
+                              `certificates.${index}.issuing_organization`
+                            ]
+                          }
+                        />
+                        <FieldError
+                          message={
+                            errors?.[
+                              `certificates.${index}.issuing_organization`
+                            ]
+                          }
+                        />
+                      </div>
+                      <div
+                        className="space-y-2"
+                        data-field={`certificates.${index}.date_issued`}
+                      >
+                        <Label>Date Issued</Label>
+                        <Input
+                          type="date"
+                          value={cert.date_issued ?? ""}
+                          onChange={(e) =>
+                            updateCertificate(
+                              index,
+                              "date_issued",
+                              e.target.value
+                            )
+                          }
+                          aria-invalid={
+                            !!errors?.[`certificates.${index}.date_issued`]
+                          }
+                        />
+                        <FieldError
+                          message={errors?.[`certificates.${index}.date_issued`]}
+                        />
+                      </div>
+                      <div
+                        className="space-y-2"
+                        data-field={`certificates.${index}.expiry_date`}
+                      >
+                        <Label>Expiry Date</Label>
+                        <Input
+                          type="date"
+                          value={cert.expiry_date ?? ""}
+                          onChange={(e) =>
+                            updateCertificate(
+                              index,
+                              "expiry_date",
+                              e.target.value
+                            )
+                          }
+                          aria-invalid={
+                            !!errors?.[`certificates.${index}.expiry_date`]
+                          }
+                        />
+                        <FieldError
+                          message={errors?.[`certificates.${index}.expiry_date`]}
+                        />
+                      </div>
+                      <div
+                        className="space-y-2 sm:col-span-2"
+                        data-field={`certificates.${index}.credential_id`}
+                      >
+                        <Label>Credential ID</Label>
+                        <Input
+                          value={cert.credential_id ?? ""}
+                          onChange={(e) =>
+                            updateCertificate(
+                              index,
+                              "credential_id",
+                              e.target.value
+                            )
+                          }
+                          placeholder="Optional"
+                          aria-invalid={
+                            !!errors?.[`certificates.${index}.credential_id`]
+                          }
+                        />
+                        <FieldError
+                          message={
+                            errors?.[`certificates.${index}.credential_id`]
+                          }
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </section>
+
+              {/* Licenses */}
+              <section className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <div className="space-y-0.5">
+                    <h3 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+                      Licenses
+                    </h3>
+                    <p className="text-xs text-muted-foreground">
+                      Optional — add a row for each license.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={addLicense}
+                  >
+                    <Plus className="mr-1 h-4 w-4" />
+                    Add License
+                  </Button>
+                </div>
+                {(data.licenses ?? []).length === 0 && (
+                  <p className="text-sm text-muted-foreground">
+                    No licenses added.
+                  </p>
+                )}
+                {(data.licenses ?? []).map((license, index) => (
+                  <div
+                    key={license.id ?? `new-license-${index}`}
+                    className="space-y-4 rounded-lg border p-4"
+                  >
+                    <div className="flex items-center justify-between">
+                      <p className="text-sm font-medium">License #{index + 1}</p>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => removeLicense(index)}
+                        aria-label={`Remove license #${index + 1}`}
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                      <div
+                        className="space-y-2"
+                        data-field={`licenses.${index}.license_name`}
+                      >
+                        <Label>License Name</Label>
+                        <Input
+                          value={license.license_name}
+                          onChange={(e) =>
+                            updateLicense(
+                              index,
+                              "license_name",
+                              e.target.value
+                            )
+                          }
+                          placeholder="e.g. Embalmer License"
+                          aria-invalid={
+                            !!errors?.[`licenses.${index}.license_name`]
+                          }
+                        />
+                        <FieldError
+                          message={errors?.[`licenses.${index}.license_name`]}
+                        />
+                      </div>
+                      <div
+                        className="space-y-2"
+                        data-field={`licenses.${index}.issuing_authority`}
+                      >
+                        <Label>Issuing Authority</Label>
+                        <Input
+                          value={license.issuing_authority}
+                          onChange={(e) =>
+                            updateLicense(
+                              index,
+                              "issuing_authority",
+                              e.target.value
+                            )
+                          }
+                          placeholder="e.g. PRC, DOH, LGU"
+                          aria-invalid={
+                            !!errors?.[`licenses.${index}.issuing_authority`]
+                          }
+                        />
+                        <FieldError
+                          message={
+                            errors?.[`licenses.${index}.issuing_authority`]
+                          }
+                        />
+                      </div>
+                      <div
+                        className="space-y-2"
+                        data-field={`licenses.${index}.license_number`}
+                      >
+                        <Label>License Number</Label>
+                        <Input
+                          value={license.license_number}
+                          onChange={(e) =>
+                            updateLicense(
+                              index,
+                              "license_number",
+                              e.target.value
+                            )
+                          }
+                          placeholder="License number"
+                          aria-invalid={
+                            !!errors?.[`licenses.${index}.license_number`]
+                          }
+                        />
+                        <FieldError
+                          message={errors?.[`licenses.${index}.license_number`]}
+                        />
+                      </div>
+                      <div
+                        className="space-y-2"
+                        data-field={`licenses.${index}.status`}
+                      >
+                        <Label>Status</Label>
+                        <Select
+                          value={license.status ?? "Active"}
+                          onValueChange={(v) =>
+                            updateLicense(index, "status", v ?? "Active")
+                          }
+                        >
+                          <SelectTrigger
+                            id={`licenses-${index}-status`}
+                            className="w-full"
+                            aria-invalid={
+                              !!errors?.[`licenses.${index}.status`]
+                            }
+                          >
+                            <SelectValue placeholder="Select status" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectGroup>
+                              {license_status_options.map((option) => (
+                                <SelectItem key={option} value={option}>
+                                  {option}
+                                </SelectItem>
+                              ))}
+                            </SelectGroup>
+                          </SelectContent>
+                        </Select>
+                        <FieldError
+                          message={errors?.[`licenses.${index}.status`]}
+                        />
+                      </div>
+                      <div
+                        className="space-y-2"
+                        data-field={`licenses.${index}.date_issued`}
+                      >
+                        <Label>Date Issued</Label>
+                        <Input
+                          type="date"
+                          value={license.date_issued ?? ""}
+                          onChange={(e) =>
+                            updateLicense(index, "date_issued", e.target.value)
+                          }
+                          aria-invalid={
+                            !!errors?.[`licenses.${index}.date_issued`]
+                          }
+                        />
+                        <FieldError
+                          message={errors?.[`licenses.${index}.date_issued`]}
+                        />
+                      </div>
+                      <div
+                        className="space-y-2"
+                        data-field={`licenses.${index}.expiry_date`}
+                      >
+                        <Label>Expiry Date</Label>
+                        <Input
+                          type="date"
+                          value={license.expiry_date ?? ""}
+                          onChange={(e) =>
+                            updateLicense(index, "expiry_date", e.target.value)
+                          }
+                          aria-invalid={
+                            !!errors?.[`licenses.${index}.expiry_date`]
+                          }
+                        />
+                        <FieldError
+                          message={errors?.[`licenses.${index}.expiry_date`]}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </section>
+
+              {/* Referrals (optional) */}
+              <EmployeeReferralsField
+                referrals={data?.referrals ?? []}
+                employees={referralOptions}
+                errors={errors}
+                disabled={isBusy}
+                onChange={handleReferralsChange}
+              />
             </div>
 
             <DialogFooter className="border-t bg-muted/30 px-6 py-4 sm:justify-end">

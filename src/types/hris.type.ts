@@ -6,9 +6,11 @@ import type { Pagination } from "./shared.types.ts"
  */
 
 export interface EducationalBackgroundInput {
+  id?: number
   highest_attainment: string
   degree_or_program?: string
   field_of_study?: string
+  strand?: string
   institution?: string
   start_year?: number | string | null
   end_year?: number | string | null
@@ -16,6 +18,7 @@ export interface EducationalBackgroundInput {
 }
 
 export interface CertificateInput {
+  id?: number
   certificate_name: string
   issuing_organization: string
   date_issued?: string | null
@@ -23,13 +26,27 @@ export interface CertificateInput {
   credential_id?: string
 }
 
-export interface LicenseInput {
-  license_name: string
-  issuing_authority: string
-  license_number: string
-  date_issued?: string | null
-  expiry_date?: string | null
-  status?: string
+export interface ReferralInput {
+  id?: number
+  type: "internal" | "external" | ""
+  referred_employee_id?: string | null
+  referral_name?: string
+  referral_contact_number?: string
+}
+
+export interface EmployeeReferral {
+  id: number
+  type: "internal" | "external"
+  referred_employee_id: string | null
+  referral_name: string | null
+  referral_contact_number: string | null
+  referred_employee?: {
+    id: string
+    code: string
+    f_name: string
+    l_name: string
+    m_name: string | null
+  } | null
 }
 
 /**
@@ -41,6 +58,7 @@ export interface EducationalBackground {
   highest_attainment: string
   degree_or_program?: string | null
   field_of_study?: string | null
+  strand?: string | null
   institution?: string | null
   start_year?: number | null
   end_year?: number | null
@@ -59,6 +77,39 @@ export interface Certificate {
   credential_id?: string | null
   created_at?: string
   updated_at?: string
+}
+
+export interface LicenseInput {
+  id?: number
+  license_name: string
+  issuing_authority: string
+  license_number: string
+  date_issued?: string | null
+  expiry_date?: string | null
+  status?: string
+}
+
+export interface ReferralInput {
+  id?: number
+  type: "internal" | "external" | ""
+  referred_employee_id?: string | null
+  referral_name?: string
+  referral_contact_number?: string
+}
+
+export interface EmployeeReferral {
+  id: number
+  type: "internal" | "external"
+  referred_employee_id: string | null
+  referral_name: string | null
+  referral_contact_number: string | null
+  referred_employee?: {
+    id: string
+    code: string
+    f_name: string
+    l_name: string
+    m_name: string | null
+  } | null
 }
 
 export interface License {
@@ -89,6 +140,7 @@ export interface CreateEmployeeRequest {
   educational_background?: EducationalBackgroundInput
   certificates?: CertificateInput[]
   licenses?: LicenseInput[]
+  referrals?: ReferralInput[]
 }
 
 export interface EditEmployeeRequest {
@@ -102,6 +154,10 @@ export interface EditEmployeeRequest {
   employment_status: string
   contact_number: string
   address: string
+  educational_background?: EducationalBackgroundInput | null
+  certificates?: CertificateInput[]
+  licenses?: LicenseInput[]
+  referrals?: ReferralInput[]
 }
 
 export interface EditRoleRequest {
@@ -136,7 +192,7 @@ export interface EditPayRateRequest {
 export interface Employee {
   id: string
   user_id: string
-  code: number
+  code: string
   status: string
   employment_status: string
   f_name: string
@@ -153,6 +209,7 @@ export interface Employee {
   educational_background?: EducationalBackground
   certificates?: Certificate[]
   licenses?: License[]
+  referrals?: EmployeeReferral[]
 }
 
 export interface Role {

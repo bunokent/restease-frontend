@@ -51,6 +51,22 @@ export const fetchRolePermissions = async () => {
   }
 }
 
+/**
+ * The lightweight list of every employee, used by the referral picker when a
+ * referral is internal.
+ */
+export const fetchReferralOptions = async () => {
+  try {
+    const response = await api.get("/api/employees/referral-options")
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (errors) {
+    throw errors as AxiosError
+  }
+}
+
 export const fetchEmployeesRoles = async (params?: {
   search?: string
   page?: string | number

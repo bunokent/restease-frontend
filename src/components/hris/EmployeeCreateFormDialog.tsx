@@ -32,9 +32,11 @@ import * as React from "react"
 import type { AxiosError } from "axios"
 import {
   createEmployee,
+  fetchReferralOptions,
   fetchRolePermissions,
 } from "@/services/hris.service.ts"
 import { Spinner } from "@/components/ui/spinner.tsx"
+import { EducationalBackgroundForm } from "@/components/hris/EducationalBackgroundForm.tsx"
 import { toast } from "sonner"
 import {
   Dialog,
@@ -45,124 +47,20 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog.tsx"
 import { useRevalidator } from "react-router-dom"
-
-const sex_options = ["male", "female"]
-const civil_status_options = ["single", "married", "widowed", "separated"]
-const highest_attainment_options = [
-  "None",
-  "Elementary",
-  "High School",
-  "Senior High School",
-  "Vocational",
-  "College",
-  "Post Graduate",
-]
-const license_status_options = ["Active", "Expired", "Renewed"]
+import {
+  FieldError,
+  civil_status_options,
+  highest_attainment_options,
+  license_status_options,
+  scrollToFirstError,
+  sex_options,
+} from "@/components/hris/EmployeeFormFields.tsx"
+import EmployeeReferralsField, {
+  type ReferralEmployeeOption,
+} from "@/components/hris/EmployeeReferralsField.tsx"
+import type { ReferralInput } from "@/types/hris.type.ts"
 
 const ALLOWED_MULTI_ROLES = ["painter", "carpenter"]
-
-/**
- * The validation message of a single field, shown right under its input.
- *
- * The slot always reserves its line, so revealing an error never pushes the
- * surrounding fields around and the form keeps its alignment.
- */
-const FieldError = ({ message }: { message?: string[] }) => (
-  <p className="min-h-[1.125rem] text-xs leading-[1.125rem] break-words text-red-500">
-    {message?.[0] ?? ""}
-  </p>
-)
-
-/**
- * The fields of the form, in the order they appear on screen. The scroll
- * target is picked from this list so the form jumps to the topmost problem
- * instead of whichever field the server happened to mention first.
- */
-const FIELD_ORDER = [
-  "email",
-  "f_name",
-  "m_name",
-  "l_name",
-  "dob",
-  "sex",
-  "civil_status",
-  "contact_number",
-  "address",
-]
-
-const EDUCATION_FIELDS = [
-  "highest_attainment",
-  "degree_or_program",
-  "field_of_study",
-  "institution",
-  "start_year",
-  "end_year",
-  "honors",
-]
-const CERTIFICATE_FIELDS = [
-  "certificate_name",
-  "issuing_organization",
-  "date_issued",
-  "expiry_date",
-  "credential_id",
-]
-
-const LICENSE_FIELDS = [
-  "license_name",
-  "issuing_authority",
-  "license_number",
-  "status",
-  "date_issued",
-  "expiry_date",
-]
-
-/**
- * The position of a field on the form — lower means higher up the page.
- */
-const fieldPosition = (key: string): number => {
-  const plain = FIELD_ORDER.indexOf(key)
-
-  if (plain !== -1) return plain
-
-  // The educational background is a single, add-on block.
-  if (key.startsWith("educational_background.")) {
-    const field = key.slice("educational_background.".length)
-    const fieldIndex = EDUCATION_FIELDS.indexOf(field)
-
-    return 100 + (fieldIndex === -1 ? 9 : fieldIndex)
-  }
-
-  const match = key.match(/^(certificates|licenses)\.(\d+)\.(.+)$/)
-
-  if (match) {
-    const [, group, index, field] = match
-    const fields = group === "certificates" ? CERTIFICATE_FIELDS : LICENSE_FIELDS
-    const fieldIndex = fields.indexOf(field)
-    const groupBase = group === "certificates" ? 200 : 300
-
-    return groupBase + Number(index) * 10 + (fieldIndex === -1 ? 9 : fieldIndex)
-  }
-
-  // Roles and permissions sit at the very bottom of the form.
-  return 1000
-}
-
-/**
- * The topmost field that failed validation, if any.
- */
-const firstErrorField = (
-  errors?: Record<string, string[]> | null
-): string | null => {
-  if (!errors) return null
-
-  const keys = Object.keys(errors)
-
-  if (keys.length === 0) return null
-
-  return keys.reduce((top, key) =>
-    fieldPosition(key) < fieldPosition(top) ? key : top
-  )
-}
 
 const emptyForm: CreateEmployeeRequest = {
   email: "",
@@ -178,6 +76,7 @@ const emptyForm: CreateEmployeeRequest = {
   permissions: [],
   certificates: [],
   licenses: [],
+  referrals: [],
 }
 
 interface Props {
@@ -188,6 +87,9 @@ interface Props {
 const EmployeeCreateFormDialog = ({ open, setOpen }: Props) => {
   const [rolePermissions, setRolePermissions] = useState<Role[]>([])
   const [loadingRoles, setLoadingRoles] = useState<boolean>(true)
+  const [referralOptions, setReferralOptions] = useState<
+    ReferralEmployeeOption[]
+  >([])
 
   const [data, setData] = useState<CreateEmployeeRequest>(emptyForm)
 
@@ -307,6 +209,10 @@ const EmployeeCreateFormDialog = ({ open, setOpen }: Props) => {
     }))
   }
 
+  const handleReferralsChange = (referrals: ReferralInput[]) => {
+    setData((prev) => ({ ...prev, referrals }))
+  }
+
   // Fetch role permissions on mount
   useEffect(() => {
     let isMounted = true
@@ -334,6 +240,35 @@ const EmployeeCreateFormDialog = ({ open, setOpen }: Props) => {
     }
 
     loadRolePermissions()
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
+  // The internal referral picker can point at any employee, so it uses its own
+  // unpaginated endpoint rather than the employee table's paginated search.
+  useEffect(() => {
+    let isMounted = true
+
+    const loadReferralOptions = async () => {
+      try {
+        const response = await fetchReferralOptions()
+
+        if (isMounted) {
+          setReferralOptions(response.data?.employees ?? [])
+        }
+      } catch (error) {
+        const axiosError = error as AxiosError
+
+        if (isMounted) {
+          toast.error("Failed to load employees for referrals")
+        }
+        console.error(axiosError)
+      }
+    }
+
+    loadReferralOptions()
 
     return () => {
       isMounted = false
@@ -482,25 +417,7 @@ const EmployeeCreateFormDialog = ({ open, setOpen }: Props) => {
         setErrors(validationErrors)
         // Bring the first offending field into view so the user does not have
         // to hunt for what failed.
-        requestAnimationFrame(() => {
-          const firstErrorKey = firstErrorField(validationErrors)
-
-          if (!firstErrorKey) return
-
-          const field = document.querySelector<HTMLElement>(
-            `[data-field="${firstErrorKey}"]`
-          )
-
-          if (!field) return
-
-          field.scrollIntoView({ behavior: "smooth", block: "center" })
-
-          const control = field.querySelector<HTMLElement>(
-            "input, select, textarea, button"
-          )
-
-          control?.focus({ preventScroll: true })
-        })
+        requestAnimationFrame(() => scrollToFirstError(validationErrors))
       } else {
         setErrors(null)
       }
@@ -752,156 +669,11 @@ const EmployeeCreateFormDialog = ({ open, setOpen }: Props) => {
                       <Trash2 className="h-4 w-4" />
                     </Button>
                   </div>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div
-                      className="space-y-2"
-                      data-field="educational_background.highest_attainment"
-                    >
-                      <Label>Highest Attainment</Label>
-                      <Select
-                        value={education.highest_attainment}
-                        onValueChange={(v) =>
-                          updateEducationalBackground(
-                            "highest_attainment",
-                            v ?? ""
-                          )
-                        }
-                      >
-                        <SelectTrigger
-                          id="educational_background-highest_attainment"
-                          className="w-full"
-                          aria-invalid={!!errors?.["educational_background.highest_attainment"]}
-                        >
-                          <SelectValue placeholder="Select attainment" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectGroup>
-                            {highest_attainment_options.map((option) => (
-                              <SelectItem key={option} value={option}>
-                                {option}
-                              </SelectItem>
-                            ))}
-                          </SelectGroup>
-                        </SelectContent>
-                      </Select>
-                      <FieldError
-                        message={errors?.["educational_background.highest_attainment"]}
-                      />
-                    </div>
-                    <div
-                      className="space-y-2"
-                      data-field="educational_background.degree_or_program"
-                    >
-                      <Label>Degree/Program</Label>
-                      <Input
-                        value={education.degree_or_program ?? ""}
-                        onChange={(e) =>
-                          updateEducationalBackground(
-                            "degree_or_program",
-                            e.target.value
-                          )
-                        }
-                        placeholder="e.g. Bachelor of Science"
-                        aria-invalid={!!errors?.["educational_background.degree_or_program"]}
-                      />
-                      <FieldError
-                        message={errors?.["educational_background.degree_or_program"]}
-                      />
-                    </div>
-                    <div
-                      className="space-y-2"
-                      data-field="educational_background.field_of_study"
-                    >
-                      <Label>Field of Study</Label>
-                      <Input
-                        value={education.field_of_study ?? ""}
-                        onChange={(e) =>
-                          updateEducationalBackground(
-                            "field_of_study",
-                            e.target.value
-                          )
-                        }
-                        placeholder="e.g. Business Administration"
-                        aria-invalid={!!errors?.["educational_background.field_of_study"]}
-                      />
-                      <FieldError
-                        message={errors?.["educational_background.field_of_study"]}
-                      />
-                    </div>
-                    <div
-                      className="space-y-2"
-                      data-field="educational_background.institution"
-                    >
-                      <Label>Institution</Label>
-                      <Input
-                        value={education.institution ?? ""}
-                        onChange={(e) =>
-                          updateEducationalBackground(
-                            "institution",
-                            e.target.value
-                          )
-                        }
-                        placeholder="School/University"
-                        aria-invalid={!!errors?.["educational_background.institution"]}
-                      />
-                      <FieldError
-                        message={errors?.["educational_background.institution"]}
-                      />
-                    </div>
-                    <div
-                      className="space-y-2"
-                      data-field="educational_background.start_year"
-                    >
-                      <Label>Start Year</Label>
-                      <Input
-                        type="number"
-                        value={education.start_year ?? ""}
-                        onChange={(e) =>
-                          updateEducationalBackground("start_year", e.target.value)
-                        }
-                        placeholder="e.g. 2018"
-                        aria-invalid={!!errors?.["educational_background.start_year"]}
-                      />
-                      <FieldError
-                        message={errors?.["educational_background.start_year"]}
-                      />
-                    </div>
-                    <div
-                      className="space-y-2"
-                      data-field="educational_background.end_year"
-                    >
-                      <Label>End Year</Label>
-                      <Input
-                        type="number"
-                        value={education.end_year ?? ""}
-                        onChange={(e) =>
-                          updateEducationalBackground("end_year", e.target.value)
-                        }
-                        placeholder="e.g. 2022"
-                        aria-invalid={!!errors?.["educational_background.end_year"]}
-                      />
-                      <FieldError
-                        message={errors?.["educational_background.end_year"]}
-                      />
-                    </div>
-                    <div
-                      className="space-y-2 sm:col-span-2"
-                      data-field="educational_background.honors"
-                    >
-                      <Label>Honors</Label>
-                      <Input
-                        value={education.honors ?? ""}
-                        onChange={(e) =>
-                          updateEducationalBackground("honors", e.target.value)
-                        }
-                        placeholder="e.g. Cum Laude"
-                        aria-invalid={!!errors?.["educational_background.honors"]}
-                      />
-                      <FieldError
-                        message={errors?.["educational_background.honors"]}
-                      />
-                    </div>
-                  </div>
+                  <EducationalBackgroundForm
+                    education={education}
+                    updateEducationalBackground={updateEducationalBackground}
+                    errors={errors}
+                  />
                 </div>
               )}
             </section>
@@ -1221,6 +993,15 @@ const EmployeeCreateFormDialog = ({ open, setOpen }: Props) => {
                 </div>
               ))}
             </section>
+
+            {/* Referrals (optional) */}
+            <EmployeeReferralsField
+              referrals={data.referrals ?? []}
+              employees={referralOptions}
+              errors={errors}
+              disabled={loading}
+              onChange={handleReferralsChange}
+            />
 
             {/* Access Control */}
             <section className="space-y-5 rounded-xl border bg-muted/30 p-5">

@@ -325,7 +325,7 @@ const RolesEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
                       {fullName}
                     </h3>
                     <p className="mt-0.5 font-mono text-xs text-muted-foreground">
-                      EMP-{employee?.code}
+                      {employee?.code}
                     </p>
                   </div>
                 </div>
