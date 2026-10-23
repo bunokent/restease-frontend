@@ -190,7 +190,7 @@ export interface EditPayRateRequest {
 export interface Employee {
   id: string
   user_id: string
-  code: number
+  code: string
   status: string
   employment_status: string
   f_name: string

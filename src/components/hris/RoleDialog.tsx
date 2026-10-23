@@ -56,7 +56,7 @@ const RoleDialog = ({ employee, setOpen, open }: Props) => {
                   className="gap-1 border-border/60 bg-background/60 text-xs font-normal backdrop-blur"
                 >
                   <User className="h-3 w-3" />
-                  EMP-{employee.code}
+                  {employee.code}
                 </Badge>
               </div>
             </div>

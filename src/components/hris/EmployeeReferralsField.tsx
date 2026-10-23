@@ -1,11 +1,8 @@
 /* eslint-disable react-refresh/only-export-components */
-import { useMemo, useState } from "react"
-import { Link } from "react-router-dom"
-import { Plus, Search, Trash2, UserPlus } from "lucide-react"
+import { Plus, Trash2, UserPlus } from "lucide-react"
 import { Button } from "@/components/ui/button.tsx"
 import { Input } from "@/components/ui/input.tsx"
 import { Label } from "@/components/ui/label.tsx"
-import { Switch } from "@/components/ui/switch.tsx"
 import {
   Select,
   SelectContent,
@@ -16,7 +13,6 @@ import {
 } from "@/components/ui/select.tsx"
 import { FieldError } from "@/components/hris/EmployeeFormFields.tsx"
 import type { ReferralInput } from "@/types/hris.type.ts"
-import { cn } from "@/lib/utils.ts"
 
 /**
  * The employee fields the referral picker needs. The API returns a trimmed
@@ -222,9 +218,7 @@ const EmployeeReferralsField = ({
                   </SelectContent>
                 </Select>
                 <FieldError
-                  message={
-                    errors?.[`referrals.${index}.referred_employee_id`]
-                  }
+                  message={errors?.[`referrals.${index}.referred_employee_id`]}
                 />
               </div>
             )}
@@ -267,9 +261,7 @@ const EmployeeReferralsField = ({
                     }
                     placeholder="09123456789"
                     aria-invalid={
-                      !!errors?.[
-                        `referrals.${index}.referral_contact_number`
-                      ]
+                      !!errors?.[`referrals.${index}.referral_contact_number`]
                     }
                     disabled={disabled}
                   />
