@@ -113,9 +113,9 @@ export function InventoryTable({
 
   const getTypeBadgeVariant = (type: string) => {
     switch (type) {
-      case "fixed":
+      case "standard":
         return "default"
-      case "consumable":
+      case "casket":
         return "secondary"
       default:
         return "outline"
@@ -237,11 +237,6 @@ export function InventoryTable({
                 </TableHead>
                 <TableHead>
                   <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                    Type
-                  </span>
-                </TableHead>
-                <TableHead>
-                  <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                     Unit
                   </span>
                 </TableHead>
@@ -265,7 +260,7 @@ export function InventoryTable({
             <TableBody>
               {isEmpty ? (
                 <TableRow>
-                  <TableCell colSpan={6} className="h-64 text-center">
+                  <TableCell colSpan={5} className="h-64 text-center">
                     <div className="flex flex-col items-center justify-center gap-3">
                       <div className="rounded-full bg-muted p-3">
                         <Package
@@ -301,19 +296,19 @@ export function InventoryTable({
                           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
                             <Package className="h-4 w-4" />
                           </div>
-                          <span className="font-medium">
-                            {detail.item?.name || "N/A"}
-                          </span>
+                          <div>
+                            <span className="font-medium">
+                              {detail.item?.name || "N/A"}
+                            </span>
+                            {detail.item?.is_wake_item && (
+                              <div className="mt-0.5">
+                                <Badge variant="outline" className="text-[10px] px-1.5 py-0 border-primary/50 text-primary bg-primary/5">
+                                  Wake Item
+                                </Badge>
+                              </div>
+                            )}
+                          </div>
                         </div>
-                      </TableCell>
-
-                      <TableCell>
-                        <Badge
-                          variant={getTypeBadgeVariant(detail.item?.type || "")}
-                          className="capitalize"
-                        >
-                          {detail.item?.type || "N/A"}
-                        </Badge>
                       </TableCell>
 
                       <TableCell className="text-sm text-muted-foreground capitalize">

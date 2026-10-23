@@ -235,8 +235,9 @@ export interface Supplier {
 export interface Item {
   id: string
   name: string
-  type: "consumable" | "fixed" | "casket"
+  type: "standard" | "casket"
   unit: string
+  is_wake_item: boolean
   created_at: string
 
   item_details?: ItemDetail[]

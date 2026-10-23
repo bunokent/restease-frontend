@@ -19,6 +19,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Info, Layers, Package } from "lucide-react"
 import type { ItemDetail } from "@/types/purchasing.type"
 import type { UpdateItemRequest } from "@/types/inventory.type"
@@ -49,8 +50,7 @@ const UNITS = [
 ] as const
 
 const ITEM_TYPES = [
-  ["fixed", "Fixed Asset"],
-  ["consumable", "Consumable"],
+  ["standard", "Standard"],
   ["casket", "Casket"],
 ] as const
 
@@ -79,6 +79,7 @@ function emptyData(): UpdateItemRequest {
     type: null,
     rop: null,
     unit: "",
+    is_wake_item: false,
   }
 }
 
@@ -118,6 +119,7 @@ export function UpdateItemInventory({
           type: item.item?.type ?? null,
           rop: item.rop ?? null,
           unit: item.item?.unit ?? "",
+          is_wake_item: item.item?.is_wake_item ?? false,
         })
       } catch {
         // leave the form empty when the item cannot be loaded
@@ -271,6 +273,24 @@ export function UpdateItemInventory({
               rows={4}
             />
           </div>
+
+          {data.type !== "casket" && (
+            <div className="flex items-center space-x-3 rounded-lg border border-border/60 p-3.5 bg-muted/20">
+              <Checkbox
+                id="update-is-wake-item"
+                checked={data.is_wake_item ?? false}
+                onCheckedChange={(checked) => updateData("is_wake_item", Boolean(checked))}
+              />
+              <div className="space-y-0.5">
+                <Label htmlFor="update-is-wake-item" className="text-sm font-medium cursor-pointer">
+                  Is wake item?
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  Check if this item is used during wakes and funerals.
+                </p>
+              </div>
+            </div>
+          )}
 
           <div className="space-y-2">
             <Label className="flex items-center gap-1.5">
