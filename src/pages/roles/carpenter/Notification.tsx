@@ -31,6 +31,11 @@ const ICONS: Record<NotificationType, React.ReactNode> = {
   request_declined: <XCircle className="h-5 w-5" />,
   request_completed: <PackageCheck className="h-5 w-5" />,
   request_cancelled: <Ban className="h-5 w-5" />,
+  employee_added: <CheckCircle2 className="h-5 w-5" />,
+  employee_status_changed: <Info className="h-5 w-5" />,
+  payroll_generated: <FileText className="h-5 w-5" />,
+  payslip_finalized: <CheckCircle2 className="h-5 w-5" />,
+  payslip_paid: <PackageCheck className="h-5 w-5" />,
 }
 
 const COLORS: Record<NotificationType, string> = {
@@ -47,6 +52,11 @@ const COLORS: Record<NotificationType, string> = {
   request_declined: "bg-red-500/10 text-red-500",
   request_completed: "bg-emerald-500/10 text-emerald-500",
   request_cancelled: "bg-zinc-500/10 text-zinc-500",
+  employee_added: "bg-blue-500/10 text-blue-500",
+  employee_status_changed: "bg-purple-500/10 text-purple-500",
+  payroll_generated: "bg-indigo-500/10 text-indigo-500",
+  payslip_finalized: "bg-green-500/10 text-green-500",
+  payslip_paid: "bg-emerald-500/10 text-emerald-500",
 }
 
 function formatTimeAgo(iso: string) {
