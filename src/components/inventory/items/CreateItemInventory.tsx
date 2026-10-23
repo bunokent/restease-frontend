@@ -28,6 +28,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Layers, Package, Plus, Trash2 } from "lucide-react"
 import type { Item } from "@/types/purchasing.type"
 import type { CreateItemRequest } from "@/types/inventory.type"
@@ -57,11 +58,6 @@ const UNITS = [
   ["bundle", "Bundle"],
 ] as const
 
-const ITEM_TYPES = [
-  ["fixed", "Fixed Asset"],
-  ["consumable", "Consumable"],
-] as const
-
 type NewItem = CreateItemRequest["items"][number]
 
 interface CreateItemInventoryProps {
@@ -74,9 +70,9 @@ function emptyItem(): NewItem {
     item_id: "",
     item_name: "",
     description: "",
-    item_type: null,
     item_unit: "",
     rop: null,
+    is_wake_item: false,
   }
 }
 
@@ -133,7 +129,6 @@ export function CreateItemInventory({
   const canAddItem = useMemo(
     function () {
       const hasRequiredFields = Boolean(
-        current.item_type &&
         current.item_unit &&
         current.rop !== null &&
         current.rop !== undefined &&
@@ -180,7 +175,6 @@ export function CreateItemInventory({
           ...prev,
           item_id: null,
           item_name: "",
-          item_type: null,
           item_unit: "",
         }
       })
@@ -198,7 +192,6 @@ export function CreateItemInventory({
           ...prev,
           item_id: item.id,
           item_name: "",
-          item_type: item.type,
           item_unit: item.unit,
         }
       })
@@ -207,10 +200,6 @@ export function CreateItemInventory({
 
   function handleItemNameChange(event: React.ChangeEvent<HTMLInputElement>) {
     updateCurrent("item_name", event.target.value)
-  }
-
-  function handleTypeChange(value: string | null) {
-    updateCurrent("item_type", value)
   }
 
   function handleUnitChange(value: string | null) {
@@ -383,31 +372,20 @@ export function CreateItemInventory({
                   </div>
                 )}
 
-                <div className="space-y-2">
-                  <Label className="flex items-center gap-1.5">
-                    <Layers className="h-3.5 w-3.5 text-muted-foreground" />
-                    Item Type
-                  </Label>
-
-                  <Select
-                    value={current.item_type ?? ""}
-                    onValueChange={handleTypeChange}
-                    disabled={isExistingItem}
-                  >
-                    <SelectTrigger className="w-full">
-                      <SelectValue placeholder="Select item type" />
-                    </SelectTrigger>
-
-                    <SelectContent>
-                      {ITEM_TYPES.map(function (type) {
-                        return (
-                          <SelectItem key={type[0]} value={type[0]}>
-                            {type[1]}
-                          </SelectItem>
-                        )
-                      })}
-                    </SelectContent>
-                  </Select>
+                <div className="flex items-center space-x-3 rounded-lg border border-border/60 p-3.5 bg-muted/20">
+                  <Checkbox
+                    id="is-wake-item"
+                    checked={current.is_wake_item ?? false}
+                    onCheckedChange={(checked) => updateCurrent("is_wake_item", Boolean(checked))}
+                  />
+                  <div className="space-y-0.5">
+                    <Label htmlFor="is-wake-item" className="text-sm font-medium cursor-pointer">
+                      Is wake item?
+                    </Label>
+                    <p className="text-xs text-muted-foreground">
+                      Check if this item is used during wakes and funerals.
+                    </p>
+                  </div>
                 </div>
 
                 <div className="space-y-2">

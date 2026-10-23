@@ -113,9 +113,9 @@ export function InventoryTable({
 
   const getTypeBadgeVariant = (type: string) => {
     switch (type) {
-      case "fixed":
+      case "standard":
         return "default"
-      case "consumable":
+      case "casket":
         return "secondary"
       default:
         return "outline"

@@ -14,9 +14,9 @@ export interface CreateItemRequest {
     item_id: Item["id"] | null
     item_name: Item["name"]
     description: ItemDetail["description"]
-    item_type: Item["type"] | null
     rop: ItemDetail["rop"] | null
     item_unit: Item["unit"]
+    is_wake_item?: boolean
     casket_id?: number | null
   }[]
 }
@@ -28,6 +28,7 @@ export interface UpdateItemRequest {
   type: Item["type"] | null
   rop: ItemDetail["rop"] | null
   unit: Item["unit"]
+  is_wake_item?: boolean
 }
 
 export interface AdjustItemInventoryRequest {
