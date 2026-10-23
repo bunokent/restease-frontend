@@ -306,54 +306,76 @@ const EmployeeProfile = ({ employee }: Props) => {
                       className="bg-muted/30"
                     />
                   </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">Degree/Program</Label>
-                    <Input
-                      value={employee.educational_background.degree_or_program || "—"}
-                      readOnly
-                      className="bg-muted/30"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">Field of Study</Label>
-                    <Input
-                      value={employee.educational_background.field_of_study || "—"}
-                      readOnly
-                      className="bg-muted/30"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">Institution</Label>
-                    <Input
-                      value={employee.educational_background.institution || "—"}
-                      readOnly
-                      className="bg-muted/30"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">Start Year</Label>
-                    <Input
-                      value={employee.educational_background.start_year ?? "—"}
-                      readOnly
-                      className="bg-muted/30"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs text-muted-foreground">End Year</Label>
-                    <Input
-                      value={employee.educational_background.end_year ?? "—"}
-                      readOnly
-                      className="bg-muted/30"
-                    />
-                  </div>
-                  <div className="space-y-1.5 md:col-span-2 lg:col-span-3">
-                    <Label className="text-xs text-muted-foreground">Honors</Label>
-                    <Input
-                      value={employee.educational_background.honors || "—"}
-                      readOnly
-                      className="bg-muted/30"
-                    />
-                  </div>
+                  {["Vocational", "College", "Post Graduate"].includes(employee.educational_background.highest_attainment) && (
+                    <div className="space-y-1.5">
+                      <Label className="text-xs text-muted-foreground">
+                        {employee.educational_background.highest_attainment === "Vocational" ? "Certificate / Diploma" : "Degree / Program"}
+                      </Label>
+                      <Input
+                        value={employee.educational_background.degree_or_program || "—"}
+                        readOnly
+                        className="bg-muted/30"
+                      />
+                    </div>
+                  )}
+                  {employee.educational_background.highest_attainment === "Senior High School" && (
+                    <div className="space-y-1.5">
+                      <Label className="text-xs text-muted-foreground">Strand / Track</Label>
+                      <Input
+                        value={employee.educational_background.strand || "—"}
+                        readOnly
+                        className="bg-muted/30"
+                      />
+                    </div>
+                  )}
+                  {["Vocational", "College", "Post Graduate"].includes(employee.educational_background.highest_attainment) && (
+                    <div className="space-y-1.5">
+                      <Label className="text-xs text-muted-foreground">
+                        {employee.educational_background.highest_attainment === "Vocational" ? "Specialization" : "Field of Study"}
+                      </Label>
+                      <Input
+                        value={employee.educational_background.field_of_study || "—"}
+                        readOnly
+                        className="bg-muted/30"
+                      />
+                    </div>
+                  )}
+                  {employee.educational_background.highest_attainment !== "None" && (
+                    <>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-muted-foreground">Institution</Label>
+                        <Input
+                          value={employee.educational_background.institution || "—"}
+                          readOnly
+                          className="bg-muted/30"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-muted-foreground">Start Year</Label>
+                        <Input
+                          value={employee.educational_background.start_year ?? "—"}
+                          readOnly
+                          className="bg-muted/30"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label className="text-xs text-muted-foreground">End Year</Label>
+                        <Input
+                          value={employee.educational_background.end_year ?? "—"}
+                          readOnly
+                          className="bg-muted/30"
+                        />
+                      </div>
+                      <div className="space-y-1.5 md:col-span-2 lg:col-span-3">
+                        <Label className="text-xs text-muted-foreground">Honors</Label>
+                        <Input
+                          value={employee.educational_background.honors || "—"}
+                          readOnly
+                          className="bg-muted/30"
+                        />
+                      </div>
+                    </>
+                  )}
                 </div>
               </div>
             )}

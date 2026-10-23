@@ -10,6 +10,7 @@ export interface EducationalBackgroundInput {
   highest_attainment: string
   degree_or_program?: string
   field_of_study?: string
+  strand?: string
   institution?: string
   start_year?: number | string | null
   end_year?: number | string | null
@@ -57,6 +58,7 @@ export interface EducationalBackground {
   highest_attainment: string
   degree_or_program?: string | null
   field_of_study?: string | null
+  strand?: string | null
   institution?: string | null
   start_year?: number | null
   end_year?: number | null
