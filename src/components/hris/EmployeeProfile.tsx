@@ -18,6 +18,7 @@ import {
   GraduationCap,
   Award,
   IdCard,
+  UserPlus,
 } from "lucide-react"
 import { ucwords } from "@/lib/string_helpers.ts"
 import { Button } from "@/components/ui/button.tsx"
@@ -440,6 +441,103 @@ const EmployeeProfile = ({ employee }: Props) => {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+          </div>
+
+          <Separator />
+
+          <div>
+            <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold">
+              <UserPlus className="h-5 w-5 text-primary" />
+              Referrals
+            </h3>
+            {(employee.referrals ?? []).length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                No referrals recorded.
+              </p>
+            ) : (
+              <div className="space-y-4">
+                {(employee.referrals ?? []).map((referral, index) => {
+                  const referred = referral.referred_employee
+                  const referredName = referred
+                    ? `${referred.l_name}, ${referred.f_name}${
+                        referred.m_name ? ` ${referred.m_name}` : ""
+                      }`
+                    : "—"
+
+                  return (
+                    <div
+                      key={referral.id ?? index}
+                      className="rounded-lg border p-4"
+                    >
+                      <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                        <div className="space-y-1.5">
+                          <Label className="text-xs text-muted-foreground">
+                            Referral Type
+                          </Label>
+                          <Input
+                            value={
+                              referral.type === "internal"
+                                ? "Internal"
+                                : "External"
+                            }
+                            readOnly
+                            className="bg-muted/30"
+                          />
+                        </div>
+
+                        {referral.type === "internal" ? (
+                          <>
+                            <div className="space-y-1.5">
+                              <Label className="text-xs text-muted-foreground">
+                                Referred Employee
+                              </Label>
+                              <Input
+                                value={referredName}
+                                readOnly
+                                className="bg-muted/30"
+                              />
+                            </div>
+                            <div className="space-y-1.5">
+                              <Label className="text-xs text-muted-foreground">
+                                Employee Code
+                              </Label>
+                              <Input
+                                value={referred?.code || "—"}
+                                readOnly
+                                className="bg-muted/30"
+                              />
+                            </div>
+                          </>
+                        ) : (
+                          <>
+                            <div className="space-y-1.5">
+                              <Label className="text-xs text-muted-foreground">
+                                Referral Name
+                              </Label>
+                              <Input
+                                value={referral.referral_name || "—"}
+                                readOnly
+                                className="bg-muted/30"
+                              />
+                            </div>
+                            <div className="space-y-1.5">
+                              <Label className="text-xs text-muted-foreground">
+                                Contact Number
+                              </Label>
+                              <Input
+                                value={referral.referral_contact_number || "—"}
+                                readOnly
+                                className="bg-muted/30"
+                              />
+                            </div>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  )
+                })}
               </div>
             )}
           </div>

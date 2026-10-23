@@ -75,6 +75,12 @@ const LICENSE_FIELDS = [
   "date_issued",
   "expiry_date",
 ]
+const REFERRAL_FIELDS = [
+  "type",
+  "referred_employee_id",
+  "referral_name",
+  "referral_contact_number",
+]
 
 /**
  * The position of a field on the form — lower means higher up the page.
@@ -92,13 +98,21 @@ export const fieldPosition = (key: string): number => {
     return 100 + (fieldIndex === -1 ? 9 : fieldIndex)
   }
 
-  const match = key.match(/^(certificates|licenses)\.(\d+)\.(.+)$/)
+  const match = key.match(
+    /^(certificates|licenses|referrals)\.(\d+)\.(.+)$/
+  )
 
   if (match) {
     const [, group, index, field] = match
-    const fields = group === "certificates" ? CERTIFICATE_FIELDS : LICENSE_FIELDS
+    const fields =
+      group === "certificates"
+        ? CERTIFICATE_FIELDS
+        : group === "licenses"
+          ? LICENSE_FIELDS
+          : REFERRAL_FIELDS
     const fieldIndex = fields.indexOf(field)
-    const groupBase = group === "certificates" ? 200 : 300
+    const groupBase =
+      group === "certificates" ? 200 : group === "licenses" ? 300 : 400
 
     return groupBase + Number(index) * 10 + (fieldIndex === -1 ? 9 : fieldIndex)
   }

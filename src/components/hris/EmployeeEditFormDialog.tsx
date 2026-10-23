@@ -5,6 +5,7 @@ import type {
   EducationalBackgroundInput,
   Employee,
   LicenseInput,
+  ReferralInput,
 } from "@/types/hris.type.ts"
 import { Input } from "@/components/ui/input.tsx"
 import { Label } from "@/components/ui/label.tsx"
@@ -28,7 +29,10 @@ import {
 import { cn } from "@/lib/utils.ts"
 import * as React from "react"
 import type { AxiosError } from "axios"
-import { editEmployee, fetchEmployee } from "@/services/hris.service.ts"
+import { editEmployee, fetchEmployee, fetchReferralOptions } from "@/services/hris.service.ts"
+import EmployeeReferralsField, {
+  type ReferralEmployeeOption,
+} from "@/components/hris/EmployeeReferralsField.tsx"
 import { Spinner } from "@/components/ui/spinner.tsx"
 import { toast } from "sonner"
 import {
@@ -121,6 +125,13 @@ const toFormData = (employee: Employee): EditEmployeeRequest => ({
     expiry_date: license.expiry_date ?? "",
     status: license.status ?? "Active",
   })),
+  referrals: (employee.referrals ?? []).map((referral) => ({
+    id: referral.id,
+    type: referral.type,
+    referred_employee_id: referral.referred_employee_id ?? "",
+    referral_name: referral.referral_name ?? "",
+    referral_contact_number: referral.referral_contact_number ?? "",
+  })),
 })
 
 interface Props {
@@ -138,6 +149,9 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
   const [errors, setErrors] = useState<Record<string, string[]> | null>()
   const [loading, setLoading] = useState<boolean>(false)
   const [loadingEmployee, setLoadingEmployee] = useState<boolean>(false)
+  const [referralOptions, setReferralOptions] = useState<
+    ReferralEmployeeOption[]
+  >([])
   const revalidator = useRevalidator()
   const formRef = useRef<HTMLDivElement>(null)
 
@@ -182,6 +196,37 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
     }
   }, [open, employeeId])
 
+  // The internal referral picker can point at any employee, so it uses its own
+  // unpaginated endpoint rather than the employee table's paginated search.
+  useEffect(() => {
+    if (!open) return
+
+    let isMounted = true
+
+    const loadReferralOptions = async () => {
+      try {
+        const response = await fetchReferralOptions()
+
+        if (isMounted) {
+          setReferralOptions(response.data?.employees ?? [])
+        }
+      } catch (error) {
+        const axiosError = error as AxiosError
+
+        if (isMounted) {
+          toast.error("Failed to load employees for referrals")
+        }
+        console.error(axiosError)
+      }
+    }
+
+    loadReferralOptions()
+
+    return () => {
+      isMounted = false
+    }
+  }, [open])
+
   const hasChanged = useCallback(
     (
       currentData: EditEmployeeRequest | null,
@@ -196,7 +241,8 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
           if (
             key === "educational_background" ||
             key === "certificates" ||
-            key === "licenses"
+            key === "licenses" ||
+            key === "referrals"
           ) {
             return (
               JSON.stringify(currentData[key] ?? null) !==
@@ -333,6 +379,10 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
           }
         : prev
     )
+  }
+
+  const handleReferralsChange = (referrals: ReferralInput[]) => {
+    setData((prev) => (prev ? { ...prev, referrals } : prev))
   }
 
   function handleOpenChange(next: boolean) {
@@ -1263,6 +1313,15 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
                   </div>
                 ))}
               </section>
+
+              {/* Referrals (optional) */}
+              <EmployeeReferralsField
+                referrals={data?.referrals ?? []}
+                employees={referralOptions}
+                errors={errors}
+                disabled={isBusy}
+                onChange={handleReferralsChange}
+              />
             </div>
 
             <DialogFooter className="border-t bg-muted/30 px-6 py-4 sm:justify-end">

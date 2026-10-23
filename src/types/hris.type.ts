@@ -25,14 +25,27 @@ export interface CertificateInput {
   credential_id?: string
 }
 
-export interface LicenseInput {
+export interface ReferralInput {
   id?: number
-  license_name: string
-  issuing_authority: string
-  license_number: string
-  date_issued?: string | null
-  expiry_date?: string | null
-  status?: string
+  type: "internal" | "external" | ""
+  referred_employee_id?: string | null
+  referral_name?: string
+  referral_contact_number?: string
+}
+
+export interface EmployeeReferral {
+  id: number
+  type: "internal" | "external"
+  referred_employee_id: string | null
+  referral_name: string | null
+  referral_contact_number: string | null
+  referred_employee?: {
+    id: string
+    code: string
+    f_name: string
+    l_name: string
+    m_name: string | null
+  } | null
 }
 
 /**
@@ -64,6 +77,39 @@ export interface Certificate {
   updated_at?: string
 }
 
+export interface LicenseInput {
+  id?: number
+  license_name: string
+  issuing_authority: string
+  license_number: string
+  date_issued?: string | null
+  expiry_date?: string | null
+  status?: string
+}
+
+export interface ReferralInput {
+  id?: number
+  type: "internal" | "external" | ""
+  referred_employee_id?: string | null
+  referral_name?: string
+  referral_contact_number?: string
+}
+
+export interface EmployeeReferral {
+  id: number
+  type: "internal" | "external"
+  referred_employee_id: string | null
+  referral_name: string | null
+  referral_contact_number: string | null
+  referred_employee?: {
+    id: string
+    code: string
+    f_name: string
+    l_name: string
+    m_name: string | null
+  } | null
+}
+
 export interface License {
   id: number
   employee_id: string
@@ -92,6 +138,7 @@ export interface CreateEmployeeRequest {
   educational_background?: EducationalBackgroundInput
   certificates?: CertificateInput[]
   licenses?: LicenseInput[]
+  referrals?: ReferralInput[]
 }
 
 export interface EditEmployeeRequest {
@@ -108,6 +155,7 @@ export interface EditEmployeeRequest {
   educational_background?: EducationalBackgroundInput | null
   certificates?: CertificateInput[]
   licenses?: LicenseInput[]
+  referrals?: ReferralInput[]
 }
 
 export interface EditRoleRequest {
@@ -159,6 +207,7 @@ export interface Employee {
   educational_background?: EducationalBackground
   certificates?: Certificate[]
   licenses?: License[]
+  referrals?: EmployeeReferral[]
 }
 
 export interface Role {

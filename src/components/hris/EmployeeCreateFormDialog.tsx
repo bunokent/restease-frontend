@@ -32,6 +32,7 @@ import * as React from "react"
 import type { AxiosError } from "axios"
 import {
   createEmployee,
+  fetchReferralOptions,
   fetchRolePermissions,
 } from "@/services/hris.service.ts"
 import { Spinner } from "@/components/ui/spinner.tsx"
@@ -53,6 +54,10 @@ import {
   scrollToFirstError,
   sex_options,
 } from "@/components/hris/EmployeeFormFields.tsx"
+import EmployeeReferralsField, {
+  type ReferralEmployeeOption,
+} from "@/components/hris/EmployeeReferralsField.tsx"
+import type { ReferralInput } from "@/types/hris.type.ts"
 
 const ALLOWED_MULTI_ROLES = ["painter", "carpenter"]
 
@@ -70,6 +75,7 @@ const emptyForm: CreateEmployeeRequest = {
   permissions: [],
   certificates: [],
   licenses: [],
+  referrals: [],
 }
 
 interface Props {
@@ -80,6 +86,9 @@ interface Props {
 const EmployeeCreateFormDialog = ({ open, setOpen }: Props) => {
   const [rolePermissions, setRolePermissions] = useState<Role[]>([])
   const [loadingRoles, setLoadingRoles] = useState<boolean>(true)
+  const [referralOptions, setReferralOptions] = useState<
+    ReferralEmployeeOption[]
+  >([])
 
   const [data, setData] = useState<CreateEmployeeRequest>(emptyForm)
 
@@ -199,6 +208,10 @@ const EmployeeCreateFormDialog = ({ open, setOpen }: Props) => {
     }))
   }
 
+  const handleReferralsChange = (referrals: ReferralInput[]) => {
+    setData((prev) => ({ ...prev, referrals }))
+  }
+
   // Fetch role permissions on mount
   useEffect(() => {
     let isMounted = true
@@ -226,6 +239,35 @@ const EmployeeCreateFormDialog = ({ open, setOpen }: Props) => {
     }
 
     loadRolePermissions()
+
+    return () => {
+      isMounted = false
+    }
+  }, [])
+
+  // The internal referral picker can point at any employee, so it uses its own
+  // unpaginated endpoint rather than the employee table's paginated search.
+  useEffect(() => {
+    let isMounted = true
+
+    const loadReferralOptions = async () => {
+      try {
+        const response = await fetchReferralOptions()
+
+        if (isMounted) {
+          setReferralOptions(response.data?.employees ?? [])
+        }
+      } catch (error) {
+        const axiosError = error as AxiosError
+
+        if (isMounted) {
+          toast.error("Failed to load employees for referrals")
+        }
+        console.error(axiosError)
+      }
+    }
+
+    loadReferralOptions()
 
     return () => {
       isMounted = false
@@ -1095,6 +1137,15 @@ const EmployeeCreateFormDialog = ({ open, setOpen }: Props) => {
                 </div>
               ))}
             </section>
+
+            {/* Referrals (optional) */}
+            <EmployeeReferralsField
+              referrals={data.referrals ?? []}
+              employees={referralOptions}
+              errors={errors}
+              disabled={loading}
+              onChange={handleReferralsChange}
+            />
 
             {/* Access Control */}
             <section className="space-y-5 rounded-xl border bg-muted/30 p-5">
