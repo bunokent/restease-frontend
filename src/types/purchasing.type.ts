@@ -318,6 +318,32 @@ export interface RequestItem {
   remaining_quantity?: number
 }
 
+export interface PaymentPurchase {
+  id: string
+  purchase_order_id: string
+  amount_paid: string | number
+  payment_method: string
+  reference_number?: string | null
+  bank_name?: string | null
+  check_number?: string | null
+  check_date?: string | null
+  notes?: string | null
+  paid_at?: string | null
+  recorded_by?: Employee | null
+  created_at: string
+}
+
+export interface RecordPurchasePaymentRequest {
+  amount_paid: number
+  payment_method: "cash" | "cheque" | "check"
+  reference_number?: string | null
+  bank_name?: string | null
+  check_number?: string | null
+  check_date?: string | null
+  notes?: string | null
+  paid_at: string
+}
+
 export interface PurchaseOrder {
   id: string
   supplier_id: Supplier["id"]
@@ -333,7 +359,8 @@ export interface PurchaseOrder {
   shipping_charge: string
   payment_method: PaymentMethod | string
   payment_terms: PaymentTerms | string
-  status: string
+  remaining_balance: string | number
+  status: "draft" | "pending" | "approved" | "declined" | "completed" | "paid" | string
   remarks?: string
   declined_reason?: string
   needed_at: string | null
@@ -345,6 +372,7 @@ export interface PurchaseOrder {
   supplier?: Supplier
   purchase_items?: PurchaseItem[]
   deliveries?: Delivery[]
+  payment_purchases?: PaymentPurchase[]
 
   purchase_items_count?: number
 }

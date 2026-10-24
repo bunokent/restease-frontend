@@ -21,6 +21,7 @@ import {
   Boxes,
   RotateCcw,
   CalendarDays,
+  CreditCard,
 } from "lucide-react"
 
 import { Link, useLocation, useRevalidator } from "react-router-dom"
@@ -176,6 +177,14 @@ const PCSidebar = () => {
         data: "purchase-orders",
         notif: pONotif,
         permission: PropertyCustodianPermission.CAN_REVIEW_PURCHASE_ORDERS,
+      },
+      {
+        name: "Purchase Payment",
+        url: "/pc/purchase-payments",
+        icon: <CreditCard />,
+        data: "purchase-payments",
+        notif: null as number | null,
+        permission: PropertyCustodianPermission.CAN_MANAGE_PURCHASE_PAYMENTS,
       },
       {
         name: "Item Inventory",

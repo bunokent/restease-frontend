@@ -22,6 +22,7 @@ import type {
   UpdateRefundRequest,
   Delivery,
   ReturnSlip,
+  RecordPurchasePaymentRequest,
 } from "@/types/purchasing.type.ts"
 
 // **********************************  SUPPLIERS ********************************
@@ -806,6 +807,43 @@ export const fetchPendingDeliveriesReturnCount = async () => {
     const response = await api.get("api/deliveries/pending-returns-count")
 
     if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchPurchasePayments = async (params?: {
+  payment_terms?: string
+  status?: string
+  search?: string
+  page?: string | number
+}) => {
+  try {
+    const response = await api.get("api/purchase-payments", {
+      params: {
+        payment_terms: params?.payment_terms ?? "on_purchase",
+        status: params?.status ?? "all",
+        search: params?.search ?? "",
+        page: params?.page ?? 1,
+      },
+    })
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const recordPurchasePayment = async (
+  id: string,
+  data: RecordPurchasePaymentRequest
+) => {
+  try {
+    const response = await api.post(`api/purchase-orders/${id}/record-payment`, data)
+    if (response.status === 201 || response.status === 200) {
       return response.data
     }
   } catch (error) {

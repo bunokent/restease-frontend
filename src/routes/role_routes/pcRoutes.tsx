@@ -67,6 +67,9 @@ import ReturnSlipIndex, {
 import ReturnSlipDetails, {
   returnSlipDetailsLoader,
 } from "@/pages/roles/pc/returns/Details"
+import PurchasePaymentsIndex, {
+  purchasePaymentsLoader,
+} from "@/pages/roles/pc/purchase_payments/Index"
 
 import TransportListPage from "@/pages/roles/pc/transports/Index"
 import TransportDetailsPage from "@/pages/roles/pc/transports/Details"
@@ -173,6 +176,17 @@ export const pcRoutes: RouteObject = {
               path: ":id/update",
               Component: PurchaseOrderUpdate,
               loader: updatePurchaseOrderLoader,
+            },
+          ],
+        },
+        {
+          path: "purchase-payments",
+          element: <PermissionRoute permission={PropertyCustodianPermission.CAN_MANAGE_PURCHASE_PAYMENTS} />,
+          children: [
+            {
+              index: true,
+              Component: PurchasePaymentsIndex,
+              loader: purchasePaymentsLoader,
             },
           ],
         },
