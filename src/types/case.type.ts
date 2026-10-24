@@ -1,5 +1,6 @@
 import type { Client, ClientPackage } from "@/types/plan.type.ts"
 import type { BodyRetrievalRecord } from "@/types/bodyRetrieval.type"
+import type { Chapel } from "@/types/chapel.type"
 import type { Pagination } from "./shared.types"
 
 /**
@@ -53,6 +54,8 @@ export interface FuneralCase {
   /** The body retrieval record the case was filed from. */
   body_retrieval_record_id: string | null
   case_number: string
+  /** Chapel reserved for the wake, or null when the wake is elsewhere. */
+  chapel_id: string | null
   /** Date the wake actually starts; null until staff pick one. */
   wake_start_date: string | null
   address: string
@@ -66,6 +69,7 @@ export interface FuneralCase {
   deceased_profile?: DeceasedProfile
   body_retrieval_record?: BodyRetrievalRecord | null
   client_package?: ClientPackage
+  chapel?: Chapel | null
 }
 
 /**
@@ -170,6 +174,8 @@ export interface UpdateInternmentPayload {
   interment_place?: string | null
   interment_type: IntermentType
   address?: string | null
+  /** `null` clears the chapel booking; omitted leaves it unchanged. */
+  chapel_id?: string | null
 }
 
 /* ============================================================
@@ -292,6 +298,7 @@ export interface WakeScheduleEntry {
   date: string | null
   name: string | null
   address: string | null
+  chapel: { id: string; name: string; address: string } | null
   internment_date: string | null
   internment_time: string | null
   internment_place: string | null

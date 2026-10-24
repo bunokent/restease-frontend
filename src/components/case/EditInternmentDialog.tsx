@@ -10,6 +10,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
@@ -23,11 +24,13 @@ import {
 import { CalendarDays, CalendarCheck, Loader2, MapPin } from "lucide-react"
 import TimeField from "@/components/case/create/TimeField"
 import type { FuneralCase, IntermentType } from "@/types/case.type"
+import type { Chapel } from "@/types/chapel.type"
 import { updateInternment } from "@/services/case.service"
+import { getAvailableChapels } from "@/services/chapel.service"
 import { extractApiError } from "@/lib/apiError"
 
 /**
- * Admin-only editor for a case's wake start date and internment details,
+ * Admin-only editor for a case's wake start date and interment details,
  * opened from the "Case & Internment" card on the wake schedule detail view.
  *
  * The API hands `interment_time` back as `02:30 PM` while <TimeField> works
@@ -70,8 +73,16 @@ const EditInternmentDialog = ({
   const [time, setTime] = React.useState("")
   const [place, setPlace] = React.useState("")
   const [type, setType] = React.useState<IntermentType>("burial")
-  const [address, setAddress] = React.useState("") // ← NEW
+  const [address, setAddress] = React.useState("")
   const [wakeStartDate, setWakeStartDate] = React.useState("")
+
+  /* ---------- Chapel booking ---------- */
+  const [useChapel, setUseChapel] = React.useState(false)
+  const [chapelId, setChapelId] = React.useState("")
+  const [chapels, setChapels] = React.useState<Chapel[]>([])
+  const [loadingChapels, setLoadingChapels] = React.useState(false)
+  const [chapelError, setChapelError] = React.useState<string | null>(null)
+  const chapelReqRef = React.useRef(0)
 
   const [fieldErrors, setFieldErrors] = React.useState<Record<string, string>>(
     {}
@@ -87,11 +98,90 @@ const EditInternmentDialog = ({
     setTime(to24Hour(funeralCase.interment_time))
     setPlace(funeralCase.interment_place ?? "")
     setType(funeralCase.interment_type || "burial")
-    setAddress((funeralCase.address ?? "").replace(/\s*\n\s*/g, ", ")) //remove replace puhon
+    setAddress((funeralCase.address ?? "").replace(/\s*\n\s*/g, ", "))
+    setUseChapel(Boolean(funeralCase.chapel_id))
+    setChapelId(funeralCase.chapel_id ?? "")
+    setChapels([])
+    setChapelError(null)
     setFieldErrors({})
     setError(null)
     setSubmitting(false)
   }, [open, funeralCase])
+
+  /*
+   * Load the chapels that are free for the selected wake span. The current
+   * case is excluded so its own reservation does not hide the chapel it
+   * already holds. Only `available` chapels come back from the API.
+   */
+  React.useEffect(() => {
+    if (!open || !wakeStartDate || !date) {
+      setChapels([])
+      setChapelError(null)
+      return
+    }
+
+    const myId = ++chapelReqRef.current
+    setLoadingChapels(true)
+    setChapelError(null)
+
+    void getAvailableChapels({
+      wake_start_date: wakeStartDate,
+      interment_date: date,
+      exclude_case_id: funeralCase.id,
+    })
+      .then((response) => {
+        if (myId !== chapelReqRef.current) return
+
+        const options = response.data.chapels ?? []
+
+        // Keep the chapel already on the case visible even if it can no
+        // longer be booked (e.g. it was set to maintenance).
+        if (
+          funeralCase.chapel &&
+          !options.some((chapel) => chapel.id === funeralCase.chapel?.id)
+        ) {
+          options.unshift(funeralCase.chapel)
+        }
+
+        setChapels(options)
+      })
+      .catch((err) => {
+        if (myId !== chapelReqRef.current) return
+        setChapelError(
+          extractApiError(err, "Failed to check chapel availability.")
+        )
+      })
+      .finally(() => {
+        if (myId === chapelReqRef.current) setLoadingChapels(false)
+      })
+  }, [open, wakeStartDate, date, funeralCase.id, funeralCase.chapel])
+
+  const selectedChapel = chapels.find((chapel) => chapel.id === chapelId)
+
+  const handleUseChapelChange = (checked: boolean) => {
+    setUseChapel(checked)
+    clearFieldError("chapel_id")
+    setChapelError(null)
+
+    if (checked) {
+      const first = chapels[0]
+      if (first) {
+        setChapelId(first.id)
+        setAddress(first.address)
+      }
+    } else {
+      setChapelId("")
+      setAddress((funeralCase.address ?? "").replace(/\s*\n\s*/g, ", "))
+    }
+  }
+
+  const handleChapelChange = (value: string): void => {
+    setChapelId(value)
+    clearFieldError("chapel_id")
+
+    const chapel = chapels.find((item) => item.id === value)
+    if (chapel) setAddress(chapel.address)
+  }
 
   const clearFieldError = (key: string) =>
     setFieldErrors((prev) => {
@@ -109,6 +199,21 @@ const EditInternmentDialog = ({
       return
     }
 
+    if (useChapel) {
+      if (!wakeStartDate || !date) {
+        setFieldErrors({
+          chapel_id:
+            "Set both the wake start date and the interment date before using a chapel.",
+        })
+        return
+      }
+
+      if (!chapelId) {
+        setFieldErrors({ chapel_id: "Select a chapel for this wake." })
+        return
+      }
+    }
+
     setFieldErrors({})
     setError(null)
 
@@ -120,7 +225,8 @@ const EditInternmentDialog = ({
         interment_time: time || `00:00`,
         interment_place: place.trim() || null,
         interment_type: type,
-        address: address.trim() || null, // ← NEW
+        address: address.trim() || null,
+        chapel_id: useChapel ? chapelId : null,
       })
       toast.success("Internment details updated.")
       onSaved(updated)
@@ -178,12 +284,87 @@ const EditInternmentDialog = ({
         </DialogHeader>
 
         <div className="max-h-[65vh] space-y-5 overflow-y-auto px-6 py-5">
+          {/* Chapel booking */}
+          <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
+            <div className="flex items-start gap-3">
+              <Checkbox
+                id="use-chapel"
+                checked={useChapel}
+                disabled={
+                  submitting ||
+                  ((!wakeStartDate || !date) && !funeralCase.chapel_id)
+                }
+                onCheckedChange={(checked) =>
+                  handleUseChapelChange(Boolean(checked))
+                }
+              />
+              <div className="space-y-0.5">
+                <Label htmlFor="use-chapel" className="cursor-pointer">
+                  Use a chapel for this wake
+                </Label>
+                <p className="text-xs text-muted-foreground">
+                  The chapel&apos;s address becomes the wake location.
+                  {(!wakeStartDate || !date) &&
+                    " Set the wake start and interment dates first."}
+                </p>
+              </div>
+            </div>
+
+            {useChapel && (
+              <div className="space-y-2">
+                <Label>Chapel</Label>
+                {loadingChapels ? (
+                  <div className="flex h-8 items-center gap-2 text-xs text-muted-foreground">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Checking availability…
+                  </div>
+                ) : chapels.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    No chapels are available for these dates.
+                  </p>
+                ) : (
+                  <Select
+                    value={chapelId}
+                    onValueChange={(value) => {
+                      if (value) handleChapelChange(value)
+                    }}
+                    disabled={submitting}
+                  >
+                    <SelectTrigger className="w-full">
+                      <SelectValue placeholder="Select a chapel">
+                        {selectedChapel
+                          ? `${selectedChapel.name} — ${selectedChapel.address}`
+                          : null}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {chapels.map((chapel) => (
+                        <SelectItem key={chapel.id} value={chapel.id}>
+                          {chapel.name} — {chapel.address}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+
+                {chapelError && (
+                  <p className="text-xs text-destructive">{chapelError}</p>
+                )}
+                {fieldErrors.chapel_id && (
+                  <p className="text-xs text-destructive">
+                    {fieldErrors.chapel_id}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+
           {/* Address — full width */}
           <div className="space-y-2">
             <Label htmlFor="address">
               Address
               <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                (Optional)
+                {useChapel ? "(From the chapel)" : "(Optional)"}
               </span>
             </Label>
             <div className="relative">
@@ -192,7 +373,7 @@ const EditInternmentDialog = ({
                 id="address"
                 placeholder="e.g. 123 Main St., Barangay San Isidro, Quezon City"
                 value={address}
-                disabled={submitting}
+                disabled={submitting || useChapel}
                 onChange={(event) => {
                   setAddress(event.target.value)
                   clearFieldError("address")
