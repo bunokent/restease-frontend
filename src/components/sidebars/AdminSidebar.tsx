@@ -27,6 +27,7 @@ import {
   Briefcase,
   CalendarDays,
   AlertTriangle,
+  Church,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -189,6 +190,14 @@ const AdminSidebar = () => {
         url: "/admin/cases",
         icon: <ShieldCheck />,
         data: "cases",
+        permission: AdminPermission.CAN_MANAGE_CASES,
+      },
+      {
+        name: "Chapels",
+        url: "/admin/chapels",
+        icon: <Church />,
+        data: "chapels",
+        notif: null as number | null,
         permission: AdminPermission.CAN_MANAGE_CASES,
       },
       {

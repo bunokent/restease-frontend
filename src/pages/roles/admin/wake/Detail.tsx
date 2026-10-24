@@ -8,6 +8,7 @@ import {
   ArrowLeft,
   Box,
   CalendarDays,
+  Church,
   Clock,
   Flame,
   HeartHandshake,
@@ -341,7 +342,7 @@ const WakeScheduleDetail = () => {
               />
             </CardHeader>
             <CardContent className="px-5">
-              <div className="grid grid-cols-2 gap-4 rounded-lg border bg-card p-4 sm:grid-cols-2">
+              <div className="grid grid-cols-2 gap-4 rounded-lg border bg-card p-4 sm:grid-cols-3">
                 <Field
                   label="Wake Start Date"
                   value={formatDate(funeralCase.wake_start_date)}
@@ -351,6 +352,15 @@ const WakeScheduleDetail = () => {
                   label="Address"
                   value={funeralCase.address}
                   icon={MapPin}
+                />
+                <Field
+                  label="Chapel"
+                  value={
+                    funeralCase.chapel
+                      ? `${funeralCase.chapel.name} (${funeralCase.chapel.code})`
+                      : "No chapel booked"
+                  }
+                  icon={Church}
                 />
                 <Field
                   label="Interment Date"

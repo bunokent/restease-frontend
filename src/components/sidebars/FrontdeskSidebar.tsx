@@ -19,12 +19,13 @@ import {
   MapPin,
   Megaphone,
   CalendarDays,
+  Church,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
 import { useEffect, useState, type ReactNode } from "react"
 import { useAuth } from "@/contexts/AuthContext"
-import { FrontdeskPermission } from "@/constants/Permissions"
+import { AdminPermission, FrontdeskPermission } from "@/constants/Permissions"
 
 type SidebarNav = {
   name: string
@@ -46,6 +47,14 @@ const sidebarNavigations: SidebarNav[] = [
     url: "/frontdesk/clients",
     icon: <Users />,
     data: "clients",
+  },
+  {
+    name: "Chapels",
+    url: "/frontdesk/chapels",
+    icon: <Church />,
+    data: "chapels",
+    // notif: null as number | null,
+    // permission: FrontdeskPermission.CAN_MANAGE_CASES,
   },
   {
     name: "Funeral Cases",

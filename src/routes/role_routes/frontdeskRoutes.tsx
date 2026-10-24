@@ -29,7 +29,7 @@ import { FrontdeskPermission } from "@/constants/Permissions"
 import FrontdeskAnnouncements from "@/pages/roles/frontdesk/announcements/Index"
 import WakeScheduleIndex from "@/pages/roles/admin/wake/Index.tsx"
 import WakeScheduleDetail from "@/pages/roles/admin/wake/Detail.tsx"
-
+import ChapelIndex from "@/pages/roles/admin/chapel/Index"
 
 export const frontdeskRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["frontdesk"]} />,
@@ -64,6 +64,20 @@ export const frontdeskRoutes: RouteObject = {
               path: ":id/packages",
               Component: ClientPackageIndex,
               loader: clientPackagesLoader,
+            },
+          ],
+        },
+        {
+          path: "chapels",
+          // element: (
+          //   <PermissionRoute
+          //     // permission={FrontdeskPermission.CAN_MANAGE_CASES}
+          //   />
+          // ),
+          children: [
+            {
+              index: true,
+              Component: ChapelIndex,
             },
           ],
         },
