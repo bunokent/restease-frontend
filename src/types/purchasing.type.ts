@@ -551,7 +551,7 @@ export interface RejectedItem {
 
 export type PoStatus = "draft" | "pending"
 export type PaymentMethod = "cash" | "cheque"
-export type PaymentTerms = "cod" | "credit"
+export type PaymentTerms = "on_purchase" | "credit"
 
 export function formatNumber(
   value: number | string | null | undefined

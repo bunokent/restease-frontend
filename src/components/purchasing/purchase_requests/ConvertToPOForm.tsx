@@ -485,7 +485,7 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
     for (const entry of suppliers) {
       tax[entry.id] = 0
       payment[entry.id] = "cash"
-      terms[entry.id] = "cod"
+      terms[entry.id] = "on_purchase"
       shipping[entry.id] = 0
       status[entry.id] = "pending"
     }
@@ -687,7 +687,7 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
     if (payment === "cash" || payment === "cheque")
       setPaymentMethods((previous) => ({ ...previous, [supplierId]: payment }))
     const terms = po.payment_terms
-    if (terms === "cod" || terms === "credit")
+    if (terms === "on_purchase" || terms === "credit")
       setPaymentTerms((previous) => ({ ...previous, [supplierId]: terms }))
     setShippingCharges((previous) => ({
       ...previous,
@@ -729,7 +729,7 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
           sub_total,
           total: sub_total + (sub_total * tax_percentage) / 100 + shipping_charge,
           payment_method: paymentMethods[supplierId] ?? "cash",
-          payment_terms: paymentTerms[supplierId] ?? "cod",
+          payment_terms: paymentTerms[supplierId] ?? "on_purchase",
           shipping_charge,
           needed_at:
             poNeededDates[supplierId] ||
@@ -967,7 +967,7 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
                   group={group}
                   taxPercentage={taxes[supplierId] ?? 0}
                   paymentMethod={paymentMethods[supplierId] ?? "cash"}
-                  paymentTerms={paymentTerms[supplierId] ?? "cod"}
+                  paymentTerms={paymentTerms[supplierId] ?? "on_purchase"}
                   neededAt={poNeededDates[supplierId] || ""}
                   shippingCharge={shippingCharges[supplierId] ?? 0}
                   status={poStatuses[supplierId] ?? "pending"}
@@ -1041,7 +1041,7 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
                   attachedPo={attachedPos[supplierId]}
                   neededAt={poNeededDates[supplierId] || ""}
                   paymentMethod={paymentMethods[supplierId] ?? "cash"}
-                  paymentTerms={paymentTerms[supplierId] ?? "cod"}
+                  paymentTerms={paymentTerms[supplierId] ?? "on_purchase"}
                   shippingCharge={shippingCharges[supplierId] ?? 0}
                   taxPercentage={taxes[supplierId] ?? 0}
                   onDetach={() =>

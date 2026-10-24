@@ -797,7 +797,7 @@ export function PurchaseOrderUpdateForm({
                   <SelectValue placeholder="Select payment terms" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="cod">COD</SelectItem>
+                  <SelectItem value="on_purchase">Pay on Purchase</SelectItem>
                   <SelectItem value="credit">Credit</SelectItem>
                 </SelectContent>
               </Select>

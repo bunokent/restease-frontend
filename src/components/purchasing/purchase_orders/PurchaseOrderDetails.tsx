@@ -499,8 +499,8 @@ export function PurchaseOrderDetails({
             label="Payment Terms"
             value={
               PO.payment_terms
-                ? PO.payment_terms === "cod"
-                  ? "COD"
+                ? PO.payment_terms === "on_purchase"
+                  ? "Pay on Purchase"
                   : "Credit"
                 : "—"
             }

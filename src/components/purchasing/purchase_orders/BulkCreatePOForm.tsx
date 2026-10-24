@@ -347,7 +347,7 @@ export function BulkCreatePOForm({
     for (const supplier of suppliers) {
       tax[supplier.id] = 0
       payment[supplier.id] = "cash"
-      terms[supplier.id] = "cod"
+      terms[supplier.id] = "on_purchase"
       shipping[supplier.id] = 0
     }
 
@@ -663,7 +663,7 @@ export function BulkCreatePOForm({
         sub_total: orderSubtotal,
         total,
         payment_method: paymentMethods[supplierId] ?? "cash",
-        payment_terms: paymentTerms[supplierId] ?? "cod",
+        payment_terms: paymentTerms[supplierId] ?? "on_purchase",
         shipping_charge: shippingCharge,
         needed_at:
           poNeededDates[supplierId] ||
@@ -1136,7 +1136,7 @@ export function BulkCreatePOForm({
             {Object.entries(supplierGroups).map(([supplierId, group]) => {
               const taxPercentage = taxes[supplierId] ?? 0
               const paymentMethod = paymentMethods[supplierId] ?? "cash"
-              const paymentTerm = paymentTerms[supplierId] ?? "cod"
+              const paymentTerm = paymentTerms[supplierId] ?? "on_purchase"
               const shippingCharge = shippingCharges[supplierId] ?? 0
               const taxAmount = group.subtotal * (taxPercentage / 100)
               const total = group.subtotal + taxAmount + shippingCharge
@@ -1288,11 +1288,11 @@ export function BulkCreatePOForm({
                         >
                           <SelectTrigger className="h-8 w-full">
                             <span>
-                              {paymentTerm === "cod" ? "COD" : "Credit"}
+                              {paymentTerm === "on_purchase" ? "Pay on Purchase" : "Credit"}
                             </span>
                           </SelectTrigger>
                           <SelectContent>
-                            <SelectItem value="cod">COD</SelectItem>
+                            <SelectItem value="on_purchase">Pay on Purchase</SelectItem>
                             <SelectItem value="credit">Credit</SelectItem>
                           </SelectContent>
                         </Select>
