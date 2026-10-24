@@ -671,7 +671,10 @@ export const updateReturnDelivery = async (
   payload: UpdateReturnDeliveryRequest
 ) => {
   try {
-    const response = await api.patch(`api/deliveries/${id}/return/update`, payload)
+    const response = await api.patch(
+      `api/deliveries/${id}/return/update`,
+      payload
+    )
     if (response.status === 200) return response.data
   } catch (error) {
     throw error as AxiosError
@@ -783,7 +786,10 @@ export const createReturnSlipRefund = async (
   data: CreateRefundRequest
 ) => {
   try {
-    const response = await api.post(`api/return-slips/${id}/refund/create`, data)
+    const response = await api.post(
+      `api/return-slips/${id}/refund/create`,
+      data
+    )
     if (response.status === 200) return response.data
   } catch (error) {
     throw error as AxiosError
@@ -795,7 +801,10 @@ export const updateReturnSlipRefund = async (
   data: UpdateRefundRequest
 ) => {
   try {
-    const response = await api.patch(`api/return-slips/${id}/refund/update`, data)
+    const response = await api.patch(
+      `api/return-slips/${id}/refund/update`,
+      data
+    )
     if (response.status === 200) return response.data
   } catch (error) {
     throw error as AxiosError
@@ -819,6 +828,8 @@ export const fetchPurchasePayments = async (params?: {
   status?: string
   search?: string
   page?: string | number
+  year?: string
+  month?: string
 }) => {
   try {
     const response = await api.get("api/purchase-payments", {
@@ -827,6 +838,8 @@ export const fetchPurchasePayments = async (params?: {
         status: params?.status ?? "all",
         search: params?.search ?? "",
         page: params?.page ?? 1,
+        year: params?.year ?? "all",
+        month: params?.month ?? "all",
       },
     })
     if (response.status === 200) {
@@ -842,7 +855,10 @@ export const recordPurchasePayment = async (
   data: RecordPurchasePaymentRequest
 ) => {
   try {
-    const response = await api.post(`api/purchase-orders/${id}/record-payment`, data)
+    const response = await api.post(
+      `api/purchase-orders/${id}/record-payment`,
+      data
+    )
     if (response.status === 201 || response.status === 200) {
       return response.data
     }

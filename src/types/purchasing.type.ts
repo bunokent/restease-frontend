@@ -517,6 +517,16 @@ export interface DeliveryPagination extends Pagination {
   }
 }
 
+export interface PurchasePaymentPagination extends Pagination {
+  data: PurchaseOrder[]
+  stats?: {
+    total: number
+    completed: number
+    paid: number
+    total_remaining: number
+  }
+}
+
 // convert to po
 
 export interface GroupedItem {
