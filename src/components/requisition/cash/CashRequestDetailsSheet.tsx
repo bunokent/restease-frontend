@@ -1,5 +1,6 @@
 import { useState } from "react";
 import {
+    Banknote,
     CalendarDays,
     Download,
     FileText,
@@ -32,14 +33,18 @@ import {
 } from "@/components/ui/sheet";
 
 import {
+    cancelCashAdvanceRequest,
     cancelCashDisbursementRequest,
     cancelCashReimbursementRequest,
+    downloadCashAdvanceForm,
     downloadCashDisbursementForm,
     downloadCashReimbursementForm,
+    resubmitCashAdvanceRequest,
     resubmitCashDisbursementRequest,
     resubmitCashReimbursementRequest,
 } from "@/services/requisition.service";
 import type {
+    CashAdvanceRequest,
     CashDisbursementRequest,
     CashReimbursementRequest,
     PaymentMethod,
@@ -48,6 +53,7 @@ import type {
 import { toast } from "sonner";
 import type { AxiosError } from "axios";
 
+import CashAdvanceForm from "./CashAdvanceForm";
 import CashDisbursementForm from "./CashDisbursementForm";
 import CashReimbursementForm from "./CashReimbursementForm";
 import CashRequestHistory from "./CashRequestHistory";
@@ -72,6 +78,13 @@ type Props =
     | {
           kind: "reimbursement";
           request: CashReimbursementRequest;
+          currentUserId?: string;
+          onChanged: () => void;
+          onOpenChange: (open: boolean) => void;
+      }
+    | {
+          kind: "advance";
+          request: CashAdvanceRequest;
           currentUserId?: string;
           onChanged: () => void;
           onOpenChange: (open: boolean) => void;
@@ -199,40 +212,63 @@ export default function CashRequestDetailsSheet({
     const [editOpen, setEditOpen] = useState(false);
 
     const isDisbursement = kind === "disbursement";
+    const isAdvance = kind === "advance";
 
-    const detail =
-        kind === "disbursement"
-            ? {
-                  number: request.request_number,
-                  title: request.purpose,
-                  amount: request.requested_amount,
-                  dateLabel: "Needed by",
-                  dateValue: request.required_disbursement_date,
-                  documentUrl: request.supporting_document_url,
-                  documentLabel: "Supporting document",
-                  description: null as string | null,
-                  justification: null as string | null,
-                  releaseAmount: request.actual_disbursed_amount,
-                  releaseDate: request.disbursed_at,
-                  releaseMethod: request.actual_payment_method as PaymentMethod | null,
-                  reference: request.reference_number,
-              }
-            : {
-                  number: request.reimbursement_number,
-                  title: request.expense_description,
-                  amount: request.reimbursement_amount,
-                  dateLabel: "Expense date",
-                  dateValue: request.expense_date,
-                  documentUrl: request.receipt_url,
-                  documentLabel: "Receipt / proof of payment",
-                  description: request.expense_description,
-                  justification: request.business_justification,
-                  releaseAmount: request.actual_reimbursed_amount,
-                  releaseDate: request.paid_at,
-                  releaseMethod:
-                      request.actual_payment_method as PaymentMethod | null,
-                  reference: request.payment_reference_number,
-              };
+    const detail = isDisbursement
+        ? {
+              number: request.request_number,
+              title: request.purpose,
+              amount: request.requested_amount,
+              dateLabel: "Needed by",
+              dateValue: request.required_disbursement_date,
+              documentUrl: request.supporting_document_url,
+              documentLabel: "Supporting document",
+              description: null as string | null,
+              justification: null as string | null,
+              category: request.expense_category as string | null,
+              releaseAmount: request.actual_disbursed_amount,
+              releaseDate: request.disbursed_at,
+              releaseMethod: request.actual_payment_method as PaymentMethod | null,
+              reference: request.reference_number,
+              paymentMethod: request.payment_method,
+          }
+        : isAdvance
+          ? {
+                number: request.advance_number,
+                title: "Cash Advance",
+                amount: request.advance_amount,
+                dateLabel: "Required by",
+                dateValue: request.required_date,
+                documentUrl: null as string | null,
+                documentLabel: "Supporting document",
+                description: null as string | null,
+                justification: null as string | null,
+                category: null as string | null,
+                releaseAmount: request.actual_released_amount,
+                releaseDate: request.released_at,
+                releaseMethod:
+                    request.actual_payment_method as PaymentMethod | null,
+                reference: request.reference_number,
+                paymentMethod: request.payment_method,
+            }
+          : {
+                number: request.reimbursement_number,
+                title: request.expense_description,
+                amount: request.reimbursement_amount,
+                dateLabel: "Expense date",
+                dateValue: request.expense_date,
+                documentUrl: request.receipt_url,
+                documentLabel: "Receipt / proof of payment",
+                description: request.expense_description,
+                justification: request.business_justification,
+                category: request.expense_category as string | null,
+                releaseAmount: request.actual_reimbursed_amount,
+                releaseDate: request.paid_at,
+                releaseMethod:
+                    request.actual_payment_method as PaymentMethod | null,
+                reference: request.payment_reference_number,
+                paymentMethod: request.payment_method,
+            };
 
     const status = cashStatusStyle(request.status, kind);
     const isOwner =
@@ -251,6 +287,8 @@ export default function CashRequestDetailsSheet({
         try {
             if (isDisbursement) {
                 await cancelCashDisbursementRequest(request.id);
+            } else if (isAdvance) {
+                await cancelCashAdvanceRequest(request.id);
             } else {
                 await cancelCashReimbursementRequest(request.id);
             }
@@ -269,6 +307,8 @@ export default function CashRequestDetailsSheet({
         try {
             if (isDisbursement) {
                 await resubmitCashDisbursementRequest(request.id);
+            } else if (isAdvance) {
+                await resubmitCashAdvanceRequest(request.id);
             } else {
                 await resubmitCashReimbursementRequest(request.id);
             }
@@ -289,6 +329,11 @@ export default function CashRequestDetailsSheet({
                 await downloadCashDisbursementForm(
                     request.id,
                     (request as CashDisbursementRequest).request_number
+                );
+            } else if (isAdvance) {
+                await downloadCashAdvanceForm(
+                    request.id,
+                    (request as CashAdvanceRequest).advance_number
                 );
             } else {
                 await downloadCashReimbursementForm(
@@ -328,6 +373,8 @@ export default function CashRequestDetailsSheet({
                             >
                                 {isDisbursement ? (
                                     <Wallet className="h-5 w-5" />
+                                ) : isAdvance ? (
+                                    <Banknote className="h-5 w-5" />
                                 ) : (
                                     <ReceiptText className="h-5 w-5" />
                                 )}
@@ -336,7 +383,9 @@ export default function CashRequestDetailsSheet({
                                 <SheetTitle className="truncate text-sm font-semibold leading-tight">
                                     {isDisbursement
                                         ? "Cash Disbursement"
-                                        : "Cash Reimbursement"}
+                                        : isAdvance
+                                          ? "Cash Advance"
+                                          : "Cash Reimbursement"}
                                 </SheetTitle>
                                 <SheetDescription className="truncate font-mono text-[11px] uppercase tracking-wider">
                                     {detail.number}
@@ -361,7 +410,9 @@ export default function CashRequestDetailsSheet({
                                 <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
                                     {isDisbursement
                                         ? "Requested amount"
-                                        : "Reimbursement amount"}
+                                        : isAdvance
+                                          ? "Advance amount"
+                                          : "Reimbursement amount"}
                                 </p>
                                 <p className="mt-1.5 text-3xl font-bold leading-none tracking-tight tabular-nums">
                                     {money(detail.amount)}
@@ -381,10 +432,12 @@ export default function CashRequestDetailsSheet({
                                         label="Requested by"
                                         value={employeeName(request.employee)}
                                     />
-                                    <Row
-                                        label="Category"
-                                        value={request.expense_category}
-                                    />
+                                    {detail.category && (
+                                        <Row
+                                            label="Category"
+                                            value={detail.category}
+                                        />
+                                    )}
                                     <Row
                                         label={detail.dateLabel}
                                         value={shortDate(detail.dateValue)}
@@ -395,11 +448,7 @@ export default function CashRequestDetailsSheet({
                                     <Row
                                         label="Payment method"
                                         value={paymentMethodLabel(
-                                            isDisbursement
-                                                ? (request as CashDisbursementRequest)
-                                                      .payment_method
-                                                : (request as CashReimbursementRequest)
-                                                      .payment_method,
+                                            detail.paymentMethod,
                                         )}
                                     />
                                 </div>
@@ -558,7 +607,9 @@ export default function CashRequestDetailsSheet({
                                             label={
                                                 isDisbursement
                                                     ? "Completed (Disbursed)"
-                                                    : "Completed (Paid)"
+                                                    : isAdvance
+                                                      ? "Completed (Released)"
+                                                      : "Completed (Paid)"
                                             }
                                             value={`${dateTime(
                                                 request.completed_at,
@@ -577,7 +628,9 @@ export default function CashRequestDetailsSheet({
                                                 label={
                                                     isDisbursement
                                                         ? "Disbursed"
-                                                        : "Reimbursed"
+                                                        : isAdvance
+                                                          ? "Released"
+                                                          : "Reimbursed"
                                                 }
                                                 value={money(
                                                     detail.releaseAmount,
@@ -595,7 +648,9 @@ export default function CashRequestDetailsSheet({
                                                 label={
                                                     isDisbursement
                                                         ? "Disbursed on"
-                                                        : "Paid on"
+                                                        : isAdvance
+                                                          ? "Released on"
+                                                          : "Paid on"
                                                 }
                                                 value={shortDate(
                                                     detail.releaseDate,
@@ -642,7 +697,13 @@ export default function CashRequestDetailsSheet({
                                     ) : (
                                         <Download className="mr-2 h-4 w-4" />
                                     )}
-                                    Download {isDisbursement ? "Disbursement" : "Reimbursement"} Form
+                                    Download{" "}
+                                    {isDisbursement
+                                        ? "Disbursement"
+                                        : isAdvance
+                                          ? "Advance"
+                                          : "Reimbursement"}{" "}
+                                    Form
                                 </Button>
                             )}
 
@@ -709,9 +770,12 @@ export default function CashRequestDetailsSheet({
                 <DialogContent className="max-h-[92vh] overflow-y-auto rounded-t-3xl max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:w-full max-sm:max-w-full max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none sm:max-w-lg">
                     <DialogHeader>
                         <DialogTitle className="pr-6">
-                            Edit {isDisbursement
+                            Edit{" "}
+                            {isDisbursement
                                 ? "Cash Disbursement"
-                                : "Cash Reimbursement"}{" "}
+                                : isAdvance
+                                  ? "Cash Advance"
+                                  : "Cash Reimbursement"}{" "}
                             Request
                         </DialogTitle>
                         <DialogDescription className="font-mono text-[11px] uppercase tracking-wider">
@@ -722,6 +786,14 @@ export default function CashRequestDetailsSheet({
                     {isDisbursement ? (
                         <CashDisbursementForm
                             request={request as CashDisbursementRequest}
+                            onSuccess={() => {
+                                setEditOpen(false);
+                                onChanged();
+                            }}
+                        />
+                    ) : isAdvance ? (
+                        <CashAdvanceForm
+                            request={request as CashAdvanceRequest}
                             onSuccess={() => {
                                 setEditOpen(false);
                                 onChanged();

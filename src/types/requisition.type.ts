@@ -354,6 +354,7 @@ export type CashRequestWorkflowStatus =
     | "approved"
     | "awaiting_disbursement"
     | "awaiting_payment"
+    | "awaiting_release"
     | "form_generated"
     | "awaiting_signed_form"
     | "completed"
@@ -369,7 +370,11 @@ export type CashReimbursementStatus =
     | CashRequestWorkflowStatus
     | "paid";
 
-export type CashRequestKind = "disbursement" | "reimbursement";
+export type CashAdvanceStatus =
+    | CashRequestWorkflowStatus
+    | "released";
+
+export type CashRequestKind = "disbursement" | "reimbursement" | "advance";
 
 /** What happened in a cash request's history trail. */
 export type CashRequestHistoryAction =
@@ -480,7 +485,41 @@ export interface CashReimbursementRequest {
     updates?: CashRequestUpdate[];
 }
 
-export type CashRequest = CashDisbursementRequest | CashReimbursementRequest;
+export interface CashAdvanceRequest {
+    id: string;
+    advance_number: string;
+    employee_id: string;
+    advance_amount: number;
+    required_date: string;
+    payment_method: PaymentMethod;
+    status: CashAdvanceStatus;
+    reviewed_at: string | null;
+    rejection_reason: string | null;
+    return_reason: string | null;
+    returned_at: string | null;
+    actual_released_amount: number | null;
+    released_at: string | null;
+    actual_payment_method: PaymentMethod | null;
+    reference_number: string | null;
+    form_generated_at: string | null;
+    awaiting_signature_at: string | null;
+    signed_at: string | null;
+    completed_at: string | null;
+    remarks: string | null;
+    created_at: string;
+    updated_at: string;
+    employee?: CashRequestEmployee;
+    reviewed_by?: CashRequestEmployee | null;
+    form_generated_by?: CashRequestEmployee | null;
+    completed_by?: CashRequestEmployee | null;
+    /** History trail — every edit and workflow step of the request. */
+    updates?: CashRequestUpdate[];
+}
+
+export type CashRequest =
+    | CashDisbursementRequest
+    | CashReimbursementRequest
+    | CashAdvanceRequest;
 
 export interface CreateCashDisbursementRequest {
     purpose: string;
@@ -500,6 +539,13 @@ export interface CreateCashReimbursementRequest {
     reimbursement_amount: number;
     payment_method: PaymentMethod;
     receipt?: File | null;
+    remarks?: string | null;
+}
+
+export interface CreateCashAdvanceRequest {
+    advance_amount: number;
+    required_date: string;
+    payment_method: PaymentMethod;
     remarks?: string | null;
 }
 
@@ -532,6 +578,13 @@ export interface UpdateCashReimbursementRequest {
     remarks?: string | null;
 }
 
+export interface UpdateCashAdvanceRequest {
+    advance_amount?: number;
+    required_date?: string;
+    payment_method?: PaymentMethod;
+    remarks?: string | null;
+}
+
 export interface ReleaseCashDisbursementPayload {
     actual_disbursed_amount: number;
     disbursed_at: string;
@@ -548,12 +601,21 @@ export interface ReleaseCashReimbursementPayload {
     remarks?: string | null;
 }
 
+export interface ReleaseCashAdvancePayload {
+    actual_released_amount: number;
+    released_at: string;
+    actual_payment_method: PaymentMethod;
+    reference_number: string;
+    remarks?: string | null;
+}
+
 export interface CashRequestStats {
     total: number;
     pending: number;
     approved: number;
     awaiting_disbursement?: number;
     awaiting_payment?: number;
+    awaiting_release?: number;
     form_generated?: number;
     awaiting_signed_form?: number;
     completed?: number;
@@ -562,6 +624,7 @@ export interface CashRequestStats {
     cancelled: number;
     disbursed?: number;
     paid?: number;
+    released?: number;
 }
 
 export interface CashRequestListResponse<T> {

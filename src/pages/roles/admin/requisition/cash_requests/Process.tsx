@@ -9,11 +9,13 @@ import { ArrowLeftIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 
 import {
+    fetchCashAdvanceRequest,
     fetchCashDisbursementRequest,
     fetchCashReimbursementRequest,
 } from "@/services/requisition.service";
 import AdminCashRequestProcessView from "@/components/requisition/cash/admin/AdminCashRequestProcessView";
 import type {
+    CashAdvanceRequest,
     CashDisbursementRequest,
     CashReimbursementRequest,
     CashRequest,
@@ -31,14 +33,20 @@ export const cashRequestProcessLoader = async ({
     params,
 }: LoaderFunctionArgs) => {
     const kind: CashRequestKind =
-        params.kind === "reimbursement" ? "reimbursement" : "disbursement";
+        params.kind === "reimbursement"
+            ? "reimbursement"
+            : params.kind === "advance"
+              ? "advance"
+              : "disbursement";
     const id = params.id ?? "";
 
     try {
         const request =
             kind === "disbursement"
                 ? await fetchCashDisbursementRequest(id)
-                : await fetchCashReimbursementRequest(id);
+                : kind === "advance"
+                  ? await fetchCashAdvanceRequest(id)
+                  : await fetchCashReimbursementRequest(id);
 
         return { kind, request: (request ?? null) as CashRequest | null };
     } catch (error) {
@@ -109,6 +117,11 @@ export default function CashRequestProcess() {
                 <AdminCashRequestProcessView
                     kind="disbursement"
                     request={request as CashDisbursementRequest}
+                />
+            ) : kind === "advance" ? (
+                <AdminCashRequestProcessView
+                    kind="advance"
+                    request={request as CashAdvanceRequest}
                 />
             ) : (
                 <AdminCashRequestProcessView

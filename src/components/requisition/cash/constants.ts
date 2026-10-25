@@ -72,6 +72,12 @@ const STATUS_STYLES: Record<string, StatusStyle> = {
             "bg-amber-500/10 text-amber-600 dark:text-amber-500 border-amber-500/20",
         accent: "bg-amber-500",
     },
+    awaiting_release: {
+        label: "Awaiting Release",
+        className:
+            "bg-amber-500/10 text-amber-600 dark:text-amber-500 border-amber-500/20",
+        accent: "bg-amber-500",
+    },
     form_generated: {
         label: "Form Generated",
         className:
@@ -102,6 +108,12 @@ const STATUS_STYLES: Record<string, StatusStyle> = {
             "bg-green-500/10 text-green-600 dark:text-green-500 border-green-500/20",
         accent: "bg-green-500",
     },
+    released: {
+        label: "Released",
+        className:
+            "bg-green-500/10 text-green-600 dark:text-green-500 border-green-500/20",
+        accent: "bg-green-500",
+    },
     cancelled: {
         label: "Cancelled",
         className:
@@ -115,12 +127,9 @@ export function cashStatusStyle(
     kind?: CashRequestKind
 ): StatusStyle {
     if (status === "completed") {
-        const label =
-            kind === "reimbursement"
-                ? "Paid"
-                : kind === "disbursement"
-                  ? "Disbursed"
-                  : "Completed";
+        const label = kind
+            ? releaseStatusLabel(kind)
+            : STATUS_STYLES.completed.label;
 
         return { ...STATUS_STYLES.completed, label };
     }
@@ -137,20 +146,36 @@ export function cashStatusStyle(
 /** The status a request reaches once its funds are actually released. */
 export function releaseStatusForKind(
     kind: CashRequestKind
-): "disbursed" | "paid" {
-    return kind === "disbursement" ? "disbursed" : "paid";
+): "disbursed" | "paid" | "released" {
+    if (kind === "disbursement") return "disbursed";
+    if (kind === "advance") return "released";
+    return "paid";
 }
 
 /** Human label for the terminal "released" status of a kind. */
 export function releaseStatusLabel(kind: CashRequestKind): string {
-    return kind === "disbursement" ? "Disbursed" : "Paid";
+    if (kind === "disbursement") return "Disbursed";
+    if (kind === "advance") return "Released";
+    return "Paid";
 }
 
 /** Human label for the processing page header of a kind. */
 export function kindLabel(kind: CashRequestKind): string {
-    return kind === "disbursement"
-        ? "Cash Disbursement"
-        : "Cash Reimbursement";
+    if (kind === "disbursement") return "Cash Disbursement";
+    if (kind === "advance") return "Cash Advance";
+    return "Cash Reimbursement";
+}
+
+/** The status a kind reaches while waiting for its funds to be released. */
+export function awaitingStatusForKind(kind: CashRequestKind): string {
+    if (kind === "disbursement") return "awaiting_disbursement";
+    if (kind === "advance") return "awaiting_release";
+    return "awaiting_payment";
+}
+
+/** Route segment for the processing page of a kind. */
+export function kindPath(kind: CashRequestKind): string {
+    return kind === "advance" ? "advance" : kind;
 }
 
 export function money(value?: number | string | null): string {

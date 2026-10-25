@@ -14,14 +14,18 @@ import type {
     CancelRequestItemPayload,
     CashDisbursementRequest,
     CashReimbursementRequest,
+    CashAdvanceRequest,
     CashRequestListResponse,
     CashRequestPagination,
     CreateCashDisbursementRequest,
     CreateCashReimbursementRequest,
+    CreateCashAdvanceRequest,
     UpdateCashDisbursementRequest,
     UpdateCashReimbursementRequest,
+    UpdateCashAdvanceRequest,
     ReleaseCashDisbursementPayload,
     ReleaseCashReimbursementPayload,
+    ReleaseCashAdvancePayload,
 } from "@/types/requisition.type";
 
 // =========== ITEM REQUEST SERVICES ===============
@@ -694,5 +698,132 @@ export async function downloadCashReimbursementForm(
     await downloadPdf(
         `/api/cash-reimbursement-request/${id}/form`,
         reimbursementNumber || "cash-reimbursement-form"
+    );
+}
+
+// =========== CASH ADVANCE REQUEST SERVICES ===============
+
+export async function fetchCashAdvanceRequests(query: CashRequestQuery = {}) {
+    const response = await api.get<{ data: CashRequestListResponse<CashAdvanceRequest> }>(
+        "/api/cash-advance-request",
+        { params: query }
+    );
+    return response.data.data;
+}
+
+/** Admin / HR queue — paginated advance requests across all employees. */
+export async function fetchAdminCashAdvanceRequests(query: CashRequestQuery = {}) {
+    const response = await api.get<{ data: CashRequestPagination<CashAdvanceRequest> }>(
+        "/api/cash-advance-request",
+        { params: { ...query, scope: "all" } }
+    );
+    return response.data.data;
+}
+
+export async function fetchCashAdvanceRequest(id: string) {
+    const response = await api.get<{ data: CashAdvanceRequest }>(
+        `/api/cash-advance-request/${id}`
+    );
+    return response.data.data;
+}
+
+export async function createCashAdvanceRequest(payload: CreateCashAdvanceRequest) {
+    const response = await api.post<{ data: CashAdvanceRequest }>(
+        "/api/cash-advance-request/create",
+        payload
+    );
+
+    return response.data.data;
+}
+
+export async function cancelCashAdvanceRequest(id: string) {
+    const response = await api.patch<{ data: CashAdvanceRequest }>(
+        `/api/cash-advance-request/${id}/cancel`
+    );
+    return response.data.data;
+}
+
+/**
+ * Owner: edit an advance request while it is still `pending` or was
+ * `returned` for correction. Cash advances carry no documents — the editable
+ * fields are the amount, required date, payment method and remarks.
+ */
+export async function updateCashAdvanceRequest(
+    id: string,
+    payload: UpdateCashAdvanceRequest
+) {
+    const response = await api.patch<{ data: CashAdvanceRequest }>(
+        `/api/cash-advance-request/${id}/update`,
+        payload
+    );
+
+    return response.data.data;
+}
+
+export async function approveCashAdvanceRequest(id: string, remarks?: string) {
+    const response = await api.patch<{ data: CashAdvanceRequest }>(
+        `/api/cash-advance-request/${id}/approve`,
+        { remarks }
+    );
+    return response.data.data;
+}
+
+export async function rejectCashAdvanceRequest(id: string, rejection_reason: string) {
+    const response = await api.patch<{ data: CashAdvanceRequest }>(
+        `/api/cash-advance-request/${id}/reject`,
+        { rejection_reason }
+    );
+    return response.data.data;
+}
+
+export async function releaseCashAdvanceRequest(
+    id: string,
+    payload: ReleaseCashAdvancePayload
+) {
+    const response = await api.patch<{ data: CashAdvanceRequest }>(
+        `/api/cash-advance-request/${id}/release`,
+        payload
+    );
+    return response.data.data;
+}
+
+export async function returnCashAdvanceRequest(id: string, return_reason: string) {
+    const response = await api.patch<{ data: CashAdvanceRequest }>(
+        `/api/cash-advance-request/${id}/return`,
+        { return_reason }
+    );
+    return response.data.data;
+}
+
+export async function resubmitCashAdvanceRequest(id: string) {
+    const response = await api.patch<{ data: CashAdvanceRequest }>(
+        `/api/cash-advance-request/${id}/resubmit`
+    );
+    return response.data.data;
+}
+
+export async function awaitCashAdvanceSignature(id: string) {
+    const response = await api.patch<{ data: CashAdvanceRequest }>(
+        `/api/cash-advance-request/${id}/await-signature`
+    );
+    return response.data.data;
+}
+
+export async function completeCashAdvanceRequest(id: string, signed_at?: string) {
+    const response = await api.patch<{ data: CashAdvanceRequest }>(
+        `/api/cash-advance-request/${id}/complete`,
+        { signed_at }
+    );
+    return response.data.data;
+}
+
+/** Download the generated advance form as a PDF. */
+export async function downloadCashAdvanceForm(
+    id: string,
+    advanceNumber?: string | null
+) {
+    await downloadPdf(
+        `/api/cash-advance-request/${id}/form`,
+        advanceNumber || "cash-advance-form"
     );
 }

@@ -16,6 +16,7 @@ import {
 import PaginationFooter from "@/components/requisition/PaginationFooter";
 
 import type {
+    CashAdvanceRequest,
     CashDisbursementRequest,
     CashRequest,
     CashRequestKind,
@@ -23,7 +24,13 @@ import type {
     CashReimbursementRequest,
 } from "@/types/requisition.type";
 
-import { cashStatusStyle, employeeName, money, shortDate } from "../constants";
+import {
+    cashStatusStyle,
+    employeeName,
+    kindLabel,
+    money,
+    shortDate,
+} from "../constants";
 
 interface Props {
     kind: CashRequestKind;
@@ -61,9 +68,7 @@ export default function AdminCashRequestTable({
         <Card className="overflow-hidden">
             <CardHeader className="flex flex-col gap-4 border-b md:flex-row md:items-center md:justify-between">
                 <CardTitle className="text-base">
-                    {kind === "disbursement"
-                        ? "Disbursement requests"
-                        : "Reimbursement requests"}
+                    {kindLabel(kind)} requests
                 </CardTitle>
 
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -71,7 +76,7 @@ export default function AdminCashRequestTable({
                         <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                         <Input
                             className="h-9 pl-9"
-                            placeholder="Search number, employee, purpose..."
+                            placeholder="Search number, employee..."
                             value={search}
                             onChange={(e) => onSearchChange(e.target.value)}
                         />
@@ -128,7 +133,9 @@ export default function AdminCashRequestTable({
                                 <TableHead>
                                     {kind === "disbursement"
                                         ? "Needed by"
-                                        : "Expense date"}
+                                        : kind === "advance"
+                                          ? "Required by"
+                                          : "Expense date"}
                                 </TableHead>
                                 <TableHead>Status</TableHead>
                                 <TableHead className="text-right">
@@ -146,24 +153,41 @@ export default function AdminCashRequestTable({
                                     kind === "disbursement"
                                         ? (request as CashDisbursementRequest)
                                               .request_number
-                                        : (
-                                              request as CashReimbursementRequest
-                                          ).reimbursement_number;
+                                        : kind === "advance"
+                                          ? (request as CashAdvanceRequest)
+                                                .advance_number
+                                          : (
+                                                request as CashReimbursementRequest
+                                            ).reimbursement_number;
                                 const amount =
                                     kind === "disbursement"
                                         ? (request as CashDisbursementRequest)
                                               .requested_amount
-                                        : (
-                                              request as CashReimbursementRequest
-                                          ).reimbursement_amount;
+                                        : kind === "advance"
+                                          ? (request as CashAdvanceRequest)
+                                                .advance_amount
+                                          : (
+                                                request as CashReimbursementRequest
+                                            ).reimbursement_amount;
                                 const dateValue =
                                     kind === "disbursement"
                                         ? (
                                               request as CashDisbursementRequest
                                           ).required_disbursement_date
+                                        : kind === "advance"
+                                          ? (request as CashAdvanceRequest)
+                                                .required_date
+                                          : (
+                                                request as CashReimbursementRequest
+                                            ).expense_date;
+                                const category =
+                                    kind === "advance"
+                                        ? "—"
                                         : (
-                                              request as CashReimbursementRequest
-                                          ).expense_date;
+                                              request as
+                                                  | CashDisbursementRequest
+                                                  | CashReimbursementRequest
+                                          ).expense_category;
 
                                 return (
                                     <TableRow
@@ -178,7 +202,7 @@ export default function AdminCashRequestTable({
                                             {employeeName(request.employee)}
                                         </TableCell>
                                         <TableCell className="text-muted-foreground">
-                                            {request.expense_category}
+                                            {category}
                                         </TableCell>
                                         <TableCell className="text-right font-semibold tabular-nums">
                                             {money(amount)}
