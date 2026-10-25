@@ -7,15 +7,18 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import type { PaymentCyclePagination } from "@/types/purchasing.type.ts"
-import { CalendarClock, CalendarRange, Search, X } from "lucide-react"
+import type { PaymentBatchPagination } from "@/types/purchasing.type.ts"
+import { CalendarClock, CalendarRange, Search, X, ArrowUpRight } from "lucide-react"
+import { cn } from "@/lib/utils"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { Link } from "react-router-dom"
+import { useAuth } from "@/contexts/AuthContext.tsx"
 
-interface PaymentCycleTableProps {
-  data: PaymentCyclePagination | null
+interface PaymentBatchTableProps {
+  data: PaymentBatchPagination | null
   onPageChange: (pageUrl: string | null) => void
   onSearch?: (term: string) => void
   initialSearch?: string
@@ -41,13 +44,17 @@ function formatTime(value?: string | null) {
   return `${normalized}:${minute ?? "00"} ${suffix}`
 }
 
-export function PaymentCycleTable({
+export function PaymentBatchTable({
   data,
   onPageChange,
   onSearch,
   initialSearch = "",
-}: PaymentCycleTableProps) {
-  const cycles = data?.data ?? []
+}: PaymentBatchTableProps) {
+  const { user } = useAuth()
+  const roleSegment =
+    user?.active_role === "property_custodian" ? "pc" : user?.active_role
+
+  const batches = data?.data ?? []
 
   const [search, setSearch] = useState(initialSearch)
   const lastSubmittedRef = useRef(initialSearch)
@@ -103,12 +110,12 @@ export function PaymentCycleTable({
     inputRef.current?.focus()
   }
 
-  const isEmpty = cycles.length === 0
+  const isEmpty = batches.length === 0
 
   return (
     <Card className="gap-0 overflow-hidden py-4">
       <CardHeader className="flex flex-col gap-4 border-b px-6 sm:flex-row sm:items-center sm:justify-between">
-        <CardTitle className="text-base font-semibold">Payment Cycles</CardTitle>
+        <CardTitle className="text-base font-semibold">Payment Batches</CardTitle>
 
         <div className="relative mt-4 w-full sm:mt-0 sm:max-w-xs">
           <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -119,7 +126,7 @@ export function PaymentCycleTable({
             onChange={(e) => setSearch(e.target.value)}
             onFocus={handleFocus}
             onBlur={handleBlur}
-            placeholder="Search by cycle code or supplier..."
+            placeholder="Search by batch code or supplier..."
             className="h-9 pr-9 pl-9"
           />
 
@@ -142,7 +149,7 @@ export function PaymentCycleTable({
             <TableRow className="bg-muted/50 hover:bg-muted/50">
               <TableHead className="pl-6">
                 <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                  Cycle Code
+                  Batch Code
                 </span>
               </TableHead>
               <TableHead>
@@ -170,9 +177,14 @@ export function PaymentCycleTable({
                   Remaining
                 </span>
               </TableHead>
-              <TableHead className="pr-6">
+              <TableHead>
                 <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                   Status
+                </span>
+              </TableHead>
+              <TableHead className="pr-6 text-right">
+                <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
+                  Actions
                 </span>
               </TableHead>
             </TableRow>
@@ -180,7 +192,7 @@ export function PaymentCycleTable({
           <TableBody>
             {isEmpty ? (
               <TableRow>
-                <TableCell colSpan={7} className="h-64 text-center">
+                <TableCell colSpan={8} className="h-64 text-center">
                   <div className="flex flex-col items-center justify-center gap-3">
                     <div className="rounded-full bg-muted p-3">
                       <CalendarRange
@@ -190,44 +202,49 @@ export function PaymentCycleTable({
                     </div>
                     <div>
                       <p className="text-sm font-medium text-foreground">
-                        No Payment Cycles Found
+                        No Payment Batches Found
                       </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         {search
                           ? `Nothing matches "${search}".`
-                          : "Create a payment cycle to group credit purchases."}
+                          : "Create a payment batch to group credit purchases."}
                       </p>
                     </div>
                   </div>
                 </TableCell>
               </TableRow>
             ) : (
-              cycles.map((cycle) => {
-                const isPaid = cycle.status === "paid"
-                const isClosed = cycle.status === "closed"
-                const remaining = Number(cycle.remaining_balance ?? 0)
+              batches.map((batch) => {
+                const isPaid = batch.status === "paid"
+                const isClosed = batch.status === "closed"
+                const remaining = Number(batch.remaining_balance ?? 0)
 
                 return (
                   <TableRow
-                    key={cycle.id}
+                    key={batch.id}
                     className="transition-colors hover:bg-muted/40"
                   >
                     <TableCell className="pl-6 font-mono text-xs font-semibold">
-                      {cycle.cycle_code}
+                      <Link
+                        to={`/${roleSegment}/purchase-payments/payment-batches/${batch.id}`}
+                        className="hover:text-primary hover:underline"
+                      >
+                        {batch.code}
+                      </Link>
                     </TableCell>
-                    <TableCell>{cycle.supplier?.name ?? "—"}</TableCell>
+                    <TableCell>{batch.supplier?.name ?? "—"}</TableCell>
                     <TableCell className="text-muted-foreground">
-                      {formatDate(cycle.start_date)} – {formatDate(cycle.end_date)}
+                      {formatDate(batch.start_date)} – {formatDate(batch.end_date)}
                     </TableCell>
                     <TableCell className="text-muted-foreground">
                       <span className="inline-flex items-center gap-1">
                         <CalendarClock className="h-3.5 w-3.5" />
-                        {formatTime(cycle.cutoff_time)}
+                        {formatTime(batch.cutoff_time)}
                       </span>
                     </TableCell>
                     <TableCell className="font-medium">
                       ₱
-                      {Number(cycle.total).toLocaleString("en-US", {
+                      {Number(batch.total).toLocaleString("en-US", {
                         minimumFractionDigits: 2,
                       })}
                     </TableCell>
@@ -237,15 +254,27 @@ export function PaymentCycleTable({
                         minimumFractionDigits: 2,
                       })}
                     </TableCell>
-                    <TableCell className="pr-6">
+                    <TableCell>
                       <Badge
                         variant={
                           isPaid ? "default" : isClosed ? "secondary" : "outline"
                         }
                         className={isPaid ? "bg-emerald-600 text-white" : ""}
                       >
-                        {cycle.status}
+                        {batch.status}
                       </Badge>
+                    </TableCell>
+                    <TableCell className="pr-6 text-right">
+                      <Link
+                        to={`/${roleSegment}/purchase-payments/payment-batches/${batch.id}`}
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "sm" }),
+                          "cursor-pointer gap-1.5"
+                        )}
+                      >
+                        View
+                        <ArrowUpRight className="h-3.5 w-3.5" />
+                      </Link>
                     </TableCell>
                   </TableRow>
                 )

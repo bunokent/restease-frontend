@@ -1,7 +1,7 @@
 import { useState } from "react"
-import { createPaymentCycle } from "@/services/purchasing.service.ts"
+import { createPaymentBatch } from "@/services/purchasing.service.ts"
 import type {
-  CreatePaymentCycleRequest,
+  CreatePaymentBatchRequest,
   SupplierOption,
 } from "@/types/purchasing.type.ts"
 import { Button } from "@/components/ui/button"
@@ -25,27 +25,27 @@ import { toast } from "sonner"
 import { AlertCircle } from "lucide-react"
 import type { AxiosError } from "axios"
 
-interface CreatePaymentCycleDialogProps {
+interface CreatePaymentBatchDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
   suppliers: SupplierOption[]
   onSuccess: () => void
 }
 
-const emptyForm: CreatePaymentCycleRequest = {
+const emptyForm: CreatePaymentBatchRequest = {
   supplier_id: "",
   start_date: "",
   end_date: "",
   cutoff_time: "12:00",
 }
 
-export function CreatePaymentCycleDialog({
+export function CreatePaymentBatchDialog({
   open,
   onOpenChange,
   suppliers,
   onSuccess,
-}: CreatePaymentCycleDialogProps) {
-  const [form, setForm] = useState<CreatePaymentCycleRequest>(emptyForm)
+}: CreatePaymentBatchDialogProps) {
+  const [form, setForm] = useState<CreatePaymentBatchRequest>(emptyForm)
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
   const [errors, setErrors] = useState<Record<string, string[]>>({})
 
@@ -80,8 +80,8 @@ export function CreatePaymentCycleDialog({
 
     setIsSubmitting(true)
     try {
-      const response = await createPaymentCycle(form)
-      toast.success(response?.message ?? "Payment cycle created successfully.")
+      const response = await createPaymentBatch(form)
+      toast.success(response?.message ?? "Payment batch created successfully.")
       onOpenChange(false)
       onSuccess()
     } catch (error) {
@@ -105,7 +105,7 @@ export function CreatePaymentCycleDialog({
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Create Payment Cycle</DialogTitle>
+          <DialogTitle>Create Payment Batch</DialogTitle>
           <DialogDescription>
             Group a supplier's credit purchases into a cutoff period. The end date
             is both the cutoff and the due date.
@@ -223,7 +223,7 @@ export function CreatePaymentCycleDialog({
               disabled={isSubmitting}
               className="bg-blue-600 text-white hover:bg-blue-700"
             >
-              {isSubmitting ? "Creating..." : "Create Payment Cycle"}
+              {isSubmitting ? "Creating..." : "Create Batch Payment"}
             </Button>
           </DialogFooter>
         </form>

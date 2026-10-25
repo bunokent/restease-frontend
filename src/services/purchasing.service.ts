@@ -23,7 +23,8 @@ import type {
   Delivery,
   ReturnSlip,
   RecordPurchasePaymentRequest,
-  CreatePaymentCycleRequest,
+  CreatePaymentBatchRequest,
+  UpdatePaymentBatchRequest,
 } from "@/types/purchasing.type.ts"
 
 // **********************************  SUPPLIERS ********************************
@@ -882,13 +883,13 @@ export const fetchSupplierNames = async () => {
   }
 }
 
-export const fetchPaymentCycles = async (params?: {
+export const fetchPaymentBatches = async (params?: {
   search?: string
   status?: string
   page?: string | number
 }) => {
   try {
-    const response = await api.get("api/payment-cycles", {
+    const response = await api.get("api/payment-batches", {
       params: {
         search: params?.search ?? "",
         status: params?.status ?? "all",
@@ -904,11 +905,68 @@ export const fetchPaymentCycles = async (params?: {
   }
 }
 
-export const createPaymentCycle = async (data: CreatePaymentCycleRequest) => {
+export const createPaymentBatch = async (data: CreatePaymentBatchRequest) => {
   try {
-    const response = await api.post("api/payment-cycles/create", data)
+    const response = await api.post("api/payment-batches/create", data)
 
     if (response.status === 201) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchPaymentBatch = async (id: string) => {
+  try {
+    const response = await api.get(`api/payment-batches/${id}`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const updatePaymentBatch = async (
+  id: string,
+  data: UpdatePaymentBatchRequest
+) => {
+  try {
+    const response = await api.patch(`api/payment-batches/${id}`, data)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const markPaymentBatchClosed = async (id: string) => {
+  try {
+    const response = await api.post(`api/payment-batches/${id}/mark-closed`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const recordBatchPayment = async (
+  id: string,
+  data: RecordPurchasePaymentRequest
+) => {
+  try {
+    const response = await api.post(
+      `api/payment-batches/${id}/record-payment`,
+      data
+    )
+
+    if (response.status === 201 || response.status === 200) {
       return response.data
     }
   } catch (error) {

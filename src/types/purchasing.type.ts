@@ -207,8 +207,14 @@ export interface UpdateRefundRequest {
   }[]
 }
 
-export interface CreatePaymentCycleRequest {
+export interface CreatePaymentBatchRequest {
   supplier_id: Supplier["id"]
+  start_date: string
+  end_date: string
+  cutoff_time: string
+}
+
+export interface UpdatePaymentBatchRequest {
   start_date: string
   end_date: string
   cutoff_time: string
@@ -328,7 +334,7 @@ export interface RequestItem {
 export interface PaymentPurchase {
   id: string
   purchase_order_id?: string | null
-  payment_cycle_id?: string | null
+  payment_batch_id?: string | null
   amount_paid: string | number
   payment_method: string
   reference_number?: string | null
@@ -352,27 +358,28 @@ export interface RecordPurchasePaymentRequest {
   paid_at: string
 }
 
-export interface PaymentCycle {
+export interface PaymentBatch {
   id: string
   supplier_id: Supplier["id"]
-  cycle_code: string
+  code: string
   start_date: string
   end_date: string
   cutoff_time: string
   total: string | number
   remaining_balance: string | number
-  status: PaymentCycleStatus | string
+  status: PaymentBatchStatus | string
   paid_at?: string | null
   created_at: string
 
   supplier?: Supplier
+  purchase_orders?: PurchaseOrder[]
   purchase_orders_count?: number
 }
 
 export interface PurchaseOrder {
   id: string
   supplier_id: Supplier["id"]
-  payment_cycle_id?: string | null
+  payment_batch_id?: string | null
   approved_by?: Employee | null
   prepared_by: Employee
   declined_by?: Employee | null
@@ -553,8 +560,8 @@ export interface PurchasePaymentPagination extends Pagination {
   }
 }
 
-export interface PaymentCyclePagination extends Pagination {
-  data: PaymentCycle[]
+export interface PaymentBatchPagination extends Pagination {
+  data: PaymentBatch[]
   stats?: {
     total: number
     open: number
@@ -627,7 +634,7 @@ export interface RejectedItem {
 export type PoStatus = "draft" | "pending"
 export type PaymentMethod = "cash" | "cheque"
 export type PaymentTerms = "on_purchase" | "credit"
-export type PaymentCycleStatus = "open" | "closed" | "paid"
+export type PaymentBatchStatus = "open" | "closed" | "paid"
 
 // Lightweight supplier option returned by GET /suppliers/names
 export type SupplierOption = Pick<Supplier, "id" | "name" | "status">

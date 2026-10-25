@@ -6,12 +6,12 @@ import {
   type LoaderFunctionArgs,
 } from "react-router-dom"
 import {
-  fetchPaymentCycles,
+  fetchPaymentBatches,
   fetchPurchasePayments,
   fetchSupplierNames,
 } from "@/services/purchasing.service.ts"
 import type {
-  PaymentCyclePagination,
+  PaymentBatchPagination,
   PurchaseOrder,
   PurchasePaymentPagination,
   SupplierOption,
@@ -40,12 +40,12 @@ import {
 import { cn } from "@/lib/utils"
 import { PurchasePaymentTable } from "@/components/purchasing/purchase_payments/PurchasePaymentTable"
 import { RecordPaymentDialog } from "@/components/purchasing/purchase_payments/RecordPaymentDialog"
-import { PaymentCycleTable } from "@/components/purchasing/purchase_payments/PaymentCycleTable"
-import { CreatePaymentCycleDialog } from "@/components/purchasing/purchase_payments/CreatePaymentCycleDialog"
+import { PaymentBatchTable } from "@/components/purchasing/purchase_payments/PaymentBatchTable"
+import { CreatePaymentBatchDialog } from "@/components/purchasing/purchase_payments/CreatePaymentBatchDialog"
 
 interface PurchasePaymentsLoaderData {
   payments: PurchasePaymentPagination | null
-  cycles: PaymentCyclePagination | null
+  batches: PaymentBatchPagination | null
   suppliers: SupplierOption[]
 }
 
@@ -58,11 +58,11 @@ export const purchasePaymentsLoader = async ({ request }: LoaderFunctionArgs) =>
     const year = url.searchParams.get("year") ?? "all"
     const month = url.searchParams.get("month") ?? "all"
     const page = url.searchParams.get("page") ?? "1"
-    const cycleSearch = url.searchParams.get("cycle_search") ?? ""
-    const cycleStatus = url.searchParams.get("cycle_status") ?? "all"
-    const cyclePage = url.searchParams.get("cycle_page") ?? "1"
+    const batchSearch = url.searchParams.get("batch_search") ?? ""
+    const batchStatus = url.searchParams.get("batch_status") ?? "all"
+    const batchPage = url.searchParams.get("batch_page") ?? "1"
 
-    const [paymentsResponse, cyclesResponse, suppliersResponse] =
+    const [paymentsResponse, batchesResponse, suppliersResponse] =
       await Promise.all([
         fetchPurchasePayments({
           payment_terms: "on_purchase",
@@ -72,17 +72,17 @@ export const purchasePaymentsLoader = async ({ request }: LoaderFunctionArgs) =>
           month,
           page,
         }),
-        fetchPaymentCycles({
-          search: cycleSearch,
-          status: cycleStatus,
-          page: cyclePage,
+        fetchPaymentBatches({
+          search: batchSearch,
+          status: batchStatus,
+          page: batchPage,
         }),
         fetchSupplierNames(),
       ])
 
     return {
       payments: (paymentsResponse?.data ?? null) as PurchasePaymentPagination | null,
-      cycles: (cyclesResponse?.data ?? null) as PaymentCyclePagination | null,
+      batches: (batchesResponse?.data ?? null) as PaymentBatchPagination | null,
       suppliers: (suppliersResponse?.data ?? []) as SupplierOption[],
     } satisfies PurchasePaymentsLoaderData
   } catch (error) {
@@ -101,12 +101,12 @@ const PurchasePaymentsIndex = () => {
   const searchParam = searchParams.get("search") ?? ""
   const activeYear = searchParams.get("year") ?? "all"
   const activeMonth = searchParams.get("month") ?? "all"
-  const activeCycleStatus = searchParams.get("cycle_status") ?? "all"
-  const cycleSearchParam = searchParams.get("cycle_search") ?? ""
+  const activeBatchStatus = searchParams.get("batch_status") ?? "all"
+  const batchSearchParam = searchParams.get("batch_search") ?? ""
 
   const [selectedPO, setSelectedPO] = useState<PurchaseOrder | null>(null)
   const [openPaymentDialog, setOpenPaymentDialog] = useState<boolean>(false)
-  const [openCycleDialog, setOpenCycleDialog] = useState<boolean>(false)
+  const [openBatchDialog, setOpenBatchDialog] = useState<boolean>(false)
 
   const refresh = () => navigate({ search: searchParams.toString() })
 
@@ -123,7 +123,7 @@ const PurchasePaymentsIndex = () => {
   }
 
   const handleTabChange = (tab: string) => {
-    updateSearchParams({ tab, page: null, cycle_page: null })
+    updateSearchParams({ tab, page: null, batch_page: null })
   }
 
   const handleStatusChange = (status: string | null) => {
@@ -149,22 +149,22 @@ const PurchasePaymentsIndex = () => {
     updateSearchParams({ page: pageNum })
   }
 
-  const handleCycleStatusChange = (status: string | null) => {
+  const handleBatchStatusChange = (status: string | null) => {
     updateSearchParams({
-      cycle_status: status === "all" ? null : status,
-      cycle_page: null,
+      batch_status: status === "all" ? null : status,
+      batch_page: null,
     })
   }
 
-  const handleCycleSearch = (term: string) => {
-    updateSearchParams({ cycle_search: term || null, cycle_page: null })
+  const handleBatchSearch = (term: string) => {
+    updateSearchParams({ batch_search: term || null, batch_page: null })
   }
 
-  const handleCyclePageChange = (pageUrl: string | null) => {
+  const handleBatchPageChange = (pageUrl: string | null) => {
     if (!pageUrl) return
     const url = new URL(pageUrl, window.location.origin)
     const pageNum = url.searchParams.get("page")
-    updateSearchParams({ cycle_page: pageNum })
+    updateSearchParams({ batch_page: pageNum })
   }
 
   const openModal = (po: PurchaseOrder) => {
@@ -173,7 +173,7 @@ const PurchasePaymentsIndex = () => {
   }
 
   const payments = data?.payments
-  const cycles = data?.cycles
+  const batches = data?.batches
   const suppliers = data?.suppliers ?? []
 
   const stats = payments?.stats
@@ -182,11 +182,11 @@ const PurchasePaymentsIndex = () => {
   const paid = stats?.paid ?? 0
   const totalRemaining = stats?.total_remaining ?? 0
 
-  const cycleStats = cycles?.stats
-  const cycleTotal = cycleStats?.total ?? 0
-  const cycleOpen = cycleStats?.open ?? 0
-  const cyclePaid = cycleStats?.paid ?? 0
-  const cycleRemaining = cycleStats?.total_remaining ?? 0
+  const batchStats = batches?.stats
+  const batchTotal = batchStats?.total ?? 0
+  const batchOpen = batchStats?.open ?? 0
+  const batchPaid = batchStats?.paid ?? 0
+  const batchRemaining = batchStats?.total_remaining ?? 0
 
   return (
     <div className="container mx-auto max-w-6xl px-4 py-8">
@@ -211,7 +211,7 @@ const PurchasePaymentsIndex = () => {
             </div>
             <p className="max-w-xl text-sm text-muted-foreground">
               Settle pay-on-purchase orders instantly or group credit purchases into
-              supplier payment cycles with a shared cutoff period.
+              supplier payment batches with a shared cutoff period.
             </p>
           </div>
         </div>
@@ -306,12 +306,12 @@ const PurchasePaymentsIndex = () => {
         {/* ── Credit tab ── */}
         <TabsContent value="credit" className="space-y-6">
           <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
-            <Stat label="Total Cycles" value={String(cycleTotal)} icon={CalendarRange} valueClassName="text-foreground" />
-            <Stat label="Open" value={String(cycleOpen)} icon={Clock} valueClassName="text-amber-600 dark:text-amber-500" dot="bg-amber-500" />
-            <Stat label="Paid" value={String(cyclePaid)} icon={CheckCircle2} valueClassName="text-emerald-600 dark:text-emerald-500" dot="bg-emerald-500" />
+            <Stat label="Total Batches" value={String(batchTotal)} icon={CalendarRange} valueClassName="text-foreground" />
+            <Stat label="Open" value={String(batchOpen)} icon={Clock} valueClassName="text-amber-600 dark:text-amber-500" dot="bg-amber-500" />
+            <Stat label="Paid" value={String(batchPaid)} icon={CheckCircle2} valueClassName="text-emerald-600 dark:text-emerald-500" dot="bg-emerald-500" />
             <Stat
               label="Outstanding"
-              value={`₱${Number(cycleRemaining).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+              value={`₱${Number(batchRemaining).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
               icon={Wallet}
               valueClassName="text-blue-600 dark:text-blue-500"
               dot="bg-blue-500"
@@ -324,7 +324,7 @@ const PurchasePaymentsIndex = () => {
               <span>Credit purchases grouped per supplier cutoff.</span>
             </div>
             <div className="flex items-center gap-3">
-              <Select value={activeCycleStatus} onValueChange={handleCycleStatusChange}>
+              <Select value={activeBatchStatus} onValueChange={handleBatchStatusChange}>
                 <SelectTrigger className="w-[140px]">
                   <SelectValue placeholder="Status" />
                 </SelectTrigger>
@@ -337,36 +337,38 @@ const PurchasePaymentsIndex = () => {
               </Select>
 
               <Button
-                onClick={() => setOpenCycleDialog(true)}
+                onClick={() => setOpenBatchDialog(true)}
                 className="cursor-pointer gap-1.5 bg-blue-600 text-white hover:bg-blue-700"
               >
                 <CalendarPlus className="h-4 w-4" />
-                Create Payment Cycle
+                Create Batch Payment
               </Button>
             </div>
           </div>
 
-          <PaymentCycleTable
-            data={cycles ?? null}
-            onPageChange={handleCyclePageChange}
-            onSearch={handleCycleSearch}
-            initialSearch={cycleSearchParam}
+          <PaymentBatchTable
+            data={batches ?? null}
+            onPageChange={handleBatchPageChange}
+            onSearch={handleBatchSearch}
+            initialSearch={batchSearchParam}
           />
         </TabsContent>
       </Tabs>
 
       {/* Record Payment Dialog Component */}
-      <RecordPaymentDialog
-        open={openPaymentDialog}
-        onOpenChange={setOpenPaymentDialog}
-        purchaseOrder={selectedPO}
-        onSuccess={refresh}
-      />
+      {openPaymentDialog && (
+        <RecordPaymentDialog
+          open={openPaymentDialog}
+          onOpenChange={setOpenPaymentDialog}
+          purchaseOrder={selectedPO}
+          onSuccess={refresh}
+        />
+      )}
 
-      {/* Create Payment Cycle Dialog Component */}
-      <CreatePaymentCycleDialog
-        open={openCycleDialog}
-        onOpenChange={setOpenCycleDialog}
+      {/* Create Payment Batch Dialog Component */}
+      <CreatePaymentBatchDialog
+        open={openBatchDialog}
+        onOpenChange={setOpenBatchDialog}
         suppliers={suppliers}
         onSuccess={refresh}
       />

@@ -1,6 +1,13 @@
-import { useState, useEffect } from "react"
-import { recordPurchasePayment } from "@/services/purchasing.service.ts"
-import type { PurchaseOrder, RecordPurchasePaymentRequest } from "@/types/purchasing.type.ts"
+import { useState } from "react"
+import {
+  recordBatchPayment,
+  recordPurchasePayment,
+} from "@/services/purchasing.service.ts"
+import type {
+  PaymentBatch,
+  PurchaseOrder,
+  RecordPurchasePaymentRequest,
+} from "@/types/purchasing.type.ts"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -26,7 +33,8 @@ import type { AxiosError } from "axios"
 interface RecordPaymentDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
-  purchaseOrder: PurchaseOrder | null
+  purchaseOrder?: PurchaseOrder | null
+  paymentBatch?: PaymentBatch | null
   onSuccess: () => void
 }
 
@@ -34,56 +42,66 @@ export function RecordPaymentDialog({
   open,
   onOpenChange,
   purchaseOrder,
+  paymentBatch,
   onSuccess,
 }: RecordPaymentDialogProps) {
+  const isBatch = !!paymentBatch
+  const referenceId = paymentBatch?.id ?? purchaseOrder?.id ?? ""
+  const code = paymentBatch?.code ?? purchaseOrder?.po_number ?? ""
+  const supplierName =
+    paymentBatch?.supplier?.name ?? purchaseOrder?.supplier?.name ?? ""
+  const totalAmount = Number(
+    paymentBatch?.total ?? purchaseOrder?.total ?? 0
+  )
+  const remainingBalance = Number(
+    paymentBatch?.remaining_balance ??
+      purchaseOrder?.remaining_balance ??
+      totalAmount
+  )
+
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
   const [errors, setErrors] = useState<Record<string, string[]>>({})
 
-  const [amountPaid, setAmountPaid] = useState<string>("")
+  const [amountPaid, setAmountPaid] = useState<string>(
+    String(remainingBalance)
+  )
   const [paymentMethod, setPaymentMethod] = useState<"cash" | "cheque">("cash")
   const [bankName, setBankName] = useState<string>("")
   const [checkNumber, setCheckNumber] = useState<string>("")
   const [checkDate, setCheckDate] = useState<string>("")
   const [referenceNumber, setReferenceNumber] = useState<string>("")
-  const [paidAt, setPaidAt] = useState<string>(new Date().toISOString().split("T")[0])
+  const [paidAt, setPaidAt] = useState<string>(
+    new Date().toISOString().split("T")[0]
+  )
   const [notes, setNotes] = useState<string>("")
-
-  useEffect(() => {
-    if (purchaseOrder) {
-      setAmountPaid(String(purchaseOrder.remaining_balance ?? purchaseOrder.total))
-      setPaymentMethod("cash")
-      setBankName("")
-      setCheckNumber("")
-      setCheckDate("")
-      setReferenceNumber("")
-      setPaidAt(new Date().toISOString().split("T")[0])
-      setNotes("")
-      setErrors({})
-    }
-  }, [purchaseOrder, open])
 
   const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!purchaseOrder) return
+    if (!referenceId) return
 
     setErrors({})
     const numAmount = parseFloat(amountPaid)
-    const numRemaining = parseFloat(String(purchaseOrder.remaining_balance ?? purchaseOrder.total))
-    const numTotal = parseFloat(String(purchaseOrder.total ?? 0))
+    const numRemaining = remainingBalance
 
     if (isNaN(numAmount) || numAmount <= 0) {
       setErrors({ amount_paid: ["Please enter a valid amount paid."] })
       return
     }
 
-    if (numAmount > numRemaining || numAmount > numTotal) {
-      setErrors({ amount_paid: ["Amount paid cannot exceed remaining balance or total amount."] })
+    if (numAmount > numRemaining || numAmount > totalAmount) {
+      setErrors({
+        amount_paid: [
+          "Amount paid cannot exceed remaining balance or total amount.",
+        ],
+      })
       return
     }
 
     if (paymentMethod === "cash") {
       if (!referenceNumber) {
-        setErrors({ reference_number: ["Reference number is required for cash payments."] })
+        setErrors({
+          reference_number: ["Reference number is required for cash payments."],
+        })
         return
       }
     } else if (paymentMethod === "cheque") {
@@ -110,16 +128,27 @@ export function RecordPaymentDialog({
         notes: notes || null,
       }
 
-      const response = await recordPurchasePayment(purchaseOrder.id, payload)
+      const response = isBatch
+        ? await recordBatchPayment(referenceId, payload)
+        : await recordPurchasePayment(referenceId, payload)
+
       toast.success(response?.message ?? "Payment recorded successfully.")
       onOpenChange(false)
       onSuccess()
     } catch (error) {
-      const axiosError = error as AxiosError<{ message?: string; errors?: Record<string, string[]> }>
-      if (axiosError.response?.status === 422 && axiosError.response?.data?.errors) {
+      const axiosError = error as AxiosError<{
+        message?: string
+        errors?: Record<string, string[]>
+      }>
+      if (
+        axiosError.response?.status === 422 &&
+        axiosError.response?.data?.errors
+      ) {
         setErrors(axiosError.response.data.errors)
       } else {
-        toast.error(axiosError.response?.data?.message || "Failed to record payment.")
+        toast.error(
+          axiosError.response?.data?.message || "Failed to record payment."
+        )
       }
     } finally {
       setIsSubmitting(false)
@@ -130,10 +159,14 @@ export function RecordPaymentDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Record Payment for {purchaseOrder?.po_number}</DialogTitle>
+          <DialogTitle>
+            Record Payment {isBatch ? "for Batch" : "for"} {code}
+          </DialogTitle>
           <DialogDescription>
-            Supplier: {purchaseOrder?.supplier?.name} | Remaining Balance: ₱
-            {Number(purchaseOrder?.remaining_balance ?? purchaseOrder?.total ?? 0).toLocaleString("en-US", { minimumFractionDigits: 2 })}
+            Supplier: {supplierName} | Remaining Balance: ₱
+            {remainingBalance.toLocaleString("en-US", {
+              minimumFractionDigits: 2,
+            })}
           </DialogDescription>
         </DialogHeader>
 
@@ -144,22 +177,26 @@ export function RecordPaymentDialog({
               id="amount"
               type="number"
               step="0.01"
-              max={Number(purchaseOrder?.remaining_balance ?? purchaseOrder?.total ?? 0)}
+              max={remainingBalance}
               value={amountPaid}
               onChange={(e) => setAmountPaid(e.target.value)}
               required
               aria-invalid={!!errors?.amount_paid}
             />
             {errors?.amount_paid && (
-              <p className="text-xs text-red-500 mt-1">{errors.amount_paid[0]}</p>
+              <p className="mt-1 text-xs text-red-500">
+                {errors.amount_paid[0]}
+              </p>
             )}
           </div>
 
-          <div className="space-y-2 col-span-full">
+          <div className="col-span-full space-y-2">
             <Label htmlFor="payment_method">Payment Method</Label>
             <Select
               value={paymentMethod}
-              onValueChange={(val: "cash" | "cheque") => setPaymentMethod(val)}
+              onValueChange={(val: "cash" | "cheque" | null) =>
+                setPaymentMethod(val ?? "cash")
+              }
             >
               <SelectTrigger id="payment_method" className="w-full">
                 <SelectValue placeholder="Select method" />
@@ -170,7 +207,9 @@ export function RecordPaymentDialog({
               </SelectContent>
             </Select>
             {errors?.payment_method && (
-              <p className="text-xs text-red-500 mt-1">{errors.payment_method[0]}</p>
+              <p className="mt-1 text-xs text-red-500">
+                {errors.payment_method[0]}
+              </p>
             )}
           </div>
 
@@ -187,7 +226,9 @@ export function RecordPaymentDialog({
                   aria-invalid={!!errors?.bank_name}
                 />
                 {errors?.bank_name && (
-                  <p className="text-xs text-red-500 mt-1">{errors.bank_name[0]}</p>
+                  <p className="mt-1 text-xs text-red-500">
+                    {errors.bank_name[0]}
+                  </p>
                 )}
               </div>
               <div className="grid grid-cols-2 gap-3">
@@ -201,7 +242,9 @@ export function RecordPaymentDialog({
                     aria-invalid={!!errors?.check_number}
                   />
                   {errors?.check_number && (
-                    <p className="text-xs text-red-500 mt-1">{errors.check_number[0]}</p>
+                    <p className="mt-1 text-xs text-red-500">
+                      {errors.check_number[0]}
+                    </p>
                   )}
                 </div>
                 <div className="space-y-2">
@@ -215,7 +258,9 @@ export function RecordPaymentDialog({
                     aria-invalid={!!errors?.check_date}
                   />
                   {errors?.check_date && (
-                    <p className="text-xs text-red-500 mt-1">{errors.check_date[0]}</p>
+                    <p className="mt-1 text-xs text-red-500">
+                      {errors.check_date[0]}
+                    </p>
                   )}
                 </div>
               </div>
@@ -224,7 +269,10 @@ export function RecordPaymentDialog({
 
           <div className="space-y-2">
             <Label htmlFor="reference_number">
-              Reference Number {paymentMethod === "cash" && <span className="text-red-500">*</span>}
+              Reference Number{" "}
+              {paymentMethod === "cash" && (
+                <span className="text-red-500">*</span>
+              )}
             </Label>
             <Input
               id="reference_number"
@@ -235,7 +283,9 @@ export function RecordPaymentDialog({
               aria-invalid={!!errors?.reference_number}
             />
             {errors?.reference_number && (
-              <p className="text-xs text-red-500 mt-1">{errors.reference_number[0]}</p>
+              <p className="mt-1 text-xs text-red-500">
+                {errors.reference_number[0]}
+              </p>
             )}
           </div>
 
@@ -250,7 +300,7 @@ export function RecordPaymentDialog({
               aria-invalid={!!errors?.paid_at}
             />
             {errors?.paid_at && (
-              <p className="text-xs text-red-500 mt-1">{errors.paid_at[0]}</p>
+              <p className="mt-1 text-xs text-red-500">{errors.paid_at[0]}</p>
             )}
           </div>
 
@@ -265,7 +315,7 @@ export function RecordPaymentDialog({
               aria-invalid={!!errors?.notes}
             />
             {errors?.notes && (
-              <p className="text-xs text-red-500 mt-1">{errors.notes[0]}</p>
+              <p className="mt-1 text-xs text-red-500">{errors.notes[0]}</p>
             )}
           </div>
 
@@ -278,7 +328,11 @@ export function RecordPaymentDialog({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={isSubmitting} className="bg-blue-600 hover:bg-blue-700 text-white">
+            <Button
+              type="submit"
+              disabled={isSubmitting}
+              className="bg-blue-600 text-white hover:bg-blue-700"
+            >
               {isSubmitting ? "Recording..." : "Save Payment"}
             </Button>
           </DialogFooter>

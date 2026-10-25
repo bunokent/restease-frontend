@@ -23,6 +23,8 @@ import {
   X,
 } from "lucide-react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { Link } from "react-router-dom"
+import { useAuth } from "@/contexts/AuthContext.tsx"
 
 interface PurchasePaymentTableProps {
   data: PurchasePaymentPagination
@@ -39,6 +41,10 @@ export function PurchasePaymentTable({
   onSearch,
   initialSearch = "",
 }: PurchasePaymentTableProps) {
+  const { user } = useAuth()
+  const roleSegment =
+    user?.active_role === "property_custodian" ? "pc" : user?.active_role
+
   const purchaseOrders = data?.data ?? []
 
   // ── Search state (local) ──
@@ -210,7 +216,12 @@ export function PurchasePaymentTable({
                     className="transition-colors hover:bg-muted/40"
                   >
                     <TableCell className="pl-6 font-semibold">
-                      {po.po_number}
+                      <Link
+                        to={`/${roleSegment}/purchase-orders/${po.id}`}
+                        className="font-mono hover:text-primary hover:underline"
+                      >
+                        {po.po_number}
+                      </Link>
                     </TableCell>
                     <TableCell>{po.supplier?.name ?? "—"}</TableCell>
                     <TableCell>
