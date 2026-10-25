@@ -6,7 +6,8 @@ export type MyRequestsTab =
     | "items"
     | "jobs"
     | "disbursements"
-    | "reimbursements";
+    | "reimbursements"
+    | "advances";
 
 interface Props {
     type: MyRequestsTab;
@@ -18,7 +19,13 @@ export default function MyRequests({ type }: Props) {
 
     return (
         <MyCashRequests
-            kind={type === "disbursements" ? "disbursement" : "reimbursement"}
+            kind={
+                type === "disbursements"
+                    ? "disbursement"
+                    : type === "advances"
+                      ? "advance"
+                      : "reimbursement"
+            }
         />
     );
 }

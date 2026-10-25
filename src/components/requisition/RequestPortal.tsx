@@ -1,6 +1,13 @@
 import { useSearchParams } from "react-router-dom";
 import { useState } from "react";
-import { Package, Briefcase, Plus, Wallet, ReceiptText } from "lucide-react";
+import {
+    Package,
+    Briefcase,
+    Plus,
+    Wallet,
+    ReceiptText,
+    Banknote,
+} from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "../ui/tabs";
@@ -15,6 +22,7 @@ import ItemRequestForm from "./Item/ItemRequestForm";
 import JobRequestForm from "./Job/JobRequestForm";
 import CashDisbursementForm from "./cash/CashDisbursementForm";
 import CashReimbursementForm from "./cash/CashReimbursementForm";
+import CashAdvanceForm from "./cash/CashAdvanceForm";
 import MyRequests, { type MyRequestsTab } from "./MyRequests";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +31,7 @@ const TAB_TITLES: Record<MyRequestsTab, string> = {
     jobs: "Job",
     disbursements: "Cash Disbursement",
     reimbursements: "Cash Reimbursement",
+    advances: "Cash Advance",
 };
 
 const RequestPortal = () => {
@@ -74,7 +83,7 @@ const RequestPortal = () => {
             >
                 <TabsList
                     className={cn(
-                        "grid w-full h-auto grid-cols-2 sm:grid-cols-4",
+                        "grid w-full h-auto grid-cols-2 sm:grid-cols-5",
                         "gap-1 p-1",
                         // Override shadcn's default h-9/h-10 and rounded-md
                         "data-[orientation=horizontal]:h-auto",
@@ -101,6 +110,13 @@ const RequestPortal = () => {
                     >
                         <ReceiptText className="h-4 w-4" />
                         <span>Reimburse</span>
+                    </TabsTrigger>
+                    <TabsTrigger
+                        value="advances"
+                        className="col-span-2 flex items-center justify-center gap-1.5 sm:col-span-1"
+                    >
+                        <Banknote className="h-4 w-4" />
+                        <span>Cash Advance</span>
                     </TabsTrigger>
                 </TabsList>
             </Tabs>
@@ -134,6 +150,9 @@ const RequestPortal = () => {
                         )}
                         {activeTab === "reimbursements" && (
                             <CashReimbursementForm onSuccess={handleCreated} />
+                        )}
+                        {activeTab === "advances" && (
+                            <CashAdvanceForm onSuccess={handleCreated} />
                         )}
                     </div>
                 </DialogContent>

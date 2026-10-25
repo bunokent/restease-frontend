@@ -2,6 +2,7 @@ import { useState } from "react";
 import {
     AlertCircle,
     CalendarIcon,
+    Banknote,
     Check,
     CheckCircle2,
     CircleX,
@@ -34,22 +35,30 @@ import { Textarea } from "@/components/ui/textarea";
 
 import DocumentPreviewDialog from "@/components/requisition/DocumentPreviewDialog";
 import {
+    approveCashAdvanceRequest,
     approveCashDisbursementRequest,
     approveCashReimbursementRequest,
+    awaitCashAdvanceSignature,
     awaitCashDisbursementSignature,
     awaitCashReimbursementSignature,
+    completeCashAdvanceRequest,
     completeCashDisbursementRequest,
     completeCashReimbursementRequest,
     disburseCashDisbursementRequest,
+    downloadCashAdvanceForm,
     downloadCashDisbursementForm,
     downloadCashReimbursementForm,
     payCashReimbursementRequest,
+    rejectCashAdvanceRequest,
     rejectCashDisbursementRequest,
     rejectCashReimbursementRequest,
+    releaseCashAdvanceRequest,
+    returnCashAdvanceRequest,
     returnCashDisbursementRequest,
     returnCashReimbursementRequest,
 } from "@/services/requisition.service";
 import type {
+    CashAdvanceRequest,
     CashDisbursementRequest,
     CashReimbursementRequest,
     CashRequest,
@@ -64,9 +73,11 @@ import { useAuth } from "@/contexts/AuthContext";
 
 import CashRequestHistory from "../CashRequestHistory";
 import {
+    awaitingStatusForKind,
     cashStatusStyle,
     dateTime,
     employeeName,
+    kindLabel,
     money,
     PAYMENT_METHODS,
     paymentMethodLabel,
@@ -82,6 +93,10 @@ type Props =
     | {
           kind: "reimbursement";
           request: CashReimbursementRequest;
+      }
+    | {
+          kind: "advance";
+          request: CashAdvanceRequest;
       };
 
 type Mode = null | "reject" | "return" | "release";
@@ -106,6 +121,14 @@ const WORKFLOW_STEPS: Record<CashRequestKind, string[]> = {
         "Signed",
         "Paid",
     ],
+    advance: [
+        "Submitted",
+        "Approved",
+        "Release recorded",
+        "Form generated",
+        "Signed",
+        "Released",
+    ],
 };
 
 /** How many workflow steps are already done for a given status. */
@@ -114,6 +137,7 @@ function completedSteps(status: string): number {
         case "approved":
         case "awaiting_disbursement":
         case "awaiting_payment":
+        case "awaiting_release":
             return 2;
         case "form_generated":
             return 4;
@@ -122,6 +146,7 @@ function completedSteps(status: string): number {
         case "completed":
         case "disbursed":
         case "paid":
+        case "released":
             return 6;
         default:
             return 1;
@@ -255,6 +280,7 @@ export default function AdminCashRequestProcessView({
     const currentEmployeeId = user?.employee?.id ?? null;
 
     const isDisbursement = kind === "disbursement";
+    const isAdvance = kind === "advance";
 
     const detail = isDisbursement
         ? {
@@ -269,6 +295,8 @@ export default function AdminCashRequestProcessView({
               documentLabel: "Supporting document",
               description: null as string | null,
               justification: null as string | null,
+              category: (request as CashDisbursementRequest)
+                  .expense_category as string | null,
               preferredMethod: (request as CashDisbursementRequest)
                   .payment_method,
               releaseAmount: (request as CashDisbursementRequest)
@@ -278,7 +306,27 @@ export default function AdminCashRequestProcessView({
                   .actual_payment_method as PaymentMethod | null,
               reference: (request as CashDisbursementRequest).reference_number,
           }
-        : {
+        : isAdvance
+          ? {
+                number: (request as CashAdvanceRequest).advance_number,
+                title: "Cash Advance",
+                amount: (request as CashAdvanceRequest).advance_amount,
+                dateLabel: "Required date",
+                dateValue: (request as CashAdvanceRequest).required_date,
+                documentUrl: null as string | null,
+                documentLabel: "Supporting document",
+                description: null as string | null,
+                justification: null as string | null,
+                category: null as string | null,
+                preferredMethod: (request as CashAdvanceRequest).payment_method,
+                releaseAmount: (request as CashAdvanceRequest)
+                    .actual_released_amount,
+                releaseDate: (request as CashAdvanceRequest).released_at,
+                releaseMethod: (request as CashAdvanceRequest)
+                    .actual_payment_method as PaymentMethod | null,
+                reference: (request as CashAdvanceRequest).reference_number,
+            }
+          : {
               number: (request as CashReimbursementRequest).reimbursement_number,
               title: (request as CashReimbursementRequest).expense_description,
               amount: (request as CashReimbursementRequest).reimbursement_amount,
@@ -290,6 +338,8 @@ export default function AdminCashRequestProcessView({
                   .expense_description,
               justification: (request as CashReimbursementRequest)
                   .business_justification,
+              category: (request as CashReimbursementRequest)
+                  .expense_category as string | null,
               preferredMethod: (request as CashReimbursementRequest)
                   .payment_method,
               releaseAmount: (request as CashReimbursementRequest)
@@ -305,8 +355,7 @@ export default function AdminCashRequestProcessView({
     const isPending = request.status === "pending";
     const isAwaiting =
         request.status === "approved" ||
-        request.status ===
-            (isDisbursement ? "awaiting_disbursement" : "awaiting_payment");
+        request.status === awaitingStatusForKind(kind);
     const isFormGenerated = request.status === "form_generated";
     const isAwaitingSignature = request.status === "awaiting_signed_form";
     const isCompleted =
@@ -386,7 +435,9 @@ export default function AdminCashRequestProcessView({
             () =>
                 isDisbursement
                     ? approveCashDisbursementRequest(request.id)
-                    : approveCashReimbursementRequest(request.id),
+                    : isAdvance
+                      ? approveCashAdvanceRequest(request.id)
+                      : approveCashReimbursementRequest(request.id),
             "Request approved successfully."
         );
 
@@ -403,10 +454,15 @@ export default function AdminCashRequestProcessView({
                           request.id,
                           rejectionReason.trim()
                       )
-                    : rejectCashReimbursementRequest(
-                          request.id,
-                          rejectionReason.trim()
-                      ),
+                    : isAdvance
+                      ? rejectCashAdvanceRequest(
+                            request.id,
+                            rejectionReason.trim()
+                        )
+                      : rejectCashReimbursementRequest(
+                            request.id,
+                            rejectionReason.trim()
+                        ),
             "Request rejected."
         );
     };
@@ -424,10 +480,15 @@ export default function AdminCashRequestProcessView({
                           request.id,
                           returnReason.trim()
                       )
-                    : returnCashReimbursementRequest(
-                          request.id,
-                          returnReason.trim()
-                      ),
+                    : isAdvance
+                      ? returnCashAdvanceRequest(
+                            request.id,
+                            returnReason.trim()
+                        )
+                      : returnCashReimbursementRequest(
+                            request.id,
+                            returnReason.trim()
+                        ),
             "Request returned for correction."
         );
     };
@@ -446,7 +507,7 @@ export default function AdminCashRequestProcessView({
         if (Number.isFinite(maxAmount) && maxAmount > 0 && amount > maxAmount) {
             setReleaseAmountError(
                 `The amount released cannot exceed the ${
-                    isDisbursement ? "requested" : "reimbursement"
+                    isDisbursement || isAdvance ? "requested" : "reimbursement"
                 } amount of ${money(maxAmount)}.`
             );
             return;
@@ -455,7 +516,9 @@ export default function AdminCashRequestProcessView({
         // Field name the backend uses for validation errors on the amount.
         const amountField = isDisbursement
             ? "actual_disbursed_amount"
-            : "actual_reimbursed_amount";
+            : isAdvance
+              ? "actual_released_amount"
+              : "actual_reimbursed_amount";
 
         runAction(
             () =>
@@ -467,7 +530,15 @@ export default function AdminCashRequestProcessView({
                         reference_number: reference.trim(),
                         remarks: releaseRemarks || null,
                     })
-                    : payCashReimbursementRequest(request.id, {
+                    : isAdvance
+                      ? releaseCashAdvanceRequest(request.id, {
+                            actual_released_amount: amount,
+                            released_at: releaseDate,
+                            actual_payment_method: releaseMethod,
+                            reference_number: reference.trim(),
+                            remarks: releaseRemarks || null,
+                        })
+                      : payCashReimbursementRequest(request.id, {
                         actual_reimbursed_amount: amount,
                         paid_at: releaseDate,
                         actual_payment_method: releaseMethod,
@@ -488,7 +559,9 @@ export default function AdminCashRequestProcessView({
             () =>
                 isDisbursement
                     ? awaitCashDisbursementSignature(request.id)
-                    : awaitCashReimbursementSignature(request.id),
+                    : isAdvance
+                      ? awaitCashAdvanceSignature(request.id)
+                      : awaitCashReimbursementSignature(request.id),
             "Form marked as awaiting signature."
         );
 
@@ -497,10 +570,14 @@ export default function AdminCashRequestProcessView({
             () =>
                 isDisbursement
                     ? completeCashDisbursementRequest(request.id)
-                    : completeCashReimbursementRequest(request.id),
+                    : isAdvance
+                      ? completeCashAdvanceRequest(request.id)
+                      : completeCashReimbursementRequest(request.id),
             isDisbursement
                 ? "Transaction marked as disbursed."
-                : "Transaction marked as paid."
+                : isAdvance
+                  ? "Transaction marked as released."
+                  : "Transaction marked as paid."
         );
 
     const downloadForm = async () => {
@@ -511,11 +588,16 @@ export default function AdminCashRequestProcessView({
                       request.id,
                       (request as CashDisbursementRequest).request_number
                   )
-                : downloadCashReimbursementForm(
-                      request.id,
-                      (request as CashReimbursementRequest)
-                          .reimbursement_number
-                  ));
+                : isAdvance
+                  ? downloadCashAdvanceForm(
+                        request.id,
+                        (request as CashAdvanceRequest).advance_number
+                    )
+                  : downloadCashReimbursementForm(
+                        request.id,
+                        (request as CashReimbursementRequest)
+                            .reimbursement_number
+                    ));
         } catch (error) {
             toast.error(extractErrorMessage(error));
         } finally {
@@ -559,12 +641,12 @@ export default function AdminCashRequestProcessView({
                             >
                                 {isDisbursement ? (
                                     <Wallet className="mr-1 h-3 w-3" />
+                                ) : isAdvance ? (
+                                    <Banknote className="mr-1 h-3 w-3" />
                                 ) : (
                                     <ReceiptText className="mr-1 h-3 w-3" />
                                 )}
-                                {isDisbursement
-                                    ? "Cash Disbursement"
-                                    : "Cash Reimbursement"}
+                                {kindLabel(kind)}
                             </Badge>
                         </div>
 
@@ -572,7 +654,9 @@ export default function AdminCashRequestProcessView({
                             <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
                                 {isDisbursement
                                     ? "Disbursement request"
-                                    : "Reimbursement request"}
+                                    : isAdvance
+                                      ? "Cash advance request"
+                                      : "Reimbursement request"}
                             </p>
                             <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">
                                 {detail.title}
@@ -638,7 +722,9 @@ export default function AdminCashRequestProcessView({
                                         ? "Update release details"
                                         : isDisbursement
                                           ? "Record disbursement"
-                                          : "Record payment"}
+                                          : isAdvance
+                                            ? "Record release"
+                                            : "Record payment"}
                                 </Button>
                             )}
 
@@ -656,7 +742,11 @@ export default function AdminCashRequestProcessView({
                                 <Button onClick={complete} disabled={loading}>
                                     <CheckCircle2 className="mr-1 h-4 w-4" />
                                     Mark as{" "}
-                                    {isDisbursement ? "Disbursed" : "Paid"}
+                                    {isDisbursement
+                                        ? "Disbursed"
+                                        : isAdvance
+                                          ? "Released"
+                                          : "Paid"}
                                 </Button>
                             )}
 
@@ -677,13 +767,25 @@ export default function AdminCashRequestProcessView({
                 {/* Stat strip */}
                 <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
                     <Stat
-                        label={isDisbursement ? "Requested" : "Reimbursement"}
+                        label={
+                            isDisbursement
+                                ? "Requested"
+                                : isAdvance
+                                  ? "Advance"
+                                  : "Reimbursement"
+                        }
                         value={money(detail.amount)}
                         icon={Wallet}
                         accent
                     />
                     <Stat
-                        label={isDisbursement ? "Disbursed" : "Paid"}
+                        label={
+                            isDisbursement
+                                ? "Disbursed"
+                                : isAdvance
+                                  ? "Released"
+                                  : "Paid"
+                        }
                         value={
                             detail.releaseAmount !== null
                                 ? money(detail.releaseAmount)
@@ -803,7 +905,9 @@ export default function AdminCashRequestProcessView({
                         <h2 className="text-sm font-semibold">
                             {isDisbursement
                                 ? "Record disbursement"
-                                : "Record payment"}
+                                : isAdvance
+                                  ? "Record release"
+                                  : "Record payment"}
                         </h2>
                         <p className="mt-1 text-xs text-muted-foreground">
                             These details are printed on the generated form.
@@ -855,7 +959,9 @@ export default function AdminCashRequestProcessView({
                             <Label htmlFor="release-date">
                                 {isDisbursement
                                     ? "Disbursement date"
-                                    : "Payment date"}{" "}
+                                    : isAdvance
+                                      ? "Release date"
+                                      : "Payment date"}{" "}
                                 *
                             </Label>
                             <Input
@@ -968,7 +1074,7 @@ export default function AdminCashRequestProcessView({
                                             {employeeName(request.employee)}
                                         </p>
                                         <p className="truncate text-xs text-muted-foreground">
-                                            {request.expense_category}
+                                            {detail.category ?? kindLabel(kind)}
                                         </p>
                                     </div>
                                 </div>
@@ -1076,15 +1182,19 @@ export default function AdminCashRequestProcessView({
                                 label="Requested by"
                                 value={employeeName(request.employee)}
                             />
-                            <Detail
-                                label="Expense category"
-                                value={request.expense_category}
-                            />
+                            {detail.category && (
+                                <Detail
+                                    label="Expense category"
+                                    value={detail.category}
+                                />
+                            )}
                             <Detail
                                 label={
                                     isDisbursement
                                         ? "Requested amount"
-                                        : "Reimbursement amount"
+                                        : isAdvance
+                                          ? "Advance amount"
+                                          : "Reimbursement amount"
                                 }
                                 value={
                                     <span className="text-base font-semibold">
@@ -1110,7 +1220,9 @@ export default function AdminCashRequestProcessView({
                             {detail.description && (
                                 <Detail
                                     className="sm:col-span-2"
-                                    label="Expense description"
+                                    label={
+                                        isAdvance ? "Purpose" : "Expense description"
+                                    }
                                     value={detail.description}
                                 />
                             )}
@@ -1200,7 +1312,9 @@ export default function AdminCashRequestProcessView({
                                         label={
                                             isDisbursement
                                                 ? "Disbursed on"
-                                                : "Paid on"
+                                                : isAdvance
+                                                  ? "Released on"
+                                                  : "Paid on"
                                         }
                                         value={dateTime(request.completed_at)}
                                     />
@@ -1211,7 +1325,9 @@ export default function AdminCashRequestProcessView({
                                             label={
                                                 isDisbursement
                                                     ? "Actual disbursed amount"
-                                                    : "Actual reimbursed amount"
+                                                    : isAdvance
+                                                      ? "Actual released amount"
+                                                      : "Actual reimbursed amount"
                                             }
                                             value={money(detail.releaseAmount)}
                                         />
@@ -1227,7 +1343,9 @@ export default function AdminCashRequestProcessView({
                                             label={
                                                 isDisbursement
                                                     ? "Disbursed on"
-                                                    : "Paid on"
+                                                    : isAdvance
+                                                      ? "Released on"
+                                                      : "Paid on"
                                             }
                                             value={shortDate(detail.releaseDate)}
                                         />
@@ -1242,7 +1360,13 @@ export default function AdminCashRequestProcessView({
                             {isCompleted && (
                                 <p className="mt-3 text-xs text-muted-foreground">
                                     This transaction is complete — the request
-                                    was {isDisbursement ? "disbursed" : "paid"}.
+                                    was{" "}
+                                    {isDisbursement
+                                        ? "disbursed"
+                                        : isAdvance
+                                          ? "released"
+                                          : "paid"}
+                                    .
                                 </p>
                             )}
                             {isAwaitingSignature && (

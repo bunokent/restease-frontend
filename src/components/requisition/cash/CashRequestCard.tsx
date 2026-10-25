@@ -3,6 +3,7 @@ import { CalendarDays, ChevronRight } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
 import type {
+    CashAdvanceRequest,
     CashDisbursementRequest,
     CashReimbursementRequest,
 } from "@/types/requisition.type";
@@ -18,6 +19,11 @@ type Props =
           kind: "reimbursement";
           request: CashReimbursementRequest;
           onView: () => void;
+      }
+    | {
+          kind: "advance";
+          request: CashAdvanceRequest;
+          onView: () => void;
       };
 
 /**
@@ -30,20 +36,35 @@ export default function CashRequestCard({ kind, request, onView }: Props) {
     const number =
         kind === "disbursement"
             ? request.request_number
-            : request.reimbursement_number;
+            : kind === "advance"
+              ? request.advance_number
+              : request.reimbursement_number;
     const title =
         kind === "disbursement"
             ? request.purpose
-            : request.expense_description;
+            : kind === "advance"
+              ? "Cash Advance"
+              : request.expense_description;
+    const category =
+        kind === "advance" ? null : request.expense_category;
     const amount =
         kind === "disbursement"
             ? request.requested_amount
-            : request.reimbursement_amount;
+            : kind === "advance"
+              ? request.advance_amount
+              : request.reimbursement_amount;
     const dateValue =
         kind === "disbursement"
             ? request.required_disbursement_date
-            : request.expense_date;
-    const dateLabel = kind === "disbursement" ? "Needed by" : "Expense date";
+            : kind === "advance"
+              ? request.required_date
+              : request.expense_date;
+    const dateLabel =
+        kind === "disbursement"
+            ? "Needed by"
+            : kind === "advance"
+              ? "Required by"
+              : "Expense date";
 
     return (
         <button
@@ -85,9 +106,11 @@ export default function CashRequestCard({ kind, request, onView }: Props) {
                 <span className="shrink-0 text-xl font-semibold leading-none tracking-tight tabular-nums text-foreground">
                     {money(amount)}
                 </span>
-                <span className="min-w-0 truncate rounded-md bg-muted/70 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                    {request.expense_category}
-                </span>
+                {category && (
+                    <span className="min-w-0 truncate rounded-md bg-muted/70 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                        {category}
+                    </span>
+                )}
             </div>
 
             {/* Divider */}

@@ -6,15 +6,18 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 
 import {
+    fetchCashAdvanceRequests,
     fetchCashDisbursementRequests,
     fetchCashReimbursementRequests,
 } from "@/services/requisition.service";
 import type {
+    CashAdvanceRequest,
     CashDisbursementRequest,
     CashRequest,
     CashRequestKind,
     CashReimbursementRequest,
 } from "@/types/requisition.type";
+import { releaseStatusLabel } from "./constants";
 
 import { toast } from "sonner";
 
@@ -32,32 +35,26 @@ interface Props {
  * open in a bottom sheet — all optimised for one-handed phone use.
  */
 export default function CashRequestList({ kind, currentUserId }: Props) {
-    const isDisbursement = kind === "disbursement";
+    const filters = useMemo(() => {
+        const awaitingStatus =
+            kind === "disbursement"
+                ? { value: "awaiting_disbursement", label: "Awaiting Disbursement" }
+                : kind === "advance"
+                  ? { value: "awaiting_release", label: "Awaiting Release" }
+                  : { value: "awaiting_payment", label: "Awaiting Payment" };
 
-    const filters = useMemo(
-        () => [
+        return [
             { value: "all", label: "All" },
             { value: "pending", label: "Pending" },
-            {
-                value: isDisbursement
-                    ? "awaiting_disbursement"
-                    : "awaiting_payment",
-                label: isDisbursement
-                    ? "Awaiting Disbursement"
-                    : "Awaiting Payment",
-            },
+            awaitingStatus,
             { value: "form_generated", label: "Form Generated" },
             { value: "awaiting_signed_form", label: "Awaiting Signed Form" },
-            {
-                value: "completed",
-                label: isDisbursement ? "Disbursed" : "Paid",
-            },
+            { value: "completed", label: releaseStatusLabel(kind) },
             { value: "returned", label: "Returned" },
             { value: "rejected", label: "Rejected" },
             { value: "cancelled", label: "Cancelled" },
-        ],
-        [isDisbursement]
-    );
+        ];
+    }, [kind]);
 
     const [requests, setRequests] = useState<CashRequest[]>([]);
     const [status, setStatus] = useState("all");
@@ -84,7 +81,9 @@ export default function CashRequestList({ kind, currentUserId }: Props) {
             const data =
                 kind === "disbursement"
                     ? await fetchCashDisbursementRequests(params)
-                    : await fetchCashReimbursementRequests(params);
+                    : kind === "advance"
+                      ? await fetchCashAdvanceRequests(params)
+                      : await fetchCashReimbursementRequests(params);
 
             setRequests(data.requests);
 
@@ -175,6 +174,17 @@ export default function CashRequestList({ kind, currentUserId }: Props) {
                                     )
                                 }
                             />
+                        ) : kind === "advance" ? (
+                            <CashRequestCard
+                                key={request.id}
+                                kind="advance"
+                                request={request as CashAdvanceRequest}
+                                onView={() =>
+                                    setSelected(
+                                        request as CashAdvanceRequest
+                                    )
+                                }
+                            />
                         ) : (
                             <CashRequestCard
                                 key={request.id}
@@ -195,6 +205,15 @@ export default function CashRequestList({ kind, currentUserId }: Props) {
                 <CashRequestDetailsSheet
                     kind="disbursement"
                     request={selected as CashDisbursementRequest}
+                    currentUserId={currentUserId}
+                    onChanged={load}
+                    onOpenChange={(open) => !open && setSelected(null)}
+                />
+            )}
+            {selected && kind === "advance" && (
+                <CashRequestDetailsSheet
+                    kind="advance"
+                    request={selected as CashAdvanceRequest}
                     currentUserId={currentUserId}
                     onChanged={load}
                     onOpenChange={(open) => !open && setSelected(null)}

@@ -1,12 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { CheckCircle2, Clock, ReceiptText, Wallet } from "lucide-react";
+import {
+    Banknote,
+    CheckCircle2,
+    Clock,
+    ReceiptText,
+    Wallet,
+} from "lucide-react";
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import RequestProcessingHeader from "@/components/requisition/RequestProcessingHeader";
 import StatusTabs from "@/components/requisition/StatusTabs";
 
 import {
+    fetchAdminCashAdvanceRequests,
     fetchAdminCashDisbursementRequests,
     fetchAdminCashReimbursementRequests,
 } from "@/services/requisition.service";
@@ -19,16 +26,44 @@ import type {
 import { toast } from "sonner";
 
 import AdminCashRequestTable from "./AdminCashRequestTable";
+import {
+    awaitingStatusForKind,
+    releaseStatusLabel,
+} from "../constants";
 
 const PAGE_SIZE = 10;
 
+interface Props {
+    /** Kinds this workspace may process. Defaults to every cash request kind. */
+    allowedKinds?: CashRequestKind[];
+    /** Processing page prefix, e.g. `/admin/cash-requests` or `/hr/cash-requests`. */
+    basePath?: string;
+}
+
+const KIND_TABS: Record<
+    CashRequestKind,
+    { label: string; icon: typeof Wallet }
+> = {
+    disbursement: { label: "Disbursements", icon: Wallet },
+    reimbursement: { label: "Reimbursements", icon: ReceiptText },
+    advance: { label: "Cash Advances", icon: Banknote },
+};
+
 /**
- * Admin-only processing workspace. Disbursement and reimbursement queues live
- * on one page, switched with tabs, each with status tabs and a paginated
- * desktop table. Picking a request opens the dedicated processing page.
+ * Processing workspace for cash requests. Disbursement, reimbursement and
+ * advance queues live on one page, switched with tabs, each with status tabs
+ * and a paginated desktop table. Picking a request opens the dedicated
+ * processing page.
+ *
+ * Admin sees every kind; HR is restricted to cash advances.
  */
-export default function AdminCashRequestsPanel() {
-    const [kind, setKind] = useState<CashRequestKind>("disbursement");
+export default function AdminCashRequestsPanel({
+    allowedKinds = ["disbursement", "reimbursement", "advance"],
+    basePath = "/admin/cash-requests",
+}: Props) {
+    const [selectedKind, setSelectedKind] = useState<CashRequestKind>(
+        allowedKinds[0]
+    );
     const [status, setStatus] = useState("all");
     const [search, setSearch] = useState("");
     const [query, setQuery] = useState("");
@@ -42,14 +77,20 @@ export default function AdminCashRequestsPanel() {
 
     const navigate = useNavigate();
 
-    const isDisbursement = kind === "disbursement";
-    const awaitingStatus = isDisbursement
-        ? "awaiting_disbursement"
-        : "awaiting_payment";
-    const awaitingLabel = isDisbursement
-        ? "Awaiting Disbursement"
-        : "Awaiting Payment";
-    const completedLabel = isDisbursement ? "Disbursed" : "Paid";
+    // Derive the active tab from state so a workspace restricted to a subset
+    // of kinds (HR -> advances only) never shows an invalid selection.
+    const kind: CashRequestKind = allowedKinds.includes(selectedKind)
+        ? selectedKind
+        : allowedKinds[0];
+
+    const awaitingStatus = awaitingStatusForKind(kind);
+    const awaitingLabel =
+        kind === "disbursement"
+            ? "Awaiting Disbursement"
+            : kind === "advance"
+              ? "Awaiting Release"
+              : "Awaiting Payment";
+    const completedLabel = releaseStatusLabel(kind);
 
     const statusTabs = useMemo(
         () => [
@@ -93,7 +134,9 @@ export default function AdminCashRequestsPanel() {
             const data =
                 kind === "disbursement"
                     ? await fetchAdminCashDisbursementRequests(params)
-                    : await fetchAdminCashReimbursementRequests(params);
+                    : kind === "advance"
+                      ? await fetchAdminCashAdvanceRequests(params)
+                      : await fetchAdminCashReimbursementRequests(params);
 
             setRequests(data.data);
             setMeta(data);
@@ -107,12 +150,12 @@ export default function AdminCashRequestsPanel() {
 
     /** Open the dedicated processing page of a request. */
     function openRequest(request: CashRequest) {
-        navigate(`/admin/cash-requests/${kind}/${request.id}`);
+        navigate(`${basePath}/${kind}/${request.id}`);
     }
 
     function changeKind(next: CashRequestKind) {
         if (next === kind) return;
-        setKind(next);
+        setSelectedKind(next);
         setStatus("all");
         setPage(1);
     }
@@ -128,9 +171,9 @@ export default function AdminCashRequestsPanel() {
         <div className="mx-auto w-full max-w-6xl space-y-6 px-4 py-8">
             <RequestProcessingHeader
                 badge="Cash Requests"
-                kicker="Manage Reimbursement & Disbursement"
+                kicker="Manage Cash Requests"
                 title="Cash Requests"
-                description="Review, approve, reject, and release employee cash disbursement and reimbursement requests."
+                description="Review, approve, reject, and release employee cash disbursement, reimbursement and advance requests."
                 icon={Wallet}
                 pendingCount={stats?.pending ?? 0}
                 pendingLabel="awaiting action"
@@ -150,7 +193,11 @@ export default function AdminCashRequestsPanel() {
                     },
                     {
                         label: awaitingLabel,
-                        value: String(stats?.[awaitingStatus] ?? 0),
+                        value: String(
+                            stats?.[
+                                awaitingStatus as keyof typeof stats
+                            ] ?? 0
+                        ),
                         icon: CheckCircle2,
                         valueClassName: "text-blue-600 dark:text-blue-500",
                         dot: "bg-blue-500",
@@ -158,34 +205,48 @@ export default function AdminCashRequestsPanel() {
                     {
                         label: completedLabel,
                         value: String(stats?.completed ?? 0),
-                        icon: isDisbursement ? Wallet : ReceiptText,
+                        icon:
+                            kind === "disbursement"
+                                ? Wallet
+                                : kind === "advance"
+                                  ? Banknote
+                                  : ReceiptText,
                         valueClassName: "text-green-600 dark:text-green-500",
                         dot: "bg-green-500",
                     },
                 ]}
             />
 
-            <Tabs
-                value={kind}
-                onValueChange={(value) => changeKind(value as CashRequestKind)}
-            >
-                <TabsList className="grid w-full max-w-md grid-cols-2">
-                    <TabsTrigger
-                        value="disbursement"
-                        className="flex items-center gap-1.5"
+            {allowedKinds.length > 1 && (
+                <Tabs
+                    value={kind}
+                    onValueChange={(value) =>
+                        changeKind(value as CashRequestKind)
+                    }
+                >
+                    <TabsList
+                        className="grid w-full max-w-md"
+                        style={{
+                            gridTemplateColumns: `repeat(${allowedKinds.length}, minmax(0, 1fr))`,
+                        }}
                     >
-                        <Wallet className="h-4 w-4" />
-                        Disbursements
-                    </TabsTrigger>
-                    <TabsTrigger
-                        value="reimbursement"
-                        className="flex items-center gap-1.5"
-                    >
-                        <ReceiptText className="h-4 w-4" />
-                        Reimbursements
-                    </TabsTrigger>
-                </TabsList>
-            </Tabs>
+                        {allowedKinds.map((allowedKind) => {
+                            const { label, icon: Icon } =
+                                KIND_TABS[allowedKind];
+                            return (
+                                <TabsTrigger
+                                    key={allowedKind}
+                                    value={allowedKind}
+                                    className="flex items-center gap-1.5"
+                                >
+                                    <Icon className="h-4 w-4" />
+                                    {label}
+                                </TabsTrigger>
+                            );
+                        })}
+                    </TabsList>
+                </Tabs>
+            )}
 
             <div className="space-y-4">
                 <StatusTabs
