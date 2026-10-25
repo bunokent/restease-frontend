@@ -7,12 +7,22 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import type { PaymentBatchPagination } from "@/types/purchasing.type.ts"
-import { CalendarClock, CalendarRange, Search, X, ArrowUpRight } from "lucide-react"
-import { cn } from "@/lib/utils"
+import type {
+  PaymentBatch,
+  PaymentBatchPagination,
+} from "@/types/purchasing.type.ts"
+import {
+  CalendarClock,
+  CalendarRange,
+  Search,
+  X,
+  Eye,
+  Lock,
+  PhilippinePeso,
+} from "lucide-react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { useAuth } from "@/contexts/AuthContext.tsx"
@@ -22,6 +32,8 @@ interface PaymentBatchTableProps {
   onPageChange: (pageUrl: string | null) => void
   onSearch?: (term: string) => void
   initialSearch?: string
+  onMarkClosed?: (batch: PaymentBatch) => void
+  onRecordPayment?: (batch: PaymentBatch) => void
 }
 
 function formatDate(value?: string | null) {
@@ -49,6 +61,8 @@ export function PaymentBatchTable({
   onPageChange,
   onSearch,
   initialSearch = "",
+  onMarkClosed,
+  onRecordPayment,
 }: PaymentBatchTableProps) {
   const { user } = useAuth()
   const roleSegment =
@@ -259,22 +273,55 @@ export function PaymentBatchTable({
                         variant={
                           isPaid ? "default" : isClosed ? "secondary" : "outline"
                         }
-                        className={isPaid ? "bg-emerald-600 text-white" : ""}
+                        className={
+                          isPaid
+                            ? "bg-emerald-600 text-white capitalize"
+                            : "capitalize"
+                        }
                       >
                         {batch.status}
                       </Badge>
                     </TableCell>
-                    <TableCell className="pr-6 text-right">
-                      <Link
-                        to={`/${roleSegment}/purchase-payments/payment-batches/${batch.id}`}
-                        className={cn(
-                          buttonVariants({ variant: "outline", size: "sm" }),
-                          "cursor-pointer gap-1.5"
+                    <TableCell className="pr-6">
+                      <div className="flex items-center justify-end gap-2">
+                        <Link
+                          to={`/${roleSegment}/purchase-payments/payment-batches/${batch.id}`}
+                        >
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="cursor-pointer"
+                          >
+                            <Eye className="mr-1 h-3.5 w-3.5" />
+                            View
+                          </Button>
+                        </Link>
+
+                        {batch.status === "open" && onMarkClosed && (
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => onMarkClosed(batch)}
+                            className="cursor-pointer"
+                          >
+                            <Lock className="mr-1 h-3.5 w-3.5" />
+                            Mark as Closed
+                          </Button>
                         )}
-                      >
-                        View
-                        <ArrowUpRight className="h-3.5 w-3.5" />
-                      </Link>
+
+                        {batch.status === "closed" &&
+                          remaining > 0 &&
+                          onRecordPayment && (
+                            <Button
+                              size="sm"
+                              onClick={() => onRecordPayment(batch)}
+                              className="cursor-pointer bg-blue-600 text-white hover:bg-blue-700"
+                            >
+                              <PhilippinePeso className="mr-1 h-3.5 w-3.5" />
+                              Record Payment
+                            </Button>
+                          )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 )

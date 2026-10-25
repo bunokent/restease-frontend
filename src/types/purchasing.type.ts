@@ -373,6 +373,7 @@ export interface PaymentBatch {
 
   supplier?: Supplier
   purchase_orders?: PurchaseOrder[]
+  payment_purchases?: PaymentPurchase[]
   purchase_orders_count?: number
 }
 
@@ -406,6 +407,7 @@ export interface PurchaseOrder {
   purchase_items?: PurchaseItem[]
   deliveries?: Delivery[]
   payment_purchases?: PaymentPurchase[]
+  payment_batch?: PaymentBatch | null
 
   purchase_items_count?: number
 }
@@ -568,6 +570,7 @@ export interface PaymentBatchPagination extends Pagination {
     closed: number
     paid: number
     total_remaining: number
+    unbatched_credit_orders: number
   }
 }
 

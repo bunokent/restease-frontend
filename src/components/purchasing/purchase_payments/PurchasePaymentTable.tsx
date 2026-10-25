@@ -17,10 +17,9 @@ import type {
 import {
   CreditCard,
   PhilippinePeso,
-  CheckCircle2,
-  Clock,
   Search,
   X,
+  Eye,
 } from "lucide-react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
@@ -250,30 +249,41 @@ export function PurchasePaymentTable({
                               ? "secondary"
                               : "outline"
                         }
-                        className={isPaid ? "bg-emerald-600 text-white" : ""}
+                        className={
+                          isPaid
+                            ? "bg-emerald-600 text-white capitalize"
+                            : "capitalize"
+                        }
                       >
                         {po.status}
                       </Badge>
                     </TableCell>
-                    <TableCell className="pr-6 text-right">
-                      {isCompleted && remaining > 0 ? (
-                        <Button
-                          size="sm"
-                          onClick={() => onOpenModal(po)}
-                          className="cursor-pointer gap-1.5 bg-blue-600 text-white hover:bg-blue-700"
+                    <TableCell className="pr-6">
+                      <div className="flex items-center justify-end gap-2">
+                        <Link
+                          to={`/${roleSegment}/purchase-orders/${po.id}`}
                         >
-                          <PhilippinePeso className="h-3.5 w-3.5" />
-                          Record Payment
-                        </Button>
-                      ) : isPaid ? (
-                        <span className="flex items-center justify-end gap-1 text-xs font-semibold text-emerald-600">
-                          <CheckCircle2 className="h-3.5 w-3.5" /> Fully Settled
-                        </span>
-                      ) : (
-                        <span className="flex items-center justify-end gap-1 text-xs text-muted-foreground">
-                          <Clock className="h-3.5 w-3.5" /> Awaiting Completion
-                        </span>
-                      )}
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="cursor-pointer"
+                          >
+                            <Eye className="mr-1 h-3.5 w-3.5" />
+                            View
+                          </Button>
+                        </Link>
+
+                        {isCompleted && remaining > 0 && (
+                          <Button
+                            size="sm"
+                            onClick={() => onOpenModal(po)}
+                            className="cursor-pointer gap-1.5 bg-blue-600 text-white hover:bg-blue-700"
+                          >
+                            <PhilippinePeso className="h-3.5 w-3.5" />
+                            Record Payment
+                          </Button>
+                        )}
+                      </div>
                     </TableCell>
                   </TableRow>
                 )

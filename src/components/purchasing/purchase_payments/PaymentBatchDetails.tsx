@@ -124,6 +124,7 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
   const batch = paymentBatch
   const supplier = batch.supplier
   const purchaseOrders = batch.purchase_orders ?? []
+  const paymentRecords = batch.payment_purchases ?? []
 
   const status = batch.status?.toLowerCase() || "open"
   const statusBadgeVariant = statusVariant[status] || "outline"
@@ -453,6 +454,114 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
                               View
                               <ArrowUpRight className="h-3.5 w-3.5" />
                             </Link>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* ─── Payment records ─── */}
+      <div>
+        <div className="mb-4 flex items-baseline justify-between">
+          <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+            <CreditCard className="h-4 w-4 text-muted-foreground" />
+            Payment Records
+          </h2>
+          <span className="text-xs text-muted-foreground">
+            {paymentRecords.length} record
+            {paymentRecords.length !== 1 ? "s" : ""}
+          </span>
+        </div>
+
+        <Card className="gap-0 overflow-hidden py-0">
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50 hover:bg-muted/50">
+                    <TableHead className="pl-6">Date Paid</TableHead>
+                    <TableHead className="text-right">Amount</TableHead>
+                    <TableHead>Method</TableHead>
+                    <TableHead>Reference</TableHead>
+                    <TableHead>Bank / Check</TableHead>
+                    <TableHead>Recorded By</TableHead>
+                    <TableHead className="pr-6">Notes</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {paymentRecords.length === 0 ? (
+                    <TableRow>
+                      <TableCell
+                        colSpan={7}
+                        className="h-40 text-center text-muted-foreground"
+                      >
+                        <div className="flex flex-col items-center justify-center gap-3">
+                          <div className="rounded-full bg-muted p-3">
+                            <CreditCard
+                              className="h-5 w-5 text-muted-foreground"
+                              strokeWidth={1.5}
+                            />
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium text-foreground">
+                              No payments recorded yet
+                            </p>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              Payments recorded against this batch will appear
+                              here.
+                            </p>
+                          </div>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    paymentRecords.map((payment) => {
+                      const employee = payment.recorded_by
+                      const recordedName = employee
+                        ? [employee.f_name, employee.l_name]
+                            .filter(Boolean)
+                            .join(" ")
+                        : "—"
+                      const bankCheck = [
+                        payment.bank_name,
+                        payment.check_number,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")
+
+                      return (
+                        <TableRow
+                          key={payment.id}
+                          className="transition-colors hover:bg-muted/40"
+                        >
+                          <TableCell className="pl-6">
+                            {payment.paid_at
+                              ? format(toDate(payment.paid_at), "MMM d, yyyy")
+                              : "—"}
+                          </TableCell>
+                          <TableCell className="text-right font-medium tabular-nums">
+                            {formatCurrency(Number(payment.amount_paid) || 0)}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="capitalize">
+                              {payment.payment_method}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
+                            {payment.reference_number || "—"}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
+                            {bankCheck || "—"}
+                          </TableCell>
+                          <TableCell>{recordedName}</TableCell>
+                          <TableCell className="pr-6 text-muted-foreground">
+                            {payment.notes || "—"}
                           </TableCell>
                         </TableRow>
                       )

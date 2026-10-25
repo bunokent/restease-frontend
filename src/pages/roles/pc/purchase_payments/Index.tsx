@@ -2,6 +2,7 @@ import { useState } from "react"
 import {
   useLoaderData,
   useNavigate,
+  useRevalidator,
   useSearchParams,
   type LoaderFunctionArgs,
 } from "react-router-dom"
@@ -9,8 +10,10 @@ import {
   fetchPaymentBatches,
   fetchPurchasePayments,
   fetchSupplierNames,
+  markPaymentBatchClosed,
 } from "@/services/purchasing.service.ts"
 import type {
+  PaymentBatch,
   PaymentBatchPagination,
   PurchaseOrder,
   PurchasePaymentPagination,
@@ -19,6 +22,16 @@ import type {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import {
   Select,
   SelectContent,
@@ -36,8 +49,12 @@ import {
   CalendarPlus,
   CircleDollarSign,
   Wallet,
+  Boxes,
+  Loader2,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { toast } from "sonner"
+import type { AxiosError } from "axios"
 import { PurchasePaymentTable } from "@/components/purchasing/purchase_payments/PurchasePaymentTable"
 import { RecordPaymentDialog } from "@/components/purchasing/purchase_payments/RecordPaymentDialog"
 import { PaymentBatchTable } from "@/components/purchasing/purchase_payments/PaymentBatchTable"
@@ -94,6 +111,7 @@ export const purchasePaymentsLoader = async ({ request }: LoaderFunctionArgs) =>
 const PurchasePaymentsIndex = () => {
   const data = useLoaderData<PurchasePaymentsLoaderData | null>()
   const navigate = useNavigate()
+  const revalidator = useRevalidator()
   const [searchParams] = useSearchParams()
 
   const activeTab = searchParams.get("tab") ?? "on_purchase"
@@ -108,7 +126,12 @@ const PurchasePaymentsIndex = () => {
   const [openPaymentDialog, setOpenPaymentDialog] = useState<boolean>(false)
   const [openBatchDialog, setOpenBatchDialog] = useState<boolean>(false)
 
-  const refresh = () => navigate({ search: searchParams.toString() })
+  const [selectedBatch, setSelectedBatch] = useState<PaymentBatch | null>(null)
+  const [openBatchPayment, setOpenBatchPayment] = useState<boolean>(false)
+  const [confirmBatch, setConfirmBatch] = useState<PaymentBatch | null>(null)
+  const [isClosingBatch, setIsClosingBatch] = useState<boolean>(false)
+
+  const refresh = () => revalidator.revalidate()
 
   const updateSearchParams = (updates: Record<string, string | null>) => {
     const params = new URLSearchParams(searchParams)
@@ -172,6 +195,25 @@ const PurchasePaymentsIndex = () => {
     setOpenPaymentDialog(true)
   }
 
+  const handleMarkBatchClosed = async () => {
+    if (!confirmBatch) return
+    setIsClosingBatch(true)
+    try {
+      const response = await markPaymentBatchClosed(confirmBatch.id)
+      toast.success(response?.message ?? "Payment batch marked as closed.")
+      setConfirmBatch(null)
+      refresh()
+    } catch (error) {
+      const axiosError = error as AxiosError<{ message?: string }>
+      toast.error(
+        axiosError.response?.data?.message ??
+          "Failed to mark the payment batch as closed."
+      )
+    } finally {
+      setIsClosingBatch(false)
+    }
+  }
+
   const payments = data?.payments
   const batches = data?.batches
   const suppliers = data?.suppliers ?? []
@@ -187,6 +229,7 @@ const PurchasePaymentsIndex = () => {
   const batchOpen = batchStats?.open ?? 0
   const batchPaid = batchStats?.paid ?? 0
   const batchRemaining = batchStats?.total_remaining ?? 0
+  const batchUnbatched = batchStats?.unbatched_credit_orders ?? 0
 
   return (
     <div className="container mx-auto max-w-6xl px-4 py-8">
@@ -305,7 +348,7 @@ const PurchasePaymentsIndex = () => {
 
         {/* ── Credit tab ── */}
         <TabsContent value="credit" className="space-y-6">
-          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3 lg:grid-cols-5">
             <Stat label="Total Batches" value={String(batchTotal)} icon={CalendarRange} valueClassName="text-foreground" />
             <Stat label="Open" value={String(batchOpen)} icon={Clock} valueClassName="text-amber-600 dark:text-amber-500" dot="bg-amber-500" />
             <Stat label="Paid" value={String(batchPaid)} icon={CheckCircle2} valueClassName="text-emerald-600 dark:text-emerald-500" dot="bg-emerald-500" />
@@ -315,6 +358,13 @@ const PurchasePaymentsIndex = () => {
               icon={Wallet}
               valueClassName="text-blue-600 dark:text-blue-500"
               dot="bg-blue-500"
+            />
+            <Stat
+              label="Unbatched Credit POs"
+              value={String(batchUnbatched)}
+              icon={Boxes}
+              valueClassName="text-violet-600 dark:text-violet-500"
+              dot="bg-violet-500"
             />
           </div>
 
@@ -351,6 +401,11 @@ const PurchasePaymentsIndex = () => {
             onPageChange={handleBatchPageChange}
             onSearch={handleBatchSearch}
             initialSearch={batchSearchParam}
+            onMarkClosed={(batch) => setConfirmBatch(batch)}
+            onRecordPayment={(batch) => {
+              setSelectedBatch(batch)
+              setOpenBatchPayment(true)
+            }}
           />
         </TabsContent>
       </Tabs>
@@ -372,6 +427,55 @@ const PurchasePaymentsIndex = () => {
         suppliers={suppliers}
         onSuccess={refresh}
       />
+
+      {/* Record Payment against a batch */}
+      {openBatchPayment && selectedBatch && (
+        <RecordPaymentDialog
+          open={openBatchPayment}
+          onOpenChange={setOpenBatchPayment}
+          paymentBatch={selectedBatch}
+          onSuccess={refresh}
+        />
+      )}
+
+      {/* Mark batch as closed confirmation */}
+      <AlertDialog
+        open={!!confirmBatch}
+        onOpenChange={(open) => {
+          if (!open) setConfirmBatch(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Mark batch as closed?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Closing <strong>{confirmBatch?.code}</strong> locks the period and
+              its purchase orders. You'll then be able to record payments against
+              this batch.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel className="cursor-pointer">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleMarkBatchClosed}
+              disabled={isClosingBatch}
+              className="cursor-pointer bg-blue-600 text-white hover:bg-blue-700"
+            >
+              {isClosingBatch ? (
+                <>
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                  Closing...
+                </>
+              ) : (
+                "Mark as Closed"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
