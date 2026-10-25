@@ -78,6 +78,8 @@ export interface Transport {
   failure_reason: string | null
   proof_of_delivery_url: string | null
   received_by_name: string | null
+  acknowledgement_receipt_path?: string | null
+  acknowledgement_receipt_url?: string | null
 
   created_at: string
   updated_at: string
@@ -171,7 +173,8 @@ export interface DispatchRequestPayload {
 export interface HandOverPayload {
   received_by_name: string
   rider_notes?: string | null
-  // proof_of_delivery?: File  // uncomment when file upload is added
+  proof_of_delivery?: File | Blob | null
+  receiver_photo?: File | Blob | null
 }
 
 export interface FailDeliveryPayload {

@@ -139,9 +139,26 @@ export const handOverTransport = async (
   data: HandOverPayload
 ) => {
   try {
+    const formData = new FormData()
+    formData.append("received_by_name", data.received_by_name)
+    if (data.rider_notes) {
+      formData.append("rider_notes", data.rider_notes)
+    }
+    if (data.proof_of_delivery) {
+      formData.append("proof_of_delivery", data.proof_of_delivery)
+    }
+    if (data.receiver_photo) {
+      formData.append("receiver_photo", data.receiver_photo)
+    }
+
     const response = await api.post<TransportResponse>(
       `/api/rider/${id}/hand-over`,
-      data
+      formData,
+      {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      }
     )
 
     if (response.status === 200) {
@@ -269,5 +286,24 @@ export const fetchTransports = async (filters?: {
 
 export const fetchTransportById = async (id: number | string) => {
   const response = await api.get<TransportResponse>(`/api/transports/${id}`)
+  return response.data
+}
+
+export const uploadAcknowledgementReceipt = async (
+  id: number | string,
+  file: File
+) => {
+  const formData = new FormData()
+  formData.append("acknowledgement_receipt", file)
+
+  const response = await api.post<TransportResponse>(
+    `/api/transports/${id}/acknowledgement-receipt`,
+    formData,
+    {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    }
+  )
   return response.data
 }
