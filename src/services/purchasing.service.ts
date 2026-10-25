@@ -23,6 +23,7 @@ import type {
   Delivery,
   ReturnSlip,
   RecordPurchasePaymentRequest,
+  CreatePaymentCycleRequest,
 } from "@/types/purchasing.type.ts"
 
 // **********************************  SUPPLIERS ********************************
@@ -860,6 +861,54 @@ export const recordPurchasePayment = async (
       data
     )
     if (response.status === 201 || response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+// **********************************  PAYMENT CYCLES ********************************
+
+export const fetchSupplierNames = async () => {
+  try {
+    const response = await api.get("api/suppliers/names")
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchPaymentCycles = async (params?: {
+  search?: string
+  status?: string
+  page?: string | number
+}) => {
+  try {
+    const response = await api.get("api/payment-cycles", {
+      params: {
+        search: params?.search ?? "",
+        status: params?.status ?? "all",
+        page: params?.page ?? 1,
+      },
+    })
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const createPaymentCycle = async (data: CreatePaymentCycleRequest) => {
+  try {
+    const response = await api.post("api/payment-cycles/create", data)
+
+    if (response.status === 201) {
       return response.data
     }
   } catch (error) {

@@ -5,12 +5,20 @@ import {
   useSearchParams,
   type LoaderFunctionArgs,
 } from "react-router-dom"
-import { fetchPurchasePayments } from "@/services/purchasing.service.ts"
+import {
+  fetchPaymentCycles,
+  fetchPurchasePayments,
+  fetchSupplierNames,
+} from "@/services/purchasing.service.ts"
 import type {
+  PaymentCyclePagination,
   PurchaseOrder,
   PurchasePaymentPagination,
+  SupplierOption,
 } from "@/types/purchasing.type.ts"
 import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Select,
   SelectContent,
@@ -24,30 +32,59 @@ import {
   CheckCircle2,
   Clock,
   ShoppingCart,
+  CalendarRange,
+  CalendarPlus,
+  CircleDollarSign,
+  Wallet,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { PurchasePaymentTable } from "@/components/purchasing/purchase_payments/PurchasePaymentTable"
 import { RecordPaymentDialog } from "@/components/purchasing/purchase_payments/RecordPaymentDialog"
+import { PaymentCycleTable } from "@/components/purchasing/purchase_payments/PaymentCycleTable"
+import { CreatePaymentCycleDialog } from "@/components/purchasing/purchase_payments/CreatePaymentCycleDialog"
+
+interface PurchasePaymentsLoaderData {
+  payments: PurchasePaymentPagination | null
+  cycles: PaymentCyclePagination | null
+  suppliers: SupplierOption[]
+}
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const purchasePaymentsLoader = async ({ url }: LoaderFunctionArgs) => {
+export const purchasePaymentsLoader = async ({ request }: LoaderFunctionArgs) => {
   try {
-    const newURL = new URL(url)
-    const status = newURL.searchParams.get("status") ?? "all"
-    const search = newURL.searchParams.get("search") ?? ""
-    const year = newURL.searchParams.get("year") ?? "all"
-    const month = newURL.searchParams.get("month") ?? "all"
-    const page = newURL.searchParams.get("page") ?? "1"
+    const url = new URL(request.url)
+    const status = url.searchParams.get("status") ?? "all"
+    const search = url.searchParams.get("search") ?? ""
+    const year = url.searchParams.get("year") ?? "all"
+    const month = url.searchParams.get("month") ?? "all"
+    const page = url.searchParams.get("page") ?? "1"
+    const cycleSearch = url.searchParams.get("cycle_search") ?? ""
+    const cycleStatus = url.searchParams.get("cycle_status") ?? "all"
+    const cyclePage = url.searchParams.get("cycle_page") ?? "1"
 
-    const response = await fetchPurchasePayments({
-      status,
-      search,
-      year,
-      month,
-      page,
-    })
+    const [paymentsResponse, cyclesResponse, suppliersResponse] =
+      await Promise.all([
+        fetchPurchasePayments({
+          payment_terms: "on_purchase",
+          status,
+          search,
+          year,
+          month,
+          page,
+        }),
+        fetchPaymentCycles({
+          search: cycleSearch,
+          status: cycleStatus,
+          page: cyclePage,
+        }),
+        fetchSupplierNames(),
+      ])
 
-    return response.data as PurchasePaymentPagination
+    return {
+      payments: (paymentsResponse?.data ?? null) as PurchasePaymentPagination | null,
+      cycles: (cyclesResponse?.data ?? null) as PaymentCyclePagination | null,
+      suppliers: (suppliersResponse?.data ?? []) as SupplierOption[],
+    } satisfies PurchasePaymentsLoaderData
   } catch (error) {
     console.error(error)
     return null
@@ -55,17 +92,23 @@ export const purchasePaymentsLoader = async ({ url }: LoaderFunctionArgs) => {
 }
 
 const PurchasePaymentsIndex = () => {
-  const data = useLoaderData<PurchasePaymentPagination>()
+  const data = useLoaderData<PurchasePaymentsLoaderData | null>()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
 
+  const activeTab = searchParams.get("tab") ?? "on_purchase"
   const activeStatus = searchParams.get("status") ?? "all"
   const searchParam = searchParams.get("search") ?? ""
   const activeYear = searchParams.get("year") ?? "all"
   const activeMonth = searchParams.get("month") ?? "all"
+  const activeCycleStatus = searchParams.get("cycle_status") ?? "all"
+  const cycleSearchParam = searchParams.get("cycle_search") ?? ""
 
   const [selectedPO, setSelectedPO] = useState<PurchaseOrder | null>(null)
   const [openPaymentDialog, setOpenPaymentDialog] = useState<boolean>(false)
+  const [openCycleDialog, setOpenCycleDialog] = useState<boolean>(false)
+
+  const refresh = () => navigate({ search: searchParams.toString() })
 
   const updateSearchParams = (updates: Record<string, string | null>) => {
     const params = new URLSearchParams(searchParams)
@@ -79,15 +122,19 @@ const PurchasePaymentsIndex = () => {
     navigate(`?${params.toString()}`)
   }
 
-  const handleStatusChange = (status: string) => {
+  const handleTabChange = (tab: string) => {
+    updateSearchParams({ tab, page: null, cycle_page: null })
+  }
+
+  const handleStatusChange = (status: string | null) => {
     updateSearchParams({ status: status === "all" ? null : status, page: null })
   }
 
-  const handleYearChange = (year: string) => {
+  const handleYearChange = (year: string | null) => {
     updateSearchParams({ year: year === "all" ? null : year, page: null })
   }
 
-  const handleMonthChange = (month: string) => {
+  const handleMonthChange = (month: string | null) => {
     updateSearchParams({ month: month === "all" ? null : month, page: null })
   }
 
@@ -102,16 +149,44 @@ const PurchasePaymentsIndex = () => {
     updateSearchParams({ page: pageNum })
   }
 
+  const handleCycleStatusChange = (status: string | null) => {
+    updateSearchParams({
+      cycle_status: status === "all" ? null : status,
+      cycle_page: null,
+    })
+  }
+
+  const handleCycleSearch = (term: string) => {
+    updateSearchParams({ cycle_search: term || null, cycle_page: null })
+  }
+
+  const handleCyclePageChange = (pageUrl: string | null) => {
+    if (!pageUrl) return
+    const url = new URL(pageUrl, window.location.origin)
+    const pageNum = url.searchParams.get("page")
+    updateSearchParams({ cycle_page: pageNum })
+  }
+
   const openModal = (po: PurchaseOrder) => {
     setSelectedPO(po)
     setOpenPaymentDialog(true)
   }
 
-  const stats = data?.stats
+  const payments = data?.payments
+  const cycles = data?.cycles
+  const suppliers = data?.suppliers ?? []
+
+  const stats = payments?.stats
   const total = stats?.total ?? 0
   const completed = stats?.completed ?? 0
   const paid = stats?.paid ?? 0
   const totalRemaining = stats?.total_remaining ?? 0
+
+  const cycleStats = cycles?.stats
+  const cycleTotal = cycleStats?.total ?? 0
+  const cycleOpen = cycleStats?.open ?? 0
+  const cyclePaid = cycleStats?.paid ?? 0
+  const cycleRemaining = cycleStats?.total_remaining ?? 0
 
   return (
     <div className="container mx-auto max-w-6xl px-4 py-8">
@@ -135,89 +210,182 @@ const PurchasePaymentsIndex = () => {
               </h1>
             </div>
             <p className="max-w-xl text-sm text-muted-foreground">
-              Record cash and cheque payments for purchase orders across all payment terms. Monitor remaining balances and settlement statuses.
+              Settle pay-on-purchase orders instantly or group credit purchases into
+              supplier payment cycles with a shared cutoff period.
             </p>
           </div>
         </div>
+      </div>
 
-        {/* Stat strip below */}
-        <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
-          <Stat label="Total Orders" value={String(total)} icon={ShoppingCart} valueClassName="text-foreground" />
-          <Stat label="Completed" value={String(completed)} icon={Clock} valueClassName="text-primary" dot="bg-primary" />
-          <Stat label="Fully Settled" value={String(paid)} icon={CheckCircle2} valueClassName="text-emerald-600 dark:text-emerald-500" dot="bg-emerald-500" />
-          <Stat
-            label="Total Remaining"
-            value={`₱${Number(totalRemaining).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-            icon={PhilippinePeso}
-            valueClassName="text-blue-600 dark:text-blue-500"
-            dot="bg-blue-500"
+      <Tabs value={activeTab} onValueChange={handleTabChange}>
+        <TabsList className="mb-6">
+          <TabsTrigger value="on_purchase" className="gap-1.5">
+            <ShoppingCart className="h-4 w-4" />
+            Pay on Purchase
+          </TabsTrigger>
+          <TabsTrigger value="credit" className="gap-1.5">
+            <CalendarRange className="h-4 w-4" />
+            Credit
+          </TabsTrigger>
+        </TabsList>
+
+        {/* ── Pay on Purchase tab ── */}
+        <TabsContent value="on_purchase" className="space-y-6">
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
+            <Stat label="Total Orders" value={String(total)} icon={ShoppingCart} valueClassName="text-foreground" />
+            <Stat label="Completed" value={String(completed)} icon={Clock} valueClassName="text-primary" dot="bg-primary" />
+            <Stat label="Fully Settled" value={String(paid)} icon={CheckCircle2} valueClassName="text-emerald-600 dark:text-emerald-500" dot="bg-emerald-500" />
+            <Stat
+              label="Total Remaining"
+              value={`₱${Number(totalRemaining).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+              icon={PhilippinePeso}
+              valueClassName="text-blue-600 dark:text-blue-500"
+              dot="bg-blue-500"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3 sm:justify-end">
+            <Select value={activeYear} onValueChange={handleYearChange}>
+              <SelectTrigger className="w-[120px]">
+                <SelectValue placeholder="Year" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Years</SelectItem>
+                <SelectItem value="2026">2026</SelectItem>
+                <SelectItem value="2025">2025</SelectItem>
+                <SelectItem value="2024">2024</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={activeMonth} onValueChange={handleMonthChange}>
+              <SelectTrigger className="w-[130px] capitalize">
+                <SelectValue placeholder="Month" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Months</SelectItem>
+                <SelectItem value="january">January</SelectItem>
+                <SelectItem value="february">February</SelectItem>
+                <SelectItem value="march">March</SelectItem>
+                <SelectItem value="april">April</SelectItem>
+                <SelectItem value="may">May</SelectItem>
+                <SelectItem value="june">June</SelectItem>
+                <SelectItem value="july">July</SelectItem>
+                <SelectItem value="august">August</SelectItem>
+                <SelectItem value="september">September</SelectItem>
+                <SelectItem value="october">October</SelectItem>
+                <SelectItem value="november">November</SelectItem>
+                <SelectItem value="december">December</SelectItem>
+              </SelectContent>
+            </Select>
+
+            <Select value={activeStatus} onValueChange={handleStatusChange}>
+              <SelectTrigger className="w-[140px]">
+                <SelectValue placeholder="Status" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Status</SelectItem>
+                <SelectItem value="completed">Completed</SelectItem>
+                <SelectItem value="paid">Paid</SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          {payments ? (
+            <PurchasePaymentTable
+              data={payments}
+              onOpenModal={openModal}
+              onPageChange={handlePageChange}
+              onSearch={handleSearch}
+              initialSearch={searchParam}
+            />
+          ) : (
+            <EmptyPayments />
+          )}
+        </TabsContent>
+
+        {/* ── Credit tab ── */}
+        <TabsContent value="credit" className="space-y-6">
+          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
+            <Stat label="Total Cycles" value={String(cycleTotal)} icon={CalendarRange} valueClassName="text-foreground" />
+            <Stat label="Open" value={String(cycleOpen)} icon={Clock} valueClassName="text-amber-600 dark:text-amber-500" dot="bg-amber-500" />
+            <Stat label="Paid" value={String(cyclePaid)} icon={CheckCircle2} valueClassName="text-emerald-600 dark:text-emerald-500" dot="bg-emerald-500" />
+            <Stat
+              label="Outstanding"
+              value={`₱${Number(cycleRemaining).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+              icon={Wallet}
+              valueClassName="text-blue-600 dark:text-blue-500"
+              dot="bg-blue-500"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <CircleDollarSign className="h-4 w-4" />
+              <span>Credit purchases grouped per supplier cutoff.</span>
+            </div>
+            <div className="flex items-center gap-3">
+              <Select value={activeCycleStatus} onValueChange={handleCycleStatusChange}>
+                <SelectTrigger className="w-[140px]">
+                  <SelectValue placeholder="Status" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">All Status</SelectItem>
+                  <SelectItem value="open">Open</SelectItem>
+                  <SelectItem value="closed">Closed</SelectItem>
+                  <SelectItem value="paid">Paid</SelectItem>
+                </SelectContent>
+              </Select>
+
+              <Button
+                onClick={() => setOpenCycleDialog(true)}
+                className="cursor-pointer gap-1.5 bg-blue-600 text-white hover:bg-blue-700"
+              >
+                <CalendarPlus className="h-4 w-4" />
+                Create Payment Cycle
+              </Button>
+            </div>
+          </div>
+
+          <PaymentCycleTable
+            data={cycles ?? null}
+            onPageChange={handleCyclePageChange}
+            onSearch={handleCycleSearch}
+            initialSearch={cycleSearchParam}
           />
-        </div>
-      </div>
-
-      {/* Filters (Status, Year, Month) */}
-      <div className="mb-6 flex flex-wrap items-center gap-3 sm:justify-end">
-        <Select value={activeYear} onValueChange={handleYearChange}>
-          <SelectTrigger className="w-[120px]">
-            <SelectValue placeholder="Year" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Years</SelectItem>
-            <SelectItem value="2026">2026</SelectItem>
-            <SelectItem value="2025">2025</SelectItem>
-            <SelectItem value="2024">2024</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <Select value={activeMonth} onValueChange={handleMonthChange}>
-          <SelectTrigger className="w-[130px] capitalize">
-            <SelectValue placeholder="Month" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Months</SelectItem>
-            <SelectItem value="january">January</SelectItem>
-            <SelectItem value="february">February</SelectItem>
-            <SelectItem value="march">March</SelectItem>
-            <SelectItem value="april">April</SelectItem>
-            <SelectItem value="may">May</SelectItem>
-            <SelectItem value="june">June</SelectItem>
-            <SelectItem value="july">July</SelectItem>
-            <SelectItem value="august">August</SelectItem>
-            <SelectItem value="september">September</SelectItem>
-            <SelectItem value="october">October</SelectItem>
-            <SelectItem value="november">November</SelectItem>
-            <SelectItem value="december">December</SelectItem>
-          </SelectContent>
-        </Select>
-
-        <Select value={activeStatus} onValueChange={handleStatusChange}>
-          <SelectTrigger className="w-[140px]">
-            <SelectValue placeholder="Status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All Status</SelectItem>
-            <SelectItem value="completed">Completed</SelectItem>
-            <SelectItem value="paid">Paid</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-
-      {/* Purchase Payment Table Component */}
-      <PurchasePaymentTable
-        data={data}
-        onOpenModal={openModal}
-        onPageChange={handlePageChange}
-        onSearch={handleSearch}
-        initialSearch={searchParam}
-      />
+        </TabsContent>
+      </Tabs>
 
       {/* Record Payment Dialog Component */}
       <RecordPaymentDialog
         open={openPaymentDialog}
         onOpenChange={setOpenPaymentDialog}
         purchaseOrder={selectedPO}
-        onSuccess={() => navigate({ search: searchParams.toString() })}
+        onSuccess={refresh}
       />
+
+      {/* Create Payment Cycle Dialog Component */}
+      <CreatePaymentCycleDialog
+        open={openCycleDialog}
+        onOpenChange={setOpenCycleDialog}
+        suppliers={suppliers}
+        onSuccess={refresh}
+      />
+    </div>
+  )
+}
+
+function EmptyPayments() {
+  return (
+    <div className="flex flex-col items-center justify-center gap-3 rounded-xl border bg-card py-16 text-center">
+      <div className="rounded-full bg-muted p-3">
+        <CreditCard className="h-6 w-6 text-muted-foreground" strokeWidth={1.5} />
+      </div>
+      <div>
+        <p className="text-sm font-medium text-foreground">No Purchase Payments Found</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">
+          There are no pay-on-purchase orders to display.
+        </p>
+      </div>
     </div>
   )
 }
