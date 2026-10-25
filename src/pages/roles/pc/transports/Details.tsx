@@ -1,13 +1,16 @@
 // pages/roles/pc/transports/Details.tsx
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Link, useParams } from "react-router-dom"
 import {
   ArrowLeft,
   Calendar,
+  Camera,
   CheckCircle2,
   Clock,
   Download,
   ExternalLink,
+  FileUp,
+  Image as ImageIcon,
   Loader2,
   MapPin,
   Package,
@@ -21,8 +24,16 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
   fetchTransportById,
   downloadTransportReceipt,
+  uploadAcknowledgementReceipt,
 } from "@/services/transport.service"
 import type { Transport, TransportStatus } from "@/types/transport.type"
 import { cn } from "@/lib/utils"
@@ -84,18 +95,30 @@ export default function TransportDetailsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [downloading, setDownloading] = useState(false)
+  const [uploadingReceipt, setUploadingReceipt] = useState(false)
+  const receiptCameraInputRef = useRef<HTMLInputElement>(null)
+  const receiptFileInputRef = useRef<HTMLInputElement>(null)
+  const [receiptPreviewOpen, setReceiptPreviewOpen] = useState(false)
+  const [proofPreviewOpen, setProofPreviewOpen] = useState(false)
 
-  useEffect(() => {
+  const loadTransport = async () => {
     if (!id) return
     setLoading(true)
     setError(null)
 
-    fetchTransportById(id)
-      .then((res) => setTransport(res?.data ?? null))
-      .catch((err) =>
-        setError(err?.response?.data?.message ?? "Failed to load transport.")
-      )
-      .finally(() => setLoading(false))
+    try {
+      const res = await fetchTransportById(id)
+      setTransport(res?.data ?? null)
+    } catch (err: any) {
+      setError(err?.response?.data?.message ?? "Failed to load transport.")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    loadTransport()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id])
 
   const handleDownload = async () => {
@@ -107,6 +130,27 @@ export default function TransportDetailsPage() {
       console.error("Failed to download receipt:", err)
     } finally {
       setDownloading(false)
+    }
+  }
+
+  const handleUploadReceipt = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0]
+    if (!file || !transport) return
+    setUploadingReceipt(true)
+    try {
+      const res = await uploadAcknowledgementReceipt(transport.id, file)
+      if (res?.data) {
+        setTransport(res.data)
+      } else {
+        await loadTransport()
+      }
+    } catch (err: any) {
+      console.error("Failed to upload acknowledgement receipt:", err)
+    } finally {
+      setUploadingReceipt(false)
+      e.target.value = ""
     }
   }
 
@@ -196,14 +240,89 @@ export default function TransportDetailsPage() {
           </div>
         </div>
 
-        <Button onClick={handleDownload} disabled={downloading}>
-          {downloading ? (
-            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-          ) : (
-            <Download className="mr-2 h-4 w-4" />
-          )}
-          {downloading ? "Generating…" : "Download Receipt"}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            ref={receiptCameraInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            onChange={handleUploadReceipt}
+          />
+          <input
+            ref={receiptFileInputRef}
+            type="file"
+            accept="image/*,.pdf"
+            className="hidden"
+            onChange={handleUploadReceipt}
+          />
+          <Button
+            variant="outline"
+            onClick={() => {
+              if (
+                transport.acknowledgement_receipt_url ||
+                transport.acknowledgement_receipt_path
+              )
+                return
+            }}
+            disabled={
+              uploadingReceipt ||
+              !!(
+                transport.acknowledgement_receipt_url ||
+                transport.acknowledgement_receipt_path
+              )
+            }
+          >
+            {uploadingReceipt ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <FileUp className="mr-2 h-4 w-4" />
+            )}
+            {uploadingReceipt
+              ? "Uploading…"
+              : transport.acknowledgement_receipt_url ||
+                  transport.acknowledgement_receipt_path
+                ? "Receipt Uploaded"
+                : "Upload Receipt"}
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              if (
+                transport.acknowledgement_receipt_url ||
+                transport.acknowledgement_receipt_path
+              )
+                return
+              if (
+                window.confirm(
+                  "Take photo with camera? Click Cancel to choose a file instead."
+                )
+              ) {
+                receiptCameraInputRef.current?.click()
+              } else {
+                receiptFileInputRef.current?.click()
+              }
+            }}
+            disabled={
+              uploadingReceipt ||
+              !!(
+                transport.acknowledgement_receipt_url ||
+                transport.acknowledgement_receipt_path
+              )
+            }
+          >
+            Choose Source
+          </Button>
+          <Button onClick={handleDownload} disabled={downloading}>
+            {downloading ? (
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            ) : (
+              <Download className="mr-2 h-4 w-4" />
+            )}
+            {downloading ? "Generating…" : "Download Receipt"}
+          </Button>
+        </div>
       </div>
 
       {/* Status Timeline */}
@@ -457,8 +576,161 @@ export default function TransportDetailsPage() {
               <span className="font-medium">{transport.received_by_name}</span>
             </div>
           )}
+          {(transport.acknowledgement_receipt_url ||
+            transport.acknowledgement_receipt_path ||
+            transport.proof_of_delivery_url) && (
+            <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+              {(transport.acknowledgement_receipt_url ||
+                transport.acknowledgement_receipt_path) && (
+                <>
+                  <div className="flex items-center gap-2">
+                    <FileUp className="h-3.5 w-3.5 text-muted-foreground" />
+                    <span className="text-muted-foreground">
+                      Acknowledgement receipt:
+                    </span>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setReceiptPreviewOpen(true)}
+                  >
+                    View Receipt
+                  </Button>
+                </>
+              )}
+              {transport.proof_of_delivery_url && (
+                <>
+                  <div className="flex items-center gap-2">
+                    <User className="h-3.5 w-3.5 text-muted-foreground" />
+                    <span className="text-muted-foreground">
+                      Proof of delivery (receiver photo):
+                    </span>
+                  </div>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setProofPreviewOpen(true)}
+                  >
+                    View Photo
+                  </Button>
+                </>
+              )}
+            </div>
+          )}
         </CardContent>
       </Card>
+
+      {/* Acknowledgement Receipt Preview Modal */}
+      <Dialog open={receiptPreviewOpen} onOpenChange={setReceiptPreviewOpen}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Acknowledgement Receipt</DialogTitle>
+          </DialogHeader>
+          <div className="max-h-[70vh] overflow-auto rounded-md border bg-muted/20">
+            {(() => {
+              const url =
+                transport.acknowledgement_receipt_url ||
+                (transport.acknowledgement_receipt_path
+                  ? transport.acknowledgement_receipt_path
+                  : "")
+              const lower = (url || "").toLowerCase()
+              if (lower.includes(".pdf")) {
+                return (
+                  <iframe
+                    src={url}
+                    title="Acknowledgement Receipt"
+                    className="h-[70vh] w-full"
+                  />
+                )
+              }
+              return (
+                <img
+                  src={url}
+                  alt="Acknowledgement Receipt"
+                  className="mx-auto max-h-[70vh] w-auto object-contain"
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none"
+                  }}
+                />
+              )
+            })()}
+          </div>
+          <DialogFooter>
+            {(transport.acknowledgement_receipt_url ||
+              transport.acknowledgement_receipt_path) && (
+              <Button
+                onClick={() => {
+                  const url =
+                    transport.acknowledgement_receipt_url ||
+                    transport.acknowledgement_receipt_path!
+                  const link = document.createElement("a")
+                  link.href = url
+                  link.download = `${transport.transport_number}_acknowledgement_receipt`
+                  document.body.appendChild(link)
+                  link.click()
+                  document.body.removeChild(link)
+                }}
+              >
+                <Download className="mr-2 h-4 w-4" />
+                Download Receipt
+              </Button>
+            )}
+            <Button
+              variant="ghost"
+              onClick={() => setReceiptPreviewOpen(false)}
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Proof of Delivery Preview Modal */}
+      <Dialog open={proofPreviewOpen} onOpenChange={setProofPreviewOpen}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Proof of Delivery (Receiver Photo)</DialogTitle>
+          </DialogHeader>
+          <div className="max-h-[70vh] overflow-auto rounded-md border bg-muted/20">
+            <img
+              src={
+                transport.proof_of_delivery_url ||
+                (transport as any).proof_of_delivery_path ||
+                ""
+              }
+              alt="Receiver Photo"
+              className="mx-auto max-h-[70vh] w-auto object-contain"
+              onError={(e) => {
+                e.currentTarget.style.display = "none"
+              }}
+            />
+          </div>
+          <DialogFooter>
+            {(transport.proof_of_delivery_url ||
+              (transport as any).proof_of_delivery_path) && (
+              <Button
+                onClick={() => {
+                  const url =
+                    transport.proof_of_delivery_url ||
+                    (transport as any).proof_of_delivery_path!
+                  const link = document.createElement("a")
+                  link.href = url
+                  link.download = `${transport.transport_number}_receiver_photo`
+                  document.body.appendChild(link)
+                  link.click()
+                  document.body.removeChild(link)
+                }}
+              >
+                <Download className="mr-2 h-4 w-4" />
+                Download Photo
+              </Button>
+            )}
+            <Button variant="ghost" onClick={() => setProofPreviewOpen(false)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

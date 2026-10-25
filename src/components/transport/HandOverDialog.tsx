@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react"
-import { AlertCircle, Loader2 } from "lucide-react"
+import { useEffect, useRef, useState } from "react"
+import { AlertCircle, Camera, Image as ImageIcon, Loader2, X } from "lucide-react"
 import {
   Dialog,
   DialogContent,
@@ -28,6 +28,10 @@ export function HandOverDialog({ open, onOpenChange, trip, onSuccess }: Props) {
   const [notes, setNotes] = useState("")
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [photoFile, setPhotoFile] = useState<File | null>(null)
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null)
+  const cameraInputRef = useRef<HTMLInputElement>(null)
+  const galleryInputRef = useRef<HTMLInputElement>(null)
 
   // Reset when dialog opens/closes
   useEffect(() => {
@@ -36,13 +40,43 @@ export function HandOverDialog({ open, onOpenChange, trip, onSuccess }: Props) {
       setNotes("")
       setError(null)
       setSubmitting(false)
+      setPhotoFile(null)
+      setPhotoPreview(null)
     }
   }, [open])
+
+  useEffect(() => {
+    if (!photoFile) {
+      setPhotoPreview(null)
+      return
+    }
+    const url = URL.createObjectURL(photoFile)
+    setPhotoPreview(url)
+    return () => URL.revokeObjectURL(url)
+  }, [photoFile])
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      setPhotoFile(file)
+      if (error) setError(null)
+    }
+    e.target.value = ""
+  }
+
+  const removePhoto = () => {
+    setPhotoFile(null)
+    setPhotoPreview(null)
+  }
 
   const submit = async () => {
     if (!trip) return
     if (!receivedBy.trim()) {
       setError("Please enter the recipient's name.")
+      return
+    }
+    if (!photoFile) {
+      setError("Please take or upload a photo of the receiver.")
       return
     }
 
@@ -53,6 +87,8 @@ export function HandOverDialog({ open, onOpenChange, trip, onSuccess }: Props) {
       await handOverTransport(trip.id, {
         received_by_name: receivedBy.trim(),
         rider_notes: notes.trim() || null,
+        receiver_photo: photoFile,
+        proof_of_delivery: photoFile,
       })
 
       onSuccess?.()
@@ -137,6 +173,74 @@ export function HandOverDialog({ open, onOpenChange, trip, onSuccess }: Props) {
               rows={3}
               className="resize-none"
             />
+          </div>
+
+          <Separator />
+
+          <div className="space-y-2">
+            <Label>
+              Photo of receiver <span className="text-destructive">*</span>
+            </Label>
+            <p className="text-xs text-muted-foreground">
+              Take a photo with your camera or choose from your albums.
+            </p>
+            <input
+              ref={cameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={handlePhotoChange}
+            />
+            <input
+              ref={galleryInputRef}
+              type="file"
+              accept="image/*"
+              className="hidden"
+              onChange={handlePhotoChange}
+            />
+            {photoPreview ? (
+              <div className="relative overflow-hidden rounded-lg border">
+                <img
+                  src={photoPreview}
+                  alt="Receiver photo preview"
+                  className="h-48 w-full object-cover"
+                />
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="icon"
+                  className="absolute right-2 top-2 h-7 w-7"
+                  onClick={removePhoto}
+                  disabled={submitting}
+                >
+                  <X className="h-4 w-4" />
+                </Button>
+              </div>
+            ) : (
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => cameraInputRef.current?.click()}
+                  disabled={submitting}
+                >
+                  <Camera className="mr-2 h-4 w-4" />
+                  Open Camera
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="flex-1"
+                  onClick={() => galleryInputRef.current?.click()}
+                  disabled={submitting}
+                >
+                  <ImageIcon className="mr-2 h-4 w-4" />
+                  Choose from Albums
+                </Button>
+              </div>
+            )}
           </div>
         </div>
 
