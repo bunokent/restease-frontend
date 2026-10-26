@@ -7,12 +7,18 @@ import {
   MapPin,
   Package,
   Phone,
+  Receipt,
   Truck,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Separator } from "@/components/ui/separator"
+import {
+  downloadProofOfDelivery,
+  downloadAcknowledgementReceipt,
+  fetchMyTrips,
+} from "@/services/transport.service"
 import type { Transport, TransportStatus } from "@/types/transport.type"
 
 interface Props {
@@ -31,7 +37,7 @@ const STATUS_BADGE: Record<
   assigned: {
     label: "Assigned",
     className:
-      "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20",
+      "bg-blue-500/10 text-blue-600 dark:text-blue-300 border-blue-500/20",
   },
   picked_up: {
     label: "Picked Up",
@@ -83,6 +89,7 @@ export function RiderTripCard({
   const badge = STATUS_BADGE[trip.status] ?? STATUS_BADGE.pending
   const itemsCount = trip.items?.length ?? 0
   const [proofExpanded, setProofExpanded] = useState(false)
+  const [receiptExpanded, setReceiptExpanded] = useState(false)
 
   return (
     <Card className="overflow-hidden">
@@ -206,35 +213,79 @@ export function RiderTripCard({
               variant="ghost"
               size="sm"
               onClick={() => setProofExpanded((prev) => !prev)}
-              className="w-full flex items-center justify-between text-xs font-medium text-muted-foreground hover:text-foreground border-b border-b-transparent hover:border-b-muted/30 px-2 py-1.5"
+              className="flex w-full items-center justify-between border-b border-b-transparent px-2 py-1.5 text-xs font-medium text-muted-foreground hover:border-b-muted/30 hover:text-foreground"
             >
               <span className="flex items-center gap-1.5">
-                {proofExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                {proofExpanded ? (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                )}
                 Proof of Delivery
               </span>
             </Button>
             {proofExpanded && (
-              <div className="rounded-lg border bg-muted/50 p-3 mt-1">
+              <div className="mt-1 rounded-lg border bg-muted/50 p-3">
                 <img
                   src={trip.proof_of_delivery_url}
                   alt="Proof of Delivery"
-                  className="mx-auto max-h-52 w-auto object-contain rounded-md"
+                  className="mx-auto max-h-52 w-auto rounded-md object-contain"
                 />
                 <Button
                   size="sm"
                   variant="outline"
-                  className="w-full mt-3"
-                  onClick={() => {
-                    const link = document.createElement("a")
-                    link.href = trip.proof_of_delivery_url!
-                    link.download = `${trip.transport_number}_proof_of_delivery`
-                    document.body.appendChild(link)
-                    link.click()
-                    document.body.removeChild(link)
-                  }}
+                  className="mt-3 w-full"
+                  onClick={() =>
+                    downloadProofOfDelivery(trip.id, trip.transport_number)
+                  }
                 >
                   <Download className="mr-1.5 h-3.5 w-3.5" />
                   Download Photo
+                </Button>
+              </div>
+            )}
+          </>
+        )}
+
+        {/* Acknowledgement Receipt (collapsible) */}
+        {trip.acknowledgement_receipt_url && (
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setReceiptExpanded((prev) => !prev)}
+              className="flex w-full items-center justify-between border-b border-b-transparent px-2 py-1.5 text-xs font-medium text-muted-foreground hover:border-b-muted/30 hover:text-foreground"
+            >
+              <span className="flex items-center gap-1.5">
+                {receiptExpanded ? (
+                  <ChevronUp className="h-3.5 w-3.5" />
+                ) : (
+                  <ChevronDown className="h-3.5 w-3.5" />
+                )}
+                Acknowledgement Receipt
+              </span>
+            </Button>
+            {receiptExpanded && (
+              <div className="mt-1 rounded-lg border bg-muted/50 p-3">
+                <img
+                  src={trip.acknowledgement_receipt_url}
+                  alt="Acknowledgement Receipt"
+                  className="mx-auto max-h-52 w-auto rounded-md object-contain"
+                />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-3 w-full"
+                  onClick={() =>
+                    downloadAcknowledgementReceipt(
+                      trip.id,
+                      trip.transport_number
+                    )
+                  }
+                >
+                  <Receipt className="mr-1.5 h-3.5 w-3.5" />
+                  Download Receipt
                 </Button>
               </div>
             )}

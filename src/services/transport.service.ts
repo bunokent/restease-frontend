@@ -307,3 +307,52 @@ export const uploadAcknowledgementReceipt = async (
   )
   return response.data
 }
+export const downloadProofOfDelivery = async (
+  id: string,
+  transportNumber: string
+) => {
+  const response = await api.get(`/api/transports/${id}/proof-of-delivery`, {
+    responseType: "blob",
+  })
+
+  const headerType = response.headers["content-type"]
+  const contentType = typeof headerType === "string" ? headerType : "image/jpeg"
+
+  const blob = new Blob([response.data], { type: contentType })
+
+  const url = window.URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.href = url
+  link.download = `${transportNumber}_proof_of_delivery`
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  window.URL.revokeObjectURL(url)
+}
+
+export const downloadAcknowledgementReceipt = async (
+  id: string,
+  transportNumber: string
+) => {
+  const response = await api.get(
+    `/api/transports/${id}/acknowledgement-receipt`,
+    {
+      responseType: "blob",
+    }
+  )
+
+  const headerType = response.headers["content-type"]
+  const contentType =
+    typeof headerType === "string" ? headerType : "application/pdf"
+
+  const blob = new Blob([response.data], { type: contentType })
+
+  const url = window.URL.createObjectURL(blob)
+  const link = document.createElement("a")
+  link.href = url
+  link.download = `${transportNumber}_acknowledgement_receipt.pdf`
+  document.body.appendChild(link)
+  link.click()
+  document.body.removeChild(link)
+  window.URL.revokeObjectURL(url)
+}
