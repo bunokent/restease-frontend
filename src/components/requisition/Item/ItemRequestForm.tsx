@@ -86,8 +86,8 @@ const getDefaultNeededDate = () => {
 const jobOrderLabel = (job?: JobOrderSummary | null) => {
     if (!job) return "Job order";
     const identity = job.serial_num
-        ? `Job Order ${job.serial_num}`
-        : `Job Order #${job.id}`;
+        ? `${job.serial_num}`
+        : `${job.id}`;
     return job.casket_name ? `${identity} · ${job.casket_name}` : identity;
 };
 
@@ -291,6 +291,8 @@ export default function RequestForm({ onSuccess }: Props) {
             console.error(error);
         }
     }
+
+    console.log(jobOrders)
 
     async function getItemDetails(itemId: string) {
         if (!itemId) return;
@@ -1106,7 +1108,7 @@ export default function RequestForm({ onSuccess }: Props) {
                                                   )
                                               )
                                             : jobOrders.length === 0
-                                            ? "No job orders assigned"
+                                            ? "No active job orders"
                                             : "No job order"}
                                     </SelectValue>
                                 </TruncatedSelectTrigger>
