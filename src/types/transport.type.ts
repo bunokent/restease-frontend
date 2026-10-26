@@ -77,7 +77,7 @@ export interface Transport {
   rider_notes: string | null
   failure_reason: string | null
   proof_of_delivery_path: string | null
-  proof_of_delivery_url: string | null
+  proof_of_delivery_url?: string | null
   received_by_name: string | null
   acknowledgement_receipt_path?: string | null
   acknowledgement_receipt_url?: string | null
@@ -207,8 +207,16 @@ export interface TransportResponse {
   message: string
 }
 
+// export interface TransportListResponse { commented for testing
+//   data: Transport[]
+//   message: string
+// }
+
 export interface TransportListResponse {
-  data: Transport[]
+  data: {
+    transports: Transport[]
+    meta: TransportListMeta
+  }
   message: string
 }
 
@@ -231,12 +239,4 @@ export interface TransportListMeta {
   total: number
   from: number | null
   to: number | null
-}
-
-export interface TransportListResponse {
-  data: {
-    transports: Transport[]
-    meta: TransportListMeta
-  }
-  message: string
 }

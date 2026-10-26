@@ -1,4 +1,14 @@
-import { CalendarClock, MapPin, Package, Phone, Truck } from "lucide-react"
+import { useState } from "react"
+import {
+  CalendarClock,
+  ChevronDown,
+  ChevronUp,
+  Download,
+  MapPin,
+  Package,
+  Phone,
+  Truck,
+} from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -7,10 +17,10 @@ import type { Transport, TransportStatus } from "@/types/transport.type"
 
 interface Props {
   trip: Transport
-  onPickUp: (trip: Transport) => void | Promise<void>
-  onStartTransit: (trip: Transport) => void | Promise<void>
-  onHandOver: (trip: Transport) => void
-  onReportFailure: (trip: Transport) => void
+  onPickUp?: (trip: Transport) => void | Promise<void>
+  onStartTransit?: (trip: Transport) => void | Promise<void>
+  onHandOver?: (trip: Transport) => void
+  onReportFailure?: (trip: Transport) => void
 }
 
 const STATUS_BADGE: Record<
@@ -72,6 +82,7 @@ export function RiderTripCard({
 }: Props) {
   const badge = STATUS_BADGE[trip.status] ?? STATUS_BADGE.pending
   const itemsCount = trip.items?.length ?? 0
+  const [proofExpanded, setProofExpanded] = useState(false)
 
   return (
     <Card className="overflow-hidden">
@@ -134,14 +145,14 @@ export function RiderTripCard({
 
         {/* Actions per status */}
         <div className="flex flex-wrap gap-2 pt-1">
-          {trip.status === "assigned" && (
+          {trip.status === "assigned" && onPickUp && (
             <Button size="sm" className="flex-1" onClick={() => onPickUp(trip)}>
               <Truck className="mr-1.5 h-4 w-4" />
               Confirm Pick Up
             </Button>
           )}
 
-          {trip.status === "picked_up" && (
+          {trip.status === "picked_up" && onStartTransit && (
             <Button
               size="sm"
               className="flex-1"
@@ -151,7 +162,7 @@ export function RiderTripCard({
             </Button>
           )}
 
-          {trip.status === "in_transit" && (
+          {trip.status === "in_transit" && onHandOver && onReportFailure && (
             <>
               <Button
                 size="sm"
@@ -186,6 +197,49 @@ export function RiderTripCard({
             <p className="text-xs text-destructive">{trip.failure_reason}</p>
           )}
         </div>
+
+        {/* Proof of Delivery Preview (collapsible) */}
+        {trip.proof_of_delivery_url && (
+          <>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setProofExpanded((prev) => !prev)}
+              className="w-full flex items-center justify-between text-xs font-medium text-muted-foreground hover:text-foreground border-b border-b-transparent hover:border-b-muted/30 px-2 py-1.5"
+            >
+              <span className="flex items-center gap-1.5">
+                {proofExpanded ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+                Proof of Delivery
+              </span>
+            </Button>
+            {proofExpanded && (
+              <div className="rounded-lg border bg-muted/50 p-3 mt-1">
+                <img
+                  src={trip.proof_of_delivery_url}
+                  alt="Proof of Delivery"
+                  className="mx-auto max-h-52 w-auto object-contain rounded-md"
+                />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="w-full mt-3"
+                  onClick={() => {
+                    const link = document.createElement("a")
+                    link.href = trip.proof_of_delivery_url!
+                    link.download = `${trip.transport_number}_proof_of_delivery`
+                    document.body.appendChild(link)
+                    link.click()
+                    document.body.removeChild(link)
+                  }}
+                >
+                  <Download className="mr-1.5 h-3.5 w-3.5" />
+                  Download Photo
+                </Button>
+              </div>
+            )}
+          </>
+        )}
       </CardContent>
     </Card>
   )

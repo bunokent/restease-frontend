@@ -100,6 +100,9 @@ export default function TransportDetailsPage() {
   const receiptFileInputRef = useRef<HTMLInputElement>(null)
   const [receiptPreviewOpen, setReceiptPreviewOpen] = useState(false)
   const [proofPreviewOpen, setProofPreviewOpen] = useState(false)
+  const [receiptModalOpen, setReceiptModalOpen] = useState(false)
+  const [selectedReceiptFile, setSelectedReceiptFile] = useState<File | null>(null)
+  const [receiptFilePreview, setReceiptFilePreview] = useState<string | null>(null)
 
   const loadTransport = async () => {
     if (!id) return
@@ -133,16 +136,32 @@ export default function TransportDetailsPage() {
     }
   }
 
-  const handleUploadReceipt = async (
+  const handleReceiptFileSelect = (
     e: React.ChangeEvent<HTMLInputElement>
   ) => {
     const file = e.target.files?.[0]
-    if (!file || !transport) return
+    if (!file) return
+    setSelectedReceiptFile(file)
+    setReceiptFilePreview(URL.createObjectURL(file))
+    e.target.value = ""
+  }
+
+  const handleConfirmUpload = async () => {
+    if (!selectedReceiptFile || !transport) return
     setUploadingReceipt(true)
     try {
-      const res = await uploadAcknowledgementReceipt(transport.id, file)
+      const res = await uploadAcknowledgementReceipt(
+        transport.id,
+        selectedReceiptFile
+      )
       if (res?.data) {
         setTransport(res.data)
+        setReceiptModalOpen(false)
+        setSelectedReceiptFile(null)
+        if (receiptFilePreview) {
+          URL.revokeObjectURL(receiptFilePreview)
+          setReceiptFilePreview(null)
+        }
       } else {
         await loadTransport()
       }
@@ -150,7 +169,6 @@ export default function TransportDetailsPage() {
       console.error("Failed to upload acknowledgement receipt:", err)
     } finally {
       setUploadingReceipt(false)
-      e.target.value = ""
     }
   }
 
@@ -174,7 +192,7 @@ export default function TransportDetailsPage() {
             <p className="text-xs text-muted-foreground">
               {error ?? "The transport may have been deleted."}
             </p>
-            <Button variant="outline" size="sm" asChild className="mt-2">
+            <Button variant="outline" size="sm" className="mt-2">
               <Link to="/pc/transports">Back to Transports</Link>
             </Button>
           </CardContent>
@@ -220,7 +238,7 @@ export default function TransportDetailsPage() {
       {/* Header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex items-start gap-4">
-          <Button variant="ghost" size="icon" asChild className="-ml-2">
+          <Button variant="ghost" size="icon" className="-ml-2">
             <Link to="/pc/transports">
               <ArrowLeft className="h-4 w-4" />
             </Link>
@@ -247,24 +265,18 @@ export default function TransportDetailsPage() {
             accept="image/*"
             capture="environment"
             className="hidden"
-            onChange={handleUploadReceipt}
+            onChange={handleReceiptFileSelect}
           />
           <input
             ref={receiptFileInputRef}
             type="file"
             accept="image/*,.pdf"
             className="hidden"
-            onChange={handleUploadReceipt}
+            onChange={handleReceiptFileSelect}
           />
           <Button
             variant="outline"
-            onClick={() => {
-              if (
-                transport.acknowledgement_receipt_url ||
-                transport.acknowledgement_receipt_path
-              )
-                return
-            }}
+            onClick={() => setReceiptModalOpen(true)}
             disabled={
               uploadingReceipt ||
               !!(
@@ -284,35 +296,6 @@ export default function TransportDetailsPage() {
                   transport.acknowledgement_receipt_path
                 ? "Receipt Uploaded"
                 : "Upload Receipt"}
-          </Button>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              if (
-                transport.acknowledgement_receipt_url ||
-                transport.acknowledgement_receipt_path
-              )
-                return
-              if (
-                window.confirm(
-                  "Take photo with camera? Click Cancel to choose a file instead."
-                )
-              ) {
-                receiptCameraInputRef.current?.click()
-              } else {
-                receiptFileInputRef.current?.click()
-              }
-            }}
-            disabled={
-              uploadingReceipt ||
-              !!(
-                transport.acknowledgement_receipt_url ||
-                transport.acknowledgement_receipt_path
-              )
-            }
-          >
-            Choose Source
           </Button>
           <Button onClick={handleDownload} disabled={downloading}>
             {downloading ? (
@@ -693,11 +676,7 @@ export default function TransportDetailsPage() {
           </DialogHeader>
           <div className="max-h-[70vh] overflow-auto rounded-md border bg-muted/20">
             <img
-              src={
-                transport.proof_of_delivery_url ||
-                (transport as any).proof_of_delivery_path ||
-                ""
-              }
+              src={transport.proof_of_delivery_url || ""}
               alt="Receiver Photo"
               className="mx-auto max-h-[70vh] w-auto object-contain"
               onError={(e) => {
@@ -706,13 +685,10 @@ export default function TransportDetailsPage() {
             />
           </div>
           <DialogFooter>
-            {(transport.proof_of_delivery_url ||
-              (transport as any).proof_of_delivery_path) && (
+            {transport.proof_of_delivery_url && (
               <Button
                 onClick={() => {
-                  const url =
-                    transport.proof_of_delivery_url ||
-                    (transport as any).proof_of_delivery_path!
+                  const url = transport.proof_of_delivery_url!
                   const link = document.createElement("a")
                   link.href = url
                   link.download = `${transport.transport_number}_receiver_photo`
@@ -727,6 +703,101 @@ export default function TransportDetailsPage() {
             )}
             <Button variant="ghost" onClick={() => setProofPreviewOpen(false)}>
               Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Upload Acknowledgement Receipt Modal */}
+      <Dialog open={receiptModalOpen} onOpenChange={setReceiptModalOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Upload Acknowledgement Receipt</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            {selectedReceiptFile ? (
+              <>
+                <div className="flex items-center gap-2 text-sm">
+                  <FileUp className="h-4 w-4 text-muted-foreground" />
+                  <span className="font-medium">
+                    {selectedReceiptFile.name}
+                  </span>
+                </div>
+                <div className="max-h-[40vh] overflow-auto rounded-md border bg-muted/20">
+                  {selectedReceiptFile.type === "application/pdf" ? (
+                    <iframe
+                      src={receiptFilePreview || ""}
+                      title="Receipt Preview"
+                      className="h-[40vh] w-full"
+                    />
+                  ) : (
+                    <img
+                      src={receiptFilePreview || ""}
+                      alt="Receipt preview"
+                      className="mx-auto max-h-[40vh] w-auto object-contain"
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none"
+                      }}
+                    />
+                  )}
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setSelectedReceiptFile(null)
+                    if (receiptFilePreview) {
+                      URL.revokeObjectURL(receiptFilePreview)
+                      setReceiptFilePreview(null)
+                    }
+                  }}
+                >
+                  Remove file
+                </Button>
+              </>
+            ) : (
+              <div className="flex flex-col gap-2">
+                <p className="text-xs text-muted-foreground">
+                  Choose how to upload the receipt:
+                </p>
+                <Button
+                  variant="outline"
+                  onClick={() => receiptCameraInputRef.current?.click()}
+                  disabled={uploadingReceipt}
+                >
+                  <Camera className="mr-2 h-4 w-4" />
+                  Open Camera
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => receiptFileInputRef.current?.click()}
+                  disabled={uploadingReceipt}
+                >
+                  <ImageIcon className="mr-2 h-4 w-4" />
+                  Choose File
+                </Button>
+              </div>
+            )}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="ghost"
+              onClick={() => {
+                setReceiptModalOpen(false)
+                setSelectedReceiptFile(null)
+                if (receiptFilePreview) {
+                  URL.revokeObjectURL(receiptFilePreview)
+                  setReceiptFilePreview(null)
+                }
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={handleConfirmUpload}
+              disabled={!selectedReceiptFile || uploadingReceipt}
+            >
+              {uploadingReceipt ? "Uploading…" : "Confirm Upload"}
             </Button>
           </DialogFooter>
         </DialogContent>
