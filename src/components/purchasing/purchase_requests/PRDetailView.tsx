@@ -20,6 +20,7 @@ import {
   HashIcon,
   UserIcon,
   FileTextIcon,
+  HammerIcon,
 } from "lucide-react"
 import { format } from "date-fns"
 import type { PurchaseRequestDetail } from "@/pages/roles/pc/purchase_requests/Details.tsx"
@@ -339,6 +340,24 @@ export function PRDetailView({ request }: PRDetailViewProps) {
                             {item.item_detail?.item?.unit && (
                               <div className="mt-0.5 text-xs text-muted-foreground">
                                 Unit: {item.item_detail.item.unit}
+                              </div>
+                            )}
+
+                            {item.job_order && (
+                              <div className="mt-1.5 flex flex-wrap items-center gap-x-1 gap-y-0.5 rounded-md bg-muted/50 px-2 py-1 text-[11px]">
+                                <HammerIcon className="h-3 w-3 shrink-0 text-muted-foreground" />
+                                <span className="font-medium text-foreground/80">
+                                  Job Order:
+                                </span>
+                                <span className="font-medium">
+                                  {item.job_order.serial_num ??
+                                    `#${item.job_order.id}`}
+                                </span>
+                                {item.job_order.casket_name && (
+                                  <span className="text-muted-foreground">
+                                    · {item.job_order.casket_name}
+                                  </span>
+                                )}
                               </div>
                             )}
 

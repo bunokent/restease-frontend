@@ -1,5 +1,6 @@
 import type { AxiosError } from "axios";
 import { api } from "@/lib/axios";
+import type { JobOrderSummary } from "@/types/manufacturing.type";
 import type {
     CreateJobRequest,
     UpdateJobRequest,
@@ -65,6 +66,47 @@ export const fetchUserRequest = async (requestId: string) => {
     } catch (error) {
         throw error as AxiosError;
     }
+}
+
+/** Payload returned by the manufacturing dashboard resource. */
+interface DashboardJobOrder {
+    id: number;
+    deadline: string | null;
+    casket?: {
+        type?: string | null;
+        color?: string | null;
+        size?: string | null;
+    } | null;
+    manufactured_casket?: {
+        serial_num?: string | null;
+        status?: JobOrderSummary["status"];
+    } | null;
+}
+
+/**
+ * Job orders the signed-in manufacturing worker can attach to a request item.
+ * Only carpenters, painters, and designers have job orders to choose from.
+ */
+export async function fetchSelectableJobOrders(
+    userId: string
+): Promise<JobOrderSummary[]> {
+    const response = await api.get<{ data: DashboardJobOrder[] }>(
+        `/api/item-request/job-orders/${userId}`
+    );
+
+    return (response.data.data ?? []).map((job) => {
+        const casketLabel = [job.casket?.color, job.casket?.type]
+            .filter(Boolean)
+            .join(" ");
+
+        return {
+            id: job.id,
+            serial_num: job.manufactured_casket?.serial_num ?? null,
+            status: job.manufactured_casket?.status ?? null,
+            casket_name: casketLabel ? `${casketLabel} Casket` : null,
+            deadline: job.deadline ?? null,
+        };
+    });
 }
 
 export const createRequest = async (data: FormData) => {

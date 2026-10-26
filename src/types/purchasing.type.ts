@@ -3,6 +3,7 @@
  */
 import type { Employee } from "@/types/hris.type.ts"
 import type { Casket, ItemInventoryLog, ItemInventoryLogPagination } from "@/types/inventory.type.ts"
+import type { JobOrderSummary } from "@/types/manufacturing.type.ts"
 import type { Pagination } from "./shared.types"
 
 export interface SupplierRequest {
@@ -325,6 +326,7 @@ export interface RequestItem {
   id: number
   request_id: string
   item_detail_id: ItemDetail["id"]
+  casket_request_id?: number | null
   quantity: string
   status: string
   reason: string
@@ -335,6 +337,9 @@ export interface RequestItem {
   // relationship
   item_detail?: ItemDetail
   request?: Request
+
+  /** Compact job-order reference, present when the item is linked. */
+  job_order?: JobOrderSummary | null
 
   // convert to po
   consumed_quantity?: number

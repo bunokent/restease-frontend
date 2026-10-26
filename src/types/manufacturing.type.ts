@@ -89,6 +89,18 @@ export interface CasketRequest {
   manufactured_casket?: ManufacturedCasket
 }
 
+/**
+ * Compact job-order reference attached to a request item.
+ * Mirrors the backend `RequestItem::job_order` accessor.
+ */
+export interface JobOrderSummary {
+  id: number
+  serial_num: string | null
+  status: ManufacturedCasketStatus | null
+  casket_name: string | null
+  deadline: string | null
+}
+
 // ✅ Status union — matches backend enum
 export type ManufacturedCasketStatus =
   | "pending"

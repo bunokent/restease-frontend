@@ -17,12 +17,15 @@ import type {
     RequestItem,
     UpdateRequestItemPayload,
 } from "@/types/requisition.type";
+import type { JobOrderSummary } from "@/types/manufacturing.type";
 import {
     fetchItems,
     fetchItemDetails,
+    fetchSelectableJobOrders,
     updateRequestItem,
     addRequestItem,
 } from "@/services/requisition.service";
+import { useAuth } from "@/contexts/AuthContext";
 
 import {
     Sheet,
@@ -52,9 +55,19 @@ interface Props {
 }
 
 const OTHER = "__other__";
+const NO_JOB_ORDER = "__none__";
+const MANUFACTURING_ROLES = ["carpenter", "painter", "designer"];
 
 function todayISO() {
     return new Date().toISOString().split("T")[0];
+}
+
+function jobOrderLabel(job?: JobOrderSummary | null) {
+    if (!job) return "Job order";
+    const identity = job.serial_num
+        ? `${job.serial_num}`
+        : `${job.id}`;
+    return job.casket_name ? `${identity} · ${job.casket_name}` : identity;
 }
 
 export default function RequestItemEditModal({
@@ -66,12 +79,19 @@ export default function RequestItemEditModal({
 }: Props) {
     const isEditMode = item !== null;
     const fileInputRef = useRef<HTMLInputElement>(null);
+    const { user } = useAuth();
+    const userId = user?.id;
+    const canLinkJobOrder = MANUFACTURING_ROLES.includes(
+        user?.active_role ?? ""
+    );
 
     // ---- Master data ----
     const [allItems, setAllItems] = useState<Item[]>([]);
     const [loadingItems, setLoadingItems] = useState(false);
     const [itemDetails, setItemDetails] = useState<Record<string, ItemDetail[]>>({});
     const [loadingDetails, setLoadingDetails] = useState(false);
+    const [jobOrders, setJobOrders] = useState<JobOrderSummary[]>([]);
+    const [loadingJobOrders, setLoadingJobOrders] = useState(false);
 
     // ---- Form state ----
     const [selectedItemId, setSelectedItemId] = useState<string>("");
@@ -96,6 +116,7 @@ export default function RequestItemEditModal({
     const [quantity, setQuantity] = useState<number>(1);
     const [reason, setReason] = useState("");
     const [neededAt, setNeededAt] = useState<string>("");
+    const [jobOrderId, setJobOrderId] = useState<string>("");
 
     const [saving, setSaving] = useState(false);
 
@@ -126,6 +147,31 @@ export default function RequestItemEditModal({
         };
     }, [open]);
 
+    // ---- Load the worker's job orders ----
+    useEffect(() => {
+        if (!open || !userId || !canLinkJobOrder) return;
+
+        let cancelled = false;
+
+        async function loadJobOrders() {
+            setLoadingJobOrders(true);
+            try {
+                const jobs = await fetchSelectableJobOrders(userId!);
+                if (!cancelled) setJobOrders(jobs);
+            } catch {
+                if (!cancelled) setJobOrders([]);
+            } finally {
+                if (!cancelled) setLoadingJobOrders(false);
+            }
+        }
+
+        loadJobOrders();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [open, userId, canLinkJobOrder]);
+
     // ---- Prefill form when item changes ----
     useEffect(() => {
         if (!open) return;
@@ -148,6 +194,7 @@ export default function RequestItemEditModal({
             setImageFile(null);
             setImagePreview(null);
             setRemoveExistingImage(false);
+            setJobOrderId("");
             return;
         }
 
@@ -167,6 +214,9 @@ export default function RequestItemEditModal({
         setImageFile(null);
         setImagePreview(null);
         setRemoveExistingImage(false);
+        setJobOrderId(
+            item.casket_request_id ? String(item.casket_request_id) : ""
+        );
     }, [item, open]);
 
     // ---- Cleanup preview URL on unmount / change ----
@@ -263,6 +313,13 @@ export default function RequestItemEditModal({
             quantity,
             reason: reason.trim() || null,
             needed_at: neededAt || null,
+            ...(canLinkJobOrder
+                ? {
+                      casket_request_id: jobOrderId
+                          ? Number(jobOrderId)
+                          : null,
+                  }
+                : {}),
         };
 
         // Case 1: brand-new item + detail
@@ -306,6 +363,8 @@ export default function RequestItemEditModal({
         quantity,
         reason,
         neededAt,
+        jobOrderId,
+        canLinkJobOrder,
     ]);
 
     const canSave = payload !== null && !saving;
@@ -643,6 +702,65 @@ export default function RequestItemEditModal({
                                     />
                                 </div>
                             )}
+                        </div>
+                    )}
+
+                    {/* JOB ORDER (manufacturing roles only) */}
+                    {canLinkJobOrder && (
+                        <div className="space-y-1.5">
+                            <Label className="text-xs">Related Job Order</Label>
+                            <Select
+                                value={jobOrderId || NO_JOB_ORDER}
+                                onValueChange={(value) =>
+                                    setJobOrderId(
+                                        !value || value === NO_JOB_ORDER
+                                            ? ""
+                                            : value
+                                    )
+                                }
+                                disabled={loadingJobOrders}
+                            >
+                                <SelectTrigger className="w-full h-9">
+                                    <SelectValue
+                                        placeholder={
+                                            loadingJobOrders
+                                                ? "Loading job orders..."
+                                                : "Select a job order"
+                                        }
+                                    >
+                                        {loadingJobOrders
+                                            ? "Loading job orders..."
+                                            : jobOrderId
+                                            ? jobOrderLabel(
+                                                  jobOrders.find(
+                                                      (job) =>
+                                                          String(job.id) ===
+                                                          jobOrderId
+                                                  )
+                                              )
+                                            : jobOrders.length === 0
+                                            ? "No active job orders"
+                                            : "No job order"}
+                                    </SelectValue>
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value={NO_JOB_ORDER}>
+                                        No job order
+                                    </SelectItem>
+                                    {jobOrders.map((job) => (
+                                        <SelectItem
+                                            key={job.id}
+                                            value={String(job.id)}
+                                        >
+                                            {jobOrderLabel(job)}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <p className="text-[11px] text-muted-foreground">
+                                Link this item to one of your assigned casket
+                                job orders.
+                            </p>
                         </div>
                     )}
 
