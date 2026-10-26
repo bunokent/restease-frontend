@@ -729,23 +729,38 @@ export function PurchaseOrderDetails({
                 </div>
               ) : (
                 <div className="divide-y divide-border">
-                  {deliveries.map((delivery) => (
-                    <Link
-                      key={delivery.id}
-                      to={`/${roleSegment}/deliveries/${delivery.id}`}
-                      className="block px-4 py-3 transition-colors hover:bg-muted/40"
-                    >
-                      <div className="font-mono text-sm font-semibold">
-                        {delivery.delivery_number}
-                      </div>
-                      <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <ClockIcon className="h-3 w-3 shrink-0" />
-                        <span className="truncate">
-                          {formatDateTime(delivery.delivered_at)}
-                        </span>
-                      </div>
-                    </Link>
-                  ))}
+                  {deliveries.map((delivery) => {
+                    const isInternal = delivery.delivery_source === "internal"
+                    const rider = delivery.rider
+                    const riderName = rider
+                      ? [rider.f_name, rider.l_name].filter(Boolean).join(" ")
+                      : null
+
+                    return (
+                      <Link
+                        key={delivery.id}
+                        to={`/${roleSegment}/deliveries/${delivery.id}`}
+                        className="block px-4 py-3 transition-colors hover:bg-muted/40"
+                      >
+                        <div className="font-mono text-sm font-semibold">
+                          {isInternal
+                            ? (riderName ?? "Internal delivery")
+                            : (delivery.delivery_number ?? "—")}
+                        </div>
+                        {isInternal && rider?.code ? (
+                          <div className="mt-0.5 text-xs text-muted-foreground">
+                            Rider Code: {rider.code}
+                          </div>
+                        ) : null}
+                        <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <ClockIcon className="h-3 w-3 shrink-0" />
+                          <span className="truncate">
+                            {formatDateTime(delivery.delivered_at)}
+                          </span>
+                        </div>
+                      </Link>
+                    )
+                  })}
                 </div>
               )}
             </CardContent>

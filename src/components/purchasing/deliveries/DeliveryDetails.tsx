@@ -114,6 +114,8 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
     delivery.type === "return" || delivery.return_origin_id != null
 
   const employee = delivery.employee as Employee | null | undefined
+  const isInternal = delivery.delivery_source === "internal"
+  const rider = delivery.rider as Employee | null | undefined
   const { user } = useAuth()
 
   const [openUpdate, setOpenUpdate] = useState(false)
@@ -202,7 +204,11 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                   Delivery Receipt
                 </p>
                 <h1 className="mt-1 font-mono text-3xl font-semibold tracking-tight sm:text-4xl">
-                  {delivery.delivery_number}
+                  {isInternal
+                    ? rider
+                      ? fullName(rider)
+                      : "Internal Delivery"
+                    : (delivery.delivery_number ?? "—")}
                 </h1>
               </div>
 
@@ -317,8 +323,19 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                     Delivery Person
                   </p>
                   <p className="text-sm leading-tight font-medium break-words">
-                    {employee ? fullName(employee) : delivery.delivery_person || "—"}
+                    {isInternal
+                      ? rider
+                        ? fullName(rider)
+                        : "—"
+                      : employee
+                        ? fullName(employee)
+                        : delivery.delivery_person || "—"}
                   </p>
+                  {isInternal && rider?.code && (
+                    <p className="text-xs text-muted-foreground">
+                      {rider.code}
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -709,7 +726,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
         />
       )}
       <CreateReturnSlipFormDialog
-        deliveryNumber={delivery.delivery_number}
+        deliveryId={delivery.id}
         open={openReturn}
         onOpenChange={(v) => {
           setOpenReturn(v)

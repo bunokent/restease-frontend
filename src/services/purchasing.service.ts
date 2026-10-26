@@ -20,7 +20,6 @@ import type {
   UpdateReturnDeliveryRequest,
   CreateRefundRequest,
   UpdateRefundRequest,
-  Delivery,
   ReturnSlip,
   RecordPurchasePaymentRequest,
   CreatePaymentBatchRequest,
@@ -740,12 +739,10 @@ export const downloadReturnSlipPdf = async (
   }
 }
 
-export const createReturnSlipIndex = async (
-  delivery_number: Delivery["delivery_number"]
-) => {
+export const createReturnSlipIndex = async (delivery_id: string) => {
   try {
     const response = await api.get("api/return-slips/create", {
-      params: { delivery_number: delivery_number },
+      params: { delivery_id },
     })
     if (response.status === 200) return response.data
   } catch (error) {

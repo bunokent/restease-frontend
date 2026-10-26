@@ -125,12 +125,16 @@ export interface UpdatePurchaseOrderRequest {
   }[]
 }
 
+export type DeliverySource = "supplier" | "internal"
+
 export interface CreateDeliveryRequest {
   purchase_order_id: string
   type?: "inbound" | "return"
-  delivery_person: string
+  delivery_source?: DeliverySource
+  employee_id?: string | null
+  delivery_person?: string | null
   delivered_at: string
-  delivery_number: string
+  delivery_number?: string | null
   delivery_items: {
     purchase_item_id: PurchaseItem["id"]
     quantity: number
@@ -139,9 +143,11 @@ export interface CreateDeliveryRequest {
 
 export interface CreateReturnDeliveryRequest {
   return_origin_id: string
-  delivery_person: string
+  delivery_source?: DeliverySource
+  employee_id?: string | null
+  delivery_person?: string | null
   delivered_at: string
-  delivery_number: string
+  delivery_number?: string | null
   delivery_items: {
     return_item_id: ReturnItem["id"]
     quantity: number
@@ -149,9 +155,11 @@ export interface CreateReturnDeliveryRequest {
 }
 
 export interface UpdateDeliveryRequest {
-  delivery_person: string
+  delivery_source?: DeliverySource
+  employee_id?: string | null
+  delivery_person?: string | null
   delivered_at: string | null
-  delivery_number: string
+  delivery_number?: string | null
   delivery_items: {
     purchase_item_id: PurchaseItem["id"]
     quantity: number
@@ -159,9 +167,11 @@ export interface UpdateDeliveryRequest {
 }
 
 export interface UpdateReturnDeliveryRequest {
-  delivery_person: string
+  delivery_source?: DeliverySource
+  employee_id?: string | null
+  delivery_person?: string | null
   delivered_at: string | null
-  delivery_number: string
+  delivery_number?: string | null
   delivery_items: {
     return_item_id: ReturnItem["id"]
     quantity: number
@@ -433,12 +443,15 @@ export interface Delivery {
   received_by: Employee["id"]
   purchase_order_id: PurchaseOrder["id"]
   return_origin_id?: ReturnSlip["id"] | null
-  delivery_person: string
-  delivery_number: string
+  delivery_person: string | null
+  delivery_number: string | null
   delivered_at: string
   type?: "inbound" | "return"
+  delivery_source?: DeliverySource | string
+  employee_id?: string | null
 
   employee?: Employee
+  rider?: Employee | null
   purchase_order?: PurchaseOrder | null
   origin_return_slip?: ReturnSlip
   delivery_items?: DeliveryItem[]
