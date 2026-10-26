@@ -33,6 +33,8 @@ import {
 import {
   fetchTransportById,
   downloadTransportReceipt,
+  downloadProofOfDelivery,
+  downloadAcknowledgementReceipt,
   uploadAcknowledgementReceipt,
 } from "@/services/transport.service"
 import type { Transport, TransportStatus } from "@/types/transport.type"
@@ -643,15 +645,10 @@ export default function TransportDetailsPage() {
               transport.acknowledgement_receipt_path) && (
               <Button
                 onClick={() => {
-                  const url =
-                    transport.acknowledgement_receipt_url ||
-                    transport.acknowledgement_receipt_path!
-                  const link = document.createElement("a")
-                  link.href = url
-                  link.download = `${transport.transport_number}_acknowledgement_receipt`
-                  document.body.appendChild(link)
-                  link.click()
-                  document.body.removeChild(link)
+                  downloadAcknowledgementReceipt(
+                    transport.id,
+                    transport.transport_number
+                  )
                 }}
               >
                 <Download className="mr-2 h-4 w-4" />
@@ -688,13 +685,10 @@ export default function TransportDetailsPage() {
             {transport.proof_of_delivery_url && (
               <Button
                 onClick={() => {
-                  const url = transport.proof_of_delivery_url!
-                  const link = document.createElement("a")
-                  link.href = url
-                  link.download = `${transport.transport_number}_receiver_photo`
-                  document.body.appendChild(link)
-                  link.click()
-                  document.body.removeChild(link)
+                  downloadProofOfDelivery(
+                    transport.id,
+                    transport.transport_number
+                  )
                 }}
               >
                 <Download className="mr-2 h-4 w-4" />
