@@ -29,6 +29,9 @@ import {
   FileTextIcon,
   HammerIcon,
   ImageOffIcon,
+  ImageIcon,
+  EyeIcon,
+  EyeOffIcon,
 } from "lucide-react"
 import { format } from "date-fns"
 import type { PurchaseRequestDetail } from "@/pages/roles/pc/purchase_requests/Details.tsx"
@@ -50,6 +53,9 @@ export function PRDetailView({ request }: PRDetailViewProps) {
     label: string
   } | null>(null)
   const [brokenImages, setBrokenImages] = useState<Record<number, boolean>>({})
+  // Per-item image previews stay hidden by default; each row (and the
+  // "Show/Hide images" control) can reveal them on demand.
+  const [visibleImages, setVisibleImages] = useState<Record<number, boolean>>({})
 
   const formatDate = (dateString: string) => {
     try {
@@ -137,6 +143,29 @@ export function PRDetailView({ request }: PRDetailViewProps) {
     if (!b.needed_at) return -1
     return new Date(a.needed_at).getTime() - new Date(b.needed_at).getTime()
   })
+
+  const itemsWithImages = sortedItems.filter(
+    (item) => item.image_path && item.image_url
+  )
+  const allImagesVisible =
+    itemsWithImages.length > 0 &&
+    itemsWithImages.every((item) => visibleImages[item.id])
+
+  const toggleImage = (id: number) =>
+    setVisibleImages((prev) => ({ ...prev, [id]: !prev[id] }))
+
+  const toggleAllImages = () => {
+    if (allImagesVisible) {
+      setVisibleImages({})
+      return
+    }
+    setVisibleImages(
+      itemsWithImages.reduce<Record<number, boolean>>((acc, item) => {
+        acc[item.id] = true
+        return acc
+      }, {})
+    )
+  }
 
   return (
     <div className="container mx-auto max-w-6xl px-4 py-8">
@@ -288,13 +317,32 @@ export function PRDetailView({ request }: PRDetailViewProps) {
 
         {/* Items table */}
         <main>
-          <div className="mb-4 flex items-baseline justify-between">
+          <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold tracking-tight">
               Requested Items
             </h2>
-            <span className="text-xs text-muted-foreground">
-              Sorted by needed date
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="hidden text-xs text-muted-foreground sm:inline">
+                Sorted by needed date
+              </span>
+              {itemsWithImages.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 gap-1.5 text-xs"
+                  onClick={toggleAllImages}
+                  aria-pressed={allImagesVisible}
+                >
+                  {allImagesVisible ? (
+                    <EyeOffIcon className="h-3.5 w-3.5" />
+                  ) : (
+                    <EyeIcon className="h-3.5 w-3.5" />
+                  )}
+                  {allImagesVisible ? "Hide images" : "Show images"}
+                </Button>
+              )}
+            </div>
           </div>
 
           <Card className="gap-0 overflow-hidden py-0">
@@ -367,34 +415,53 @@ export function PRDetailView({ request }: PRDetailViewProps) {
                             )}
 
                             {imageSrc && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  setPreviewImage({ src: imageSrc, label: itemName })
-                                }
-                                className="mt-2 block h-14 w-14 cursor-pointer overflow-hidden rounded-md border bg-muted transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                                aria-label={`View image for ${itemName}`}
-                              >
-                                {brokenImages[item.id] ? (
-                                  <span className="flex h-full w-full items-center justify-center text-muted-foreground">
-                                    <ImageOffIcon className="h-4 w-4" />
-                                  </span>
-                                ) : (
-                                  <img
-                                    src={imageSrc}
-                                    alt={itemName}
-                                    loading="lazy"
-                                    decoding="async"
-                                    className="h-full w-full object-cover"
-                                    onError={() =>
-                                      setBrokenImages((prev) => ({
-                                        ...prev,
-                                        [item.id]: true,
-                                      }))
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleImage(item.id)}
+                                  className="mt-1.5 flex items-center gap-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+                                  aria-expanded={!!visibleImages[item.id]}
+                                >
+                                  <ImageIcon className="h-3.5 w-3.5" />
+                                  {visibleImages[item.id]
+                                    ? "Hide image"
+                                    : "Show image"}
+                                </button>
+
+                                {visibleImages[item.id] && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setPreviewImage({
+                                        src: imageSrc,
+                                        label: itemName,
+                                      })
                                     }
-                                  />
+                                    className="mt-2 block h-24 w-36 cursor-pointer overflow-hidden rounded-md border bg-muted transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    aria-label={`View image for ${itemName}`}
+                                  >
+                                    {brokenImages[item.id] ? (
+                                      <span className="flex h-full w-full items-center justify-center text-muted-foreground">
+                                        <ImageOffIcon className="h-4 w-4" />
+                                      </span>
+                                    ) : (
+                                      <img
+                                        src={imageSrc}
+                                        alt={itemName}
+                                        loading="lazy"
+                                        decoding="async"
+                                        className="h-full w-full object-cover"
+                                        onError={() =>
+                                          setBrokenImages((prev) => ({
+                                            ...prev,
+                                            [item.id]: true,
+                                          }))
+                                        }
+                                      />
+                                    )}
+                                  </button>
                                 )}
-                              </button>
+                              </>
                             )}
 
                             {item.job_order && (
