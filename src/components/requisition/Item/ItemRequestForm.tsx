@@ -16,9 +16,11 @@ import {
     createRequest,
     fetchItems,
     fetchItemDetails,
+    fetchSelectableJobOrders,
 } from "@/services/requisition.service";
 
 import type { Item, ItemDetail } from "@/types/requisition.type";
+import type { JobOrderSummary } from "@/types/manufacturing.type";
 
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -61,11 +63,14 @@ type StagedItem = {
     item_type: string;
     item_unit: string;
     item_detail_description: string;
+    casket_request_id: string;
     quantity: string;
     needed_at: string;
     reason: string;
     image: File | null;
 };
+
+const MANUFACTURING_ROLES = ["carpenter", "painter", "designer"];
 
 type DraftItem = Omit<StagedItem, "uid">;
 
@@ -76,6 +81,14 @@ const getDefaultNeededDate = () => {
     const date = new Date();
     date.setDate(date.getDate() + 7);
     return date.toISOString().split("T")[0];
+};
+
+const jobOrderLabel = (job?: JobOrderSummary | null) => {
+    if (!job) return "Job order";
+    const identity = job.serial_num
+        ? `Job Order ${job.serial_num}`
+        : `Job Order #${job.id}`;
+    return job.casket_name ? `${identity} · ${job.casket_name}` : identity;
 };
 
 const makeUid = () =>
@@ -90,6 +103,7 @@ const emptyDraft = (): DraftItem => ({
     item_type: "",
     item_unit: "",
     item_detail_description: "",
+    casket_request_id: "",
     quantity: "",
     needed_at: getDefaultNeededDate(),
     reason: "",
@@ -215,10 +229,16 @@ function TruncatedSelectTrigger({
 
 export default function RequestForm({ onSuccess }: Props) {
     const { user } = useAuth();
+    const userId = user?.id;
+    const canLinkJobOrder = MANUFACTURING_ROLES.includes(
+        user?.active_role ?? ""
+    );
 
     const [items, setItems] = useState<Item[]>([]);
     const [itemDetails, setItemDetails] = useState<Record<string, ItemDetail[]>>({});
     const [loadingDetails, setLoadingDetails] = useState<Record<string, boolean>>({});
+    const [jobOrders, setJobOrders] = useState<JobOrderSummary[]>([]);
+    const [loadingJobOrders, setLoadingJobOrders] = useState(false);
 
     const [submitting, setSubmitting] = useState(false);
     const [errors, setErrors] = useState<Record<string, string[]> | null>(null);
@@ -237,6 +257,31 @@ export default function RequestForm({ onSuccess }: Props) {
     useEffect(() => {
         getItems();
     }, []);
+
+    useEffect(() => {
+        if (!userId || !canLinkJobOrder) return;
+
+        let cancelled = false;
+
+        async function loadJobOrders() {
+            setLoadingJobOrders(true);
+            try {
+                const jobs = await fetchSelectableJobOrders(userId!);
+                if (!cancelled) setJobOrders(jobs);
+            } catch (error) {
+                console.error(error);
+                if (!cancelled) setJobOrders([]);
+            } finally {
+                if (!cancelled) setLoadingJobOrders(false);
+            }
+        }
+
+        loadJobOrders();
+
+        return () => {
+            cancelled = true;
+        };
+    }, [userId, canLinkJobOrder]);
 
     async function getItems() {
         try {
@@ -601,6 +646,11 @@ export default function RequestForm({ onSuccess }: Props) {
             formData.append(`${base}[quantity]`, String(Number(item.quantity)));
             if (item.reason) formData.append(`${base}[reason]`, item.reason);
             if (item.needed_at) formData.append(`${base}[needed_at]`, item.needed_at);
+            if (canLinkJobOrder && item.casket_request_id)
+                formData.append(
+                    `${base}[casket_request_id]`,
+                    item.casket_request_id
+                );
             if (item.image) formData.append(`${base}[image]`, item.image);
         });
 
@@ -1019,6 +1069,68 @@ export default function RequestForm({ onSuccess }: Props) {
                         />
                     </div>
 
+                    {/* Job order link (manufacturing roles only) */}
+                    {canLinkJobOrder && (
+                        <div className="min-w-0 space-y-1.5">
+                            <Label className="text-xs">Related Job Order</Label>
+                            <Select
+                                value={draft.casket_request_id || "none"}
+                                onValueChange={(value) =>
+                                    updateDraft(
+                                        "casket_request_id",
+                                        !value || value === "none" ? "" : value
+                                    )
+                                }
+                                disabled={loadingJobOrders}
+                            >
+                                <TruncatedSelectTrigger
+                                    aria-invalid={
+                                        !!errors?.casket_request_id
+                                    }
+                                >
+                                    <SelectValue
+                                        placeholder={
+                                            loadingJobOrders
+                                                ? "Loading job orders..."
+                                                : "Select a job order"
+                                        }
+                                    >
+                                        {loadingJobOrders
+                                            ? "Loading job orders..."
+                                            : draft.casket_request_id
+                                            ? jobOrderLabel(
+                                                  jobOrders.find(
+                                                      (job) =>
+                                                          String(job.id) ===
+                                                          draft.casket_request_id
+                                                  )
+                                              )
+                                            : jobOrders.length === 0
+                                            ? "No job orders assigned"
+                                            : "No job order"}
+                                    </SelectValue>
+                                </TruncatedSelectTrigger>
+                                <SelectContent>
+                                    <SelectItem value="none">
+                                        No job order
+                                    </SelectItem>
+                                    {jobOrders.map((job) => (
+                                        <SelectItem
+                                            key={job.id}
+                                            value={String(job.id)}
+                                        >
+                                            {jobOrderLabel(job)}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                            <p className="text-[11px] text-muted-foreground">
+                                Link this item to one of your assigned casket
+                                job orders.
+                            </p>
+                        </div>
+                    )}
+
                     {/* Image */}
                     <div className="min-w-0 space-y-1.5">
                         <Label className="text-xs">Image (optional)</Label>
@@ -1101,6 +1213,17 @@ export default function RequestForm({ onSuccess }: Props) {
                                             <p className="mt-0.5 text-[11px] text-muted-foreground">
                                                 Needed by {s.needed_at}
                                             </p>
+                                            {s.casket_request_id && (
+                                                <p className="text-[11px] font-medium text-primary">
+                                                    {jobOrderLabel(
+                                                        jobOrders.find(
+                                                            (job) =>
+                                                                String(job.id) ===
+                                                                s.casket_request_id
+                                                        )
+                                                    )}
+                                                </p>
+                                            )}
 
                                             {/* ★ Per-item backend error */}
                                             {itemError && (

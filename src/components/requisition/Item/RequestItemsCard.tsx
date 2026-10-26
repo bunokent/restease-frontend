@@ -5,6 +5,7 @@ import {
     Pencil,
     Trash2,
     Package,
+    Hammer,
     Loader2,
     ChevronDown,
     ChevronUp,
@@ -196,6 +197,24 @@ export default function RequestItemsCard({
                                     </button>
                                 )}
                             </div>
+
+                            {item.job_order && (
+                                <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 rounded-md bg-muted/40 px-2 py-1 text-[11px]">
+                                    <Hammer className="h-3 w-3 shrink-0 text-muted-foreground" />
+                                    <span className="text-muted-foreground">
+                                        Job Order:
+                                    </span>
+                                    <span className="font-medium">
+                                        {item.job_order.serial_num ??
+                                            `#${item.job_order.id}`}
+                                    </span>
+                                    {item.job_order.casket_name && (
+                                        <span className="truncate text-muted-foreground">
+                                            · {item.job_order.casket_name}
+                                        </span>
+                                    )}
+                                </div>
+                            )}
 
                             {item.reason && (
                                 <p className="text-[11px] text-muted-foreground italic leading-snug">

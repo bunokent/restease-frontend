@@ -1,5 +1,6 @@
 import type { Pagination } from "@/types/shared.types";
 import type { Transport } from "@/types/transport.type";
+import type { JobOrderSummary } from "@/types/manufacturing.type";
 
 export interface Item {
     id: string;
@@ -27,6 +28,7 @@ export type CreateRequestItemNew = {
     quantity: number;
     reason?: string | null;
     needed_at?: string | null;
+    casket_request_id?: number | null;
 };
 
 // Branch 2: existing item + new detail
@@ -37,6 +39,7 @@ export type CreateRequestItemNewDetail = {
     quantity: number;
     reason?: string | null;
     needed_at?: string | null;
+    casket_request_id?: number | null;
 };
 
 // Branch 3: existing item + existing detail
@@ -47,6 +50,7 @@ export type CreateRequestItemExisting = {
     quantity: number;
     reason?: string | null;
     needed_at?: string | null;
+    casket_request_id?: number | null;
 };
 
 export type CreateRequestItem =
@@ -74,6 +78,7 @@ export type RequestItemStatus =
 export interface RequestItem {
     id: number;
     item_detail_id: string;
+    casket_request_id?: number | null;
     quantity: number;
     status: RequestItemStatus;
     reason?: string;
@@ -82,7 +87,10 @@ export interface RequestItem {
     image_url?: string | null;
 
     item_detail: ItemDetail;
-    request_item_updates?: RequestItemUpdate[]; 
+    request_item_updates?: RequestItemUpdate[];
+
+    /** Compact job-order reference, present when the item is linked. */
+    job_order?: JobOrderSummary | null;
 }
 
 export interface RequestItemUpdate {
@@ -327,6 +335,7 @@ export interface UpdateRequestItemPayload {
     quantity: number;
     reason?: string | null;
     needed_at?: string | null;
+    casket_request_id?: number | null;
 
     image?: File | null;
     remove_image?: boolean;
