@@ -1,12 +1,17 @@
 import { useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import {
+  AlertTriangle,
   Calendar,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
+  ClipboardList,
   Eye,
   Loader2,
   MoreHorizontal,
+  PackageCheck,
+  Clock,
   Search,
   Truck,
   X,
@@ -15,6 +20,7 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
+import { cn } from "@/lib/utils"
 import {
   Table,
   TableBody,
@@ -179,7 +185,7 @@ export default function TransportListPage() {
       status: status === "all" ? undefined : status,
       page,
       limit: perPage,
-    })
+    }) //property 'transports' does not exist on type 'TransportListResponse'.ts(2339)
       .then((res) => {
         setTransports(res?.data?.transports ?? [])
         setMeta(res?.data?.meta ?? null)
@@ -228,14 +234,102 @@ export default function TransportListPage() {
   const isEmpty = transports.length === 0
   const hasFilters = search !== "" || status !== "all"
 
+  // ── Local stats (computed from fetched transports) ──
+  const total = meta?.total ?? transports.length
+  const pendingCount = transports.filter((t) => t.status === "pending").length
+  const assignedCount = transports.filter((t) => t.status === "assigned").length
+  const deliveredCount = transports.filter(
+    (t) => t.status === "delivered" || t.status === "completed"
+  ).length
+  const failedCount = transports.filter((t) => t.status === "failed").length
+  const hasPending = pendingCount > 0 || assignedCount > 0
+
   return (
-    <div className="container mx-auto space-y-6 p-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Transports</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          All dispatched deliveries and their current status.
-        </p>
+    <div className="container mx-auto max-w-6xl px-4 py-8">
+      {/* ─── Hero header ─── */}
+      <div className="relative mb-6 overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 via-background to-background p-6 sm:p-8">
+        <div
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full opacity-20 blur-3xl",
+            hasPending ? "bg-primary" : "bg-muted-foreground"
+          )}
+        />
+
+        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Badge
+                variant="outline"
+                className="gap-1.5 rounded-full text-xs font-medium"
+              >
+                <span
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full",
+                    hasPending ? "bg-primary" : "bg-muted-foreground"
+                  )}
+                />
+                Transport
+              </Badge>
+
+              {hasPending && (
+                <Badge
+                  variant="outline"
+                  className="gap-1.5 rounded-full border-orange-500/40 bg-orange-50 text-xs font-medium text-orange-700 dark:bg-orange-950/30 dark:text-orange-400"
+                >
+                  <AlertTriangle className="h-3 w-3" />
+                  {pendingCount + assignedCount} awaiting action
+                </Badge>
+              )}
+            </div>
+
+            <div>
+              <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
+                Manage Deliveries
+              </p>
+              <h1 className="mt-1 flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+                <Truck className="h-7 w-7 text-primary sm:h-8 sm:w-8" />
+                Transports
+              </h1>
+            </div>
+
+            <p className="max-w-xl text-sm text-muted-foreground">
+              Track all dispatched deliveries, their riders, and current
+              delivery status.
+            </p>
+          </div>
+        </div>
+
+        {/* Stat strip */}
+        <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
+          <Stat
+            label="Total Transports"
+            value={String(total)}
+            icon={ClipboardList}
+            valueClassName="text-foreground"
+          />
+          <Stat
+            label="Pending / Assigned"
+            value={String(pendingCount + assignedCount)}
+            icon={Clock}
+            valueClassName="text-orange-600 dark:text-orange-500"
+            dot="bg-orange-500"
+          />
+          <Stat
+            label="Delivered / Completed"
+            value={String(deliveredCount)}
+            icon={CheckCircle2}
+            valueClassName="text-emerald-600 dark:text-emerald-500"
+            dot="bg-emerald-500"
+          />
+          <Stat
+            label="Failed"
+            value={String(failedCount)}
+            icon={PackageCheck}
+            valueClassName="text-destructive"
+            dot="bg-destructive"
+          />
+        </div>
       </div>
 
       {/* Filters */}
@@ -444,6 +538,45 @@ export default function TransportListPage() {
           </div>
         )}
       </Card>
+    </div>
+  )
+}
+
+function Stat({
+  label,
+  value,
+  icon: Icon,
+  valueClassName,
+  dot,
+}: {
+  label: string
+  value: string
+  icon: React.ComponentType<{ className?: string }>
+  valueClassName?: string
+  dot?: string
+}) {
+  return (
+    <div className="bg-background p-4">
+      <div className="mb-1 flex items-center gap-1.5 text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+        <Icon className="h-3 w-3" />
+        {label}
+      </div>
+      <div className="flex items-baseline gap-2">
+        {dot && (
+          <span
+            className={cn("h-1.5 w-1.5 shrink-0 rounded-full", dot)}
+            aria-hidden
+          />
+        )}
+        <p
+          className={cn(
+            "truncate font-mono text-lg font-semibold tabular-nums",
+            valueClassName
+          )}
+        >
+          {value}
+        </p>
+      </div>
     </div>
   )
 }
