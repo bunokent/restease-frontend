@@ -125,12 +125,16 @@ export interface UpdatePurchaseOrderRequest {
   }[]
 }
 
+export type DeliverySource = "supplier" | "internal"
+
 export interface CreateDeliveryRequest {
   purchase_order_id: string
   type?: "inbound" | "return"
-  delivery_person: string
+  delivery_source?: DeliverySource
+  employee_id?: string | null
+  delivery_person?: string | null
   delivered_at: string
-  delivery_number: string
+  delivery_number?: string | null
   delivery_items: {
     purchase_item_id: PurchaseItem["id"]
     quantity: number
@@ -139,9 +143,11 @@ export interface CreateDeliveryRequest {
 
 export interface CreateReturnDeliveryRequest {
   return_origin_id: string
-  delivery_person: string
+  delivery_source?: DeliverySource
+  employee_id?: string | null
+  delivery_person?: string | null
   delivered_at: string
-  delivery_number: string
+  delivery_number?: string | null
   delivery_items: {
     return_item_id: ReturnItem["id"]
     quantity: number
@@ -149,9 +155,11 @@ export interface CreateReturnDeliveryRequest {
 }
 
 export interface UpdateDeliveryRequest {
-  delivery_person: string
+  delivery_source?: DeliverySource
+  employee_id?: string | null
+  delivery_person?: string | null
   delivered_at: string | null
-  delivery_number: string
+  delivery_number?: string | null
   delivery_items: {
     purchase_item_id: PurchaseItem["id"]
     quantity: number
@@ -159,9 +167,11 @@ export interface UpdateDeliveryRequest {
 }
 
 export interface UpdateReturnDeliveryRequest {
-  delivery_person: string
+  delivery_source?: DeliverySource
+  employee_id?: string | null
+  delivery_person?: string | null
   delivered_at: string | null
-  delivery_number: string
+  delivery_number?: string | null
   delivery_items: {
     return_item_id: ReturnItem["id"]
     quantity: number
@@ -205,6 +215,19 @@ export interface UpdateRefundRequest {
     return_item_id: ReturnItem["id"]
     refunded_amount: number
   }[]
+}
+
+export interface CreatePaymentBatchRequest {
+  supplier_id: Supplier["id"]
+  start_date: string
+  end_date: string
+  cutoff_time: string
+}
+
+export interface UpdatePaymentBatchRequest {
+  start_date: string
+  end_date: string
+  cutoff_time: string
 }
 
 /**
@@ -318,9 +341,56 @@ export interface RequestItem {
   remaining_quantity?: number
 }
 
+export interface PaymentPurchase {
+  id: string
+  purchase_order_id?: string | null
+  payment_batch_id?: string | null
+  amount_paid: string | number
+  payment_method: string
+  reference_number?: string | null
+  bank_name?: string | null
+  check_number?: string | null
+  check_date?: string | null
+  notes?: string | null
+  paid_at?: string | null
+  recorded_by?: Employee | null
+  created_at: string
+}
+
+export interface RecordPurchasePaymentRequest {
+  amount_paid: number
+  payment_method: "cash" | "cheque" | "check"
+  reference_number?: string | null
+  bank_name?: string | null
+  check_number?: string | null
+  check_date?: string | null
+  notes?: string | null
+  paid_at: string
+}
+
+export interface PaymentBatch {
+  id: string
+  supplier_id: Supplier["id"]
+  code: string
+  start_date: string
+  end_date: string
+  cutoff_time: string
+  total: string | number
+  remaining_balance: string | number
+  status: PaymentBatchStatus | string
+  paid_at?: string | null
+  created_at: string
+
+  supplier?: Supplier
+  purchase_orders?: PurchaseOrder[]
+  payment_purchases?: PaymentPurchase[]
+  purchase_orders_count?: number
+}
+
 export interface PurchaseOrder {
   id: string
   supplier_id: Supplier["id"]
+  payment_batch_id?: string | null
   approved_by?: Employee | null
   prepared_by: Employee
   declined_by?: Employee | null
@@ -333,7 +403,8 @@ export interface PurchaseOrder {
   shipping_charge: string
   payment_method: PaymentMethod | string
   payment_terms: PaymentTerms | string
-  status: string
+  remaining_balance: string | number
+  status: "draft" | "pending" | "approved" | "declined" | "completed" | "paid" | string
   remarks?: string
   declined_reason?: string
   needed_at: string | null
@@ -345,6 +416,8 @@ export interface PurchaseOrder {
   supplier?: Supplier
   purchase_items?: PurchaseItem[]
   deliveries?: Delivery[]
+  payment_purchases?: PaymentPurchase[]
+  payment_batch?: PaymentBatch | null
 
   purchase_items_count?: number
 }
@@ -370,12 +443,15 @@ export interface Delivery {
   received_by: Employee["id"]
   purchase_order_id: PurchaseOrder["id"]
   return_origin_id?: ReturnSlip["id"] | null
-  delivery_person: string
-  delivery_number: string
+  delivery_person: string | null
+  delivery_number: string | null
   delivered_at: string
   type?: "inbound" | "return"
+  delivery_source?: DeliverySource | string
+  employee_id?: string | null
 
   employee?: Employee
+  rider?: Employee | null
   purchase_order?: PurchaseOrder | null
   origin_return_slip?: ReturnSlip
   delivery_items?: DeliveryItem[]
@@ -489,6 +565,28 @@ export interface DeliveryPagination extends Pagination {
   }
 }
 
+export interface PurchasePaymentPagination extends Pagination {
+  data: PurchaseOrder[]
+  stats?: {
+    total: number
+    completed: number
+    paid: number
+    total_remaining: number
+  }
+}
+
+export interface PaymentBatchPagination extends Pagination {
+  data: PaymentBatch[]
+  stats?: {
+    total: number
+    open: number
+    closed: number
+    paid: number
+    total_remaining: number
+    unbatched_credit_orders: number
+  }
+}
+
 // convert to po
 
 export interface GroupedItem {
@@ -551,7 +649,11 @@ export interface RejectedItem {
 
 export type PoStatus = "draft" | "pending"
 export type PaymentMethod = "cash" | "cheque"
-export type PaymentTerms = "cod" | "credit"
+export type PaymentTerms = "on_purchase" | "credit"
+export type PaymentBatchStatus = "open" | "closed" | "paid"
+
+// Lightweight supplier option returned by GET /suppliers/names
+export type SupplierOption = Pick<Supplier, "id" | "name" | "status">
 
 export function formatNumber(
   value: number | string | null | undefined

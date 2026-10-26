@@ -38,16 +38,21 @@ import { useRevalidator } from "react-router-dom"
 import type {
   CreateReturnDeliveryRequest,
   Delivery,
+  DeliverySource,
   ReturnItem,
   ReturnSlip,
   UpdateReturnDeliveryRequest,
 } from "@/types/purchasing.type"
+import type { RiderOption } from "@/types/transport.type"
 import {
   createReturnDelivery,
   fetchReturnSlip,
   fetchUpdateReturnDeliveryIndex,
   updateReturnDelivery,
 } from "@/services/purchasing.service"
+import { fetchRiders } from "@/services/transport.service"
+import { DeliverySourceFields } from "@/components/purchasing/deliveries/DeliverySourceFields"
+import { FieldError } from "@/components/hris/EmployeeFormFields.tsx"
 
 interface Props {
   returnSlipID: ReturnSlip["id"]
@@ -86,12 +91,31 @@ export function RecordReturnDeliveryFormDialog({
   const [lines, setLines] = useState<DeliveryLine[]>([])
   const [deliveryNumber, setDeliveryNumber] = useState("")
   const [deliveryPerson, setDeliveryPerson] = useState("")
+  const [deliverySource, setDeliverySource] =
+    useState<DeliverySource>("supplier")
+  const [employeeId, setEmployeeId] = useState("")
+  const [riders, setRiders] = useState<RiderOption[]>([])
   const [deliveredAt, setDeliveredAt] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string[]> | null>(null)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const revalidator = useRevalidator()
+
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    fetchRiders()
+      .then((response) => {
+        if (!cancelled) setRiders(response?.data ?? [])
+      })
+      .catch(() => {
+        if (!cancelled) setRiders([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open])
 
   useEffect(() => {
     if (!open) return
@@ -104,6 +128,8 @@ export function RecordReturnDeliveryFormDialog({
       setLines([])
       setDeliveryNumber("")
       setDeliveryPerson("")
+      setDeliverySource("supplier")
+      setEmployeeId("")
       setDeliveredAt(null)
       setErrors(null)
       setLoadError(null)
@@ -125,6 +151,10 @@ export function RecordReturnDeliveryFormDialog({
           setSlip(currentSlip)
           setDeliveryNumber(currentDelivery.delivery_number ?? "")
           setDeliveryPerson(currentDelivery.delivery_person ?? "")
+          setDeliverySource(
+            (currentDelivery.delivery_source as DeliverySource) ?? "supplier"
+          )
+          setEmployeeId(currentDelivery.employee_id ?? "")
           setDeliveredAt(currentDelivery.delivered_at ?? null)
           setLines(
             (currentSlip.return_items ?? [])
@@ -263,25 +293,43 @@ export function RecordReturnDeliveryFormDialog({
       toast.error("Replacement quantities must be within the returned quantity.")
       return
     }
+    const localErrors: Record<string, string[]> = {}
+    if (deliverySource === "supplier") {
+      if (!deliveryNumber.trim())
+        localErrors.delivery_number = ["The delivery number field is required."]
+      if (!deliveryPerson.trim())
+        localErrors.delivery_person = ["The delivery person field is required."]
+    } else if (!employeeId) {
+      localErrors.employee_id = ["The rider field is required."]
+    }
+    if (Object.keys(localErrors).length > 0) {
+      setErrors(localErrors)
+      return
+    }
 
     const deliveryItems = includedLines.map((line) => ({
       return_item_id: line.returnItemID,
       quantity: Number(line.quantity),
     }))
 
+    const deliveryFields = {
+      delivery_source: deliverySource,
+      employee_id: deliverySource === "internal" ? employeeId || null : null,
+      delivery_number: deliverySource === "supplier" ? deliveryNumber : null,
+      delivery_person: deliverySource === "supplier" ? deliveryPerson : null,
+    }
+
     setSaving(true)
     try {
       const response = editing
         ? await updateReturnDelivery(deliveryID as string, {
-            delivery_number: deliveryNumber,
-            delivery_person: deliveryPerson,
+            ...deliveryFields,
             delivered_at: deliveredAt,
             delivery_items: deliveryItems,
           } satisfies UpdateReturnDeliveryRequest)
         : await createReturnDelivery({
             return_origin_id: slip.id,
-            delivery_number: deliveryNumber,
-            delivery_person: deliveryPerson,
+            ...deliveryFields,
             delivered_at: deliveredAt ?? "",
             delivery_items: deliveryItems,
           } satisfies CreateReturnDeliveryRequest)
@@ -299,12 +347,18 @@ export function RecordReturnDeliveryFormDialog({
         errors?: Record<string, string[]>
         message?: string
       }>
-      if (axiosError.response?.status === 422)
-        setErrors(axiosError.response.data?.errors ?? null)
-      else
+      if (axiosError.response?.status === 422) {
+        const validationErrors = axiosError.response.data?.errors ?? null
+        // Anything not tied to an input (e.g. the replacement items as a whole)
+        // surfaces as a toast so it never breaks the form layout.
+        const generalError = validationErrors?.delivery_items?.[0]
+        if (generalError) toast.error(generalError)
+        setErrors(validationErrors)
+      } else {
         toast.error(
           axiosError.response?.data?.message ?? "Something went wrong."
         )
+      }
     } finally {
       setSaving(false)
     }
@@ -427,58 +481,31 @@ export function RecordReturnDeliveryFormDialog({
                   </h3>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label
-                      htmlFor="return-delivery-number"
-                      className="flex items-center gap-1.5"
-                    >
-                      Delivery Number
-                    </Label>
-                    <Input
-                      id="return-delivery-number"
-                      value={deliveryNumber}
-                      onChange={(event) => {
-                        setErrors(null)
-                        setDeliveryNumber(event.target.value)
-                      }}
-                      placeholder="DR-…"
-                      className="font-mono"
-                      aria-invalid={!!fieldError("delivery_number")}
-                    />
-                    {fieldError("delivery_number") && (
-                      <p className="text-xs text-destructive">
-                        {fieldError("delivery_number")}
-                      </p>
-                    )}
-                  </div>
+                <DeliverySourceFields
+                  idPrefix="return-delivery"
+                  deliverySource={deliverySource}
+                  onDeliverySourceChange={setDeliverySource}
+                  deliveryNumber={deliveryNumber}
+                  onDeliveryNumberChange={(value) => {
+                    setErrors(null)
+                    setDeliveryNumber(value)
+                  }}
+                  deliveryPerson={deliveryPerson}
+                  onDeliveryPersonChange={(value) => {
+                    setErrors(null)
+                    setDeliveryPerson(value)
+                  }}
+                  employeeId={employeeId}
+                  onEmployeeIdChange={(value) => {
+                    setErrors(null)
+                    setEmployeeId(value)
+                  }}
+                  riders={riders}
+                  errors={errors}
+                />
 
-                  <div className="space-y-2">
-                    <Label
-                      htmlFor="return-delivery-person"
-                      className="flex items-center gap-1.5"
-                    >
-                      <UserIcon className="h-3.5 w-3.5 text-muted-foreground" />
-                      Delivery Person
-                    </Label>
-                    <Input
-                      id="return-delivery-person"
-                      value={deliveryPerson}
-                      onChange={(event) => {
-                        setErrors(null)
-                        setDeliveryPerson(event.target.value)
-                      }}
-                      placeholder="Full name"
-                      aria-invalid={!!fieldError("delivery_person")}
-                    />
-                    {fieldError("delivery_person") && (
-                      <p className="text-xs text-destructive">
-                        {fieldError("delivery_person")}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="space-y-2 sm:col-span-2">
+                <div className="mt-4 grid gap-4 sm:grid-cols-2">
+                  <div className="space-y-2 sm:col-span-2" data-field="delivered_at">
                     <Label className="flex items-center gap-1.5">
                       <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
                       Delivered At
@@ -489,11 +516,7 @@ export function RecordReturnDeliveryFormDialog({
                       invalid={!!fieldError("delivered_at")}
                       className="w-full"
                     />
-                    {fieldError("delivered_at") && (
-                      <p className="text-xs text-destructive">
-                        {fieldError("delivered_at")}
-                      </p>
-                    )}
+                    <FieldError message={errors?.delivered_at} />
                   </div>
                 </div>
               </div>
@@ -654,13 +677,6 @@ export function RecordReturnDeliveryFormDialog({
                   </div>
                 )}
 
-                {errors?.delivery_items && (
-                  <div className="mt-3 rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2">
-                    <p className="text-xs text-destructive">
-                      {errors.delivery_items[0]}
-                    </p>
-                  </div>
-                )}
               </div>
             </>
           )}

@@ -30,20 +30,24 @@ import {
   Loader2,
   Package,
   Truck,
-  UserIcon,
 } from "lucide-react"
 import { toast } from "sonner"
 import type { AxiosError } from "axios"
 import { useRevalidator } from "react-router-dom"
 import type {
   Delivery,
+  DeliverySource,
   PurchaseOrder,
   UpdateDeliveryRequest,
 } from "@/types/purchasing.type"
+import type { RiderOption } from "@/types/transport.type"
 import {
   fetchUpdateDeliveryIndex,
   updateDelivery,
 } from "@/services/purchasing.service"
+import { fetchRiders } from "@/services/transport.service"
+import { DeliverySourceFields } from "@/components/purchasing/deliveries/DeliverySourceFields"
+import { FieldError } from "@/components/hris/EmployeeFormFields.tsx"
 
 interface Props {
   delivery_id: string
@@ -69,11 +73,30 @@ export function UpdateDeliveryFormDialog({
   const [deliveryPerson, setDeliveryPerson] = useState("")
   const [deliveredAt, setDeliveredAt] = useState<string | null>(null)
   const [deliveryNumber, setDeliveryNumber] = useState("")
+  const [deliverySource, setDeliverySource] =
+    useState<DeliverySource>("supplier")
+  const [employeeId, setEmployeeId] = useState("")
+  const [riders, setRiders] = useState<RiderOption[]>([])
   const [loading, setLoading] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [errors, setErrors] = useState<Record<string, string[]> | null>(null)
   const revalidator = useRevalidator()
+
+  useEffect(() => {
+    if (!open) return
+    let cancelled = false
+    fetchRiders()
+      .then((response) => {
+        if (!cancelled) setRiders(response?.data ?? [])
+      })
+      .catch(() => {
+        if (!cancelled) setRiders([])
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [open])
 
   useEffect(() => {
     if (!open || !delivery_id) return
@@ -92,6 +115,10 @@ export function UpdateDeliveryFormDialog({
         setDeliveryPerson(currentDelivery.delivery_person ?? "")
         setDeliveredAt(currentDelivery.delivered_at ?? null)
         setDeliveryNumber(currentDelivery.delivery_number ?? "")
+        setDeliverySource(
+          (currentDelivery.delivery_source as DeliverySource) ?? "supplier"
+        )
+        setEmployeeId(currentDelivery.employee_id ?? "")
         setRows(
           (currentDelivery.delivery_items ?? []).map((item) => ({
             purchase_item_id: item.purchase_item_id,
@@ -139,10 +166,26 @@ export function UpdateDeliveryFormDialog({
     if (hasInvalidQuantity)
       return toast.error("Delivery quantities must be at least 1 and not below the returned quantity.")
 
+    const localErrors: Record<string, string[]> = {}
+    if (deliverySource === "supplier") {
+      if (!deliveryNumber.trim())
+        localErrors.delivery_number = ["The delivery number field is required."]
+      if (!deliveryPerson.trim())
+        localErrors.delivery_person = ["The delivery person field is required."]
+    } else if (!employeeId) {
+      localErrors.employee_id = ["The rider field is required."]
+    }
+    if (Object.keys(localErrors).length > 0) {
+      setErrors(localErrors)
+      return
+    }
+
     const payload: UpdateDeliveryRequest = {
-      delivery_person: deliveryPerson,
+      delivery_source: deliverySource,
+      employee_id: deliverySource === "internal" ? employeeId || null : null,
+      delivery_person: deliverySource === "supplier" ? deliveryPerson : null,
+      delivery_number: deliverySource === "supplier" ? deliveryNumber : null,
       delivered_at: deliveredAt,
-      delivery_number: deliveryNumber,
       delivery_items: includedRows.map(({ purchase_item_id, quantity }) => ({
         purchase_item_id,
         quantity,
@@ -275,54 +318,31 @@ export function UpdateDeliveryFormDialog({
                   </h3>
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-3">
-                  <div className="space-y-2">
-                    <Label
-                      htmlFor="update-delivery-number"
-                      className="flex items-center gap-1.5"
-                    >
-                      Delivery Number
-                    </Label>
-                    <Input
-                      id="update-delivery-number"
-                      value={deliveryNumber}
-                      onChange={(event) =>
-                        setDeliveryNumber(event.target.value)
-                      }
-                      className="font-mono"
-                      aria-invalid={!!errors?.delivery_number}
-                    />
-                    {errors?.delivery_number && (
-                      <p className="text-xs text-destructive">
-                        {errors.delivery_number[0]}
-                      </p>
-                    )}
-                  </div>
+                <DeliverySourceFields
+                  idPrefix="update-delivery"
+                  deliverySource={deliverySource}
+                  onDeliverySourceChange={setDeliverySource}
+                  deliveryNumber={deliveryNumber}
+                  onDeliveryNumberChange={(value) => {
+                    setErrors(null)
+                    setDeliveryNumber(value)
+                  }}
+                  deliveryPerson={deliveryPerson}
+                  onDeliveryPersonChange={(value) => {
+                    setErrors(null)
+                    setDeliveryPerson(value)
+                  }}
+                  employeeId={employeeId}
+                  onEmployeeIdChange={(value) => {
+                    setErrors(null)
+                    setEmployeeId(value)
+                  }}
+                  riders={riders}
+                  errors={errors}
+                />
 
-                  <div className="space-y-2">
-                    <Label
-                      htmlFor="update-delivery-person"
-                      className="flex items-center gap-1.5"
-                    >
-                      <UserIcon className="h-3.5 w-3.5 text-muted-foreground" />
-                      Delivery Person
-                    </Label>
-                    <Input
-                      id="update-delivery-person"
-                      value={deliveryPerson}
-                      onChange={(event) =>
-                        setDeliveryPerson(event.target.value)
-                      }
-                      aria-invalid={!!errors?.delivery_person}
-                    />
-                    {errors?.delivery_person && (
-                      <p className="text-xs text-destructive">
-                        {errors.delivery_person[0]}
-                      </p>
-                    )}
-                  </div>
-
-                  <div className="space-y-2">
+                <div className="mt-4 grid gap-4 sm:grid-cols-3">
+                  <div className="space-y-2" data-field="delivered_at">
                     <Label className="flex items-center gap-1.5">
                       <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
                       Delivered At
@@ -332,11 +352,7 @@ export function UpdateDeliveryFormDialog({
                       onChange={setDeliveredAt}
                       invalid={!!errors?.delivered_at}
                     />
-                    {errors?.delivered_at && (
-                      <p className="text-xs text-destructive">
-                        {errors.delivered_at[0]}
-                      </p>
-                    )}
+                    <FieldError message={errors?.delivered_at} />
                   </div>
                 </div>
               </div>

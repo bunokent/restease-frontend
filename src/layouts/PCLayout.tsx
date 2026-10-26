@@ -29,6 +29,10 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     title: "Purchase Orders",
     subtitle: "Track orders and deliveries",
   },
+  "purchase-payments": {
+    title: "Purchase Payments",
+    subtitle: "Record and track payments for purchase orders",
+  },
   "inventory/items": {
     title: "Item Inventory",
     subtitle: "Monitor stock levels",

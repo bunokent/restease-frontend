@@ -11,6 +11,7 @@ export const AdminPermission = {
   CAN_MANAGE_SERVICE_PACKAGES: "can.manage.service.packages",
   CAN_MANAGE_INCLUSIONS: "can.manage.inclusions",
   CAN_MANAGE_CASES: "can.manage.cases",
+  CAN_MANAGE_PURCHASE_PAYMENTS: "can.manage.purchase.payments",
   CAN_MANAGE_ANNOUNCEMENTS: "can.manage.announcements",
 } as const
 
@@ -23,6 +24,7 @@ export const PropertyCustodianPermission = {
   CAN_MANAGE_CASKET_INVENTORY: "can.manage.casket.inventory",
   CAN_MANAGE_DELIVERIES: "can.manage.deliveries",
   CAN_MANAGE_RETURNS: "can.manage.returns",
+  CAN_MANAGE_PURCHASE_PAYMENTS: "can.manage.purchase.payments",
   CAN_VIEW_ANNOUNCEMENTS: "can.view.announcements",
 } as const
 

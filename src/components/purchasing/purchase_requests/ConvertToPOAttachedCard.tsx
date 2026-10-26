@@ -119,7 +119,7 @@ export default function ConvertToPOAttachedCard({
               Payment Terms
             </span>
             <span className="font-medium">
-              {paymentTerms === "cod" ? "COD" : "Credit"}
+              {paymentTerms === "on_purchase" ? "Pay on Purchase" : "Credit"}
             </span>
           </div>
           <div className="flex flex-col">

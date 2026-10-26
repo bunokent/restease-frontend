@@ -20,8 +20,10 @@ import type {
   UpdateReturnDeliveryRequest,
   CreateRefundRequest,
   UpdateRefundRequest,
-  Delivery,
   ReturnSlip,
+  RecordPurchasePaymentRequest,
+  CreatePaymentBatchRequest,
+  UpdatePaymentBatchRequest,
 } from "@/types/purchasing.type.ts"
 
 // **********************************  SUPPLIERS ********************************
@@ -670,7 +672,10 @@ export const updateReturnDelivery = async (
   payload: UpdateReturnDeliveryRequest
 ) => {
   try {
-    const response = await api.patch(`api/deliveries/${id}/return/update`, payload)
+    const response = await api.patch(
+      `api/deliveries/${id}/return/update`,
+      payload
+    )
     if (response.status === 200) return response.data
   } catch (error) {
     throw error as AxiosError
@@ -734,12 +739,10 @@ export const downloadReturnSlipPdf = async (
   }
 }
 
-export const createReturnSlipIndex = async (
-  delivery_number: Delivery["delivery_number"]
-) => {
+export const createReturnSlipIndex = async (delivery_id: string) => {
   try {
     const response = await api.get("api/return-slips/create", {
-      params: { delivery_number: delivery_number },
+      params: { delivery_id },
     })
     if (response.status === 200) return response.data
   } catch (error) {
@@ -782,7 +785,10 @@ export const createReturnSlipRefund = async (
   data: CreateRefundRequest
 ) => {
   try {
-    const response = await api.post(`api/return-slips/${id}/refund/create`, data)
+    const response = await api.post(
+      `api/return-slips/${id}/refund/create`,
+      data
+    )
     if (response.status === 200) return response.data
   } catch (error) {
     throw error as AxiosError
@@ -794,7 +800,10 @@ export const updateReturnSlipRefund = async (
   data: UpdateRefundRequest
 ) => {
   try {
-    const response = await api.patch(`api/return-slips/${id}/refund/update`, data)
+    const response = await api.patch(
+      `api/return-slips/${id}/refund/update`,
+      data
+    )
     if (response.status === 200) return response.data
   } catch (error) {
     throw error as AxiosError
@@ -806,6 +815,175 @@ export const fetchPendingDeliveriesReturnCount = async () => {
     const response = await api.get("api/deliveries/pending-returns-count")
 
     if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchPurchasePayments = async (params?: {
+  payment_terms?: string
+  status?: string
+  search?: string
+  page?: string | number
+  year?: string
+  month?: string
+}) => {
+  try {
+    const response = await api.get("api/purchase-payments", {
+      params: {
+        payment_terms: params?.payment_terms ?? "on_purchase",
+        status: params?.status ?? "all",
+        search: params?.search ?? "",
+        page: params?.page ?? 1,
+        year: params?.year ?? "all",
+        month: params?.month ?? "all",
+      },
+    })
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const recordPurchasePayment = async (
+  id: string,
+  data: RecordPurchasePaymentRequest
+) => {
+  try {
+    const response = await api.post(
+      `api/purchase-orders/${id}/record-payment`,
+      data
+    )
+    if (response.status === 201 || response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+// **********************************  PAYMENT CYCLES ********************************
+
+export const fetchSupplierNames = async () => {
+  try {
+    const response = await api.get("api/suppliers/names")
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchPaymentBatches = async (params?: {
+  search?: string
+  status?: string
+  page?: string | number
+}) => {
+  try {
+    const response = await api.get("api/payment-batches", {
+      params: {
+        search: params?.search ?? "",
+        status: params?.status ?? "all",
+        page: params?.page ?? 1,
+      },
+    })
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchUnbatchedCredits = async (params?: {
+  search?: string
+  page?: string | number
+}) => {
+  try {
+    const response = await api.get("api/payment-batches/unbatched", {
+      params: {
+        search: params?.search ?? "",
+        page: params?.page ?? 1,
+      },
+    })
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const createPaymentBatch = async (data: CreatePaymentBatchRequest) => {
+  try {
+    const response = await api.post("api/payment-batches/create", data)
+
+    if (response.status === 201) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchPaymentBatch = async (id: string) => {
+  try {
+    const response = await api.get(`api/payment-batches/${id}`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const updatePaymentBatch = async (
+  id: string,
+  data: UpdatePaymentBatchRequest
+) => {
+  try {
+    const response = await api.patch(`api/payment-batches/${id}`, data)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const markPaymentBatchClosed = async (id: string) => {
+  try {
+    const response = await api.post(`api/payment-batches/${id}/mark-closed`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const recordBatchPayment = async (
+  id: string,
+  data: RecordPurchasePaymentRequest
+) => {
+  try {
+    const response = await api.post(
+      `api/payment-batches/${id}/record-payment`,
+      data
+    )
+
+    if (response.status === 201 || response.status === 200) {
       return response.data
     }
   } catch (error) {

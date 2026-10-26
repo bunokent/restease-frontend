@@ -62,7 +62,7 @@ import {
 } from "@/services/purchasing.service"
 
 interface Props {
-  deliveryNumber: string
+  deliveryId: string
   open: boolean
   onOpenChange: (open: boolean) => void
 }
@@ -92,7 +92,7 @@ type FormState = Omit<CreateReturnSlipRequest, "return_items"> & {
 }
 
 export function CreateReturnSlipFormDialog({
-  deliveryNumber,
+  deliveryId,
   open,
   onOpenChange,
 }: Props) {
@@ -121,7 +121,7 @@ export function CreateReturnSlipFormDialog({
       setErrors(null)
 
       try {
-        const response = await createReturnSlipIndex(deliveryNumber)
+        const response = await createReturnSlipIndex(deliveryId)
         if (cancelled) return
 
         const loaded = response.data as Delivery
@@ -153,9 +153,17 @@ export function CreateReturnSlipFormDialog({
     return () => {
       cancelled = true
     }
-  }, [open, deliveryNumber])
+  }, [open, deliveryId])
 
   const included = data?.return_items.filter((item) => item.include) ?? []
+
+  const deliveryLabel =
+    delivery?.delivery_number ||
+    (delivery?.delivery_source === "internal" && delivery.rider
+      ? [delivery.rider.f_name, delivery.rider.l_name]
+          .filter(Boolean)
+          .join(" ")
+      : `DR #${deliveryId.slice(0, 8)}`)
 
   const getSupplierName = (d: Delivery | null | undefined): string => {
     if (!d) return "—"
@@ -296,7 +304,7 @@ export function CreateReturnSlipFormDialog({
               <div className="min-w-0">
                 <DialogTitle>Create Return Slip</DialogTitle>
                 <DialogDescription className="mt-1">
-                  Return items from delivery {deliveryNumber}.
+                  Return items from delivery {deliveryLabel}.
                 </DialogDescription>
               </div>
             </div>
@@ -325,7 +333,7 @@ export function CreateReturnSlipFormDialog({
                     Delivery
                   </p>
                   <p className="truncate font-mono text-sm font-semibold">
-                    {deliveryNumber}
+                    {deliveryLabel}
                   </p>
                 </div>
               </div>

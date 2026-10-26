@@ -9,7 +9,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { Button, buttonVariants } from "@/components/ui/button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   ChevronDown,
@@ -37,8 +37,13 @@ import {
   MessageSquareText,
   Receipt,
   Download,
+  Eye,
 } from "lucide-react"
-import type { PurchaseOrder, PurchaseItem } from "@/types/purchasing.type"
+import type {
+  PaymentBatch,
+  PurchaseOrder,
+  PurchaseItem,
+} from "@/types/purchasing.type"
 import type { Employee } from "@/types/hris.type"
 import { useAuth } from "@/contexts/AuthContext.tsx"
 import { CreateDeliveryFormDialog } from "@/components/purchasing/deliveries/CreateDeliveryFormDialog"
@@ -271,6 +276,9 @@ export function PurchaseOrderDetails({
 
   const sortedItems = [...(PO.purchase_items ?? [])]
   const deliveries = PO.deliveries ?? []
+  const paymentRecords = PO.payment_purchases ?? []
+  const isCredit = PO.payment_terms === "credit"
+  const paymentBatch = PO.payment_batch ?? null
 
   const roleSegment =
     user?.active_role === "property_custodian" ? "pc" : user?.active_role
@@ -499,8 +507,8 @@ export function PurchaseOrderDetails({
             label="Payment Terms"
             value={
               PO.payment_terms
-                ? PO.payment_terms === "cod"
-                  ? "COD"
+                ? PO.payment_terms === "on_purchase"
+                  ? "Pay on Purchase"
                   : "Credit"
                 : "—"
             }
@@ -721,23 +729,38 @@ export function PurchaseOrderDetails({
                 </div>
               ) : (
                 <div className="divide-y divide-border">
-                  {deliveries.map((delivery) => (
-                    <Link
-                      key={delivery.id}
-                      to={`/${roleSegment}/deliveries/${delivery.id}`}
-                      className="block px-4 py-3 transition-colors hover:bg-muted/40"
-                    >
-                      <div className="font-mono text-sm font-semibold">
-                        {delivery.delivery_number}
-                      </div>
-                      <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                        <ClockIcon className="h-3 w-3 shrink-0" />
-                        <span className="truncate">
-                          {formatDateTime(delivery.delivered_at)}
-                        </span>
-                      </div>
-                    </Link>
-                  ))}
+                  {deliveries.map((delivery) => {
+                    const isInternal = delivery.delivery_source === "internal"
+                    const rider = delivery.rider
+                    const riderName = rider
+                      ? [rider.f_name, rider.l_name].filter(Boolean).join(" ")
+                      : null
+
+                    return (
+                      <Link
+                        key={delivery.id}
+                        to={`/${roleSegment}/deliveries/${delivery.id}`}
+                        className="block px-4 py-3 transition-colors hover:bg-muted/40"
+                      >
+                        <div className="font-mono text-sm font-semibold">
+                          {isInternal
+                            ? (riderName ?? "Internal delivery")
+                            : (delivery.delivery_number ?? "—")}
+                        </div>
+                        {isInternal && rider?.code ? (
+                          <div className="mt-0.5 text-xs text-muted-foreground">
+                            Rider Code: {rider.code}
+                          </div>
+                        ) : null}
+                        <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                          <ClockIcon className="h-3 w-3 shrink-0" />
+                          <span className="truncate">
+                            {formatDateTime(delivery.delivered_at)}
+                          </span>
+                        </div>
+                      </Link>
+                    )
+                  })}
                 </div>
               )}
             </CardContent>
@@ -912,6 +935,124 @@ export function PurchaseOrderDetails({
         </div>
       </div>
 
+      {/* ─── Payment Records ─── */}
+      <div>
+        <div className="mb-4 flex items-baseline justify-between">
+          <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+            <CreditCard className="h-4 w-4 text-muted-foreground" />
+            {isCredit ? "Payment Batch" : "Payment Records"}
+          </h2>
+          {!isCredit && (
+            <span className="text-xs text-muted-foreground">
+              {paymentRecords.length} record
+              {paymentRecords.length !== 1 ? "s" : ""}
+            </span>
+          )}
+        </div>
+
+        {isCredit ? (
+          <PaymentBatchSummary
+            batch={paymentBatch}
+            roleSegment={roleSegment}
+            formatDate={formatDate}
+            formatCurrency={formatCurrency}
+          />
+        ) : (
+        <Card className="gap-0 overflow-hidden py-0">
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50 hover:bg-muted/50">
+                    <TableHead className="pl-6">Date Paid</TableHead>
+                    <TableHead className="text-right">Amount</TableHead>
+                    <TableHead>Method</TableHead>
+                    <TableHead>Reference</TableHead>
+                    <TableHead>Bank / Check</TableHead>
+                    <TableHead>Recorded By</TableHead>
+                    <TableHead className="pr-6">Notes</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {paymentRecords.length === 0 ? (
+                    <TableRow>
+                      <TableCell
+                        colSpan={7}
+                        className="h-40 text-center text-muted-foreground"
+                      >
+                        <div className="flex flex-col items-center justify-center gap-3">
+                          <div className="rounded-full bg-muted p-3">
+                            <CreditCard
+                              className="h-5 w-5 text-muted-foreground"
+                              strokeWidth={1.5}
+                            />
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium text-foreground">
+                              No payments recorded yet
+                            </p>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              Payments for this purchase order will appear here.
+                            </p>
+                          </div>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    paymentRecords.map((payment) => {
+                      const employee = payment.recorded_by
+                      const recordedName = employee
+                        ? [employee.f_name, employee.l_name]
+                            .filter(Boolean)
+                            .join(" ")
+                        : "—"
+                      const bankCheck = [
+                        payment.bank_name,
+                        payment.check_number,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")
+
+                      return (
+                        <TableRow
+                          key={payment.id}
+                          className="transition-colors hover:bg-muted/40"
+                        >
+                          <TableCell className="pl-6">
+                            {payment.paid_at
+                              ? format(new Date(payment.paid_at), "MMM d, yyyy")
+                              : "—"}
+                          </TableCell>
+                          <TableCell className="text-right font-medium tabular-nums">
+                            {formatCurrency(Number(payment.amount_paid) || 0)}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="capitalize">
+                              {payment.payment_method}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
+                            {payment.reference_number || "—"}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
+                            {bankCheck || "—"}
+                          </TableCell>
+                          <TableCell>{recordedName}</TableCell>
+                          <TableCell className="pr-6 text-muted-foreground">
+                            {payment.notes || "—"}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+        )}
+      </div>
+
       {currentPO && (
         <CreateDeliveryFormDialog
           purchase_order_id={currentPO.id}
@@ -920,6 +1061,119 @@ export function PurchaseOrderDetails({
         />
       )}
     </div>
+  )
+}
+
+function PaymentBatchSummary({
+  batch,
+  roleSegment,
+  formatDate,
+  formatCurrency,
+}: {
+  batch: PaymentBatch | null
+  roleSegment: string | undefined
+  formatDate: (value?: string | null) => string
+  formatCurrency: (value: number) => string
+}) {
+  if (!batch) {
+    return (
+      <Card className="gap-0 overflow-hidden py-0">
+        <CardContent className="flex flex-col items-center justify-center gap-3 p-10 text-center">
+          <div className="rounded-full bg-muted p-3">
+            <CreditCard className="h-5 w-5 text-muted-foreground" strokeWidth={1.5} />
+          </div>
+          <div>
+            <p className="text-sm font-medium text-foreground">
+              Not part of a payment batch yet
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              This credit order will appear here once it is grouped into a
+              payment batch.
+            </p>
+          </div>
+        </CardContent>
+      </Card>
+    )
+  }
+
+  const status = batch.status?.toLowerCase() || "open"
+  const to = `/${roleSegment}/purchase-payments/payment-batches/${batch.id}`
+
+  return (
+    <Card className="gap-0 overflow-hidden py-0">
+      <CardContent className="space-y-5 p-6">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
+              <CreditCard className="h-5 w-5 text-primary" />
+            </div>
+            <div>
+              <p className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
+                Batch Code
+              </p>
+              <Link
+                to={to}
+                className="font-mono text-lg font-semibold hover:text-primary hover:underline"
+              >
+                {batch.code}
+              </Link>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Badge
+              variant={
+                status === "paid"
+                  ? "default"
+                  : status === "closed"
+                    ? "secondary"
+                    : "outline"
+              }
+              className={cn(
+                "capitalize",
+                status === "paid" && "bg-emerald-600 text-white"
+              )}
+            >
+              {status}
+            </Badge>
+
+            <Link
+              to={to}
+              className={cn(
+                buttonVariants({ variant: "outline", size: "sm" }),
+                "cursor-pointer gap-1.5"
+              )}
+            >
+              <Eye className="h-3.5 w-3.5" />
+              View Batch
+            </Link>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
+          <Stat
+            label="Period"
+            value={`${formatDate(batch.start_date)} – ${formatDate(batch.end_date)}`}
+            icon={CalendarIcon}
+          />
+          <Stat
+            label="Cutoff"
+            value={(batch.cutoff_time ?? "").slice(0, 5) || "—"}
+            icon={ClockIcon}
+          />
+          <Stat
+            label="Total"
+            value={formatCurrency(Number(batch.total) || 0)}
+            icon={Receipt}
+          />
+          <Stat
+            label="Remaining"
+            value={formatCurrency(Number(batch.remaining_balance) || 0)}
+            icon={Wallet}
+          />
+        </div>
+      </CardContent>
+    </Card>
   )
 }
 

@@ -414,7 +414,7 @@ export function RestockItemForm({
     }
 
     const poTerms = po.payment_terms
-    if (poTerms === "cod" || poTerms === "credit") {
+    if (poTerms === "on_purchase" || poTerms === "credit") {
       setPaymentTerms((prev) => ({ ...prev, [supplierId]: poTerms }))
     }
 
@@ -455,7 +455,7 @@ export function RestockItemForm({
         supplier_id: supplierId,
         status: poStatuses[supplierId] ?? "pending",
         payment_method: paymentMethods[supplierId] ?? "cash",
-        payment_terms: paymentTerms[supplierId] ?? "cod",
+        payment_terms: paymentTerms[supplierId] ?? "on_purchase",
         needed_at: poNeededDates[supplierId] || null,
         shipping_charge: shippingCharges[supplierId] ?? 0,
         tax_percentage: taxes[supplierId] ?? 0,
@@ -836,7 +836,7 @@ export function RestockItemForm({
                     taxPercentage={taxes[supplierId] ?? 0}
                     shippingCharge={shippingCharges[supplierId] ?? 0}
                     paymentMethod={paymentMethods[supplierId] ?? "cash"}
-                    paymentTerms={paymentTerms[supplierId] ?? "cod"}
+                    paymentTerms={paymentTerms[supplierId] ?? "on_purchase"}
                     onStatusChange={(value) =>
                       handleStatusChange(supplierId, value)
                     }
@@ -890,7 +890,7 @@ export function RestockItemForm({
                       attachedPo={attachedPo}
                       neededAt={poNeededDates[supplierId] ?? ""}
                       paymentMethod={paymentMethods[supplierId] ?? "cash"}
-                      paymentTerms={paymentTerms[supplierId] ?? "cod"}
+                      paymentTerms={paymentTerms[supplierId] ?? "on_purchase"}
                       shippingCharge={shippingCharges[supplierId] ?? 0}
                       taxPercentage={taxes[supplierId] ?? 0}
                       onDetach={() => detachPo(supplierId)}

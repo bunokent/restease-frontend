@@ -338,7 +338,18 @@ export function DeliveryTable({
                       <TableCell className="py-4">
                         <div className="flex items-center gap-2 text-sm">
                           <User className="h-4 w-4 shrink-0 text-muted-foreground" />
-                          <span>{delivery.delivery_person || "—"}</span>
+                          <span>
+                            {delivery.delivery_source === "internal"
+                              ? delivery.rider
+                                ? [
+                                    delivery.rider.f_name,
+                                    delivery.rider.l_name,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" ")
+                                : "Internal"
+                              : delivery.delivery_person || "—"}
+                          </span>
                         </div>
                       </TableCell>
 

@@ -234,10 +234,10 @@ export default function ConvertToPOUnattachedCard({
               }
             >
               <SelectTrigger className="h-8 w-full">
-                <span>{paymentTerms === "cod" ? "COD" : "Credit"}</span>
+                <span>{paymentTerms === "on_purchase" ? "Pay on Purchase" : "Credit"}</span>
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value="cod">COD</SelectItem>
+                <SelectItem value="on_purchase">Pay on Purchase</SelectItem>
                 <SelectItem value="credit">Credit</SelectItem>
               </SelectContent>
             </Select>

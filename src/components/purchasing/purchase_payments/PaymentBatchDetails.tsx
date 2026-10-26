@@ -1,0 +1,676 @@
+import { useState } from "react"
+import { Card, CardContent } from "@/components/ui/card"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { Badge } from "@/components/ui/badge"
+import { Button, buttonVariants } from "@/components/ui/button"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import {
+  Building2,
+  CalendarIcon,
+  CalendarRange,
+  ClockIcon,
+  CreditCard,
+  Mail,
+  PhoneIcon,
+  Receipt,
+  ShoppingCart,
+  Wallet,
+  CheckCircle2,
+  ArrowUpRight,
+  Pencil,
+  Lock,
+  Loader2,
+  PhilippinePeso,
+} from "lucide-react"
+import type { PaymentBatch } from "@/types/purchasing.type"
+import { useAuth } from "@/contexts/AuthContext.tsx"
+import { Link, useRevalidator } from "react-router-dom"
+import { format } from "date-fns"
+import { cn } from "@/lib/utils"
+import { markPaymentBatchClosed } from "@/services/purchasing.service"
+import { toast } from "sonner"
+import type { AxiosError } from "axios"
+import { EditPaymentBatchDialog } from "@/components/purchasing/purchase_payments/EditPaymentBatchDialog"
+import { RecordPaymentDialog } from "@/components/purchasing/purchase_payments/RecordPaymentDialog"
+
+interface PaymentBatchDetailsProps {
+  paymentBatch: PaymentBatch
+}
+
+const statusVariant: Record<
+  string,
+  "default" | "secondary" | "destructive" | "outline"
+> = {
+  open: "secondary",
+  closed: "outline",
+  paid: "default",
+}
+
+function toDate(value: string) {
+  return value.includes("T")
+    ? new Date(value.replace(" ", "T"))
+    : new Date(`${value}T00:00:00`)
+}
+
+function formatDate(value?: string | null) {
+  if (!value) return "—"
+  try {
+    return format(toDate(value), "MMM d, yyyy")
+  } catch {
+    return value
+  }
+}
+
+function formatDateTime(value?: string | null) {
+  if (!value) return "—"
+  try {
+    return format(toDate(value), "MMM d, yyyy · h:mm a")
+  } catch {
+    return value
+  }
+}
+
+function formatTime(value?: string | null) {
+  if (!value) return "—"
+  const [hourStr, minute] = value.split(":")
+  const hour = Number(hourStr)
+  if (Number.isNaN(hour)) return value
+  const suffix = hour >= 12 ? "PM" : "AM"
+  const normalized = hour % 12 === 0 ? 12 : hour % 12
+  return `${normalized}:${minute ?? "00"} ${suffix}`
+}
+
+function initials(value?: string) {
+  if (!value) return "?"
+  return value
+    .split(/\s+/)
+    .map((part) => part[0])
+    .slice(0, 2)
+    .join("")
+    .toUpperCase()
+}
+
+export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) {
+  const { user } = useAuth()
+  const revalidator = useRevalidator()
+
+  const [openEdit, setOpenEdit] = useState(false)
+  const [openPayment, setOpenPayment] = useState(false)
+  const [openConfirmClose, setOpenConfirmClose] = useState(false)
+  const [isClosing, setIsClosing] = useState(false)
+
+  const refresh = () => revalidator.revalidate()
+
+  const roleSegment =
+    user?.active_role === "property_custodian" ? "pc" : user?.active_role
+
+  const batch = paymentBatch
+  const supplier = batch.supplier
+  const purchaseOrders = batch.purchase_orders ?? []
+  const paymentRecords = batch.payment_purchases ?? []
+
+  const status = batch.status?.toLowerCase() || "open"
+  const statusBadgeVariant = statusVariant[status] || "outline"
+
+  const total = Number(batch.total) || 0
+  const remaining = Number(batch.remaining_balance) || 0
+  const paid = total - remaining
+
+  const canEdit = status === "open"
+  const canClose = status === "open"
+  const canRecordPayment = status === "closed" && remaining > 0
+
+  const handleMarkClosed = async () => {
+    setIsClosing(true)
+    try {
+      const response = await markPaymentBatchClosed(batch.id)
+      toast.success(response?.message ?? "Payment batch marked as closed.")
+      setOpenConfirmClose(false)
+      refresh()
+    } catch (error) {
+      const axiosError = error as AxiosError<{ message?: string }>
+      toast.error(
+        axiosError.response?.data?.message ??
+          "Failed to mark the payment batch as closed."
+      )
+    } finally {
+      setIsClosing(false)
+    }
+  }
+
+  const formatCurrency = (value: number) =>
+    new Intl.NumberFormat("en-PH", {
+      style: "currency",
+      currency: "PHP",
+    }).format(value)
+
+  const accentColor =
+    statusBadgeVariant === "destructive" ? "bg-destructive" : "bg-primary"
+
+  return (
+    <div className="space-y-6">
+      {/* ─── Hero header ─── */}
+      <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 via-background to-background p-6 sm:p-8">
+        <div
+          aria-hidden
+          className={cn(
+            "pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full opacity-20 blur-3xl",
+            accentColor
+          )}
+        />
+
+        <div className="relative flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
+          <div className="space-y-3">
+            <div className="flex items-center gap-2">
+              <Badge
+                variant={statusBadgeVariant}
+                className={cn(
+                  "gap-1.5 rounded-full text-xs font-medium capitalize",
+                  status === "paid" && "bg-emerald-600 text-white"
+                )}
+              >
+                <span
+                  className={cn(
+                    "h-1.5 w-1.5 rounded-full bg-current",
+                    status === "open" && "animate-pulse"
+                  )}
+                />
+                {status}
+              </Badge>
+            </div>
+
+            <div>
+              <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
+                Payment Batch
+              </p>
+              <h1 className="mt-1 font-mono text-3xl font-semibold tracking-tight sm:text-4xl">
+                {batch.code}
+              </h1>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-muted-foreground">
+              <span className="flex items-center gap-1.5">
+                <CalendarRange className="h-3.5 w-3.5" />
+                {formatDate(batch.start_date)} – {formatDate(batch.end_date)}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <ClockIcon className="h-3.5 w-3.5" />
+                Cutoff {formatTime(batch.cutoff_time)}
+              </span>
+              <span className="flex items-center gap-1.5">
+                <CalendarIcon className="h-3.5 w-3.5" />
+                Created {formatDateTime(batch.created_at)}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex w-full shrink-0 flex-col gap-2 sm:w-[300px]">
+            {(canEdit || canClose || canRecordPayment) && (
+              <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                {canEdit && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setOpenEdit(true)}
+                    className="cursor-pointer gap-1.5"
+                  >
+                    <Pencil className="h-4 w-4" />
+                    Edit
+                  </Button>
+                )}
+
+                {canClose && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setOpenConfirmClose(true)}
+                    className="cursor-pointer gap-1.5"
+                  >
+                    <Lock className="h-4 w-4" />
+                    Mark as Closed
+                  </Button>
+                )}
+
+                {canRecordPayment && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => setOpenPayment(true)}
+                    className="cursor-pointer gap-1.5 bg-blue-600 text-white hover:bg-blue-700"
+                  >
+                    <PhilippinePeso className="h-4 w-4" />
+                    Record Payment
+                  </Button>
+                )}
+              </div>
+            )}
+
+            <div className="flex items-center gap-3 rounded-lg border bg-background/70 px-3 py-2.5 backdrop-blur">
+              <Avatar className="h-10 w-10 shrink-0 ring-2 ring-background">
+                <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
+                  {initials(supplier?.name)}
+                </AvatarFallback>
+              </Avatar>
+              <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-1 text-[9px] font-semibold tracking-wider text-primary uppercase">
+                  <Building2 className="h-2.5 w-2.5" />
+                  Supplier
+                </p>
+                <p className="text-sm leading-tight font-medium break-words">
+                  {supplier?.name || "—"}
+                </p>
+              </div>
+            </div>
+
+            {supplier?.contact_person && (
+              <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
+                <PhoneIcon className="h-3 w-3 shrink-0" />
+                <span className="truncate">
+                  {supplier.contact_person}
+                  {supplier.contact_number ? ` · ${supplier.contact_number}` : ""}
+                </span>
+              </div>
+            )}
+            {supplier?.email && (
+              <div className="flex items-center gap-2 px-1 text-xs text-muted-foreground">
+                <Mail className="h-3 w-3 shrink-0" />
+                <span className="truncate">{supplier.email}</span>
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3 lg:grid-cols-4">
+          <Stat
+            label="Purchase Orders"
+            value={String(batch.purchase_orders_count ?? purchaseOrders.length)}
+            icon={ShoppingCart}
+          />
+          <Stat label="Total" value={formatCurrency(total)} icon={CreditCard} accent />
+          <Stat
+            label="Amount Paid"
+            value={formatCurrency(paid)}
+            icon={Wallet}
+          />
+          <Stat
+            label="Remaining Balance"
+            value={formatCurrency(remaining)}
+            icon={Receipt}
+          />
+          <Stat
+            label="Due Date"
+            value={formatDate(batch.end_date)}
+            icon={CalendarIcon}
+          />
+          <Stat
+            label="Cutoff Time"
+            value={formatTime(batch.cutoff_time)}
+            icon={ClockIcon}
+          />
+          <Stat
+            label="Status"
+            value={status.charAt(0).toUpperCase() + status.slice(1)}
+            icon={CheckCircle2}
+          />
+          <Stat
+            label="Paid At"
+            value={batch.paid_at ? formatDateTime(batch.paid_at) : "—"}
+            icon={CalendarIcon}
+          />
+        </div>
+      </div>
+
+      {/* ─── Purchase orders ─── */}
+      <div>
+        <div className="mb-4 flex items-baseline justify-between">
+          <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+            <ShoppingCart className="h-4 w-4 text-muted-foreground" />
+            Purchase Orders
+          </h2>
+          <span className="text-xs text-muted-foreground">
+            {purchaseOrders.length} order
+            {purchaseOrders.length !== 1 ? "s" : ""}
+          </span>
+        </div>
+
+        <Card className="gap-0 overflow-hidden py-0">
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50 hover:bg-muted/50">
+                    <TableHead className="pl-6">PO Number</TableHead>
+                    <TableHead>Order Date</TableHead>
+                    <TableHead className="text-right">Total</TableHead>
+                    <TableHead className="text-right">
+                      Remaining Balance
+                    </TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead className="pr-6 text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {purchaseOrders.length === 0 ? (
+                    <TableRow>
+                      <TableCell
+                        colSpan={6}
+                        className="h-48 text-center text-muted-foreground"
+                      >
+                        <div className="flex flex-col items-center justify-center gap-3">
+                          <div className="rounded-full bg-muted p-3">
+                            <ShoppingCart
+                              className="h-6 w-6 text-muted-foreground"
+                              strokeWidth={1.5}
+                            />
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium text-foreground">
+                              No purchase orders yet
+                            </p>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              Credit orders assigned to this batch will show up
+                              here.
+                            </p>
+                          </div>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    purchaseOrders.map((po) => {
+                      const poRemaining = Number(po.remaining_balance ?? 0)
+                      const poStatus = po.status?.toLowerCase() || "pending"
+                      const isPaid = poStatus === "paid"
+                      const isCompleted = poStatus === "completed"
+
+                      return (
+                        <TableRow
+                          key={po.id}
+                          className="transition-colors hover:bg-muted/40"
+                        >
+                          <TableCell className="pl-6 font-semibold">
+                            <Link
+                              to={`/${roleSegment}/purchase-orders/${po.id}`}
+                              className="font-mono hover:text-primary hover:underline"
+                            >
+                              {po.po_number}
+                            </Link>
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
+                            {formatDate(po.created_at)}
+                          </TableCell>
+                          <TableCell className="text-right font-medium tabular-nums">
+                            {formatCurrency(Number(po.total) || 0)}
+                          </TableCell>
+                          <TableCell className="text-right font-medium tabular-nums">
+                            {formatCurrency(poRemaining)}
+                          </TableCell>
+                          <TableCell>
+                            <Badge
+                              variant={
+                                isPaid
+                                  ? "default"
+                                  : isCompleted
+                                    ? "secondary"
+                                    : "outline"
+                              }
+                              className={cn(
+                                "capitalize",
+                                isPaid && "bg-emerald-600 text-white"
+                              )}
+                            >
+                              {poStatus}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="pr-6 text-right">
+                            <Link
+                              to={`/${roleSegment}/purchase-orders/${po.id}`}
+                              className={cn(
+                                buttonVariants({
+                                  variant: "outline",
+                                  size: "sm",
+                                }),
+                                "cursor-pointer gap-1.5"
+                              )}
+                            >
+                              View
+                              <ArrowUpRight className="h-3.5 w-3.5" />
+                            </Link>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* ─── Payment records ─── */}
+      <div>
+        <div className="mb-4 flex items-baseline justify-between">
+          <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+            <CreditCard className="h-4 w-4 text-muted-foreground" />
+            Payment Records
+          </h2>
+          <span className="text-xs text-muted-foreground">
+            {paymentRecords.length} record
+            {paymentRecords.length !== 1 ? "s" : ""}
+          </span>
+        </div>
+
+        <Card className="gap-0 overflow-hidden py-0">
+          <CardContent className="p-0">
+            <div className="overflow-x-auto">
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-muted/50 hover:bg-muted/50">
+                    <TableHead className="pl-6">Date Paid</TableHead>
+                    <TableHead className="text-right">Amount</TableHead>
+                    <TableHead>Method</TableHead>
+                    <TableHead>Reference</TableHead>
+                    <TableHead>Bank / Check</TableHead>
+                    <TableHead>Recorded By</TableHead>
+                    <TableHead className="pr-6">Notes</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {paymentRecords.length === 0 ? (
+                    <TableRow>
+                      <TableCell
+                        colSpan={7}
+                        className="h-40 text-center text-muted-foreground"
+                      >
+                        <div className="flex flex-col items-center justify-center gap-3">
+                          <div className="rounded-full bg-muted p-3">
+                            <CreditCard
+                              className="h-5 w-5 text-muted-foreground"
+                              strokeWidth={1.5}
+                            />
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium text-foreground">
+                              No payments recorded yet
+                            </p>
+                            <p className="mt-0.5 text-xs text-muted-foreground">
+                              Payments recorded against this batch will appear
+                              here.
+                            </p>
+                          </div>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    paymentRecords.map((payment) => {
+                      const employee = payment.recorded_by
+                      const recordedName = employee
+                        ? [employee.f_name, employee.l_name]
+                            .filter(Boolean)
+                            .join(" ")
+                        : "—"
+                      const bankCheck = [
+                        payment.bank_name,
+                        payment.check_number,
+                      ]
+                        .filter(Boolean)
+                        .join(" · ")
+
+                      return (
+                        <TableRow
+                          key={payment.id}
+                          className="transition-colors hover:bg-muted/40"
+                        >
+                          <TableCell className="pl-6">
+                            {payment.paid_at
+                              ? format(toDate(payment.paid_at), "MMM d, yyyy")
+                              : "—"}
+                          </TableCell>
+                          <TableCell className="text-right font-medium tabular-nums">
+                            {formatCurrency(Number(payment.amount_paid) || 0)}
+                          </TableCell>
+                          <TableCell>
+                            <Badge variant="outline" className="capitalize">
+                              {payment.payment_method}
+                            </Badge>
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
+                            {payment.reference_number || "—"}
+                          </TableCell>
+                          <TableCell className="text-muted-foreground">
+                            {bankCheck || "—"}
+                          </TableCell>
+                          <TableCell>{recordedName}</TableCell>
+                          <TableCell className="pr-6 text-muted-foreground">
+                            {payment.notes || "—"}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {openEdit && (
+        <EditPaymentBatchDialog
+          open={openEdit}
+          onOpenChange={setOpenEdit}
+          batch={batch}
+          onSuccess={refresh}
+        />
+      )}
+
+      {openPayment && (
+        <RecordPaymentDialog
+          open={openPayment}
+          onOpenChange={setOpenPayment}
+          paymentBatch={batch}
+          onSuccess={refresh}
+        />
+      )}
+
+      {/* ─── Mark as closed confirmation ─── */}
+      <AlertDialog open={openConfirmClose} onOpenChange={setOpenConfirmClose}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Mark batch as closed?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Closing <strong>{batch.code}</strong> locks the period and its
+              purchase orders. You'll then be able to record payments against
+              this batch.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <div className="rounded-lg border bg-muted/30 p-4 text-sm">
+            <div className="flex items-center justify-between">
+              <span className="text-muted-foreground">Supplier</span>
+              <span className="font-medium">{supplier?.name || "—"}</span>
+            </div>
+            <div className="mt-2 flex items-center justify-between">
+              <span className="text-muted-foreground">Period</span>
+              <span className="font-medium">
+                {formatDate(batch.start_date)} – {formatDate(batch.end_date)}
+              </span>
+            </div>
+            <div className="mt-2 flex items-center justify-between">
+              <span className="text-muted-foreground">Total</span>
+              <span className="font-semibold">{formatCurrency(total)}</span>
+            </div>
+          </div>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel className="cursor-pointer">
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleMarkClosed}
+              disabled={isClosing}
+              className="cursor-pointer bg-blue-600 text-white hover:bg-blue-700"
+            >
+              {isClosing ? (
+                <>
+                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                  Closing...
+                </>
+              ) : (
+                "Mark as Closed"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  )
+}
+
+function Stat({
+  label,
+  value,
+  icon: Icon,
+  accent = false,
+}: {
+  label: string
+  value: string
+  icon: React.ComponentType<{ className?: string }>
+  accent?: boolean
+}) {
+  return (
+    <div className="bg-background p-4">
+      <div className="mb-1 flex items-center gap-1.5 text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+        <Icon className="h-3 w-3" />
+        {label}
+      </div>
+      <p
+        className={cn(
+          "truncate text-sm font-semibold tabular-nums",
+          accent && "text-primary"
+        )}
+      >
+        {value}
+      </p>
+    </div>
+  )
+}
