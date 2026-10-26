@@ -18,6 +18,7 @@ import { riderRoutes } from "@/routes/role_routes/riderRoutes.tsx"
 import { carpenterRoutes } from "@/routes/role_routes/carpenterRoutes.tsx"
 import { painterRoutes } from "@/routes/role_routes/painterRoutes.tsx"
 import { designerRoutes } from "@/routes/role_routes/designerRoutes.tsx"
+import { clientRoutes } from "@/routes/role_routes/clientRoutes.tsx"
 import AuthLayout from "@/layouts/AuthLayout"
 import AnnouncementsPage from "@/pages/announcements/Index"
 import ServicesPage from "@/pages/services/Index"
@@ -46,6 +47,7 @@ export const router = createBrowserRouter([
       carpenterRoutes,
       painterRoutes,
       designerRoutes,
+      clientRoutes,
     ],
   },
   {

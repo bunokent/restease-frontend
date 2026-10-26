@@ -257,7 +257,9 @@ const Index = () => {
                   to={ROLE_ROUTES[user.active_role]}
                   className="inline-flex items-center gap-2 whitespace-nowrap"
                 >
-                  Go to Dashboard
+                  {user.active_role === "client"
+                    ? "Go to Portal"
+                    : "Go to Dashboard"}
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </Button>
@@ -321,7 +323,9 @@ const Index = () => {
                     to={ROLE_ROUTES[user.active_role]}
                     onClick={() => setIsMobileMenuOpen(false)}
                   >
-                    Go to Dashboard
+                    {user.active_role === "client"
+                      ? "Go to Portal"
+                      : "Go to Dashboard"}
                     <ArrowRight className="ml-2 h-4 w-4" />
                   </Link>
                 ) : (
