@@ -15,7 +15,10 @@ import {
   Shield,
   Award,
   ArrowRight,
+  Download,
+  LogOut,
   Menu,
+  Smartphone,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -45,18 +48,52 @@ import { useAuth } from "@/contexts/AuthContext"
 import { ROLE_ROUTES } from "@/routes/roleroutes"
 import ServicePackageSection from "@/components/plan/service_packages/ServicePackageSection"
 import { fetchServicePackages } from "@/services/service-package.service"
+import { logout } from "@/services/auth.service"
 import type { ServicePackage } from "@/types/plan.type"
+import type { AxiosError } from "axios"
+import { toast } from "sonner"
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 const Index = () => {
   const [isScrolled, setIsScrolled] = useState(false)
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false)
   const { theme, resolvedTheme } = useTheme()
   const [mounted, setMounted] = useState(false)
-  const { user } = useAuth()
+  const { user, setUser, loading: authLoading } = useAuth()
   const [servicePackages, setServicePackages] = useState<ServicePackage[]>([])
   const [servicesLoading, setServicesLoading] = useState(true)
+  const [loggingOut, setLoggingOut] = useState(false)
 
   const location = useLocation()
+  const isClient = user?.active_role === "client"
+
+  async function handleLogout() {
+    setLoggingOut(true)
+
+    try {
+      await logout()
+      setUser(null)
+    } catch (error) {
+      const axiosError = error as AxiosError<{ message?: string }>
+      toast.error(axiosError.response?.data?.message ?? "Logout failed")
+    } finally {
+      setLoggingOut(false)
+    }
+  }
+
+  const getInitials = (first?: string, last?: string) => {
+    const f = first?.trim()?.[0] ?? ""
+    const l = last?.trim()?.[0] ?? ""
+    const initials = (f + l).toUpperCase()
+    return initials || "?"
+  }
 
   useEffect(() => {
     if (!location.hash) return
@@ -245,21 +282,67 @@ const Index = () => {
             ))}
           </div>
 
-          <div className="flex items-center space-x-4">
-            {user ? (
+          <div className="flex items-center space-x-3">
+            {authLoading ? (
+              <div className="hidden h-10 w-24 md:block" />
+            ) : isClient ? (
+              <DropdownMenu>
+                <DropdownMenuTrigger>
+                  <button
+                    className={cn(
+                      "hidden h-10 w-10 items-center justify-center rounded-full border text-sm font-semibold transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 md:flex",
+                      isScrolled
+                        ? "border-border bg-background text-foreground hover:bg-muted"
+                        : "border-white/30 bg-white/10 text-white backdrop-blur hover:bg-white/20"
+                    )}
+                    aria-label="Open client menu"
+                  >
+                    {getInitials(user?.client?.f_name, user?.client?.l_name)}
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-64">
+                  <div className="flex flex-col px-2 py-1.5">
+                    <span className="truncate text-sm font-semibold">
+                      {[user?.client?.f_name, user?.client?.l_name].filter(Boolean).join(" ") || "Client"}
+                    </span>
+                    <span className="truncate text-xs font-normal text-muted-foreground">
+                      {user?.email}
+                    </span>
+                  </div>
+                  <DropdownMenuSeparator />
+                  <div className="flex items-start gap-2 px-2 py-2 text-xs leading-5 text-muted-foreground">
+                    <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    <span>Your Client Dashboard is available in the RestEase mobile app.</span>
+                  </div>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    disabled
+                    title="The RestEase mobile app is coming soon"
+                    className="cursor-not-allowed"
+                  >
+                    <Download className="mr-2 h-4 w-4" />
+                    Download App
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => { if (!loggingOut) handleLogout() }}
+                    disabled={loggingOut}
+                  >
+                    <LogOut className="mr-2 h-4 w-4" />
+                    {loggingOut ? "Logging out…" : "Logout"}
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            ) : user ? (
               <Button
                 className="hidden md:inline-flex"
                 variant={isScrolled ? "default" : "secondary"}
                 size="default"
-                asChild
               >
                 <Link
                   to={ROLE_ROUTES[user.active_role]}
                   className="inline-flex items-center gap-2 whitespace-nowrap"
                 >
-                  {user.active_role === "client"
-                    ? "Go to Portal"
-                    : "Go to Dashboard"}
+                  Go to Dashboard
                   <ArrowRight className="h-4 w-4" />
                 </Link>
               </Button>
@@ -268,7 +351,6 @@ const Index = () => {
                 className="hidden md:inline-flex"
                 variant={isScrolled ? "default" : "secondary"}
                 size="default"
-                asChild
               >
                 <Link
                   to="/auth/login"
@@ -317,26 +399,64 @@ const Index = () => {
             </nav>
 
             <div className="border-t p-4">
-              <Button className="w-full" asChild>
-                {user ? (
-                  <Link
-                    to={ROLE_ROUTES[user.active_role]}
-                    onClick={() => setIsMobileMenuOpen(false)}
+              {isClient ? (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary">
+                      {getInitials(user?.client?.f_name, user?.client?.l_name)}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-foreground">
+                        {[user?.client?.f_name, user?.client?.l_name].filter(Boolean).join(" ") || "Client"}
+                      </p>
+                      <p className="truncate text-xs text-muted-foreground">{user?.email}</p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-start gap-2 rounded-lg bg-muted p-3 text-xs leading-5 text-muted-foreground">
+                    <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                    <span>Your Client Dashboard is available in the RestEase mobile app.</span>
+                  </div>
+
+                  <Button
+                    className="w-full"
+                    variant="outline"
+                    disabled
+                    title="The RestEase mobile app is coming soon"
                   >
-                    {user.active_role === "client"
-                      ? "Go to Portal"
-                      : "Go to Dashboard"}
-                    <ArrowRight className="ml-2 h-4 w-4" />
-                  </Link>
-                ) : (
-                  <Link
-                    to="/auth/login"
-                    onClick={() => setIsMobileMenuOpen(false)}
+                    <Download className="mr-2 h-4 w-4" />
+                    Download App
+                  </Button>
+
+                  <Button
+                    className="w-full"
+                    onClick={handleLogout}
+                    disabled={loggingOut}
                   >
-                    Login
-                  </Link>
-                )}
-              </Button>
+                    <LogOut className="mr-2 h-4 w-4" />
+                    {loggingOut ? "Logging out…" : "Logout"}
+                  </Button>
+                </div>
+              ) : (
+                <Button className="w-full">
+                  {user ? (
+                    <Link
+                      to={ROLE_ROUTES[user.active_role]}
+                      onClick={() => setIsMobileMenuOpen(false)}
+                    >
+                      Go to Dashboard
+                      <ArrowRight className="ml-2 h-4 w-4" />
+                    </Link>
+                  ) : (
+                    <Link
+                      to="/auth/login"
+                      onClick={() => setIsMobileMenuOpen(false)}
+                    >
+                      Login
+                    </Link>
+                  )}
+                </Button>
+              )}
             </div>
           </SheetContent>
         </Sheet>
