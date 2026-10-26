@@ -4,8 +4,8 @@ import { toast } from "sonner";
 import {
     Loader2,
     Check,
-    Image as ImageIcon,
-    Upload,
+    Camera,
+    Folder,
     X,
     Trash2,
     Eye,
@@ -78,6 +78,7 @@ export default function RequestItemEditModal({
     onSaved,
 }: Props) {
     const isEditMode = item !== null;
+    const cameraInputRef = useRef<HTMLInputElement>(null);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const { user } = useAuth();
     const userId = user?.id;
@@ -176,7 +177,8 @@ export default function RequestItemEditModal({
     useEffect(() => {
         if (!open) return;
 
-        // Clear file input value each time we open
+        // Clear file/camera input values each time we open
+        if (cameraInputRef.current) cameraInputRef.current.value = "";
         if (fileInputRef.current) fileInputRef.current.value = "";
 
         if (!item) {
@@ -256,7 +258,11 @@ export default function RequestItemEditModal({
     }, [selectedItemId, open, itemDetails]);
 
     // ---- Image handlers ----
-    function handlePickImage() {
+    function handlePickCamera() {
+        cameraInputRef.current?.click();
+    }
+
+    function handlePickFile() {
         fileInputRef.current?.click();
     }
 
@@ -286,6 +292,7 @@ export default function RequestItemEditModal({
         if (imagePreview) URL.revokeObjectURL(imagePreview);
         setImageFile(null);
         setImagePreview(null);
+        if (cameraInputRef.current) cameraInputRef.current.value = "";
         if (fileInputRef.current) fileInputRef.current.value = "";
     }
 
@@ -294,13 +301,18 @@ export default function RequestItemEditModal({
         if (imagePreview) URL.revokeObjectURL(imagePreview);
         setImageFile(null);
         setImagePreview(null);
+        if (cameraInputRef.current) cameraInputRef.current.value = "";
         if (fileInputRef.current) fileInputRef.current.value = "";
     }
 
     // ---- Preview logic ----
-    // Determine what to show in the image slot
+    // Determine what to show in the image slot.
+    // `image_path` is the source of truth for whether an image exists — `image_url`
+    // can be a non-null storage URL even when no image was ever uploaded.
     const existingImageUrl =
-        !removeExistingImage && !imageFile ? item?.image_url ?? null : null;
+        !removeExistingImage && !imageFile && item?.image_path
+            ? item.image_url ?? null
+            : null;
     const previewSrc = imagePreview ?? existingImageUrl;
 
     // ---- Build payload ----
@@ -399,25 +411,12 @@ export default function RequestItemEditModal({
             await onSaved();
             onOpenChange(false);
         } catch (error) {
-    const axiosError = error as AxiosError<{ message?: string }>;
+            const axiosError = error as AxiosError<{ message?: string }>;
 
-    // ---- TEMP DEBUG ----
-    console.error("Save failed:", {
-        status: axiosError.response?.status,
-        data: axiosError.response?.data,
-        message: axiosError.message,
-        config: {
-            url: axiosError.config?.url,
-            method: axiosError.config?.method,
-            headers: axiosError.config?.headers,
-        },
-    });
-    // --------------------
-
-    toast.error(
-        axiosError.response?.data?.message ?? "Failed to save item."
-    );
-} finally {
+            toast.error(
+                axiosError.response?.data?.message ?? "Failed to save item."
+            );
+        } finally {
             setSaving(false);
         }
     }
@@ -445,12 +444,19 @@ export default function RequestItemEditModal({
                     <div className="space-y-2">
                         <Label>Item Image</Label>
 
-                        {/* Hidden file input */}
+                        {/* Hidden camera + file inputs */}
+                        <input
+                            ref={cameraInputRef}
+                            type="file"
+                            accept="image/*,dummy/allowAndroidCamera"
+                            capture="environment"
+                            className="hidden"
+                            onChange={handleFileChange}
+                        />
                         <input
                             ref={fileInputRef}
                             type="file"
                             accept="image/*"
-                            capture="environment"
                             className="hidden"
                             onChange={handleFileChange}
                         />
@@ -494,21 +500,31 @@ export default function RequestItemEditModal({
                                 )}
                             </div>
                         ) : (
-                            <button
-                                type="button"
-                                onClick={handlePickImage}
-                                className="w-full h-24 rounded-md border-2 border-dashed border-muted-foreground/30 flex flex-col items-center justify-center gap-1 text-muted-foreground hover:border-primary/50 hover:text-primary transition-colors"
-                            >
-                                <Upload className="h-4 w-4" />
-                                <span className="text-xs">
-                                    {removeExistingImage
-                                        ? "Tap to upload a new image"
-                                        : "Tap to upload an image"}
-                                </span>
-                            </button>
+                            <div className="flex gap-2">
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="flex-1 h-10 text-xs"
+                                    onClick={handlePickCamera}
+                                >
+                                    <Camera className="mr-1.5 h-4 w-4" />
+                                    Camera
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="flex-1 h-10 text-xs"
+                                    onClick={handlePickFile}
+                                >
+                                    <Folder className="mr-1.5 h-4 w-4" />
+                                    File
+                                </Button>
+                            </div>
                         )}
 
-                        {/* Helper row: change / remove actions */}
+                        {/* Helper row: replace via camera/file / remove */}
                         {previewSrc && (
                             <div className="flex gap-2">
                                 <Button
@@ -516,10 +532,20 @@ export default function RequestItemEditModal({
                                     variant="outline"
                                     size="sm"
                                     className="flex-1 h-8 text-xs"
-                                    onClick={handlePickImage}
+                                    onClick={handlePickCamera}
                                 >
-                                    <ImageIcon className="mr-1.5 h-3.5 w-3.5" />
-                                    {imageFile ? "Change" : "Replace"}
+                                    <Camera className="mr-1.5 h-3.5 w-3.5" />
+                                    Camera
+                                </Button>
+                                <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="flex-1 h-8 text-xs"
+                                    onClick={handlePickFile}
+                                >
+                                    <Folder className="mr-1.5 h-3.5 w-3.5" />
+                                    File
                                 </Button>
                                 <Button
                                     type="button"

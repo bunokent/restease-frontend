@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -12,6 +13,12 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
   CalendarIcon,
   PackageIcon,
   ClockIcon,
@@ -21,6 +28,10 @@ import {
   UserIcon,
   FileTextIcon,
   HammerIcon,
+  ImageOffIcon,
+  ImageIcon,
+  EyeIcon,
+  EyeOffIcon,
 } from "lucide-react"
 import { format } from "date-fns"
 import type { PurchaseRequestDetail } from "@/pages/roles/pc/purchase_requests/Details.tsx"
@@ -36,6 +47,15 @@ export function PRDetailView({ request }: PRDetailViewProps) {
   const { user } = useAuth()
   const roleSegment =
     user?.active_role === "property_custodian" ? "pc" : user?.active_role
+
+  const [previewImage, setPreviewImage] = useState<{
+    src: string
+    label: string
+  } | null>(null)
+  const [brokenImages, setBrokenImages] = useState<Record<number, boolean>>({})
+  // Per-item image previews stay hidden by default; each row (and the
+  // "Show/Hide images" control) can reveal them on demand.
+  const [visibleImages, setVisibleImages] = useState<Record<number, boolean>>({})
 
   const formatDate = (dateString: string) => {
     try {
@@ -123,6 +143,29 @@ export function PRDetailView({ request }: PRDetailViewProps) {
     if (!b.needed_at) return -1
     return new Date(a.needed_at).getTime() - new Date(b.needed_at).getTime()
   })
+
+  const itemsWithImages = sortedItems.filter(
+    (item) => item.image_path && item.image_url
+  )
+  const allImagesVisible =
+    itemsWithImages.length > 0 &&
+    itemsWithImages.every((item) => visibleImages[item.id])
+
+  const toggleImage = (id: number) =>
+    setVisibleImages((prev) => ({ ...prev, [id]: !prev[id] }))
+
+  const toggleAllImages = () => {
+    if (allImagesVisible) {
+      setVisibleImages({})
+      return
+    }
+    setVisibleImages(
+      itemsWithImages.reduce<Record<number, boolean>>((acc, item) => {
+        acc[item.id] = true
+        return acc
+      }, {})
+    )
+  }
 
   return (
     <div className="container mx-auto max-w-6xl px-4 py-8">
@@ -274,13 +317,32 @@ export function PRDetailView({ request }: PRDetailViewProps) {
 
         {/* Items table */}
         <main>
-          <div className="mb-4 flex items-baseline justify-between">
+          <div className="mb-4 flex items-center justify-between gap-3">
             <h2 className="text-lg font-semibold tracking-tight">
               Requested Items
             </h2>
-            <span className="text-xs text-muted-foreground">
-              Sorted by needed date
-            </span>
+            <div className="flex items-center gap-3">
+              <span className="hidden text-xs text-muted-foreground sm:inline">
+                Sorted by needed date
+              </span>
+              {itemsWithImages.length > 0 && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 gap-1.5 text-xs"
+                  onClick={toggleAllImages}
+                  aria-pressed={allImagesVisible}
+                >
+                  {allImagesVisible ? (
+                    <EyeOffIcon className="h-3.5 w-3.5" />
+                  ) : (
+                    <EyeIcon className="h-3.5 w-3.5" />
+                  )}
+                  {allImagesVisible ? "Hide images" : "Show images"}
+                </Button>
+              )}
+            </div>
           </div>
 
           <Card className="gap-0 overflow-hidden py-0">
@@ -314,6 +376,15 @@ export function PRDetailView({ request }: PRDetailViewProps) {
                           ? item.reason.trim()
                           : null
 
+                      const itemName =
+                        item.item_detail?.item?.name || "Unnamed item"
+
+                      // `image_path` is the source of truth; `image_url` can be a
+                      // non-null storage URL even when no image was uploaded.
+                      const imageSrc = item.image_path
+                        ? item.image_url ?? null
+                        : null
+
                       return (
                         <TableRow key={item.id}>
                           {/* Item + unit + purpose reason */}
@@ -341,6 +412,56 @@ export function PRDetailView({ request }: PRDetailViewProps) {
                               <div className="mt-0.5 text-xs text-muted-foreground">
                                 Unit: {item.item_detail.item.unit}
                               </div>
+                            )}
+
+                            {imageSrc && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => toggleImage(item.id)}
+                                  className="mt-1.5 flex items-center gap-1 text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+                                  aria-expanded={!!visibleImages[item.id]}
+                                >
+                                  <ImageIcon className="h-3.5 w-3.5" />
+                                  {visibleImages[item.id]
+                                    ? "Hide image"
+                                    : "Show image"}
+                                </button>
+
+                                {visibleImages[item.id] && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setPreviewImage({
+                                        src: imageSrc,
+                                        label: itemName,
+                                      })
+                                    }
+                                    className="mt-2 block h-24 w-36 cursor-pointer overflow-hidden rounded-md border bg-muted transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                    aria-label={`View image for ${itemName}`}
+                                  >
+                                    {brokenImages[item.id] ? (
+                                      <span className="flex h-full w-full items-center justify-center text-muted-foreground">
+                                        <ImageOffIcon className="h-4 w-4" />
+                                      </span>
+                                    ) : (
+                                      <img
+                                        src={imageSrc}
+                                        alt={itemName}
+                                        loading="lazy"
+                                        decoding="async"
+                                        className="h-full w-full object-cover"
+                                        onError={() =>
+                                          setBrokenImages((prev) => ({
+                                            ...prev,
+                                            [item.id]: true,
+                                          }))
+                                        }
+                                      />
+                                    )}
+                                  </button>
+                                )}
+                              </>
                             )}
 
                             {item.job_order && (
@@ -432,6 +553,29 @@ export function PRDetailView({ request }: PRDetailViewProps) {
           </Card>
         </main>
       </div>
+
+      {/* Item image preview */}
+      <Dialog
+        open={previewImage !== null}
+        onOpenChange={(open) => {
+          if (!open) setPreviewImage(null)
+        }}
+      >
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>{previewImage?.label ?? "Item image"}</DialogTitle>
+          </DialogHeader>
+          <div className="max-h-[70vh] overflow-auto rounded-md border bg-muted/20">
+            {previewImage && (
+              <img
+                src={previewImage.src}
+                alt={previewImage.label}
+                className="mx-auto max-h-[70vh] w-auto object-contain"
+              />
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
