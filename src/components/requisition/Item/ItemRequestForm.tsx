@@ -292,8 +292,6 @@ export default function RequestForm({ onSuccess }: Props) {
         }
     }
 
-    console.log(jobOrders)
-
     async function getItemDetails(itemId: string) {
         if (!itemId) return;
         if (itemDetails[itemId]) return;
