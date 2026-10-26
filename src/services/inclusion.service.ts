@@ -4,7 +4,7 @@ import type {
   InclusionListResponse,
   InclusionResponse,
   UpdateInclusionRequest,
-} from "@/types/inclusion.types"
+} from "@/types/service-package.type.ts"
 
 export const getInclusions = async () => {
   const response = await api.get<InclusionListResponse>("/api/plan/inclusion")
