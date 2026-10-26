@@ -4,7 +4,7 @@ import type {
   CreateServicePackageRequest,
   UpdateServicePackageRequest,
   ServicePackageFilters,
-} from "@/types/plan.type.ts"
+} from "@/types/service-package.type.ts"
 
 /* ─────────────────────────────────────────────
    Caskets

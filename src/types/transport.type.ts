@@ -76,6 +76,7 @@ export interface Transport {
   notes: string | null
   rider_notes: string | null
   failure_reason: string | null
+  proof_of_delivery_path: string | null
   proof_of_delivery_url: string | null
   received_by_name: string | null
   acknowledgement_receipt_path?: string | null
