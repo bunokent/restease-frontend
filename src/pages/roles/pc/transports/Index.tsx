@@ -430,7 +430,7 @@ export default function TransportListPage() {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center justify-end gap-2">
-                          <Button size="sm" variant="outline" asChild>
+                          <Button size="sm" variant="outline">
                             <Link to={`/pc/transports/${t.id}`}>
                               <Eye className="mr-1 h-4 w-4" />
                               View

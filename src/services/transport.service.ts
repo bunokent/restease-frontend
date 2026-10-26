@@ -263,13 +263,13 @@ export interface TransportListMeta {
   to: number | null
 }
 
-export interface TransportListResponse {
-  data: {
-    transports: Transport[]
-    meta: TransportListMeta
-  }
-  message: string
-}
+// export interface TransportListResponse {
+//   data: {
+//     transports: Transport[]
+//     meta: TransportListMeta
+//   }
+//   message: string
+// }
 
 export const fetchTransports = async (filters?: {
   status?: string
