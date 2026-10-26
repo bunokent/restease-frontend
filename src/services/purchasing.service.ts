@@ -902,6 +902,26 @@ export const fetchPaymentBatches = async (params?: {
   }
 }
 
+export const fetchUnbatchedCredits = async (params?: {
+  search?: string
+  page?: string | number
+}) => {
+  try {
+    const response = await api.get("api/payment-batches/unbatched", {
+      params: {
+        search: params?.search ?? "",
+        page: params?.page ?? 1,
+      },
+    })
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
 export const createPaymentBatch = async (data: CreatePaymentBatchRequest) => {
   try {
     const response = await api.post("api/payment-batches/create", data)

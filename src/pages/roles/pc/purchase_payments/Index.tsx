@@ -10,6 +10,7 @@ import {
   fetchPaymentBatches,
   fetchPurchasePayments,
   fetchSupplierNames,
+  fetchUnbatchedCredits,
   markPaymentBatchClosed,
 } from "@/services/purchasing.service.ts"
 import type {
@@ -50,6 +51,7 @@ import {
   CircleDollarSign,
   Wallet,
   Boxes,
+  Layers,
   Loader2,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -58,11 +60,13 @@ import type { AxiosError } from "axios"
 import { PurchasePaymentTable } from "@/components/purchasing/purchase_payments/PurchasePaymentTable"
 import { RecordPaymentDialog } from "@/components/purchasing/purchase_payments/RecordPaymentDialog"
 import { PaymentBatchTable } from "@/components/purchasing/purchase_payments/PaymentBatchTable"
+import { UnbatchedCreditTable } from "@/components/purchasing/purchase_payments/UnbatchedCreditTable"
 import { CreatePaymentBatchDialog } from "@/components/purchasing/purchase_payments/CreatePaymentBatchDialog"
 
 interface PurchasePaymentsLoaderData {
   payments: PurchasePaymentPagination | null
   batches: PaymentBatchPagination | null
+  unbatched: PurchasePaymentPagination | null
   suppliers: SupplierOption[]
 }
 
@@ -78,28 +82,39 @@ export const purchasePaymentsLoader = async ({ request }: LoaderFunctionArgs) =>
     const batchSearch = url.searchParams.get("batch_search") ?? ""
     const batchStatus = url.searchParams.get("batch_status") ?? "all"
     const batchPage = url.searchParams.get("batch_page") ?? "1"
+    const unbatchedSearch = url.searchParams.get("unbatched_search") ?? ""
+    const unbatchedPage = url.searchParams.get("unbatched_page") ?? "1"
 
-    const [paymentsResponse, batchesResponse, suppliersResponse] =
-      await Promise.all([
-        fetchPurchasePayments({
-          payment_terms: "on_purchase",
-          status,
-          search,
-          year,
-          month,
-          page,
-        }),
-        fetchPaymentBatches({
-          search: batchSearch,
-          status: batchStatus,
-          page: batchPage,
-        }),
-        fetchSupplierNames(),
-      ])
+    const [
+      paymentsResponse,
+      batchesResponse,
+      unbatchedResponse,
+      suppliersResponse,
+    ] = await Promise.all([
+      fetchPurchasePayments({
+        payment_terms: "on_purchase",
+        status,
+        search,
+        year,
+        month,
+        page,
+      }),
+      fetchPaymentBatches({
+        search: batchSearch,
+        status: batchStatus,
+        page: batchPage,
+      }),
+      fetchUnbatchedCredits({
+        search: unbatchedSearch,
+        page: unbatchedPage,
+      }),
+      fetchSupplierNames(),
+    ])
 
     return {
       payments: (paymentsResponse?.data ?? null) as PurchasePaymentPagination | null,
       batches: (batchesResponse?.data ?? null) as PaymentBatchPagination | null,
+      unbatched: (unbatchedResponse?.data ?? null) as PurchasePaymentPagination | null,
       suppliers: (suppliersResponse?.data ?? []) as SupplierOption[],
     } satisfies PurchasePaymentsLoaderData
   } catch (error) {
@@ -121,6 +136,8 @@ const PurchasePaymentsIndex = () => {
   const activeMonth = searchParams.get("month") ?? "all"
   const activeBatchStatus = searchParams.get("batch_status") ?? "all"
   const batchSearchParam = searchParams.get("batch_search") ?? ""
+  const activeCreditView = searchParams.get("credit_view") ?? "batches"
+  const unbatchedSearchParam = searchParams.get("unbatched_search") ?? ""
 
   const [selectedPO, setSelectedPO] = useState<PurchaseOrder | null>(null)
   const [openPaymentDialog, setOpenPaymentDialog] = useState<boolean>(false)
@@ -190,6 +207,21 @@ const PurchasePaymentsIndex = () => {
     updateSearchParams({ batch_page: pageNum })
   }
 
+  const handleCreditViewChange = (view: string) => {
+    updateSearchParams({ credit_view: view === "batches" ? null : view })
+  }
+
+  const handleUnbatchedSearch = (term: string) => {
+    updateSearchParams({ unbatched_search: term || null, unbatched_page: null })
+  }
+
+  const handleUnbatchedPageChange = (pageUrl: string | null) => {
+    if (!pageUrl) return
+    const url = new URL(pageUrl, window.location.origin)
+    const pageNum = url.searchParams.get("page")
+    updateSearchParams({ unbatched_page: pageNum })
+  }
+
   const openModal = (po: PurchaseOrder) => {
     setSelectedPO(po)
     setOpenPaymentDialog(true)
@@ -216,6 +248,7 @@ const PurchasePaymentsIndex = () => {
 
   const payments = data?.payments
   const batches = data?.batches
+  const unbatched = data?.unbatched
   const suppliers = data?.suppliers ?? []
 
   const stats = payments?.stats
@@ -258,6 +291,42 @@ const PurchasePaymentsIndex = () => {
             </p>
           </div>
         </div>
+
+        {/* Stat strip */}
+        {activeTab === "credit" ? (
+          <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3 lg:grid-cols-5">
+            <Stat label="Total Batches" value={String(batchTotal)} icon={CalendarRange} valueClassName="text-foreground" />
+            <Stat label="Open" value={String(batchOpen)} icon={Clock} valueClassName="text-amber-600 dark:text-amber-500" dot="bg-amber-500" />
+            <Stat label="Paid" value={String(batchPaid)} icon={CheckCircle2} valueClassName="text-emerald-600 dark:text-emerald-500" dot="bg-emerald-500" />
+            <Stat
+              label="Outstanding"
+              value={`₱${Number(batchRemaining).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+              icon={Wallet}
+              valueClassName="text-blue-600 dark:text-blue-500"
+              dot="bg-blue-500"
+            />
+            <Stat
+              label="Unbatched Credit POs"
+              value={String(batchUnbatched)}
+              icon={Boxes}
+              valueClassName="text-violet-600 dark:text-violet-500"
+              dot="bg-violet-500"
+            />
+          </div>
+        ) : (
+          <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
+            <Stat label="Total Orders" value={String(total)} icon={ShoppingCart} valueClassName="text-foreground" />
+            <Stat label="Completed" value={String(completed)} icon={Clock} valueClassName="text-primary" dot="bg-primary" />
+            <Stat label="Fully Settled" value={String(paid)} icon={CheckCircle2} valueClassName="text-emerald-600 dark:text-emerald-500" dot="bg-emerald-500" />
+            <Stat
+              label="Total Remaining"
+              value={`₱${Number(totalRemaining).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
+              icon={PhilippinePeso}
+              valueClassName="text-blue-600 dark:text-blue-500"
+              dot="bg-blue-500"
+            />
+          </div>
+        )}
       </div>
 
       <Tabs value={activeTab} onValueChange={handleTabChange}>
@@ -274,19 +343,6 @@ const PurchasePaymentsIndex = () => {
 
         {/* ── Pay on Purchase tab ── */}
         <TabsContent value="on_purchase" className="space-y-6">
-          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
-            <Stat label="Total Orders" value={String(total)} icon={ShoppingCart} valueClassName="text-foreground" />
-            <Stat label="Completed" value={String(completed)} icon={Clock} valueClassName="text-primary" dot="bg-primary" />
-            <Stat label="Fully Settled" value={String(paid)} icon={CheckCircle2} valueClassName="text-emerald-600 dark:text-emerald-500" dot="bg-emerald-500" />
-            <Stat
-              label="Total Remaining"
-              value={`₱${Number(totalRemaining).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-              icon={PhilippinePeso}
-              valueClassName="text-blue-600 dark:text-blue-500"
-              dot="bg-blue-500"
-            />
-          </div>
-
           <div className="flex flex-wrap items-center gap-3 sm:justify-end">
             <Select value={activeYear} onValueChange={handleYearChange}>
               <SelectTrigger className="w-[120px]">
@@ -348,65 +404,70 @@ const PurchasePaymentsIndex = () => {
 
         {/* ── Credit tab ── */}
         <TabsContent value="credit" className="space-y-6">
-          <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3 lg:grid-cols-5">
-            <Stat label="Total Batches" value={String(batchTotal)} icon={CalendarRange} valueClassName="text-foreground" />
-            <Stat label="Open" value={String(batchOpen)} icon={Clock} valueClassName="text-amber-600 dark:text-amber-500" dot="bg-amber-500" />
-            <Stat label="Paid" value={String(batchPaid)} icon={CheckCircle2} valueClassName="text-emerald-600 dark:text-emerald-500" dot="bg-emerald-500" />
-            <Stat
-              label="Outstanding"
-              value={`₱${Number(batchRemaining).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
-              icon={Wallet}
-              valueClassName="text-blue-600 dark:text-blue-500"
-              dot="bg-blue-500"
-            />
-            <Stat
-              label="Unbatched Credit POs"
-              value={String(batchUnbatched)}
-              icon={Boxes}
-              valueClassName="text-violet-600 dark:text-violet-500"
-              dot="bg-violet-500"
-            />
-          </div>
-
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 text-sm text-muted-foreground">
-              <CircleDollarSign className="h-4 w-4" />
-              <span>Credit purchases grouped per supplier cutoff.</span>
-            </div>
-            <div className="flex items-center gap-3">
-              <Select value={activeBatchStatus} onValueChange={handleBatchStatusChange}>
-                <SelectTrigger className="w-[140px]">
-                  <SelectValue placeholder="Status" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Status</SelectItem>
-                  <SelectItem value="open">Open</SelectItem>
-                  <SelectItem value="closed">Closed</SelectItem>
-                  <SelectItem value="paid">Paid</SelectItem>
-                </SelectContent>
-              </Select>
+            <Tabs value={activeCreditView} onValueChange={handleCreditViewChange}>
+              <TabsList>
+                <TabsTrigger value="batches" className="gap-1.5">
+                  <Layers className="h-4 w-4" />
+                  Batches
+                </TabsTrigger>
+                <TabsTrigger value="unbatched" className="gap-1.5">
+                  <Boxes className="h-4 w-4" />
+                  Unbatched
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
 
-              <Button
-                onClick={() => setOpenBatchDialog(true)}
-                className="cursor-pointer gap-1.5 bg-blue-600 text-white hover:bg-blue-700"
-              >
-                <CalendarPlus className="h-4 w-4" />
-                Create Batch Payment
-              </Button>
-            </div>
+            {activeCreditView === "batches" ? (
+              <div className="flex items-center gap-3">
+                <Select value={activeBatchStatus} onValueChange={handleBatchStatusChange}>
+                  <SelectTrigger className="w-[140px]">
+                    <SelectValue placeholder="Status" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Status</SelectItem>
+                    <SelectItem value="open">Open</SelectItem>
+                    <SelectItem value="closed">Closed</SelectItem>
+                    <SelectItem value="paid">Paid</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                <Button
+                  onClick={() => setOpenBatchDialog(true)}
+                  className="cursor-pointer gap-1.5 bg-blue-600 text-white hover:bg-blue-700"
+                >
+                  <CalendarPlus className="h-4 w-4" />
+                  Create Batch Payment
+                </Button>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <CircleDollarSign className="h-4 w-4" />
+                <span>Credit purchases not yet grouped into a batch.</span>
+              </div>
+            )}
           </div>
 
-          <PaymentBatchTable
-            data={batches ?? null}
-            onPageChange={handleBatchPageChange}
-            onSearch={handleBatchSearch}
-            initialSearch={batchSearchParam}
-            onMarkClosed={(batch) => setConfirmBatch(batch)}
-            onRecordPayment={(batch) => {
-              setSelectedBatch(batch)
-              setOpenBatchPayment(true)
-            }}
-          />
+          {activeCreditView === "batches" ? (
+            <PaymentBatchTable
+              data={batches ?? null}
+              onPageChange={handleBatchPageChange}
+              onSearch={handleBatchSearch}
+              initialSearch={batchSearchParam}
+              onMarkClosed={(batch) => setConfirmBatch(batch)}
+              onRecordPayment={(batch) => {
+                setSelectedBatch(batch)
+                setOpenBatchPayment(true)
+              }}
+            />
+          ) : (
+            <UnbatchedCreditTable
+              data={unbatched ?? null}
+              onPageChange={handleUnbatchedPageChange}
+              onSearch={handleUnbatchedSearch}
+              initialSearch={unbatchedSearchParam}
+            />
+          )}
         </TabsContent>
       </Tabs>
 

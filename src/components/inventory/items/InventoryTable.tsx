@@ -209,7 +209,7 @@ export function InventoryTable({
               onChange={(e) => setSearch(e.target.value)}
               onFocus={handleFocus}
               onBlur={handleBlur}
-              placeholder="Search item name..."
+              placeholder="Search item number or name..."
               className="h-9 pr-9 pl-9"
             />
 
@@ -237,6 +237,11 @@ export function InventoryTable({
                 </TableHead>
                 <TableHead>
                   <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
+                    Item Number
+                  </span>
+                </TableHead>
+                <TableHead>
+                  <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                     Unit
                   </span>
                 </TableHead>
@@ -260,7 +265,7 @@ export function InventoryTable({
             <TableBody>
               {isEmpty ? (
                 <TableRow>
-                  <TableCell colSpan={5} className="h-64 text-center">
+                  <TableCell colSpan={6} className="h-64 text-center">
                     <div className="flex flex-col items-center justify-center gap-3">
                       <div className="rounded-full bg-muted p-3">
                         <Package
@@ -309,6 +314,10 @@ export function InventoryTable({
                             )}
                           </div>
                         </div>
+                      </TableCell>
+
+                      <TableCell className="font-mono text-xs text-muted-foreground">
+                        {detail.item_number || "—"}
                       </TableCell>
 
                       <TableCell className="text-sm text-muted-foreground capitalize">
