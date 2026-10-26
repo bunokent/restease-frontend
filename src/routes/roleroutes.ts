@@ -8,6 +8,7 @@ export const ROLE_ROUTES: Record<string, string> = {
   painter: "/painter",
   designer: "/designer",
   carpenter: "/carpenter",
+  client: "/",
 }
 
 export type RoleName = keyof typeof ROLE_ROUTES
