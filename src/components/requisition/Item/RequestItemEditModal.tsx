@@ -298,9 +298,13 @@ export default function RequestItemEditModal({
     }
 
     // ---- Preview logic ----
-    // Determine what to show in the image slot
+    // Determine what to show in the image slot.
+    // `image_path` is the source of truth for whether an image exists — `image_url`
+    // can be a non-null storage URL even when no image was ever uploaded.
     const existingImageUrl =
-        !removeExistingImage && !imageFile ? item?.image_url ?? null : null;
+        !removeExistingImage && !imageFile && item?.image_path
+            ? item.image_url ?? null
+            : null;
     const previewSrc = imagePreview ?? existingImageUrl;
 
     // ---- Build payload ----
@@ -399,25 +403,12 @@ export default function RequestItemEditModal({
             await onSaved();
             onOpenChange(false);
         } catch (error) {
-    const axiosError = error as AxiosError<{ message?: string }>;
+            const axiosError = error as AxiosError<{ message?: string }>;
 
-    // ---- TEMP DEBUG ----
-    console.error("Save failed:", {
-        status: axiosError.response?.status,
-        data: axiosError.response?.data,
-        message: axiosError.message,
-        config: {
-            url: axiosError.config?.url,
-            method: axiosError.config?.method,
-            headers: axiosError.config?.headers,
-        },
-    });
-    // --------------------
-
-    toast.error(
-        axiosError.response?.data?.message ?? "Failed to save item."
-    );
-} finally {
+            toast.error(
+                axiosError.response?.data?.message ?? "Failed to save item."
+            );
+        } finally {
             setSaving(false);
         }
     }

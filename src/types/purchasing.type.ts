@@ -333,6 +333,8 @@ export interface RequestItem {
   declined_reason: string
   needed_at: string
   created_at: string
+  image_path?: string | null
+  image_url?: string | null
 
   // relationship
   item_detail?: ItemDetail

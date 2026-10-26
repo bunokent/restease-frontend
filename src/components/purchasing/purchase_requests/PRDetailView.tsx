@@ -1,3 +1,4 @@
+import { useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -12,6 +13,12 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import {
   CalendarIcon,
   PackageIcon,
   ClockIcon,
@@ -21,6 +28,7 @@ import {
   UserIcon,
   FileTextIcon,
   HammerIcon,
+  ImageOffIcon,
 } from "lucide-react"
 import { format } from "date-fns"
 import type { PurchaseRequestDetail } from "@/pages/roles/pc/purchase_requests/Details.tsx"
@@ -36,6 +44,12 @@ export function PRDetailView({ request }: PRDetailViewProps) {
   const { user } = useAuth()
   const roleSegment =
     user?.active_role === "property_custodian" ? "pc" : user?.active_role
+
+  const [previewImage, setPreviewImage] = useState<{
+    src: string
+    label: string
+  } | null>(null)
+  const [brokenImages, setBrokenImages] = useState<Record<number, boolean>>({})
 
   const formatDate = (dateString: string) => {
     try {
@@ -314,6 +328,15 @@ export function PRDetailView({ request }: PRDetailViewProps) {
                           ? item.reason.trim()
                           : null
 
+                      const itemName =
+                        item.item_detail?.item?.name || "Unnamed item"
+
+                      // `image_path` is the source of truth; `image_url` can be a
+                      // non-null storage URL even when no image was uploaded.
+                      const imageSrc = item.image_path
+                        ? item.image_url ?? null
+                        : null
+
                       return (
                         <TableRow key={item.id}>
                           {/* Item + unit + purpose reason */}
@@ -341,6 +364,37 @@ export function PRDetailView({ request }: PRDetailViewProps) {
                               <div className="mt-0.5 text-xs text-muted-foreground">
                                 Unit: {item.item_detail.item.unit}
                               </div>
+                            )}
+
+                            {imageSrc && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setPreviewImage({ src: imageSrc, label: itemName })
+                                }
+                                className="mt-2 block h-14 w-14 cursor-pointer overflow-hidden rounded-md border bg-muted transition-opacity hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                aria-label={`View image for ${itemName}`}
+                              >
+                                {brokenImages[item.id] ? (
+                                  <span className="flex h-full w-full items-center justify-center text-muted-foreground">
+                                    <ImageOffIcon className="h-4 w-4" />
+                                  </span>
+                                ) : (
+                                  <img
+                                    src={imageSrc}
+                                    alt={itemName}
+                                    loading="lazy"
+                                    decoding="async"
+                                    className="h-full w-full object-cover"
+                                    onError={() =>
+                                      setBrokenImages((prev) => ({
+                                        ...prev,
+                                        [item.id]: true,
+                                      }))
+                                    }
+                                  />
+                                )}
+                              </button>
                             )}
 
                             {item.job_order && (
@@ -432,6 +486,29 @@ export function PRDetailView({ request }: PRDetailViewProps) {
           </Card>
         </main>
       </div>
+
+      {/* Item image preview */}
+      <Dialog
+        open={previewImage !== null}
+        onOpenChange={(open) => {
+          if (!open) setPreviewImage(null)
+        }}
+      >
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>{previewImage?.label ?? "Item image"}</DialogTitle>
+          </DialogHeader>
+          <div className="max-h-[70vh] overflow-auto rounded-md border bg-muted/20">
+            {previewImage && (
+              <img
+                src={previewImage.src}
+                alt={previewImage.label}
+                className="mx-auto max-h-[70vh] w-auto object-contain"
+              />
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

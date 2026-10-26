@@ -114,8 +114,6 @@ export default function RequestItemsCard({
         );
     }
 
-    console.log(items)
-
     return (
         <div className="space-y-2">
             {items.map((item) => {
@@ -128,7 +126,11 @@ export default function RequestItemsCard({
                 const updates = item.request_item_updates ?? [];
                 const historyOpen = !!expandedHistory[item.id];
 
-                const imageSrc = item.image_url ?? null;
+                // `image_path` is the source of truth; `image_url` can be a
+                // non-null storage URL even when no image was uploaded.
+                const imageSrc = item.image_path
+                    ? item.image_url ?? null
+                    : null;
                 const imageOpen = !!expandedImage[item.id];
                 const imageBroken = brokenImages[item.id];
 
