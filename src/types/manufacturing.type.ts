@@ -155,4 +155,8 @@ export interface ManufacturedCasket {
 export interface CasketOption {
   value: number
   label: string
+  type: string
+  color: string
+  size: string
+  price: number
 }

@@ -198,6 +198,9 @@ export interface UpdateClientPackageRequest {
     payment_frequency: PaymentFrequency;
     payment_start_date: string;
 
+    /** Upgraded casket id — only applies when swapping to a higher-value casket. */
+    casket_id?: number | null;
+
     // Beneficiary
     beneficiary?: {
         id?: number
