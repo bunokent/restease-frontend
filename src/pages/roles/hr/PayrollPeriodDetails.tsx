@@ -200,6 +200,13 @@ const PayrollPeriodDetails = () => {
       roleSortIndex(b.role?.name ?? b.role?.display_name)
   )
 
+  // A period can only be closed once every payslip has been paid. Voided
+  // payslips are ignored since they no longer represent an obligation.
+  const unpaidPayslips = payslips.filter(
+    (payslip) => payslip.status !== "paid" && payslip.status !== "void"
+  )
+  const canClosePeriod = unpaidPayslips.length === 0
+
   // Roles with no active pay rate for this period produce no payslip.
   const rolesWithoutPayRate = [...(data.roles_without_pay_rate ?? [])].sort(
     (a, b) => roleSortIndex(a.name) - roleSortIndex(b.name)
@@ -250,6 +257,16 @@ const PayrollPeriodDetails = () => {
   const [closing, setClosing] = useState(false)
 
   const handleClosePeriod = async () => {
+    const hasUnpaid = (data?.payslips ?? []).some(
+      (payslip) => payslip.status !== "paid" && payslip.status !== "void"
+    )
+
+    if (hasUnpaid) {
+      toast.error("All payslips must be paid before closing this period")
+      setConfirmClose(false)
+      return
+    }
+
     setClosing(true)
     try {
       await closePayrollPeriod(period.id)
@@ -309,13 +326,12 @@ const PayrollPeriodDetails = () => {
   return (
     <div className="container mx-auto max-w-6xl px-4 py-8">
       <Button
-        size="sm"
-        variant="ghost"
-        className="mb-4 cursor-pointer"
-        onClick={() => navigate("/hr/payroll")}
+        size="icon"
+        className="mb-2 flex w-fit cursor-pointer gap-2 p-2 hover:border hover:border-border hover:bg-background hover:text-accent-foreground"
+        onClick={back}
       >
-        <ArrowLeftIcon className="mr-1 h-4 w-4" />
-        Back to Payroll Periods
+        <ArrowLeftIcon className="h-5 w-5" />
+        Return
       </Button>
 
       <div className="relative mb-6 overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 via-background to-background p-6 sm:p-8">
@@ -355,27 +371,43 @@ const PayrollPeriodDetails = () => {
           </div>
 
           {!isClosed && (
-            <div className="flex gap-2">
-              <Button
-                variant="outline"
-                className="cursor-pointer"
-                onClick={() => {
-                  setUpdateStartDate(period.start_date)
-                  setUpdateEndDate(period.end_date)
-                  setOpenUpdatePeriod(true)
-                }}
-              >
-                <Edit className="mr-2 h-4 w-4" />
-                Update Period
-              </Button>
-              <Button
-                variant="destructive"
-                className="cursor-pointer"
-                onClick={() => setConfirmClose(true)}
-              >
-                <Lock className="mr-2 h-4 w-4" />
-                Close Period
-              </Button>
+            <div className="flex flex-col items-end gap-2">
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  className="cursor-pointer"
+                  onClick={() => {
+                    setUpdateStartDate(period.start_date)
+                    setUpdateEndDate(period.end_date)
+                    setOpenUpdatePeriod(true)
+                  }}
+                >
+                  <Edit className="mr-2 h-4 w-4" />
+                  Update Period
+                </Button>
+                <Button
+                  variant="destructive"
+                  className="cursor-pointer"
+                  disabled={!canClosePeriod}
+                  title={
+                    canClosePeriod
+                      ? undefined
+                      : "All payslips must be paid before closing this period"
+                  }
+                  onClick={() => setConfirmClose(true)}
+                >
+                  <Lock className="mr-2 h-4 w-4" />
+                  Close Period
+                </Button>
+              </div>
+              {!canClosePeriod && (
+                <p className="text-right text-xs text-muted-foreground">
+                  {unpaidPayslips.length}{" "}
+                  {unpaidPayslips.length === 1 ? "payslip is" : "payslips are"}{" "}
+                  not yet paid. All payslips must be paid before closing this
+                  period.
+                </p>
+              )}
             </div>
           )}
         </div>
@@ -602,7 +634,8 @@ const PayrollPeriodDetails = () => {
           <AlertDialogHeader>
             <AlertDialogTitle>Close this payroll period?</AlertDialogTitle>
             <AlertDialogDescription>
-              Once closed, this period will be marked as closed. Are you sure you want to continue?
+              Once closed, this period will be marked as closed and can no
+              longer be edited. All payslips in this period are already paid.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

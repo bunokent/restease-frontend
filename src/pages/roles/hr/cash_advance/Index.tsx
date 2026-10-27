@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { Banknote, CheckCircle2, Clock } from "lucide-react";
+import { Banknote, CheckCircle2, Clock, Wallet } from "lucide-react";
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { fetchHRCashAdvances } from "@/services/requisition.service";
-import CashAdvanceTable from "@/components/hr/cash-advance/CashAdvanceTable";
+import CashAdvanceTable from "@/components/hr/cash_advance/CashAdvanceTable";
 
 const PAGE_SIZE = 10;
 
@@ -61,11 +61,14 @@ export default function HRCashAdvanceIndex() {
     return (
         <div className="flex flex-col h-full">
             <div className="flex items-center justify-between border-b px-6 py-4">
-                <div>
-                    <h1 className="text-2xl font-semibold">Cash Advances</h1>
-                    <p className="text-sm text-muted-foreground">
-                        Track released cash advances by payment status
-                    </p>
+                <div className="flex items-center gap-3">
+                    <Wallet className="h-6 w-6 text-primary" />
+                    <div>
+                        <h1 className="text-2xl font-semibold">Cash Advances</h1>
+                        <p className="text-sm text-muted-foreground">
+                            Track released cash advances by payment status
+                        </p>
+                    </div>
                 </div>
             </div>
 

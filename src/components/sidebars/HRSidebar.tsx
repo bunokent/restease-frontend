@@ -83,9 +83,9 @@ const sidebarNavigations: SidebarNavigation[] = [
   },
   {
     name: "Cash Advances",
-    url: "/hr/cash-advance",
+    url: "/hr/cash_advance",
     icon: <Banknote />,
-    data: "cash-advance",
+    data: "cash_advance",
     permission: null,
   },
 ]

@@ -34,6 +34,8 @@ import {
   ArchiveX,
   BadgeCheck,
   CalendarDays,
+  Eye,
+  FileText,
   History,
   Lock,
   PencilLine,
@@ -219,7 +221,7 @@ const PayslipHistoryPage = () => {
               Human Resources
             </p>
             <h1 className="mt-1 flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-              <History className="h-7 w-7 text-primary sm:h-8 sm:w-8" />
+              <FileText className="h-7 w-7 text-primary sm:h-8 sm:w-8" />
               Payslip History
             </h1>
           </div>
@@ -344,8 +346,8 @@ const PayslipHistoryPage = () => {
                     Net Pay
                   </TableHead>
                   <TableHead className="w-[130px]">Status</TableHead>
-                  <TableHead className="w-[90px] pr-6 text-right">
-                    Action
+                  <TableHead className="w-[120px] pr-6 text-right">
+                    Actions
                   </TableHead>
                 </TableRow>
               </TableHeader>
@@ -395,10 +397,11 @@ const PayslipHistoryPage = () => {
                     <TableCell className="pr-6 text-right">
                       <Button
                         size="sm"
-                        variant="outline"
-                        className="cursor-pointer"
+                        variant="ghost"
+                        className="cursor-pointer gap-1"
                         onClick={() => navigate(`/hr/payslips/${payslip.id}`)}
                       >
+                        <Eye className="h-4 w-4" />
                         View
                       </Button>
                     </TableCell>
