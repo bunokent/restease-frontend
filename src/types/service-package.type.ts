@@ -51,6 +51,7 @@ export interface ServicePackage {
   available_payment_frequencies: PaymentFrequency[]
   price: string
   base_price: string
+  discount: string
   created_at: string
   casket?: Casket
   inclusions?: Inclusion[]
@@ -65,6 +66,7 @@ export interface CreateServicePackageRequest {
   available_payment_frequencies: PaymentFrequency[]
   price: number
   base_price: number
+  discount: number
   inclusion_ids: number[]
 }
 
