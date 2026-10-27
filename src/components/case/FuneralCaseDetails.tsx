@@ -288,7 +288,7 @@ const FuneralCaseDetails = () => {
     const clientPackage = funeralCase.client_package
     const servicePackage = clientPackage?.service_package
     const pkgDetail = clientPackage?.details?.[0]
-    const casket = servicePackage?.casket
+    const casket = clientPackage?.casket ?? servicePackage?.casket
     const inclusions = servicePackage?.inclusions ?? []
 
     const paymentProgress = Math.min(Math.max(pkgDetail?.payment_progress ?? 0, 0), 100)

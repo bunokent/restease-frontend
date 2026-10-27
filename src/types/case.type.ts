@@ -130,6 +130,13 @@ export interface CreateFuneralCaseRequest {
   client_package_id?: number | null
   new_package?: NewPackageInline
 
+  /**
+   * Upgrade the existing package's casket to a more expensive one. Only
+   * applies with `client_package_id`; the package detail is re-priced by
+   * replacing the old casket value with the new one.
+   */
+  casket_id?: number | null
+
   // Client — inline creation (mutually exclusive with route client)
   new_client?: NewClientInline
 

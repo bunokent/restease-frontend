@@ -233,7 +233,7 @@ const WakeScheduleDetail = () => {
   const clientPackage = funeralCase.client_package
   const servicePackage = clientPackage?.service_package
   const inclusions = servicePackage?.inclusions ?? []
-  const casket = servicePackage?.casket
+  const casket = clientPackage?.casket ?? servicePackage?.casket
 
   const IntermentIcon =
     funeralCase.interment_type === "cremation" ? Flame : Archive

@@ -18,6 +18,8 @@ import {
   createFuneralCaseWithNewClient,
 } from "@/services/case.service"
 import { fetchClients } from "@/services/plan.service"
+import { fetchCasketOptions } from "@/services/manufacturing.service"
+import type { CasketOption } from "@/types/manufacturing.type"
 import type { NewPackageValue } from "@/components/case/create/NewPackageForm"
 
 import Header from "./Header"
@@ -186,6 +188,11 @@ const CreateCaseForm = ({
     service_package_id: null,
     service_start_date: "",
   })
+
+  /* ---------- Casket upgrade ---------- */
+  const [casketOptions, setCasketOptions] = useState<CasketOption[]>([])
+  const [loadingCaskets, setLoadingCaskets] = useState(false)
+  const [selectedCasketId, setSelectedCasketId] = useState<number | null>(null)
 
   /* ---------- Body retrieval record ---------- */
   const [retrievalRecord, setRetrievalRecord] =
@@ -425,6 +432,27 @@ const CreateCaseForm = ({
     }
   }, [clientSearch, clientMode, clientsProp.length])
 
+  /* ---------- Casket upgrade options ---------- */
+  useEffect(() => {
+    let cancelled = false
+    setLoadingCaskets(true)
+
+    fetchCasketOptions()
+      .then((options) => {
+        if (!cancelled) setCasketOptions(options ?? [])
+      })
+      .catch(() => {
+        if (!cancelled) toast.error("Failed to load caskets")
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingCaskets(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
   /* ---------- Field updaters ---------- */
   const setField = <K extends keyof CreateFuneralCaseRequest>(
     key: K,
@@ -460,6 +488,7 @@ const CreateCaseForm = ({
   const resetPackageSelection = () => {
     setForm((prev) => ({ ...prev, client_package_id: null }))
     setShowNewPackage(false)
+    setSelectedCasketId(null)
     setSelectedBeneficiaryId(null)
     setSelectedBeneficiary(null)
     setManualPlanHolder(null)
@@ -664,7 +693,10 @@ const CreateCaseForm = ({
                 service_start_date: newPackage.service_start_date,
               },
             }
-          : { client_package_id: form.client_package_id }),
+          : {
+              client_package_id: form.client_package_id,
+              ...(selectedCasketId ? { casket_id: selectedCasketId } : {}),
+            }),
 
         // Inline client — only when registering new
         ...(clientMode === "new"
@@ -830,6 +862,7 @@ const CreateCaseForm = ({
               onSelectPackage={(id) => {
                 setField("client_package_id", id)
                 setShowNewPackage(false)
+                setSelectedCasketId(null)
                 setNewPackage({
                   service_package_id: null,
                   service_start_date: "",
@@ -841,10 +874,15 @@ const CreateCaseForm = ({
               showNewPackage={showNewPackage}
               onToggleNewPackage={(next) => {
                 setShowNewPackage(next)
+                if (next) setSelectedCasketId(null)
                 if (next) setField("client_package_id", null)
               }}
               newPackage={newPackage}
               onNewPackageChange={setNewPackage}
+              caskets={casketOptions}
+              loadingCaskets={loadingCaskets}
+              selectedCasketId={selectedCasketId}
+              onSelectCasket={setSelectedCasketId}
               onBeneficiarySelect={handleBeneficiarySelect}
               canSelectPerson={canLinkPerson}
               deceasedName={deceasedDisplayName}
