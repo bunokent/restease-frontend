@@ -118,19 +118,21 @@ export default function JobRequestUpdate({
                 <form onSubmit={handleSubmit} className="mt-6 space-y-4">
                     {/* Job Type */}
                     <div className="space-y-2">
-                        <Label htmlFor="update-job-type">Job Type *</Label>
+                        <Label className="text-sm font-medium">
+                            Job Type
+                            <span className="text-destructive"> *</span>
+                        </Label>
                         <Select
-                            id="update-job-type"
                             value={formData.job_type}
                             onValueChange={(value) =>
                                 setFormData({
                                     ...formData,
-                                    job_type: value ?? "",
+                                    job_type: value || "",
                                 })
                             }
                             disabled={isLoading}
                         >
-                            <SelectTrigger className="w-full rounded-lg">
+                            <SelectTrigger className="h-11 w-full rounded-xl">
                                 <SelectValue>
                                     {formData.job_type || "Select job type"}
                                 </SelectValue>

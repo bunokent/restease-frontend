@@ -155,17 +155,19 @@ export default function JobRequestForm({ onSuccess } : Props) {
                     <CardContent className="space-y-5 pt-2">
                         {/* Job Type */}
                         <div className="space-y-2">
-                            <Label htmlFor="job-type">Job Type *</Label>
+                            <Label className="text-sm font-medium">
+                                Job Type
+                                <span className="text-destructive"> *</span>
+                            </Label>
                             <Select
-                                id="job-type"
                                 value={form.job_type}
                                 onValueChange={(value) =>
-                                    updateField("job_type", value ?? "")
+                                    updateField("job_type", value || "")
                                 }
                                 disabled={loading}
                             >
                                 <SelectTrigger
-                                    className="w-full rounded-lg"
+                                    className="h-11 w-full rounded-xl"
                                     aria-invalid={!!errors?.["job_type"]}
                                 >
                                     <SelectValue>
