@@ -9,8 +9,20 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { Loader2 } from "lucide-react";
+import {
+    isPredefinedJobType,
+    JOB_TYPE_OPTIONS,
+    OTHER_JOB_TYPE,
+} from "./jobTypes";
 import type { JobRequest } from "@/types/requisition.type";
 import { toast } from "sonner";
 import { updateJobRequest } from "@/services/requisition.service";
@@ -32,16 +44,27 @@ export default function JobRequestUpdate({
     const [isLoading, setIsLoading] = useState(false);
     const [formData, setFormData] = useState({
         job_type: "",
+        custom_job_type: "",
         description: "",
         needed_at: "",
         emp_role: "",
     });
 
+    const isOtherJobType = formData.job_type === OTHER_JOB_TYPE;
+
     // Set form data when request changes
     useEffect(() => {
         if (request) {
+            const jobType = request.job_type || "";
+            const predefined = isPredefinedJobType(jobType);
+
             setFormData({
-                job_type: request.job_type || "",
+                job_type: predefined
+                    ? jobType
+                    : jobType
+                      ? OTHER_JOB_TYPE
+                      : "",
+                custom_job_type: predefined ? "" : jobType,
                 description: request.description || "",
                 needed_at: request.needed_at || "",
                 emp_role: request.emp_role || "",
@@ -56,8 +79,12 @@ export default function JobRequestUpdate({
         setIsLoading(true);
 
         try {
+            const jobType = isOtherJobType
+                ? formData.custom_job_type.trim()
+                : formData.job_type;
+
             const updateData = {
-                job_type: formData.job_type,
+                job_type: jobType,
                 description: formData.description,
                 needed_at: formData.needed_at || null,
                 emp_role: formData.emp_role,
@@ -91,17 +118,57 @@ export default function JobRequestUpdate({
                 <form onSubmit={handleSubmit} className="mt-6 space-y-4">
                     {/* Job Type */}
                     <div className="space-y-2">
-                        <Label>Job Type *</Label>
-                        <Input
-                            type="text"
+                        <Label htmlFor="update-job-type">Job Type *</Label>
+                        <Select
+                            id="update-job-type"
                             value={formData.job_type}
-                            onChange={(e) =>
-                                setFormData({ ...formData, job_type: e.target.value })
+                            onValueChange={(value) =>
+                                setFormData({
+                                    ...formData,
+                                    job_type: value ?? "",
+                                })
                             }
                             disabled={isLoading}
-                            placeholder="e.g. IT Support, Facilities Maintenance"
-                        />
+                        >
+                            <SelectTrigger className="w-full rounded-lg">
+                                <SelectValue>
+                                    {formData.job_type || "Select job type"}
+                                </SelectValue>
+                            </SelectTrigger>
+                            <SelectContent className="max-h-60 overflow-y-auto">
+                                {JOB_TYPE_OPTIONS.map((type) => (
+                                    <SelectItem key={type} value={type}>
+                                        {type}
+                                    </SelectItem>
+                                ))}
+                                <SelectItem value={OTHER_JOB_TYPE}>
+                                    {OTHER_JOB_TYPE}
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
                     </div>
+
+                    {/* Specific job type when "Others" is selected */}
+                    {isOtherJobType && (
+                        <div className="space-y-2">
+                            <Label htmlFor="update-custom-job-type">
+                                Specify Job Type *
+                            </Label>
+                            <Input
+                                id="update-custom-job-type"
+                                type="text"
+                                value={formData.custom_job_type}
+                                onChange={(e) =>
+                                    setFormData({
+                                        ...formData,
+                                        custom_job_type: e.target.value,
+                                    })
+                                }
+                                disabled={isLoading}
+                                placeholder="Enter the specific job type"
+                            />
+                        </div>
+                    )}
 
                     {/* Description */}
                     <div className="space-y-2">

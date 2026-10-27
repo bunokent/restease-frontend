@@ -24,7 +24,7 @@ import {
 
 import { createCashDisbursementRequest, updateCashDisbursementRequest } from "@/services/requisition.service";
 import type { CashDisbursementRequest, PaymentMethod } from "@/types/requisition.type";
-import { EXPENSE_CATEGORIES, PAYMENT_METHODS } from "./constants";
+import { EXPENSE_CATEGORIES, PAYMENT_METHODS, isPredefinedExpenseCategory } from "./constants";
 
 import { toast } from "sonner";
 import type { AxiosError } from "axios";
@@ -172,7 +172,16 @@ export default function CashDisbursementForm({ onSuccess, request }: Props) {
 
     const [form, setForm] = useState({
         purpose: request?.purpose ?? "",
-        expense_category: request?.expense_category ?? "",
+        expense_category: request
+            ? isPredefinedExpenseCategory(request.expense_category)
+                ? request.expense_category
+                : "Others"
+            : "",
+        custom_expense_category: request
+            ? isPredefinedExpenseCategory(request.expense_category)
+                ? ""
+                : request.expense_category ?? ""
+            : "",
         requested_amount:
             request?.requested_amount !== undefined
                 ? String(request.requested_amount)
@@ -248,6 +257,7 @@ export default function CashDisbursementForm({ onSuccess, request }: Props) {
         setForm({
             purpose: "",
             expense_category: "",
+            custom_expense_category: "",
             requested_amount: "",
             required_disbursement_date: getDefaultDate(),
             payment_method: "cash",
@@ -261,9 +271,14 @@ export default function CashDisbursementForm({ onSuccess, request }: Props) {
         setLoading(true);
         setErrors(null);
 
+        const resolvedCategory =
+            form.expense_category === "Others"
+                ? form.custom_expense_category.trim()
+                : form.expense_category;
+
         const payload = {
             purpose: form.purpose,
-            expense_category: form.expense_category,
+            expense_category: resolvedCategory,
             requested_amount: Number(form.requested_amount),
             required_disbursement_date: form.required_disbursement_date,
             payment_method: form.payment_method,
@@ -392,7 +407,9 @@ export default function CashDisbursementForm({ onSuccess, request }: Props) {
                                         "Select a category"}
                                 </SelectValue>
                             </SelectTrigger>
-                            <SelectContent>
+                            <SelectContent
+                                className="max-h-60 overflow-y-auto"
+                            >
                                 {EXPENSE_CATEGORIES.map((category) => (
                                     <SelectItem
                                         key={category}
@@ -403,6 +420,29 @@ export default function CashDisbursementForm({ onSuccess, request }: Props) {
                                 ))}
                             </SelectContent>
                         </Select>
+                        {form.expense_category === "Others" && (
+                            <Input
+                                id="custom-expense-category"
+                                placeholder="Specify category"
+                                value={form.custom_expense_category}
+                                onChange={(e) =>
+                                    updateField(
+                                        "custom_expense_category",
+                                        e.target.value
+                                    )
+                                }
+                                disabled={loading}
+                                className="h-11 rounded-xl"
+                                aria-invalid={!!errors?.["expense_category"]}
+                            />
+                        )}
+                        {form.expense_category !== "Others" && (
+                            <p className="text-xs text-muted-foreground">
+                                Need a category not listed? Choose{" "}
+                                <span className="font-medium">Others</span>
+                                and type it in.
+                            </p>
+                        )}
                     </Field>
 
                     <div className="grid gap-4 sm:grid-cols-2">

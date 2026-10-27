@@ -5,7 +5,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { JOB_TYPE_OPTIONS, OTHER_JOB_TYPE } from "./jobTypes";
 import { createJobRequest } from "@/services/requisition.service";
 import type { CreateJobRequest } from "@/types/requisition.type";
 
@@ -41,9 +49,12 @@ export default function JobRequestForm({ onSuccess } : Props) {
 
     const [form, setForm] = useState({
         job_type: "",
+        custom_job_type: "",
         needed_at: getDefaultNeededDate(),
         description: "",
     });
+
+    const isOtherJobType = form.job_type === OTHER_JOB_TYPE;
 
     function updateField(field: keyof typeof form, value: string) {
         // Clear the error for this field when the user edits it
@@ -66,9 +77,13 @@ export default function JobRequestForm({ onSuccess } : Props) {
         setErrors(null);
 
         try {
+            const jobType = isOtherJobType
+                ? form.custom_job_type.trim()
+                : form.job_type;
+
             const requestData: CreateJobRequest = {
                 user_id: user!.id,
-                job_type: form.job_type,
+                job_type: jobType,
                 emp_role: user!.active_role,
                 description: form.description,
                 needed_at: form.needed_at, // always send (default = today)
@@ -83,6 +98,7 @@ export default function JobRequestForm({ onSuccess } : Props) {
             // Reset form (keep today as default urgency)
             setForm({
                 job_type: "",
+                custom_job_type: "",
                 needed_at: "",
                 description: "",
             });
@@ -139,19 +155,68 @@ export default function JobRequestForm({ onSuccess } : Props) {
                     <CardContent className="space-y-5 pt-2">
                         {/* Job Type */}
                         <div className="space-y-2">
-                            <Label>Job Type *</Label>
-                            <Input
-                                type="text"
+                            <Label htmlFor="job-type">Job Type *</Label>
+                            <Select
+                                id="job-type"
                                 value={form.job_type}
-                                onChange={(e) =>
-                                    updateField("job_type", e.target.value)
+                                onValueChange={(value) =>
+                                    updateField("job_type", value ?? "")
                                 }
                                 disabled={loading}
-                                placeholder="e.g. IT Support, Facilities Maintenance"
-                                aria-invalid={!!errors?.["job_type"]}
-                            />
-                            <FieldError message={errors?.["job_type"]?.[0]} />
+                            >
+                                <SelectTrigger
+                                    className="w-full rounded-lg"
+                                    aria-invalid={!!errors?.["job_type"]}
+                                >
+                                    <SelectValue>
+                                        {form.job_type || "Select job type"}
+                                    </SelectValue>
+                                </SelectTrigger>
+                                <SelectContent
+                                    className="max-h-60 overflow-y-auto"
+                                >
+                                    {JOB_TYPE_OPTIONS.map((type) => (
+                                        <SelectItem key={type} value={type}>
+                                            {type}
+                                        </SelectItem>
+                                    ))}
+                                    <SelectItem value={OTHER_JOB_TYPE}>
+                                        {OTHER_JOB_TYPE}
+                                    </SelectItem>
+                                </SelectContent>
+                            </Select>
+                            {!isOtherJobType && (
+                                <FieldError
+                                    message={errors?.["job_type"]?.[0]}
+                                />
+                            )}
                         </div>
+
+                        {/* Specific job type when "Others" is selected */}
+                        {isOtherJobType && (
+                            <div className="space-y-2">
+                                <Label htmlFor="custom-job-type">
+                                    Specify Job Type *
+                                </Label>
+                                <Input
+                                    id="custom-job-type"
+                                    type="text"
+                                    value={form.custom_job_type}
+                                    onChange={(e) =>
+                                        updateField(
+                                            "custom_job_type",
+                                            e.target.value
+                                        )
+                                    }
+                                    disabled={loading}
+                                    placeholder="Enter the specific job type"
+                                    aria-invalid={!!errors?.["job_type"]}
+                                />
+                                <FieldError
+                                    message={errors?.["job_type"]?.[0]}
+                                />
+                            </div>
+                        )}
 
                         {/* Urgency Date */}
                         <div className="space-y-2">
