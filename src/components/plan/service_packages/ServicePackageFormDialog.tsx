@@ -51,8 +51,8 @@ interface FormState {
   description: string
   status: "active" | "inactive"
   available_payment_frequencies: PaymentFrequency[]
-  price: string
   base_price: string
+  discount: string
   inclusion_ids: number[]
 }
 
@@ -62,8 +62,8 @@ const emptyForm: FormState = {
   description: "",
   status: "active",
   available_payment_frequencies: [],
-  price: "",
   base_price: "",
+  discount: "0",
   inclusion_ids: [],
 }
 
@@ -87,6 +87,10 @@ const ServicePackageFormDialog = ({
     if (!open) return
 
     if (servicePackage) {
+      const casketPrice = servicePackage.casket?.price ?? 0
+      const storedBasePrice = parsePrice(servicePackage.base_price)
+      const storedPrice = parsePrice(servicePackage.price)
+
       setForm({
         casket_id: servicePackage.casket_id,
         name: servicePackage.name ?? "",
@@ -94,8 +98,10 @@ const ServicePackageFormDialog = ({
         status: servicePackage.status ?? "active",
         available_payment_frequencies:
           servicePackage.available_payment_frequencies ?? [],
-        price: servicePackage.price?.toString() ?? "",
-        base_price: servicePackage.base_price?.toString() ?? "",
+        base_price: String(Math.max(0, storedBasePrice - casketPrice)),
+        discount: storedBasePrice > 0
+          ? String(Math.max(0, (1 - storedPrice / storedBasePrice) * 100))
+          : "0",
         inclusion_ids: servicePackage.inclusions?.map((i) => i.id) ?? [],
       })
     } else {
@@ -127,17 +133,16 @@ const ServicePackageFormDialog = ({
         "Select at least one payment frequency"
     }
 
-    const price = parseFloat(form.price)
     const basePrice = parseFloat(form.base_price)
 
-    if (!form.price || isNaN(price) || price < 0) {
-      next.price = "Valid price is required"
-    }
     if (!form.base_price || isNaN(basePrice) || basePrice < 0) {
       next.base_price = "Valid base price is required"
     }
-    if (!isNaN(price) && !isNaN(basePrice) && basePrice > price) {
-      next.base_price = "Base price must be less than or equal to price"
+
+    const discount = parseFloat(form.discount)
+
+    if (!form.discount || isNaN(discount) || discount < 0 || discount > 100) {
+      next.discount = "Valid discount (0–100%) is required"
     }
 
     setErrors(next)
@@ -152,14 +157,25 @@ const ServicePackageFormDialog = ({
   const handleSubmit = async () => {
     if (!validate()) return
 
+    const basePrice = parsePrice(form.base_price)
+    const discount = parsePrice(form.discount)
+    const selectedCasket = caskets.find((c) => c.id === form.casket_id)
+    const casketPrice = selectedCasket?.price ?? 0
+
+    // base_price = casket price + inputted base price
+    const storedBasePrice = casketPrice + basePrice
+    // price = base_price - discount(percent) → final price after discount
+    const price = storedBasePrice * (1 - discount / 100)
+
     const payload = {
       casket_id: form.casket_id!,
       name: form.name.trim(),
       description: form.description.trim(),
       status: form.status,
       available_payment_frequencies: form.available_payment_frequencies,
-      price: parsePrice(form.price),
-      base_price: parsePrice(form.base_price),
+      price,
+      base_price: storedBasePrice,
+      discount,
       inclusion_ids: form.inclusion_ids,
     }
     console.log(
@@ -290,41 +306,51 @@ const ServicePackageFormDialog = ({
 
             <Separator />
 
-            {/* Price + Base Price */}
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="price">Price (₱)</Label>
-                <Input
-                  id="price"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={form.price}
-                  onChange={(e) => update("price", e.target.value)}
-                  placeholder="150000"
-                />
-                {errors.price && (
-                  <p className="text-sm text-destructive">{errors.price}</p>
-                )}
-              </div>
+            {/* Base Price */}
+            <div className="space-y-2">
+              <Label htmlFor="base_price">Base Price (₱)</Label>
+              <p className="text-xs text-muted-foreground">
+                The actual base price of the service package is calculated
+                using the casket price plus the inputted base price.
+              </p>
+              <Input
+                id="base_price"
+                type="number"
+                step="0.01"
+                min="0"
+                value={form.base_price}
+                onChange={(e) => update("base_price", e.target.value)}
+                placeholder="120000"
+              />
+              {errors.base_price && (
+                <p className="text-sm text-destructive">
+                  {errors.base_price}
+                </p>
+              )}
+            </div>
 
-              <div className="space-y-2">
-                <Label htmlFor="base_price">Base Price (₱)</Label>
-                <Input
-                  id="base_price"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  value={form.base_price}
-                  onChange={(e) => update("base_price", e.target.value)}
-                  placeholder="120000"
-                />
-                {errors.base_price && (
-                  <p className="text-sm text-destructive">
-                    {errors.base_price}
-                  </p>
-                )}
-              </div>
+            {/* Discount */}
+            <div className="space-y-2">
+              <Label htmlFor="discount">Discount (%)</Label>
+              <p className="text-xs text-muted-foreground">
+                Percentage taken off the actual base price to get the final
+                package price.
+              </p>
+              <Input
+                id="discount"
+                type="number"
+                step="0.01"
+                min="0"
+                max="100"
+                value={form.discount}
+                onChange={(e) => update("discount", e.target.value)}
+                placeholder="0"
+              />
+              {errors.discount && (
+                <p className="text-sm text-destructive">
+                  {errors.discount}
+                </p>
+              )}
             </div>
 
             <Separator />

@@ -54,11 +54,13 @@ const denormalizeFrequency = (freq: PaymentFrequency): string => {
   return freq === "one_time" ? "one_time_payment" : freq
 }
 
-// Strip ₱, commas, and spaces so <input type="number"> accepts it
-const parsePrice = (value: string | number | null | undefined): string => {
-  if (value === null || value === undefined) return ""
-  if (typeof value === "number") return String(value)
-  return value.replace(/[₱,\s]/g, "")
+// Strip ₱, commas, and spaces so values like "150,000.00" parse correctly
+const parsePrice = (value: string | number | null | undefined): number => {
+  if (value === null || value === undefined) return 0
+  if (typeof value === "number") return value
+  const cleaned = String(value).replace(/[₱,\s]/g, "")
+  const num = parseFloat(cleaned)
+  return isNaN(num) ? 0 : num
 }
 
 const PAYMENT_OPTIONS: { value: PaymentFrequency; label: string }[] = [
@@ -106,8 +108,8 @@ const ServicePackageEdit = () => {
   const [description, setDescription] = useState("")
   const [casketId, setCasketId] = useState<number | null>(null)
   const [status, setStatus] = useState<"active" | "inactive">("active")
-  const [price, setPrice] = useState("")
   const [basePrice, setBasePrice] = useState("")
+  const [discount, setDiscount] = useState("0")
   const [frequencies, setFrequencies] = useState<PaymentFrequency[]>([])
   const [inclusionIds, setInclusionIds] = useState<number[]>([])
 
@@ -135,9 +137,23 @@ const ServicePackageEdit = () => {
         setCasketId(pkg.casket_id ?? null)
         setStatus(pkg.status ?? "active")
 
-        // Fix: strip commas so number inputs accept the value
-        setPrice(parsePrice(pkg.price))
-        setBasePrice(parsePrice(pkg.base_price))
+        // Reverse the stored base price (casket price + input) so the field
+        // shows the original inputted base price. Use the loaded casket
+        // relationship (pkg.casket) rather than the caskets list, since the
+        // caskets endpoint is paginated and may not include the package's
+        // casket on the first page.
+        const casketPrice = pkg.casket?.price ?? 0
+        const storedBasePrice = parsePrice(pkg.base_price)
+        const storedPrice = parsePrice(pkg.price)
+        setBasePrice(String(Math.max(0, storedBasePrice - casketPrice)))
+
+        // Reverse the discount from the final price:
+        // price = base_price * (1 - discount/100)
+        const discountPercent =
+          storedBasePrice > 0
+            ? Math.max(0, (1 - storedPrice / storedBasePrice) * 100)
+            : 0
+        setDiscount(String(Math.round(discountPercent * 100) / 100))
 
         // Fix: normalize one_time_payment → one_time
         setFrequencies(
@@ -179,13 +195,24 @@ const ServicePackageEdit = () => {
     setSaving(true)
     setError(null)
 
+    const basePriceNum = Number(basePrice) || 0
+    const discountNum = Number(discount) || 0
+    const selectedCasket = caskets.find((c) => c.id === casketId)
+    const casketPrice = selectedCasket?.price ?? 0
+
+    // base_price = casket price + inputted base price
+    const storedBasePrice = casketPrice + basePriceNum
+    // price = base_price - discount(percent) → final price after discount
+    const price = storedBasePrice * (1 - discountNum / 100)
+
     const payload: UpdateServicePackageRequest = {
       name: name.trim(),
       description: description.trim(),
       casket_id: casketId ?? undefined,
       status,
-      price: Number(price),
-      base_price: Number(basePrice),
+      price,
+      base_price: storedBasePrice,
+      discount: discountNum,
       // Fix: convert one_time → one_time_payment before sending
       available_payment_frequencies: frequencies.map(
         denormalizeFrequency
@@ -338,38 +365,46 @@ const ServicePackageEdit = () => {
               <CardHeader>
                 <CardTitle className="text-base">Pricing</CardTitle>
                 <CardDescription>
-                  Base price is the reference; package price is what customers
-                  pay
+                  base_price = casket price + inputted base price. Final
+                  package price = base_price − discount (%).
                 </CardDescription>
               </CardHeader>
               <CardContent>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="basePrice">Base Price (₱)</Label>
-                    <Input
-                      id="basePrice"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={basePrice}
-                      onChange={(e) => setBasePrice(e.target.value)}
-                      placeholder="0.00"
-                      required
-                    />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="price">Package Price (₱)</Label>
-                    <Input
-                      id="price"
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      value={price}
-                      onChange={(e) => setPrice(e.target.value)}
-                      placeholder="0.00"
-                      required
-                    />
-                  </div>
+                <div className="space-y-2">
+                  <Label htmlFor="basePrice">Base Price (₱)</Label>
+                  <p className="text-xs text-muted-foreground">
+                    The actual base price of the service package is calculated
+                    using the casket price plus the inputted base price.
+                  </p>
+                  <Input
+                    id="basePrice"
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={basePrice}
+                    onChange={(e) => setBasePrice(e.target.value)}
+                    placeholder="0.00"
+                    required
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="discount">Discount (%)</Label>
+                  <p className="text-xs text-muted-foreground">
+                    Percentage taken off the actual base price to get the final
+                    package price.
+                  </p>
+                  <Input
+                    id="discount"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    value={discount}
+                    onChange={(e) => setDiscount(e.target.value)}
+                    placeholder="0"
+                    required
+                  />
                 </div>
               </CardContent>
             </Card>

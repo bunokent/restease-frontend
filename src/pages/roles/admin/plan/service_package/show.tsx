@@ -243,8 +243,10 @@ const ServicePackageShow = () => {
   // Parse prices safely — handles "25,000.00" strings and numbers
   const price = parsePrice(sp.price)
   const basePrice = parsePrice(sp.base_price)
+  const discountPercent =
+    basePrice > 0 ? ((basePrice - price) / basePrice) * 100 : 0
   const savings = basePrice - price
-  const savingsPercent = basePrice > 0 ? (savings / basePrice) * 100 : 0
+  const savingsPercent = discountPercent
 
   return (
     <div className="container mx-auto p-4 sm:p-6 lg:p-8">
@@ -540,6 +542,10 @@ const ServicePackageShow = () => {
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Package Price</span>
                 <span className="font-medium">{formatCurrency(sp.price)}</span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-muted-foreground">Discount</span>
+                <span className="font-medium">{discountPercent.toFixed(1)}%</span>
               </div>
               <Separator />
               <div className="flex items-center justify-between">

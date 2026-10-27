@@ -10,6 +10,7 @@ export interface ServicePackage {
     available_payment_frequencies: ('monthly' | 'annually' | 'quarterly' | 'one_time_payment')[];
     price: number;
     base_price: number;
+    discount: number;
     inclusions?: Inclusion[];
     casket: Casket;
     created_at?: string;
