@@ -144,7 +144,7 @@ export default function AdminJobRequestTable({
                                             {employeeName(request.employee)}
                                         </TableCell>
                                         <TableCell className="text-muted-foreground">
-                                            {request.job_type?.name || "—"}
+                                            {request.job_type || "—"}
                                         </TableCell>
                                         <TableCell className="text-muted-foreground">
                                             {roleLabel(request.emp_role)}

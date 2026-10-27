@@ -358,7 +358,7 @@ export default function JobRequestDetailView({ request: initial }: Props) {
                                 Job Request
                             </p>
                             <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">
-                                {request.job_type?.name || "Job Request"}
+                                {request.job_type || "Job Request"}
                             </h1>
                             <p className="mt-1 font-mono text-sm text-muted-foreground">
                                 #{request.id.slice(0, 8)} ·{" "}
@@ -635,7 +635,7 @@ export default function JobRequestDetailView({ request: initial }: Props) {
                                             Job type
                                         </dt>
                                         <dd className="truncate font-medium">
-                                            {request.job_type?.name || "—"}
+                                            {request.job_type || "—"}
                                         </dd>
                                     </div>
                                     <div className="flex items-baseline justify-between gap-3">
@@ -671,7 +671,7 @@ export default function JobRequestDetailView({ request: initial }: Props) {
                         <dl className="mt-4 grid gap-x-6 gap-y-4 sm:grid-cols-2">
                             <Detail
                                 label="Job type"
-                                value={request.job_type?.name || "—"}
+                                value={request.job_type || "—"}
                             />
                             <Detail
                                 label="Role"

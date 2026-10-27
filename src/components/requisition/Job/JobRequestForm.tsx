@@ -1,11 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { AlertCircle, CalendarIcon, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import {
     Select,
     SelectContent,
@@ -13,9 +12,10 @@ import {
     SelectTrigger,
     SelectValue,
 } from "@/components/ui/select";
-
-import { fetchJobTypes, createJobRequest } from "@/services/requisition.service";
-import type { JobType, CreateJobRequest } from "@/types/requisition.type";
+import { Textarea } from "@/components/ui/textarea";
+import { JOB_TYPE_OPTIONS, OTHER_JOB_TYPE } from "./jobTypes";
+import { createJobRequest } from "@/services/requisition.service";
+import type { CreateJobRequest } from "@/types/requisition.type";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -39,8 +39,6 @@ export default function JobRequestForm({ onSuccess } : Props) {
     const { user } = useAuth();
 
     const [loading, setLoading] = useState(false);
-    const [jobTypes, setJobTypes] = useState<JobType[]>([]);
-    const [loadingTypes, setLoadingTypes] = useState(true);
     const [errors, setErrors] = useState<Record<string, string[]> | null>(null);
 
     const getDefaultNeededDate = () => {
@@ -50,28 +48,13 @@ export default function JobRequestForm({ onSuccess } : Props) {
     };
 
     const [form, setForm] = useState({
-        job_type_id: "",
+        job_type: "",
+        custom_job_type: "",
         needed_at: getDefaultNeededDate(),
         description: "",
     });
 
-    useEffect(() => {
-        loadJobTypes();
-    }, []);
-
-    async function loadJobTypes() {
-        try {
-            setLoadingTypes(true);
-            const types = await fetchJobTypes();
-            setJobTypes(Array.isArray(types) ? types : []);
-        } catch (error) {
-            console.error("Failed to load job types:", error);
-            setJobTypes([]);
-            toast.error("Failed to load job categories. Please refresh.");
-        } finally {
-            setLoadingTypes(false);
-        }
-    }
+    const isOtherJobType = form.job_type === OTHER_JOB_TYPE;
 
     function updateField(field: keyof typeof form, value: string) {
         // Clear the error for this field when the user edits it
@@ -94,9 +77,13 @@ export default function JobRequestForm({ onSuccess } : Props) {
         setErrors(null);
 
         try {
+            const jobType = isOtherJobType
+                ? form.custom_job_type.trim()
+                : form.job_type;
+
             const requestData: CreateJobRequest = {
                 user_id: user!.id,
-                job_type_id: form.job_type_id ? parseInt(form.job_type_id, 10) : 0,
+                job_type: jobType,
                 emp_role: user!.active_role,
                 description: form.description,
                 needed_at: form.needed_at, // always send (default = today)
@@ -110,7 +97,8 @@ export default function JobRequestForm({ onSuccess } : Props) {
 
             // Reset form (keep today as default urgency)
             setForm({
-                job_type_id: "",
+                job_type: "",
+                custom_job_type: "",
                 needed_at: "",
                 description: "",
             });
@@ -167,51 +155,70 @@ export default function JobRequestForm({ onSuccess } : Props) {
                     <CardContent className="space-y-5 pt-2">
                         {/* Job Type */}
                         <div className="space-y-2">
-                            <Label>Job Type *</Label>
+                            <Label className="text-sm font-medium">
+                                Job Type
+                                <span className="text-destructive"> *</span>
+                            </Label>
                             <Select
-                                value={form.job_type_id}
+                                value={form.job_type}
                                 onValueChange={(value) =>
-                                    updateField("job_type_id", value || "")
+                                    updateField("job_type", value || "")
                                 }
-                                disabled={loadingTypes || loading}
+                                disabled={loading}
                             >
                                 <SelectTrigger
-                                    className="w-full"
-                                    aria-invalid={!!errors?.["job_type_id"]}
+                                    className="h-11 w-full rounded-xl"
+                                    aria-invalid={!!errors?.["job_type"]}
                                 >
                                     <SelectValue>
-                                        {loadingTypes
-                                            ? "Loading..."
-                                            : jobTypes.find(
-                                                  (type) =>
-                                                      String(type.id) ===
-                                                      form.job_type_id
-                                              )?.name || "Select job type"}
+                                        {form.job_type || "Select job type"}
                                     </SelectValue>
                                 </SelectTrigger>
-                                <SelectContent>
-                                    {jobTypes.length > 0 ? (
-                                        jobTypes.map((type) => (
-                                            <SelectItem
-                                                key={type.id}
-                                                value={String(type.id)}
-                                            >
-                                                {type.name}
-                                            </SelectItem>
-                                        ))
-                                    ) : (
-                                        <SelectItem value="no-types" disabled>
-                                            {loadingTypes
-                                                ? "Loading..."
-                                                : "No job types available"}
+                                <SelectContent
+                                    className="max-h-60 overflow-y-auto"
+                                >
+                                    {JOB_TYPE_OPTIONS.map((type) => (
+                                        <SelectItem key={type} value={type}>
+                                            {type}
                                         </SelectItem>
-                                    )}
+                                    ))}
+                                    <SelectItem value={OTHER_JOB_TYPE}>
+                                        {OTHER_JOB_TYPE}
+                                    </SelectItem>
                                 </SelectContent>
                             </Select>
-                            <FieldError
-                                message={errors?.["job_type_id"]?.[0]}
-                            />
+                            {!isOtherJobType && (
+                                <FieldError
+                                    message={errors?.["job_type"]?.[0]}
+                                />
+                            )}
                         </div>
+
+                        {/* Specific job type when "Others" is selected */}
+                        {isOtherJobType && (
+                            <div className="space-y-2">
+                                <Label htmlFor="custom-job-type">
+                                    Specify Job Type *
+                                </Label>
+                                <Input
+                                    id="custom-job-type"
+                                    type="text"
+                                    value={form.custom_job_type}
+                                    onChange={(e) =>
+                                        updateField(
+                                            "custom_job_type",
+                                            e.target.value
+                                        )
+                                    }
+                                    disabled={loading}
+                                    placeholder="Enter the specific job type"
+                                    aria-invalid={!!errors?.["job_type"]}
+                                />
+                                <FieldError
+                                    message={errors?.["job_type"]?.[0]}
+                                />
+                            </div>
+                        )}
 
                         {/* Urgency Date */}
                         <div className="space-y-2">
@@ -260,7 +267,7 @@ export default function JobRequestForm({ onSuccess } : Props) {
                         <Button
                             type="submit"
                             className="w-full"
-                            disabled={loading || loadingTypes}
+                            disabled={loading}
                         >
                             {loading && (
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

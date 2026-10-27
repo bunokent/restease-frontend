@@ -114,7 +114,7 @@ export default function JobRequestCard({ request, onUpdate, onEdit }: JobRequest
 
                     {/* Title */}
                     <h3 className="font-semibold">
-                        {request.job_type?.name || "Job Request"}
+                        {request.job_type || "Job Request"}
                     </h3>
 
                     {/* Description */}

@@ -15,7 +15,12 @@ export const EXPENSE_CATEGORIES = [
     "Professional Fees",
     "Communication",
     "Miscellaneous",
+    "Others",
 ] as const;
+
+export function isPredefinedExpenseCategory(value: string): boolean {
+    return (EXPENSE_CATEGORIES as readonly string[]).includes(value);
+}
 
 export const PAYMENT_METHODS: { value: PaymentMethod; label: string }[] = [
     { value: "cash", label: "Cash" },
