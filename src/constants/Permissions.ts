@@ -55,6 +55,13 @@ export const DesignerPermission = {
   CAN_MANAGE_SETTINGS: "can.manage.settings",
 } as const
 
+export const EmbalmerPermission = {
+  CAN_REQUEST_ITEM: "can.request.item",
+  CAN_REQUEST_JOB: "can.request.job",
+  CAN_VIEW_HISTORY: "can.view.history",
+  CAN_MANAGE_SETTINGS: "can.manage.settings",
+} as const
+
 export const PainterPermission = {
   CAN_VIEW_JOBS: "can.view.jobs",
   CAN_REQUEST_JOB: "can.request.job",
