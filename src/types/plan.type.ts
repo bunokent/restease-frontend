@@ -57,8 +57,14 @@ export interface ClientPackage {
     id: number;
     client_id: string;
     service_package_id: number;
+    /**
+     * The upgraded casket the package actually carries. Empty while the
+     * package still uses the casket included in the service package.
+     */
+    casket_id?: number | null;
     quantity: number;
     status: 'active' | 'suspended' | 'transferred' | 'ready_for_use'| 'subject_for_approval' | 'used';
+    casket?: Casket | null;
     service_package?: ServicePackage;
     details?: ClientPackageDetail[];
     created_at?: string;

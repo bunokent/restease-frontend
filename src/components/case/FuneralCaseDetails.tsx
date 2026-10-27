@@ -21,6 +21,7 @@ import {
     Users,
     Wallet,
     ArrowLeft,
+    RefreshCw,
 } from "lucide-react"
 
 import { Badge } from "@/components/ui/badge"
@@ -90,6 +91,13 @@ const formatCurrency = (v?: number | string | null) => {
     return new Intl.NumberFormat("en-PH", {
         style: "currency", currency: "PHP", minimumFractionDigits: 2,
     }).format(n)
+}
+
+/** Parse an API price (e.g. "20,000.00") into a number. */
+const toMoney = (v?: number | string | null): number => {
+    if (v === null || v === undefined || v === "") return 0
+    const n = typeof v === "string" ? Number(String(v).replace(/,/g, "")) : v
+    return isNaN(n) ? 0 : n
 }
 
 const statusVariant = (status?: string): "default" | "secondary" | "destructive" | "outline" => {
@@ -288,7 +296,21 @@ const FuneralCaseDetails = () => {
     const clientPackage = funeralCase.client_package
     const servicePackage = clientPackage?.service_package
     const pkgDetail = clientPackage?.details?.[0]
-    const casket = servicePackage?.casket
+    const casket = clientPackage?.casket ?? servicePackage?.casket
+
+    // Casket upgrade visibility: the casket included in the service
+    // package vs. the upgraded casket carried by this client package.
+    const originalCasket = servicePackage?.casket ?? null
+    const upgradedCasket = clientPackage?.casket ?? null
+    const isCasketUpgraded = Boolean(
+      upgradedCasket && originalCasket && upgradedCasket.id !== originalCasket.id,
+    )
+
+    const newPackageTotal = isCasketUpgraded
+      ? toMoney(servicePackage?.price) -
+        toMoney(originalCasket?.price) +
+        toMoney(upgradedCasket?.price)
+      : null
     const inclusions = servicePackage?.inclusions ?? []
 
     const paymentProgress = Math.min(Math.max(pkgDetail?.payment_progress ?? 0, 0), 100)
@@ -448,7 +470,79 @@ const FuneralCaseDetails = () => {
                                     <StatCard label="Quantity" value={clientPackage.quantity} />
                                     <StatCard label="Base Price" value={formatCurrency(servicePackage?.base_price)} />
                                 </div>
-                                {casket && <CasketCard casket={casket} />}
+                                {isCasketUpgraded ? (
+                                  <>
+                                    <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">
+                                      Original / Included Casket
+                                    </div>
+                                    {originalCasket && (
+                                      <CasketCard casket={originalCasket} />
+                                    )}
+                                    <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 mt-3">
+                                      Upgraded Casket
+                                    </div>
+                                    {upgradedCasket && (
+                                      <CasketCard casket={upgradedCasket} />
+                                    )}
+                                  </>
+                                ) : (
+                                  casket && <CasketCard casket={casket} />
+                                )}
+
+                                {/* Package price breakdown */}
+                                {isCasketUpgraded && newPackageTotal !== null && (
+                                  <div className="rounded-lg border bg-muted/30 p-3 mb-1">
+                                    <div className="flex items-center gap-2 mb-2">
+                                      <RefreshCw className="h-3.5 w-3.5 text-amber-600" />
+                                      <p className="text-xs font-semibold text-amber-800 uppercase tracking-wider">
+                                        Package Price Breakdown
+                                      </p>
+                                    </div>
+                                    <div className="space-y-1.5 text-xs">
+                                      <div className="flex items-center justify-between">
+                                        <span className="text-muted-foreground">
+                                          Service Package Price
+                                        </span>
+                                        <span className="tabular-nums">
+                                          {formatCurrency(
+                                            toMoney(servicePackage?.price),
+                                          )}
+                                        </span>
+                                      </div>
+                                      <div className="flex items-center justify-between">
+                                        <span className="text-muted-foreground">
+                                          Less: Included Casket{" "}
+                                          {originalCasket?.type ?? "—"}
+                                        </span>
+                                        <span className="tabular-nums text-amber-600 font-medium">
+                                          −{" "}
+                                          {formatCurrency(
+                                            toMoney(originalCasket?.price),
+                                          )}
+                                        </span>
+                                      </div>
+                                      <div className="flex items-center justify-between">
+                                        <span className="text-muted-foreground">
+                                          Plus: Upgraded Casket{" "}
+                                          {upgradedCasket?.type ?? "—"}
+                                        </span>
+                                        <span className="tabular-nums text-emerald-600 font-medium">
+                                          +{" "}
+                                          {formatCurrency(
+                                            toMoney(upgradedCasket?.price),
+                                          )}
+                                        </span>
+                                      </div>
+                                      <Separator className="my-1.5" />
+                                      <div className="flex items-center justify-between font-medium text-foreground">
+                                        <span>Revised Package Total</span>
+                                        <span className="tabular-nums">
+                                          {formatCurrency(newPackageTotal)}
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+                                )}
                             </div>
                         </Section>
                     )}

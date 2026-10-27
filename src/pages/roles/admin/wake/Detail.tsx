@@ -3,6 +3,7 @@ import { useNavigate, useParams, Link } from "react-router-dom"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Separator } from "@/components/ui/separator"
 import {
   Archive,
   ArrowLeft,
@@ -72,6 +73,24 @@ const formatTime = (value?: string | null) => {
   const display = hours % 12 === 0 ? 12 : hours % 12
   const suffix = meridiem ?? (hours >= 12 ? "PM" : "AM")
   return `${display}:${minutes} ${suffix}`
+}
+
+const formatCurrency = (v?: number | string | null) => {
+  if (v === null || v === undefined || v === "") return "—"
+  const n = typeof v === "string" ? Number(v.replace(/,/g, "")) : v
+  if (isNaN(n)) return String(v)
+  return new Intl.NumberFormat("en-PH", {
+    style: "currency",
+    currency: "PHP",
+    minimumFractionDigits: 2,
+  }).format(n)
+}
+
+/** Parse an API price (e.g. "20,000.00") into a number. */
+const toMoney = (v?: number | string | null): number => {
+  if (v === null || v === undefined || v === "") return 0
+  const n = typeof v === "string" ? Number(String(v).replace(/,/g, "")) : v
+  return isNaN(n) ? 0 : n
 }
 
 const getInitials = (first?: string | null, last?: string | null) =>
@@ -233,7 +252,20 @@ const WakeScheduleDetail = () => {
   const clientPackage = funeralCase.client_package
   const servicePackage = clientPackage?.service_package
   const inclusions = servicePackage?.inclusions ?? []
-  const casket = servicePackage?.casket
+  const casket = clientPackage?.casket ?? servicePackage?.casket
+
+  // Casket upgrade visibility: included casket vs. upgraded casket.
+  const originalCasket = servicePackage?.casket ?? null
+  const upgradedCasket = clientPackage?.casket ?? null
+  const isCasketUpgraded = Boolean(
+    upgradedCasket && originalCasket && upgradedCasket.id !== originalCasket.id,
+  )
+
+  const newPackageTotal = isCasketUpgraded
+    ? toMoney(servicePackage?.price) -
+      toMoney(originalCasket?.price) +
+      toMoney(upgradedCasket?.price)
+    : null
 
   const IntermentIcon =
     funeralCase.interment_type === "cremation" ? Flame : Archive
@@ -487,18 +519,98 @@ const WakeScheduleDetail = () => {
                     )}
                   </div>
 
-                  {casket && (
+                  {isCasketUpgraded ? (
                     <>
-                      <div className="flex items-center gap-2 rounded-lg border bg-muted/30 p-3">
-                        <Package className="h-4 w-4 shrink-0 text-muted-foreground" />
-                        <div className="min-w-0 text-xs">
-                          <p className="font-medium">{casket.type}</p>
-                          <p className="text-muted-foreground capitalize">
-                            {casket.size} · {casket.color}
-                          </p>
+                      <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">
+                        Original / Included Casket
+                      </p>
+                      {originalCasket && (
+                        <div className="flex items-center gap-2 rounded-lg border bg-muted/30 p-3">
+                          <Package className="h-4 w-4 shrink-0 text-muted-foreground" />
+                          <div className="min-w-0 text-xs">
+                            <p className="font-medium">{originalCasket.type}</p>
+                            <p className="text-muted-foreground capitalize">
+                              {originalCasket.size} · {originalCasket.color}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                      <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 mt-3">
+                        Upgraded Casket
+                      </p>
+                      {upgradedCasket && (
+                        <div className="flex items-center gap-2 rounded-lg border bg-muted/30 p-3">
+                          <Package className="h-4 w-4 shrink-0 text-muted-foreground" />
+                          <div className="min-w-0 text-xs">
+                            <p className="font-medium">{upgradedCasket.type}</p>
+                            <p className="text-muted-foreground capitalize">
+                              {upgradedCasket.size} · {upgradedCasket.color}
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  ) : (
+                    casket && (
+                      <>
+                        <div className="flex items-center gap-2 rounded-lg border bg-muted/30 p-3">
+                          <Package className="h-4 w-4 shrink-0 text-muted-foreground" />
+                          <div className="min-w-0 text-xs">
+                            <p className="font-medium">{casket.type}</p>
+                            <p className="text-muted-foreground capitalize">
+                              {casket.size} · {casket.color}
+                            </p>
+                          </div>
+                        </div>
+                      </>
+                    )
+                  )}
+
+                  {/* Package price breakdown */}
+                  {isCasketUpgraded && newPackageTotal !== null && (
+                    <div className="rounded-lg border bg-muted/30 p-3 mb-3">
+                      <div className="flex items-center gap-2 mb-2">
+                        <RefreshCw className="h-3.5 w-3.5 text-amber-600" />
+                        <p className="text-[10px] font-semibold text-amber-800 uppercase tracking-wider">
+                          Package Price Breakdown
+                        </p>
+                      </div>
+                      <div className="space-y-1.5 text-[11px]">
+                        <div className="flex items-center justify-between">
+                          <span className="text-muted-foreground">
+                            Service Package Price
+                          </span>
+                          <span className="tabular-nums">
+                            {formatCurrency(toMoney(servicePackage?.price))}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-muted-foreground">
+                            Less: Included Casket{" "}
+                            {originalCasket?.type ?? "—"}
+                          </span>
+                          <span className="tabular-nums text-amber-600 font-medium">
+                            − {formatCurrency(toMoney(originalCasket?.price))}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between">
+                          <span className="text-muted-foreground">
+                            Plus: Upgraded Casket{" "}
+                            {upgradedCasket?.type ?? "—"}
+                          </span>
+                          <span className="tabular-nums text-emerald-600 font-medium">
+                            + {formatCurrency(toMoney(upgradedCasket?.price))}
+                          </span>
+                        </div>
+                        <Separator className="my-1" />
+                        <div className="flex items-center justify-between font-medium text-foreground">
+                          <span>Revised Package Total</span>
+                          <span className="tabular-nums">
+                            {formatCurrency(newPackageTotal)}
+                          </span>
                         </div>
                       </div>
-                    </>
+                    </div>
                   )}
 
                   <div className="space-y-2">

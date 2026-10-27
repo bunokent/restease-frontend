@@ -14,12 +14,27 @@ import {
   Users,
   UserCheck,
   Lock,
+  TrendingUp,
 } from "lucide-react"
 import type { Beneficiary, Client, ClientPackage } from "@/types/plan.type"
+import type { CasketOption } from "@/types/manufacturing.type"
 import NewPackageForm, { type NewPackageValue } from "./NewPackageForm"
 
 /** A synthetic Beneficiary built from the plan holder (client) */
 export type BeneficiaryOption = Beneficiary & { isPlanHolder?: boolean }
+
+/** API prices may arrive as "12,000.00" — read them as numbers. */
+const toNumber = (value: unknown): number => {
+  if (typeof value === "number") return value
+  return Number(String(value ?? "").replace(/,/g, "")) || 0
+}
+
+const formatPeso = (value: number): string =>
+  new Intl.NumberFormat("en-PH", {
+    style: "currency",
+    currency: "PHP",
+    maximumFractionDigits: 2,
+  }).format(value)
 
 interface Props {
   hasClient: boolean
@@ -33,6 +48,12 @@ interface Props {
   onToggleNewPackage: (next: boolean) => void
   newPackage: NewPackageValue
   onNewPackageChange: (next: NewPackageValue) => void
+
+  /** Caskets available for an upgrade while filing the case. */
+  caskets?: CasketOption[]
+  loadingCaskets?: boolean
+  selectedCasketId?: number | null
+  onSelectCasket?: (id: number | null) => void
 
   onBeneficiarySelect?: (beneficiary: BeneficiaryOption) => void
 
@@ -59,6 +80,10 @@ const ClientPackagePicker = ({
   onToggleNewPackage,
   newPackage,
   onNewPackageChange,
+  caskets = [],
+  loadingCaskets = false,
+  selectedCasketId = null,
+  onSelectCasket,
   onBeneficiarySelect,
   canSelectPerson,
   deceasedName,
@@ -68,6 +93,24 @@ const ClientPackagePicker = ({
   const selectedPackage = packages.find((p) => p.id === selectedPackageId)
   const selectedLabel = selectedPackage
     ? `${selectedPackage.service_package?.name ?? "Package"}`
+    : null
+
+  /* ---------- Casket upgrade ---------- */
+  const includedCasket =
+    selectedPackage?.casket ?? selectedPackage?.service_package?.casket ?? null
+  const includedCasketPrice = toNumber(includedCasket?.price)
+  const packagePrice = toNumber(selectedPackage?.service_package?.price)
+  const upgradeOptions = caskets.filter(
+    (c) => toNumber(c.price) > includedCasketPrice
+  )
+  const selectedUpgrade =
+    upgradeOptions.find((c) => c.value === selectedCasketId) ?? null
+  const projectedTotal = selectedUpgrade
+    ? packagePrice - includedCasketPrice + toNumber(selectedUpgrade.price)
+    : packagePrice
+  const includedCasketLabel = includedCasket
+    ? [includedCasket.color, includedCasket.type].filter(Boolean).join(" ") +
+      " Casket"
     : null
 
   /* One beneficiary per package detail — collect active ones */
@@ -203,6 +246,76 @@ const ClientPackagePicker = ({
             </SelectContent>
           </Select>
 
+          {/* ---------- Casket upgrade ---------- */}
+          {selectedPackage && (
+            <div className="rounded-lg border bg-background p-3">
+              <div className="mb-2 flex items-center gap-1.5">
+                <TrendingUp className="h-3.5 w-3.5 text-muted-foreground" />
+                <p className="text-xs font-semibold">Casket Upgrade</p>
+                <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                  Optional
+                </span>
+              </div>
+
+              {includedCasketLabel && (
+                <p className="mb-2 text-[11px] text-muted-foreground">
+                  Included: {includedCasketLabel} •{" "}
+                  {formatPeso(includedCasketPrice)}
+                </p>
+              )}
+
+              {loadingCaskets ? (
+                <div className="flex items-center justify-center gap-2 rounded-md border border-dashed px-3 py-3 text-xs text-muted-foreground">
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  Loading caskets…
+                </div>
+              ) : upgradeOptions.length === 0 ? (
+                <p className="rounded-md border border-dashed px-3 py-2 text-[11px] text-muted-foreground">
+                  No higher-value casket is available for this package.
+                </p>
+              ) : (
+                <>
+                  <Select
+                    value={selectedUpgrade ? String(selectedUpgrade.value) : "included"}
+                    onValueChange={(v) =>
+                      onSelectCasket?.(v === "included" ? null : Number(v))
+                    }
+                  >
+                    <SelectTrigger className="h-10 w-full">
+                      <SelectValue placeholder="Keep the included casket">
+                        {selectedUpgrade
+                          ? selectedUpgrade.label
+                          : "Keep the included casket"}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="included">
+                        Keep the included casket
+                      </SelectItem>
+                      {upgradeOptions.map((c) => (
+                        <SelectItem key={c.value} value={String(c.value)}>
+                          {c.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  {/* Package Total (Actual amount before upgrade) */}
+                  <div className="mt-1.5 flex items-center justify-between rounded-md bg-muted/50 px-2 py-1 text-[10px] text-muted-foreground">
+                    <span>Package Total (Actual amount before upgrade)</span>
+                    <span className="tabular-nums">{formatPeso(packagePrice)}</span>
+                  </div>
+
+                  {/* Upgraded package total */}
+                  <div className="mt-1 flex items-center justify-between rounded-md border border-border px-2 py-1.5 text-[11px] font-semibold">
+                    <span className="text-muted-foreground">Upgraded package total</span>
+                    <span className="tabular-nums">{formatPeso(projectedTotal)}</span>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
+
           {/* ---------- Plan holder and beneficiaries ---------- */}
           {selectedPackage && beneficiaries.length > 0 && (
             <div className="rounded-lg border bg-background p-3">
@@ -297,6 +410,10 @@ const ClientPackagePicker = ({
 
       {errors?.client_package_id && !showNewPackage && (
         <p className="text-xs text-destructive">{errors.client_package_id}</p>
+      )}
+
+      {errors?.casket_id && !showNewPackage && (
+        <p className="text-xs text-destructive">{errors.casket_id}</p>
       )}
 
       {errors?.beneficiary_id && (
