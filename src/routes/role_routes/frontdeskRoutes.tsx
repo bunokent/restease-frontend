@@ -30,6 +30,7 @@ import FrontdeskAnnouncements from "@/pages/roles/frontdesk/announcements/Index"
 import WakeScheduleIndex from "@/pages/roles/admin/wake/Index.tsx"
 import WakeScheduleDetail from "@/pages/roles/admin/wake/Detail.tsx"
 import ChapelIndex from "@/pages/roles/admin/chapel/Index"
+import ChapelSchedules from "@/pages/roles/admin/chapel/Schedules"
 
 export const frontdeskRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["frontdesk"]} />,
@@ -78,6 +79,10 @@ export const frontdeskRoutes: RouteObject = {
             {
               index: true,
               Component: ChapelIndex,
+            },
+            {
+              path: ":id/schedules",
+              Component: ChapelSchedules,
             },
           ],
         },

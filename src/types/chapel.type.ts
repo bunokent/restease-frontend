@@ -9,6 +9,28 @@ export interface Chapel {
   status: ChapelStatus
 }
 
+export interface ChapelSchedule {
+  id: string
+  case_number: string
+  status: string
+  wake_start_date: string | null
+  interment_date: string | null
+  interment_time: string | null
+  interment_place: string | null
+  deceased: {
+    first_name: string | null
+    last_name: string | null
+  } | null
+}
+
+export interface ChapelSchedulesResponse {
+  data: {
+    chapel: Chapel
+    schedules: ChapelSchedule[]
+  }
+  message: string
+}
+
 export interface CreateChapelRequest {
   name: string
   code: string

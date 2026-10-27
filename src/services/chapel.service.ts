@@ -4,6 +4,7 @@ import type {
   AvailableChapelsParams,
   ChapelListResponse,
   ChapelResponse,
+  ChapelSchedulesResponse,
   CreateChapelRequest,
   UpdateChapelRequest,
 } from "@/types/chapel.type"
@@ -11,6 +12,19 @@ import type {
 export const getChapels = async (): Promise<ChapelListResponse> => {
   try {
     const response = await api.get<ChapelListResponse>("/api/chapel")
+    return response.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const getChapelSchedules = async (
+  id: string
+): Promise<ChapelSchedulesResponse> => {
+  try {
+    const response = await api.get<ChapelSchedulesResponse>(
+      `/api/chapel/${id}/schedules`
+    )
     return response.data
   } catch (error) {
     throw error as AxiosError
