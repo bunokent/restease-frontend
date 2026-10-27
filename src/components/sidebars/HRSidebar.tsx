@@ -129,7 +129,7 @@ const HRSidebar = () => {
             <span className="truncate text-sm font-semibold text-sidebar-foreground">
               Human Resources Portal
             </span>
-            <span className="truncate text-xs text-muted-foreground">
+            <span className="truncate text-xs text-sidebar-foreground/60">
               Employee Management
             </span>
           </div>
@@ -138,7 +138,7 @@ const HRSidebar = () => {
 
       <SidebarContent>
         <SidebarGroup>
-          <SidebarGroupLabel className="px-3 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
+          <SidebarGroupLabel className="px-3 text-[11px] font-semibold tracking-wider text-sidebar-foreground/60 uppercase">
             Administration
           </SidebarGroupLabel>
 
@@ -164,8 +164,8 @@ const HRSidebar = () => {
                           <span
                             className={
                               isActive
-                                ? "text-primary [&_svg]:size-4 [&_svg]:shrink-0"
-                                : "text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0"
+                                ? "text-sidebar-primary [&_svg]:size-4 [&_svg]:shrink-0"
+                                : "text-sidebar-foreground/60 [&_svg]:size-4 [&_svg]:shrink-0"
                             }
                           >
                             {nav.icon}
@@ -187,8 +187,8 @@ const HRSidebar = () => {
 
       <SidebarFooter className="border-t border-sidebar-border">
         <div className="flex flex-col gap-0.5 px-3 py-4">
-          <span className="text-xs text-muted-foreground">{dateStr}</span>
-          <span className="text-sm font-semibold text-foreground">
+          <span className="text-xs text-sidebar-foreground/60">{dateStr}</span>
+          <span className="text-sm font-semibold text-sidebar-foreground">
             {timeStr}
           </span>
         </div>

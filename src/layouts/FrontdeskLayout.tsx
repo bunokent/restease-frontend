@@ -243,7 +243,7 @@ const FrontdeskLayout = () => {
           </div>
         </header>
 
-        <div className="flex flex-1 flex-col">
+        <div className="flex flex-1 flex-col bg-muted dark:bg-background">
           {isLoading ? (
             <div className="flex flex-1 items-center justify-center py-24">
               <div className="flex flex-col items-center gap-3">
