@@ -28,11 +28,13 @@ import {
   Calendar,
   Edit,
   AlertCircle,
+  TrendingUp,
 } from "lucide-react"
 import {
   updateClientPackage,
   fetchServicePackages,
 } from "@/services/plan.service"
+import { fetchCasketOptions } from "@/services/manufacturing.service"
 import {
   PAYMENT_FREQUENCIES,
   type ClientPackage,
@@ -41,6 +43,7 @@ import {
   type UpdateClientPackageRequest,
   type PaymentFrequency,
 } from "@/types/plan.type"
+import type { CasketOption } from "@/types/manufacturing.type"
 
 interface Props {
   open: boolean
@@ -107,6 +110,19 @@ const todayISO = () => {
 const formatFrequencyLabel = (value: string): string =>
   value.replace(/_/g, " ").replace(/\b\w/g, (l) => l.toUpperCase())
 
+/** Parse a possibly comma-formatted price into a number. */
+const toNumber = (value: unknown): number => {
+  if (typeof value === "number") return value
+  return Number(String(value ?? "").replace(/,/g, "")) || 0
+}
+
+const formatPeso = (value: number): string =>
+  new Intl.NumberFormat("en-PH", {
+    style: "currency",
+    currency: "PHP",
+    maximumFractionDigits: 2,
+  }).format(value)
+
 const EMPTY_BENEFICIARY: BeneficiaryInput = {
   name: "",
   beneficiary_birthdate: "",
@@ -126,6 +142,12 @@ const EditPackageModal = ({
   const [loading, setLoading] = useState(false)
   const [servicePackages, setServicePackages] = useState<ServicePackage[]>([])
   const [loadingPackages, setLoadingPackages] = useState(false)
+
+  /* ---------- Casket upgrade ---------- */
+  const [casketOptions, setCasketOptions] = useState<CasketOption[]>([])
+  const [loadingCaskets, setLoadingCaskets] = useState(false)
+  const [selectedCasketId, setSelectedCasketId] = useState<number | null>(null)
+
   const [activeTab, setActiveTab] = useState<"package" | "beneficiary">(
     "package"
   )
@@ -148,13 +170,7 @@ const EditPackageModal = ({
 
   const [hasBeneficiary, setHasBeneficiary] = useState(false)
 
-  // Fetch service packages
-  useEffect(() => {
-    if (open) {
-      fetchServicePackagesData()
-    }
-  }, [open])
-
+  // Fetch service packages + casket upgrade options
   const fetchServicePackagesData = async () => {
     try {
       setLoadingPackages(true)
@@ -166,6 +182,26 @@ const EditPackageModal = ({
       setLoadingPackages(false)
     }
   }
+
+  const fetchCasketOptionsData = async () => {
+    try {
+      setLoadingCaskets(true)
+      const data = await fetchCasketOptions()
+      setCasketOptions(data ?? [])
+    } catch (error) {
+      toast.error("Failed to load caskets")
+    } finally {
+      setLoadingCaskets(false)
+    }
+  }
+
+  // Fetch service packages + casket upgrade options when the modal opens
+  useEffect(() => {
+    if (open) {
+      fetchServicePackagesData()
+      fetchCasketOptionsData()
+    }
+  }, [open])
 
   // Initialize from client package
   useEffect(() => {
@@ -202,6 +238,9 @@ const EditPackageModal = ({
       setHasBeneficiary(Boolean(beneficiary))
       setBackendErrors({})
       setActiveTab("package")
+
+      // Preserve the package's current casket as the default selection.
+      setSelectedCasketId(clientPackage.casket_id ?? null)
     }
   }, [clientPackage])
 
@@ -243,6 +282,23 @@ const EditPackageModal = ({
       }))
     }
   }, [selectedPackage, availableFrequencies, formData.payment_frequency])
+
+  /* ---------- Casket upgrade computation ---------- */
+  const includedCasket =
+    clientPackage?.casket ?? clientPackage?.service_package?.casket ?? null
+  const includedCasketPrice = toNumber(includedCasket?.price)
+  const upgradeOptions = casketOptions.filter(
+    (c) => toNumber(c.price) > includedCasketPrice
+  )
+  const selectedUpgrade =
+    upgradeOptions.find((c) => c.value === selectedCasketId) ?? null
+  const firstDetail = clientPackage?.details?.[0]
+  const currentPackageTotal = toNumber(
+    firstDetail?.total_amount ?? selectedPackage?.price ?? 0
+  )
+  const projectedTotal = selectedUpgrade
+    ? currentPackageTotal - includedCasketPrice + toNumber(selectedUpgrade.price)
+    : currentPackageTotal
 
   // ---- Field handlers ----
   // Keyed generic so the value type matches the field type.
@@ -386,6 +442,7 @@ const EditPackageModal = ({
           ? null
           : formData.installment_term,
       beneficiary: cleanedBeneficiary,
+      ...(selectedCasketId ? { casket_id: selectedCasketId } : {}),
     }
 
     try {
@@ -492,12 +549,15 @@ const EditPackageModal = ({
                           ? String(formData.service_package_id)
                           : ""
                       }
-                      onValueChange={(value) =>
+                      onValueChange={(value) => {
                         handlePackageChange(
                           "service_package_id",
                           parseInt(value || "0")
                         )
-                      }
+                        // A casket upgrade applies to the current package —
+                        // reset it when the service package changes.
+                        setSelectedCasketId(null)
+                      }}
                     >
                       <SelectTrigger
                         aria-invalid={hasError("service_package_id")}
@@ -748,6 +808,96 @@ const EditPackageModal = ({
                 )}
               </div>
             )}
+
+              {/* Casket Upgrade — swap for a higher-value casket and re-price */}
+              {selectedPackage && (
+                <div className="rounded-lg border bg-background p-4">
+                  <div className="mb-3 flex items-center gap-2">
+                    <TrendingUp className="h-4 w-4 text-muted-foreground" />
+                    <h4 className="text-sm font-medium">Casket Upgrade</h4>
+                    <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      Optional
+                    </span>
+                  </div>
+
+                  {includedCasket && (
+                    <p className="mb-3 text-[11px] text-muted-foreground">
+                      Included: {[
+                        includedCasket.color,
+                        includedCasket.type,
+                      ]
+                        .filter(Boolean)
+                        .join(" ")} Casket •{" "}
+                      {formatPeso(includedCasketPrice)}
+                    </p>
+                  )}
+
+                  {loadingCaskets ? (
+                    <div className="flex items-center justify-center gap-2 rounded-md border border-dashed px-3 py-4 text-xs text-muted-foreground">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      Loading caskets…
+                    </div>
+                  ) : upgradeOptions.length === 0 ? (
+                    <p className="rounded-md border border-dashed px-3 py-3 text-[11px] text-muted-foreground">
+                      No higher-value casket is available for this package.
+                    </p>
+                  ) : (
+                    <>
+                      <Select
+                        value={
+                          selectedUpgrade
+                            ? String(selectedUpgrade.value)
+                            : "included"
+                        }
+                        onValueChange={(v) =>
+                          setSelectedCasketId(
+                            v === "included" ? null : Number(v)
+                          )
+                        }
+                      >
+                        <SelectTrigger className="h-10 w-full">
+                          <SelectValue placeholder="Keep the included casket">
+                            {selectedUpgrade
+                              ? selectedUpgrade.label
+                              : "Keep the included casket"}
+                          </SelectValue>
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="included">
+                            Keep the included casket
+                          </SelectItem>
+                          {upgradeOptions.map((c) => (
+                            <SelectItem
+                              key={c.value}
+                              value={String(c.value)}
+                            >
+                              {c.label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+
+                      {/* Package Total (actual before upgrade) */}
+                      <div className="mt-2 flex items-center justify-between rounded-md bg-muted/50 px-2 py-1 text-[10px] text-muted-foreground">
+                        <span>Package Total (before upgrade)</span>
+                        <span className="tabular-nums">
+                          {formatPeso(currentPackageTotal)}
+                        </span>
+                      </div>
+
+                      {/* Upgraded package total */}
+                      <div className="mt-1 flex items-center justify-between rounded-md border border-border px-2 py-1.5 text-[11px] font-semibold">
+                        <span className="text-muted-foreground">
+                          Upgraded package total
+                        </span>
+                        <span className="tabular-nums">
+                          {formatPeso(projectedTotal)}
+                        </span>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
 
             {/* Beneficiary Tab — unchanged */}
             {activeTab === "beneficiary" && (
