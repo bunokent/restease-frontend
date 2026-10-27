@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { AlertCircle, CalendarIcon, Loader2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -6,16 +6,8 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
-
-import { fetchJobTypes, createJobRequest } from "@/services/requisition.service";
-import type { JobType, CreateJobRequest } from "@/types/requisition.type";
+import { createJobRequest } from "@/services/requisition.service";
+import type { CreateJobRequest } from "@/types/requisition.type";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
@@ -39,8 +31,6 @@ export default function JobRequestForm({ onSuccess } : Props) {
     const { user } = useAuth();
 
     const [loading, setLoading] = useState(false);
-    const [jobTypes, setJobTypes] = useState<JobType[]>([]);
-    const [loadingTypes, setLoadingTypes] = useState(true);
     const [errors, setErrors] = useState<Record<string, string[]> | null>(null);
 
     const getDefaultNeededDate = () => {
@@ -50,28 +40,10 @@ export default function JobRequestForm({ onSuccess } : Props) {
     };
 
     const [form, setForm] = useState({
-        job_type_id: "",
+        job_type: "",
         needed_at: getDefaultNeededDate(),
         description: "",
     });
-
-    useEffect(() => {
-        loadJobTypes();
-    }, []);
-
-    async function loadJobTypes() {
-        try {
-            setLoadingTypes(true);
-            const types = await fetchJobTypes();
-            setJobTypes(Array.isArray(types) ? types : []);
-        } catch (error) {
-            console.error("Failed to load job types:", error);
-            setJobTypes([]);
-            toast.error("Failed to load job categories. Please refresh.");
-        } finally {
-            setLoadingTypes(false);
-        }
-    }
 
     function updateField(field: keyof typeof form, value: string) {
         // Clear the error for this field when the user edits it
@@ -96,7 +68,7 @@ export default function JobRequestForm({ onSuccess } : Props) {
         try {
             const requestData: CreateJobRequest = {
                 user_id: user!.id,
-                job_type_id: form.job_type_id ? parseInt(form.job_type_id, 10) : 0,
+                job_type: form.job_type,
                 emp_role: user!.active_role,
                 description: form.description,
                 needed_at: form.needed_at, // always send (default = today)
@@ -110,7 +82,7 @@ export default function JobRequestForm({ onSuccess } : Props) {
 
             // Reset form (keep today as default urgency)
             setForm({
-                job_type_id: "",
+                job_type: "",
                 needed_at: "",
                 description: "",
             });
@@ -168,49 +140,17 @@ export default function JobRequestForm({ onSuccess } : Props) {
                         {/* Job Type */}
                         <div className="space-y-2">
                             <Label>Job Type *</Label>
-                            <Select
-                                value={form.job_type_id}
-                                onValueChange={(value) =>
-                                    updateField("job_type_id", value || "")
+                            <Input
+                                type="text"
+                                value={form.job_type}
+                                onChange={(e) =>
+                                    updateField("job_type", e.target.value)
                                 }
-                                disabled={loadingTypes || loading}
-                            >
-                                <SelectTrigger
-                                    className="w-full"
-                                    aria-invalid={!!errors?.["job_type_id"]}
-                                >
-                                    <SelectValue>
-                                        {loadingTypes
-                                            ? "Loading..."
-                                            : jobTypes.find(
-                                                  (type) =>
-                                                      String(type.id) ===
-                                                      form.job_type_id
-                                              )?.name || "Select job type"}
-                                    </SelectValue>
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {jobTypes.length > 0 ? (
-                                        jobTypes.map((type) => (
-                                            <SelectItem
-                                                key={type.id}
-                                                value={String(type.id)}
-                                            >
-                                                {type.name}
-                                            </SelectItem>
-                                        ))
-                                    ) : (
-                                        <SelectItem value="no-types" disabled>
-                                            {loadingTypes
-                                                ? "Loading..."
-                                                : "No job types available"}
-                                        </SelectItem>
-                                    )}
-                                </SelectContent>
-                            </Select>
-                            <FieldError
-                                message={errors?.["job_type_id"]?.[0]}
+                                disabled={loading}
+                                placeholder="e.g. IT Support, Facilities Maintenance"
+                                aria-invalid={!!errors?.["job_type"]}
                             />
+                            <FieldError message={errors?.["job_type"]?.[0]} />
                         </div>
 
                         {/* Urgency Date */}
@@ -260,7 +200,7 @@ export default function JobRequestForm({ onSuccess } : Props) {
                         <Button
                             type="submit"
                             className="w-full"
-                            disabled={loading || loadingTypes}
+                            disabled={loading}
                         >
                             {loading && (
                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

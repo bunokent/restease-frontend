@@ -196,18 +196,6 @@ export async function fetchUserJobRequests(userId: string) {
     return response; 
 }
 
-export const fetchJobTypes = async () => {
-    try {
-        const response = await api.get("/api/job-request/types");
-
-        if (response.status === 200) {
-            return response.data.data;
-        }
-    } catch (error) {
-        throw error as AxiosError;
-    }
-};
-
 export const createJobRequest = async (data: CreateJobRequest) => {
     try {
         const response = await api.post(

@@ -125,15 +125,10 @@ export interface Request {
 /* ============================================================
  * Job request types 
  * ============================================================ */
-export interface JobType {
-    id: number;
-    name: string;
-    created_at?: string;
-}
 
 export interface CreateJobRequest {
     user_id: string;
-    job_type_id: number;
+    job_type: string;
     emp_role: string;
     description: string;
     needed_at?: string | null;
@@ -152,11 +147,7 @@ export interface JobRequest {
     id: string;
     employee_id: string;
     emp_role: string;
-    job_type_id: number;
-    job_type?: {
-        id: number;
-        name: string;
-    };
+    job_type: string;
     description: string;
     status: JobRequestStatus;
     needed_at: string | null;
@@ -295,7 +286,7 @@ export interface JobRequestPagination extends Pagination {
 }
 
 export interface UpdateJobRequest {
-    job_type_id: number;
+    job_type: string;
     description: string;
     needed_at?: string | null;
     emp_role: string;

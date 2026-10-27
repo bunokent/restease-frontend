@@ -10,17 +10,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
 import { Loader2 } from "lucide-react";
-import type { JobRequest, JobType } from "@/types/requisition.type";
+import type { JobRequest } from "@/types/requisition.type";
 import { toast } from "sonner";
-import { updateJobRequest, fetchJobTypes } from "@/services/requisition.service";
+import { updateJobRequest } from "@/services/requisition.service";
 import type { AxiosError } from "axios";
 
 interface JobRequestUpdateProps {
@@ -37,48 +30,24 @@ export default function JobRequestUpdate({
     onUpdate,
 }: JobRequestUpdateProps) {
     const [isLoading, setIsLoading] = useState(false);
-    const [jobTypes, setJobTypes] = useState<JobType[]>([]);
-    const [loadingTypes, setLoadingTypes] = useState(true);
     const [formData, setFormData] = useState({
-        job_type_id: "",
+        job_type: "",
         description: "",
         needed_at: "",
         emp_role: "",
     });
 
-    // Load job types when dialog opens
-    useEffect(() => {
-        if (open) {
-            loadJobTypes();
-        }
-    }, [open]);
-
     // Set form data when request changes
     useEffect(() => {
         if (request) {
-
             setFormData({
-                job_type_id: request.job_type_id?.toString() || "",
+                job_type: request.job_type || "",
                 description: request.description || "",
                 needed_at: request.needed_at || "",
                 emp_role: request.emp_role || "",
             });
         }
     }, [request]);
-
-    async function loadJobTypes() {
-        try {
-            setLoadingTypes(true);
-            const types = await fetchJobTypes();
-            setJobTypes(Array.isArray(types) ? types : []);
-        } catch (error) {
-            console.error("Failed to load job types:", error);
-            setJobTypes([]);
-            toast.error("Failed to load job categories.");
-        } finally {
-            setLoadingTypes(false);
-        }
-    }
 
     if (!request) return null;
 
@@ -88,7 +57,7 @@ export default function JobRequestUpdate({
 
         try {
             const updateData = {
-                job_type_id: parseInt(formData.job_type_id),
+                job_type: formData.job_type,
                 description: formData.description,
                 needed_at: formData.needed_at || null,
                 emp_role: formData.emp_role,
@@ -120,37 +89,18 @@ export default function JobRequestUpdate({
                 </SheetHeader>
 
                 <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-                    {/* Job Type Dropdown */}
+                    {/* Job Type */}
                     <div className="space-y-2">
                         <Label>Job Type *</Label>
-                        <Select
-                            value={formData.job_type_id}
-                            onValueChange={(value) =>
-                                setFormData({ ...formData, job_type_id: value ? value : "" })
+                        <Input
+                            type="text"
+                            value={formData.job_type}
+                            onChange={(e) =>
+                                setFormData({ ...formData, job_type: e.target.value })
                             }
-                            disabled={loadingTypes || isLoading}
-                        >
-                            <SelectTrigger className="w-full">
-                                <SelectValue>
-                                    {loadingTypes ? "Loading..." : 
-                                    jobTypes.find(type => String(type.id) === formData.job_type_id)?.name || 
-                                    "Select job type"}
-                                </SelectValue>
-                            </SelectTrigger>
-                            <SelectContent>
-                                {jobTypes.length > 0 ? (
-                                    jobTypes.map((type) => (
-                                        <SelectItem key={type.id} value={String(type.id)}>
-                                            {type.name}
-                                        </SelectItem>
-                                    ))
-                                ) : (
-                                    <SelectItem value="no-types" disabled>
-                                        {loadingTypes ? "Loading..." : "No categories available"}
-                                    </SelectItem>
-                                )}
-                            </SelectContent>
-                        </Select>
+                            disabled={isLoading}
+                            placeholder="e.g. IT Support, Facilities Maintenance"
+                        />
                     </div>
 
                     {/* Description */}
@@ -201,7 +151,7 @@ export default function JobRequestUpdate({
                         <Button
                             type="submit"
                             size="lg"
-                            disabled={isLoading || loadingTypes}
+                            disabled={isLoading}
                         >
                             {isLoading ? (
                                 <>
