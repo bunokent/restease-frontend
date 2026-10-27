@@ -12,6 +12,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import {
+  CalendarClock,
   Church,
   Loader2,
   MapPin,
@@ -27,6 +28,13 @@ import type { Chapel, ChapelStatus } from "@/types/chapel.type"
 import { getChapels } from "@/services/chapel.service"
 import { extractApiError } from "@/lib/apiError"
 import { cn } from "@/lib/utils"
+import { useNavigate } from "react-router-dom"
+
+const STATUS_LABELS: Record<ChapelStatus, string> = {
+  available: "Available",
+  unavailable: "Unavailable",
+  maintenance: "Maintenance",
+}
 
 const STATUS_STYLES: Record<ChapelStatus, string> = {
   available: "border-emerald-200 bg-emerald-50 text-emerald-700",
@@ -41,6 +49,7 @@ const formatPrice = (value: number) =>
   }).format(Number(value) || 0)
 
 const ChapelIndex = () => {
+  const navigate = useNavigate()
   const [chapels, setChapels] = React.useState<Chapel[]>([])
   const [loading, setLoading] = React.useState(true)
   const [refreshing, setRefreshing] = React.useState(false)
@@ -109,6 +118,13 @@ const ChapelIndex = () => {
   const openEdit = (chapel: Chapel) => {
     setEditingChapel(chapel)
     setShowForm(true)
+  }
+
+  const viewSchedules = (chapel: Chapel) => {
+    const basePath = window.location.pathname.startsWith("/frontdesk")
+      ? "/frontdesk/chapels"
+      : "/admin/chapels"
+    navigate(`${basePath}/${chapel.id}/schedules`)
   }
 
   return (
@@ -284,7 +300,7 @@ const ChapelIndex = () => {
                     <TableHead className="min-w-[220px]">Address</TableHead>
                     <TableHead className="w-[120px]">Price</TableHead>
                     <TableHead className="w-[130px]">Status</TableHead>
-                    <TableHead className="w-[110px] text-right">
+                    <TableHead className="w-[160px] text-right">
                       Actions
                     </TableHead>
                   </TableRow>
@@ -314,18 +330,28 @@ const ChapelIndex = () => {
                       </TableCell>
 
                       <TableCell>
-                        <span
+                        <Badge
+                          variant="outline"
                           className={cn(
-                            "inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium capitalize",
+                            "capitalize",
                             STATUS_STYLES[chapel.status]
                           )}
                         >
-                          {chapel.status}
-                        </span>
+                          {STATUS_LABELS[chapel.status]}
+                        </Badge>
                       </TableCell>
 
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-1">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="h-8"
+                            onClick={() => viewSchedules(chapel)}
+                          >
+                            <CalendarClock className="mr-1 h-3.5 w-3.5" />
+                            View Schedules
+                          </Button>
                           <Button
                             variant="ghost"
                             size="icon"

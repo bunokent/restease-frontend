@@ -66,6 +66,7 @@ import CaseCreate, {
 import WakeScheduleIndex from "@/pages/roles/admin/wake/Index.tsx"
 import WakeScheduleDetail from "@/pages/roles/admin/wake/Detail.tsx"
 import ChapelIndex from "@/pages/roles/admin/chapel/Index.tsx"
+import ChapelSchedules from "@/pages/roles/admin/chapel/Schedules.tsx"
 import DamageLossReport from "@/pages/roles/admin/wake/DamageLoss.tsx"
 import BodyRetrievalIndex, {
   bodyRetrievalLoader,
@@ -399,6 +400,10 @@ export const adminRoutes: RouteObject = {
             {
               index: true,
               Component: ChapelIndex,
+            },
+            {
+              path: ":id/schedules",
+              Component: ChapelSchedules,
             },
           ],
         },
