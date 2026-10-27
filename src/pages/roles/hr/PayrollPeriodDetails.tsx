@@ -246,13 +246,20 @@ const PayrollPeriodDetails = () => {
     }
   }
 
+  const [confirmClose, setConfirmClose] = useState(false)
+  const [closing, setClosing] = useState(false)
+
   const handleClosePeriod = async () => {
+    setClosing(true)
     try {
       await closePayrollPeriod(period.id)
       toast.success("Payroll period closed")
+      setConfirmClose(false)
       revalidator.revalidate()
     } catch (error) {
       toast.error(resolveErrorMessage(error, "Failed to close period"))
+    } finally {
+      setClosing(false)
     }
   }
 
@@ -364,7 +371,7 @@ const PayrollPeriodDetails = () => {
               <Button
                 variant="destructive"
                 className="cursor-pointer"
-                onClick={handleClosePeriod}
+                onClick={() => setConfirmClose(true)}
               >
                 <Lock className="mr-2 h-4 w-4" />
                 Close Period
@@ -585,6 +592,23 @@ const PayrollPeriodDetails = () => {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction disabled={markingId !== null} onClick={() => confirmMarkPaid && handleMarkPaid(confirmMarkPaid)}>
               {markingId !== null ? "Marking…" : "Mark as Paid"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={confirmClose} onOpenChange={setConfirmClose}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Close this payroll period?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Once closed, this period will be marked as closed. Are you sure you want to continue?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction disabled={closing} onClick={handleClosePeriod}>
+              {closing ? "Closing…" : "Close Period"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -27,6 +27,7 @@ import PayslipHistory, {
   payslipHistoryLoader,
 } from "@/pages/roles/hr/PayslipHistory.tsx"
 import HRCashAdvanceIndex from "@/pages/roles/hr/cash-advance/Index.tsx"
+import HRCashAdvanceShow from "@/pages/roles/hr/cash-advance/Show.tsx"
 import ErrorBoundary from "@/pages/errors/ErrorBoundary.tsx"
 
 export const hrRoutes: RouteObject = {
@@ -158,6 +159,10 @@ export const hrRoutes: RouteObject = {
         {
           path: "cash-advance",
           Component: HRCashAdvanceIndex,
+        },
+        {
+          path: "cash-advance/:id",
+          Component: HRCashAdvanceShow,
         },
       ],
     },

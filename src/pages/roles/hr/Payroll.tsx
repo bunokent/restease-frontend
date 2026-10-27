@@ -37,7 +37,7 @@ import {
 import PaginationFooter from "@/components/requisition/PaginationFooter.tsx"
 import { fetchPayrollPeriods, fetchPayRates, generatePayslipDrafts } from "@/services/hris.service.ts"
 import type { PayrollPeriodsPagination, PayrollSyncResult, PayRateIndex } from "@/types/hris.type.ts"
-import { formatPeriodRange, getWeekEnd } from "@/lib/week.ts"
+import { formatPeriodRange } from "@/lib/week.ts"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
 import {
@@ -128,8 +128,30 @@ const PayrollPeriods = () => {
   const [yearFilter, setYearFilter] = useState<string>(data.year)
   const [monthFilter, setMonthFilter] = useState<string>(data.month)
   const [openCreate, setOpenCreate] = useState(false)
-  const [startDate, setStartDate] = useState<string>(formatDateInput(new Date()))
-  const [endDate, setEndDate] = useState<string>(() => getWeekEnd(formatDateInput(new Date())))
+
+  const sortedPeriods = [...periods].sort((a, b) => {
+    if (b.end_date === a.end_date) return (b.start_date || "").localeCompare(a.start_date || "")
+    return (b.end_date || "").localeCompare(a.end_date || "")
+  })
+  const lastPeriod = sortedPeriods.length > 0 ? sortedPeriods[0] : null
+  const today = formatDateInput(new Date())
+
+  let defaultStart = ""
+  if (lastPeriod?.end_date) {
+    const lastEnd = new Date(lastPeriod.end_date)
+    lastEnd.setDate(lastEnd.getDate() + 1)
+    const nextStart = lastEnd.toISOString().split("T")[0]
+    if (nextStart <= today) {
+      defaultStart = nextStart
+    } else {
+      defaultStart = ""
+    }
+  } else {
+    defaultStart = today
+  }
+
+  const [startDate, setStartDate] = useState<string>(defaultStart)
+  const [endDate, setEndDate] = useState<string>(defaultStart ? today : "")
   const [generating, setGenerating] = useState(false)
 
   const navigateWith = (updates: Record<string, string | null>) => {
@@ -190,13 +212,18 @@ const PayrollPeriods = () => {
   const handleStartChange = (value: string) => {
     setStartDate(value)
     if (value) {
-      setEndDate(getWeekEnd(value))
+      setEndDate(value > today ? "" : today)
     }
   }
 
   const handleGenerate = async () => {
     if (!startDate || !endDate) {
       toast.error("Please select a date range")
+      return
+    }
+
+    if (startDate > today || endDate > today) {
+      toast.error("Date range cannot be in the future")
       return
     }
 
@@ -455,6 +482,7 @@ const PayrollPeriods = () => {
                 <Input
                   id="start"
                   type="date"
+                  max={today}
                   value={startDate}
                   onChange={(e) => handleStartChange(e.target.value)}
                 />
@@ -464,6 +492,8 @@ const PayrollPeriods = () => {
                 <Input
                   id="end"
                   type="date"
+                  max={today}
+                  min={startDate || undefined}
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
                 />

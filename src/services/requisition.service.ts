@@ -892,3 +892,8 @@ export async function fetchHRCashAdvances(query: {
     const response = await api.get(`/api/cash-advances?${params.toString()}`);
     return response.data.data;
 }
+
+export async function fetchHRCashAdvance(id: string) {
+    const response = await api.get(`/api/cash-advances/${id}`);
+    return response.data.data;
+}

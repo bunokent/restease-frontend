@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Search } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { ChevronLeft, ChevronRight, Eye, Search } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -68,6 +69,7 @@ export default function CashAdvanceTable({
     onSearchSubmit,
 }: Props) {
     const [input, setInput] = useState(search);
+    const navigate = useNavigate();
 
     const handleSubmit = (e: React.FormEvent) => {
         e.preventDefault();
@@ -102,24 +104,25 @@ export default function CashAdvanceTable({
                             <TableHead>Released Amount</TableHead>
                             <TableHead>Released At</TableHead>
                             <TableHead>Payment Status</TableHead>
+                            <TableHead className="w-[60px]"></TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {loading ? (
                             <TableRow>
-                                <TableCell colSpan={6} className="text-center py-8">
+                                <TableCell colSpan={7} className="text-center py-8">
                                     Loading...
                                 </TableCell>
                             </TableRow>
                         ) : data.length === 0 ? (
                             <TableRow>
-                                <TableCell colSpan={6} className="text-center py-8">
+                                <TableCell colSpan={7} className="text-center py-8">
                                     No cash advances found
                                 </TableCell>
                             </TableRow>
                         ) : (
                             data.map((row) => (
-                                <TableRow key={row.id}>
+                                <TableRow key={row.id} className="cursor-pointer hover:bg-muted/50" onClick={() => navigate(`/hr/cash-advance/${row.id}`)}>
                                     <TableCell className="font-medium">
                                         {row.advance_number}
                                     </TableCell>
@@ -132,6 +135,11 @@ export default function CashAdvanceTable({
                                     <TableCell>{formatCurrency(row.actual_released_amount)}</TableCell>
                                     <TableCell>{formatDate(row.released_at)}</TableCell>
                                     <TableCell className="capitalize">{row.payment_status || "—"}</TableCell>
+                                    <TableCell>
+                                        <Button variant="ghost" size="sm" onClick={(e) => { e.stopPropagation(); navigate(`/hr/cash-advance/${row.id}`); }}>
+                                            <Eye className="h-4 w-4" />
+                                        </Button>
+                                    </TableCell>
                                 </TableRow>
                             ))
                         )}
