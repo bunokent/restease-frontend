@@ -10,6 +10,11 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
 
 import {
   LayoutDashboard,
@@ -18,14 +23,17 @@ import {
   ScrollText,
   Warehouse,
   Truck,
+  Route,
   Boxes,
   RotateCcw,
   CalendarDays,
   CreditCard,
+  Megaphone,
+  ChevronDown,
 } from "lucide-react"
 
 import { Link, useLocation, useRevalidator } from "react-router-dom"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { fetchItemsLowStockCount } from "@/services/inventory.service"
 import {
   fetchApprovedPOCount,
@@ -34,6 +42,128 @@ import {
 } from "@/services/purchasing.service"
 import { useAuth } from "@/contexts/AuthContext"
 import { PropertyCustodianPermission } from "@/constants/Permissions"
+import { cn } from "@/lib/utils"
+
+interface SidebarNavItem {
+  name: string
+  url: string
+  icon: ReactNode
+  /** Key used to resolve a live notification count for this entry. */
+  data: string
+  permission: string | null
+}
+
+interface SidebarNavGroup {
+  label: string
+  items: SidebarNavItem[]
+}
+
+const sidebarGroups: SidebarNavGroup[] = [
+  {
+    label: "Overview",
+    items: [
+      {
+        name: "Dashboard",
+        url: "/pc/dashboard",
+        icon: <LayoutDashboard />,
+        data: "dashboard",
+        permission: null,
+      },
+      {
+        name: "Announcements",
+        url: "/pc/announcements",
+        icon: <Megaphone />,
+        data: "announcements",
+        permission: PropertyCustodianPermission.CAN_VIEW_ANNOUNCEMENTS,
+      },
+    ],
+  },
+  {
+    label: "Inventory",
+    items: [
+      {
+        name: "Item Inventory",
+        url: "/pc/inventory/items",
+        icon: <Warehouse />,
+        data: "inventory/items",
+        permission: PropertyCustodianPermission.CAN_MANAGE_ITEM_INVENTORY,
+      },
+      {
+        name: "Casket Inventory",
+        url: "/pc/inventory/caskets",
+        icon: <Boxes />,
+        data: "inventory/caskets",
+        permission: PropertyCustodianPermission.CAN_MANAGE_CASKET_INVENTORY,
+      },
+    ],
+  },
+  {
+    label: "Purchasing",
+    items: [
+      {
+        name: "Supplier",
+        url: "/pc/suppliers",
+        icon: <Users />,
+        data: "suppliers",
+        permission: PropertyCustodianPermission.CAN_MANAGE_SUPPLIERS,
+      },
+      {
+        name: "Purchase Requests",
+        url: "/pc/purchase-requests",
+        icon: <ScrollText />,
+        data: "purchase-requests",
+        permission: PropertyCustodianPermission.CAN_REVIEW_REQUEST,
+      },
+      {
+        name: "Purchase Orders",
+        url: "/pc/purchase-orders",
+        icon: <ShoppingCart />,
+        data: "purchase-orders",
+        permission: PropertyCustodianPermission.CAN_REVIEW_PURCHASE_ORDERS,
+      },
+      {
+        name: "Purchase Payment",
+        url: "/pc/purchase-payments",
+        icon: <CreditCard />,
+        data: "purchase-payments",
+        permission: PropertyCustodianPermission.CAN_MANAGE_PURCHASE_PAYMENTS,
+      },
+      {
+        name: "Delivery",
+        url: "/pc/deliveries",
+        icon: <Truck />,
+        data: "deliveries",
+        permission: PropertyCustodianPermission.CAN_MANAGE_DELIVERIES,
+      },
+      {
+        name: "Returns",
+        url: "/pc/returns",
+        icon: <RotateCcw />,
+        data: "returns",
+        permission: PropertyCustodianPermission.CAN_MANAGE_RETURNS,
+      },
+    ],
+  },
+  {
+    label: "Transport & Scheduling",
+    items: [
+      {
+        name: "Transports",
+        url: "/pc/transports",
+        icon: <Route />,
+        data: "transports",
+        permission: PropertyCustodianPermission.CAN_MANAGE_TRANSPORTS,
+      },
+      {
+        name: "Wake Schedule",
+        url: "/pc/wake-schedule",
+        icon: <CalendarDays />,
+        data: "wake-schedule",
+        permission: null,
+      },
+    ],
+  },
+]
 
 const PCSidebar = () => {
   const { pathname } = useLocation()
@@ -44,6 +174,9 @@ const PCSidebar = () => {
   const [pONotif, setPONotif] = useState<number | null>(null)
   const [deliveryNotif, setDeliveryNotif] = useState<number | null>(null)
   const [now, setNow] = useState(new Date())
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(sidebarGroups.map((group) => [group.label, true]))
+  )
 
   const userPermissions = user?.permissions?.map((p) => p.name) || []
 
@@ -136,110 +269,42 @@ const PCSidebar = () => {
     }
   }, [pathname, state])
 
-  const sidebarNavigations = useMemo(
-    () => [
-      {
-        name: "Dashboard",
-        url: "/pc/dashboard",
-        icon: <LayoutDashboard />,
-        data: "dashboard",
-        notif: null as number | null,
-        permission: null,
-      },
-      {
-        name: "Supplier",
-        url: "/pc/suppliers",
-        icon: <Users />,
-        data: "suppliers",
-        notif: null as number | null,
-        permission: PropertyCustodianPermission.CAN_MANAGE_SUPPLIERS,
-      },
-      {
-        name: "Purchase Requests",
-        url: "/pc/purchase-requests",
-        icon: <ScrollText />,
-        data: "purchase-requests",
-        notif: purchaseReqNotif,
-        permission: PropertyCustodianPermission.CAN_REVIEW_REQUEST,
-      },
-      {
-        name: "Transports",
-        url: "/pc/transports",
-        icon: <Truck />,
-        data: "transports",
-        notif: null as number | null,
-        permission: PropertyCustodianPermission.CAN_MANAGE_TRANSPORTS,
-      },
-      {
-        name: "Purchase Orders",
-        url: "/pc/purchase-orders",
-        icon: <ShoppingCart />,
-        data: "purchase-orders",
-        notif: pONotif,
-        permission: PropertyCustodianPermission.CAN_REVIEW_PURCHASE_ORDERS,
-      },
-      {
-        name: "Purchase Payment",
-        url: "/pc/purchase-payments",
-        icon: <CreditCard />,
-        data: "purchase-payments",
-        notif: null as number | null,
-        permission: PropertyCustodianPermission.CAN_MANAGE_PURCHASE_PAYMENTS,
-      },
-      {
-        name: "Item Inventory",
-        url: "/pc/inventory/items",
-        icon: <Warehouse />,
-        data: "inventory/items",
-        notif: inventoryNotif,
-        permission: PropertyCustodianPermission.CAN_MANAGE_ITEM_INVENTORY,
-      },
-      {
-        name: "Casket Inventory",
-        url: "/pc/inventory/caskets",
-        icon: <Boxes />,
-        data: "inventory/caskets",
-        notif: null as number | null,
-        permission: PropertyCustodianPermission.CAN_MANAGE_CASKET_INVENTORY,
-      },
-      {
-        name: "Delivery",
-        url: "/pc/deliveries",
-        icon: <Truck />,
-        data: "deliveries",
-        notif: deliveryNotif,
-        permission: PropertyCustodianPermission.CAN_MANAGE_DELIVERIES,
-      },
-      {
-        name: "Returns",
-        url: "/pc/returns",
-        icon: <RotateCcw />,
-        data: "returns",
-        notif: null as number | null,
-        permission: PropertyCustodianPermission.CAN_MANAGE_RETURNS,
-      },
-      {
-        name: "Wake Schedule",
-        url: "/pc/wake-schedule",
-        icon: <CalendarDays />,
-        data: "wake-schedule",
-        notif: null as number | null,
-        permission: null,
-      },
-      {
-        name: "Announcements",
-        url: "/pc/announcements",
-        icon: <ScrollText />,
-        notif: null as number | null,
-        permission: PropertyCustodianPermission.CAN_VIEW_ANNOUNCEMENTS,
-      },
-    ],
-    [inventoryNotif, purchaseReqNotif, pONotif, deliveryNotif]
-  )
+  // Always reveal the group that owns the current route. Adjusting state during
+  // render (instead of in an effect) avoids a cascading re-render.
+  const [lastPath, setLastPath] = useState(pathname)
+  if (lastPath !== pathname) {
+    setLastPath(pathname)
 
-  const filteredNavigations = sidebarNavigations.filter(
-    (nav) => !nav.permission || userPermissions.includes(nav.permission)
-  )
+    const activeGroup = sidebarGroups.find((group) =>
+      group.items.some(
+        (item) => pathname === item.url || pathname.startsWith(item.url + "/")
+      )
+    )
+
+    if (activeGroup && openGroups[activeGroup.label] === false) {
+      setOpenGroups((current) => ({ ...current, [activeGroup.label]: true }))
+    }
+  }
+
+  const notifFor = (data: string) =>
+    data === "inventory/items"
+      ? inventoryNotif
+      : data === "purchase-requests"
+        ? purchaseReqNotif
+        : data === "purchase-orders"
+          ? pONotif
+          : data === "deliveries"
+            ? deliveryNotif
+            : null
+
+  const badgeTitle = (data: string, notif: number) =>
+    data === "purchase-requests"
+      ? `${notif} pending request${notif === 1 ? "" : "s"}`
+      : data === "purchase-orders"
+        ? `${notif} approved purchase order${notif === 1 ? "" : "s"}`
+        : data === "deliveries"
+          ? `${notif} delivery with pending return${notif === 1 ? "" : "s"}`
+          : `${notif} low stock item${notif === 1 ? "" : "s"}`
 
   const dateStr = now.toLocaleDateString("en-US", {
     weekday: "long",
@@ -253,13 +318,6 @@ const PCSidebar = () => {
     hour12: true,
   })
 
-  // Deepest matching URL wins — future-proof against nested routes
-  const activeUrl =
-    filteredNavigations
-      .map((n) => n.url)
-      .filter((u) => pathname === u || pathname.startsWith(u + "/"))
-      .sort((a, b) => b.length - a.length)[0] ?? ""
-
   return (
     <Sidebar>
       <SidebarHeader className="border-b border-sidebar-border">
@@ -271,7 +329,7 @@ const PCSidebar = () => {
             <span className="truncate text-sm font-semibold text-sidebar-foreground">
               Prop. Custodian Portal
             </span>
-            <span className="truncate text-xs text-muted-foreground">
+            <span className="truncate text-xs text-sidebar-foreground/60">
               Purchasing & Inventory Ma…
             </span>
           </div>
@@ -279,77 +337,106 @@ const PCSidebar = () => {
       </SidebarHeader>
 
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel className="px-3 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-            Administration
-          </SidebarGroupLabel>
+        {sidebarGroups.map((group) => {
+          const items = group.items.filter(
+            (item) => !item.permission || userPermissions.includes(item.permission)
+          )
 
-          <SidebarGroupContent>
-            <SidebarMenu className="gap-1">
-              {filteredNavigations.map((nav) => {
-                const isActive = nav.url === activeUrl
-                const showBadge =
-                  nav.notif !== null && nav.notif !== undefined && nav.notif > 0
+          if (items.length === 0) return null
 
-                return (
-                  <SidebarMenuItem key={nav.name}>
-                    <SidebarMenuButton
-                      isActive={isActive}
-                      className="h-12 rounded-lg px-3 text-sm font-medium transition-colors data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground"
-                      render={
-                        <Link
-                          to={nav.url}
-                          className="flex w-full items-center gap-3"
-                        >
-                          <span
-                            className={
-                              isActive
-                                ? "text-primary [&_svg]:size-4 [&_svg]:shrink-0"
-                                : "text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0"
-                            }
-                          >
-                            {nav.icon}
-                          </span>
+          const isOpen = openGroups[group.label]
 
-                          <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                            <span className="truncate">{nav.name}</span>
+          return (
+            <Collapsible
+              key={group.label}
+              open={isOpen}
+              onOpenChange={(open) =>
+                setOpenGroups((current) => ({
+                  ...current,
+                  [group.label]: open,
+                }))
+              }
+            >
+              <SidebarGroup className="pb-1">
+                <SidebarGroupLabel
+                  render={<CollapsibleTrigger />}
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 text-[11px] font-semibold tracking-wider text-sidebar-foreground/45 uppercase transition-colors hover:text-sidebar-foreground"
+                >
+                  <span className="truncate text-left">{group.label}</span>
+                  <ChevronDown
+                    className={cn(
+                      "h-3.5 w-3.5 shrink-0 transition-transform duration-200",
+                      isOpen && "rotate-180"
+                    )}
+                  />
+                </SidebarGroupLabel>
 
-                            {showBadge && (
-                              <span
-                                className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] leading-none font-bold text-white shadow-sm"
-                                title={
-                                  nav.data === "purchase-requests"
-                                    ? `${nav.notif} pending request${nav.notif === 1 ? "" : "s"}`
-                                    : nav.data === "purchase-orders"
-                                      ? `${nav.notif} approved purchase order${nav.notif === 1 ? "" : "s"}`
-                                      : nav.data === "deliveries"
-                                        ? `${nav.notif} delivery with pending return${nav.notif === 1 ? "" : "s"}`
-                                        : `${nav.notif} low stock item${nav.notif === 1 ? "" : "s"}`
-                                }
-                              >
-                                {nav.notif! > 99 ? "99+" : nav.notif}
-                              </span>
+                <CollapsibleContent>
+                  <SidebarGroupContent>
+                    <SidebarMenu className="gap-1">
+                      {items.map((item) => {
+                        const isActive =
+                          pathname === item.url ||
+                          pathname.startsWith(item.url + "/")
+                        const notif = notifFor(item.data)
+                        const showBadge =
+                          notif !== null && notif !== undefined && notif > 0
+
+                        return (
+                          <SidebarMenuItem key={item.name}>
+                            {isActive && (
+                              <span className="absolute top-1/2 left-0 z-10 h-6 w-1 -translate-y-1/2 rounded-r-full bg-sidebar-primary" />
                             )}
-                          </span>
 
-                          {isActive && (
-                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500" />
-                          )}
-                        </Link>
-                      }
-                    />
-                  </SidebarMenuItem>
-                )
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+                            <SidebarMenuButton
+                              isActive={isActive}
+                              className="h-11 rounded-lg px-3 text-sm font-medium transition-colors data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground"
+                              render={
+                                <Link
+                                  to={item.url}
+                                  className="flex w-full items-center gap-3"
+                                >
+                                  <span
+                                    className={
+                                      isActive
+                                        ? "text-sidebar-primary [&_svg]:size-4 [&_svg]:shrink-0"
+                                        : "text-sidebar-foreground/60 [&_svg]:size-4 [&_svg]:shrink-0"
+                                    }
+                                  >
+                                    {item.icon}
+                                  </span>
+
+                                  <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                                    <span className="truncate">{item.name}</span>
+
+                                    {showBadge && (
+                                      <span
+                                        className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] leading-none font-bold text-white shadow-sm"
+                                        title={badgeTitle(item.data, notif!)}
+                                      >
+                                        {notif! > 99 ? "99+" : notif}
+                                      </span>
+                                    )}
+                                  </span>
+                                </Link>
+                              }
+                            />
+                          </SidebarMenuItem>
+                        )
+                      })}
+                    </SidebarMenu>
+                  </SidebarGroupContent>
+                </CollapsibleContent>
+              </SidebarGroup>
+            </Collapsible>
+          )
+        })}
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border">
         <div className="flex flex-col gap-0.5 px-3 py-4">
-          <span className="text-xs text-muted-foreground">{dateStr}</span>
-          <span className="text-sm font-semibold text-foreground">
+          <span className="text-xs text-sidebar-foreground/60">{dateStr}</span>
+          <span className="text-sm font-semibold text-sidebar-foreground">
             {timeStr}
           </span>
         </div>

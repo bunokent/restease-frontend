@@ -10,6 +10,11 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar"
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
 
 import {
   LayoutDashboard,
@@ -28,14 +33,196 @@ import {
   CalendarDays,
   AlertTriangle,
   Church,
+  ChevronDown,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useState, type ReactNode } from "react"
 import { fetchItemsLowStockCount } from "@/services/inventory.service"
 import { fetchPendingPOCount } from "@/services/purchasing.service"
 import { useAuth } from "@/contexts/AuthContext"
 import { AdminPermission } from "@/constants/Permissions"
+import { cn } from "@/lib/utils"
+
+interface SidebarNavItem {
+  name: string
+  url: string
+  icon: ReactNode
+  /** Key used to resolve a live notification count for this entry. */
+  data: string
+  permission: string | null
+}
+
+interface SidebarNavGroup {
+  label: string
+  items: SidebarNavItem[]
+}
+
+const sidebarGroups: SidebarNavGroup[] = [
+  {
+    label: "Overview",
+    items: [
+      {
+        name: "Dashboard",
+        url: "/admin/dashboard",
+        icon: <LayoutDashboard />,
+        data: "dashboard",
+        permission: null,
+      },
+    ],
+  },
+  {
+    label: "Client & Case Management",
+    items: [
+      {
+        name: "Clients",
+        url: "/admin/clients",
+        icon: <Users />,
+        data: "clients",
+        permission: AdminPermission.CAN_MANAGE_CLIENTS,
+      },
+      {
+        name: "Cases",
+        url: "/admin/cases",
+        icon: <ShieldCheck />,
+        data: "cases",
+        permission: AdminPermission.CAN_MANAGE_CASES,
+      },
+      {
+        name: "Damage & Loss",
+        url: "/admin/damage-loss",
+        icon: <AlertTriangle />,
+        data: "damage-loss",
+        permission: AdminPermission.CAN_MANAGE_CASES,
+      },
+    ],
+  },
+  {
+    label: "Services & Scheduling",
+    items: [
+      {
+        name: "Service Packages",
+        url: "/admin/service-packages",
+        icon: <Package />,
+        data: "service-packages",
+        permission: AdminPermission.CAN_MANAGE_SERVICE_PACKAGES,
+      },
+      {
+        name: "Inclusions",
+        url: "/admin/inclusions",
+        icon: <ShieldCheck />,
+        data: "inclusions",
+        permission: AdminPermission.CAN_MANAGE_INCLUSIONS,
+      },
+      {
+        name: "Wake Schedule",
+        url: "/admin/wake-schedule",
+        icon: <CalendarDays />,
+        data: "wake-schedule",
+        permission: AdminPermission.CAN_MANAGE_CASES,
+      },
+      {
+        name: "Chapels",
+        url: "/admin/chapels",
+        icon: <Church />,
+        data: "chapels",
+        permission: AdminPermission.CAN_MANAGE_CASES,
+      },
+      {
+        name: "Body Retrieval",
+        url: "/admin/body-retrievals",
+        icon: <MapPin />,
+        data: "body-retrievals",
+        permission: AdminPermission.CAN_MANAGE_CASES,
+      },
+      {
+        name: "Announcements",
+        url: "/admin/announcements",
+        icon: <Megaphone />,
+        data: "announcements",
+        permission: AdminPermission.CAN_MANAGE_ANNOUNCEMENTS,
+      },
+    ],
+  },
+  {
+    label: "Operations & Purchasing",
+    items: [
+      {
+        name: "Suppliers",
+        url: "/admin/suppliers",
+        icon: <Users />,
+        data: "suppliers",
+        permission: AdminPermission.CAN_MANAGE_SUPPLIERS,
+      },
+      {
+        name: "Purchase Orders",
+        url: "/admin/purchase-orders",
+        icon: <ShoppingCart />,
+        data: "purchase-orders",
+        permission: AdminPermission.CAN_REVIEW_PURCHASE_ORDERS,
+      },
+      {
+        name: "Cash Requests",
+        url: "/admin/cash-requests",
+        icon: <Wallet />,
+        data: "cash-requests",
+        permission: null,
+      },
+      {
+        name: "Job Requests",
+        url: "/admin/job-requests",
+        icon: <Briefcase />,
+        data: "job-requests",
+        permission: null,
+      },
+      {
+        name: "Caskets",
+        url: "/admin/caskets",
+        icon: <Factory />,
+        data: "caskets",
+        permission: AdminPermission.CAN_MANAGE_MANUFACTURING,
+      },
+    ],
+  },
+  {
+    label: "Inventory Management",
+    items: [
+      {
+        name: "Item Inventory",
+        url: "/admin/inventory/items",
+        icon: <Warehouse />,
+        data: "inventory/items",
+        permission: AdminPermission.CAN_MANAGE_ITEM_INVENTORY,
+      },
+      {
+        name: "Casket Inventory",
+        url: "/admin/inventory/caskets",
+        icon: <Boxes />,
+        data: "inventory/caskets",
+        permission: AdminPermission.CAN_MANAGE_CASKET_INVENTORY,
+      },
+    ],
+  },
+  {
+    label: "Human Resource",
+    items: [
+      {
+        name: "Employees",
+        url: "/admin/employees",
+        icon: <Users />,
+        data: "employees",
+        permission: AdminPermission.CAN_MANAGE_EMPLOYEES,
+      },
+      {
+        name: "Roles & Permissions",
+        url: "/admin/roles",
+        icon: <Shield />,
+        data: "roles",
+        permission: AdminPermission.CAN_MANAGE_ROLES,
+      },
+    ],
+  },
+]
 
 const AdminSidebar = () => {
   const { pathname } = useLocation()
@@ -43,6 +230,9 @@ const AdminSidebar = () => {
   const [now, setNow] = useState(new Date())
   const [inventoryNotif, setInventoryNotif] = useState<number | null>(null)
   const [PONotif, setPONotif] = useState<number | null>(null)
+  const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
+    Object.fromEntries(sidebarGroups.map((group) => [group.label, true]))
+  )
 
   const userPermissions = user?.permissions?.map((p) => p.name) || []
 
@@ -79,166 +269,29 @@ const AdminSidebar = () => {
     getPOCount()
   }, [])
 
-  const sidebarNavigations = useMemo(
-    () => [
-      {
-        name: "Dashboard",
-        url: "/admin/dashboard",
-        icon: <LayoutDashboard />,
-        data: "dashboard",
-        notif: null as number | null,
-        permission: null,
-      },
-      {
-        name: "Employees",
-        url: "/admin/employees",
-        icon: <Users />,
-        data: "employees",
-        notif: null as number | null,
-        permission: AdminPermission.CAN_MANAGE_EMPLOYEES,
-      },
-      {
-        name: "Roles & Permissions",
-        url: "/admin/roles",
-        icon: <Shield />,
-        data: "roles",
-        notif: null as number | null,
-        permission: AdminPermission.CAN_MANAGE_ROLES,
-      },
-      {
-        name: "Suppliers",
-        url: "/admin/suppliers",
-        icon: <Users />,
-        data: "suppliers",
-        notif: null as number | null,
-        permission: AdminPermission.CAN_MANAGE_SUPPLIERS,
-      },
-      {
-        name: "Purchase Orders",
-        url: "/admin/purchase-orders",
-        icon: <ShoppingCart />,
-        data: "purchase-orders",
-        notif: PONotif,
-        permission: AdminPermission.CAN_REVIEW_PURCHASE_ORDERS,
-      },
-      {
-        name: "Cash Requests",
-        url: "/admin/cash-requests",
-        icon: <Wallet />,
-        data: "cash-requests",
-        notif: null as number | null,
-        permission: null,
-      },
-      {
-        name: "Job Requests",
-        url: "/admin/job-requests",
-        icon: <Briefcase />,
-        data: "job-requests",
-        notif: null as number | null,
-        permission: null,
-      },
-      {
-        name: "Item Inventory",
-        url: "/admin/inventory/items",
-        icon: <Warehouse />,
-        data: "inventory/items",
-        notif: inventoryNotif,
-        permission: AdminPermission.CAN_MANAGE_ITEM_INVENTORY,
-      },
-      {
-        name: "Casket Inventory",
-        url: "/admin/inventory/caskets",
-        icon: <Boxes />,
-        data: "inventory/caskets",
-        notif: null as number | null,
-        permission: AdminPermission.CAN_MANAGE_CASKET_INVENTORY,
-      },
-      {
-        name: "Caskets",
-        url: "/admin/caskets",
-        icon: <Factory />,
-        data: "caskets",
-        notif: null as number | null,
-        permission: AdminPermission.CAN_MANAGE_MANUFACTURING,
-      },
-      {
-        name: "Clients",
-        url: "/admin/clients",
-        icon: <Users />,
-        data: "clients",
-        notif: null as number | null,
-        permission: AdminPermission.CAN_MANAGE_CLIENTS,
-      },
-      {
-        name: "Service Packages",
-        url: "/admin/service-packages",
-        icon: <Package />,
-        data: "service-packages",
-        notif: null as number | null,
-        permission: AdminPermission.CAN_MANAGE_SERVICE_PACKAGES,
-      },
-      {
-        name: "Inclusions",
-        url: "/admin/inclusions",
-        icon: <ShieldCheck />,
-        data: "inclusions",
-        notif: null as number | null,
-        permission: AdminPermission.CAN_MANAGE_INCLUSIONS,
-      },
-      {
-        name: "Cases",
-        url: "/admin/cases",
-        icon: <ShieldCheck />,
-        data: "cases",
-        permission: AdminPermission.CAN_MANAGE_CASES,
-      },
-      {
-        name: "Chapels",
-        url: "/admin/chapels",
-        icon: <Church />,
-        data: "chapels",
-        notif: null as number | null,
-        permission: AdminPermission.CAN_MANAGE_CASES,
-      },
-      {
-        name: "Wake Schedule",
-        url: "/admin/wake-schedule",
-        icon: <CalendarDays />,
-        data: "wake-schedule",
-        notif: null as number | null,
-        permission: AdminPermission.CAN_MANAGE_CASES,
-      },
-      {
-        name: "Damage & Loss",
-        url: "/admin/damage-loss",
-        icon: <AlertTriangle />,
-        data: "damage-loss",
-        notif: null as number | null,
-        permission: AdminPermission.CAN_MANAGE_CASES,
-      },
-      {
-        name: "Body Retrieval",
-        url: "/admin/body-retrievals",
-        icon: <MapPin />,
-        data: "body-retrievals",
-        notif: null as number | null,
-        permission: AdminPermission.CAN_MANAGE_CASES,
-      },
-      {
-        name: "Announcements",
-        url: "/admin/announcements",
-        icon: <Megaphone />,
-        data: "announcements",
-        notif: null as number | null,
-        permission: AdminPermission.CAN_MANAGE_ANNOUNCEMENTS,
-      },
-    ],
-    [inventoryNotif, PONotif]
-  )
+  // Always reveal the group that owns the current route. Adjusting state during
+  // render (instead of in an effect) avoids a cascading re-render.
+  const [lastPath, setLastPath] = useState(pathname)
+  if (lastPath !== pathname) {
+    setLastPath(pathname)
 
-  const filteredNavigations = sidebarNavigations.filter(
-    (nav) => !nav.permission || userPermissions.includes(nav.permission)
-  )
+    const activeGroup = sidebarGroups.find((group) =>
+      group.items.some(
+        (item) => pathname === item.url || pathname.startsWith(item.url + "/")
+      )
+    )
+
+    if (activeGroup && openGroups[activeGroup.label] === false) {
+      setOpenGroups((current) => ({ ...current, [activeGroup.label]: true }))
+    }
+  }
+
+  const notifFor = (data: string) =>
+    data === "inventory/items"
+      ? inventoryNotif
+      : data === "purchase-orders"
+        ? PONotif
+        : null
 
   const dateStr = now.toLocaleDateString("en-US", {
     weekday: "long",
@@ -263,78 +316,116 @@ const AdminSidebar = () => {
             <span className="truncate text-sm font-semibold text-sidebar-foreground">
               Admin Portal
             </span>
-            <span className="truncate text-xs text-muted-foreground">
-              Administer your business.
+            <span className="truncate text-xs text-sidebar-foreground/60">
+              Business workspace
             </span>
           </div>
         </div>
       </SidebarHeader>
 
       <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel className="px-3 text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-            Administration
-          </SidebarGroupLabel>
+        {sidebarGroups.map((group) => {
+          const items = group.items.filter(
+            (item) => !item.permission || userPermissions.includes(item.permission)
+          )
 
-          <SidebarGroupContent>
-            <SidebarMenu className="gap-1">
-              {filteredNavigations.map((nav) => {
-                const isActive =
-                  pathname === nav.url || pathname.startsWith(nav.url + "/")
-                const showBadge =
-                  nav.notif !== null && nav.notif !== undefined && nav.notif > 0
+          if (items.length === 0) return null
 
-                return (
-                  <SidebarMenuItem key={nav.name}>
-                    <SidebarMenuButton
-                      isActive={isActive}
-                      className="h-11 rounded-lg px-3 text-sm font-medium transition-colors data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground"
-                      render={
-                        <Link
-                          to={nav.url}
-                          className="flex w-full items-center gap-3"
-                        >
-                          <span
-                            className={
-                              isActive
-                                ? "text-primary [&_svg]:size-4 [&_svg]:shrink-0"
-                                : "text-muted-foreground [&_svg]:size-4 [&_svg]:shrink-0"
-                            }
-                          >
-                            {nav.icon}
-                          </span>
+          const isOpen = openGroups[group.label]
 
-                          <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                            <span className="truncate">{nav.name}</span>
+          return (
+            <Collapsible
+              key={group.label}
+              open={isOpen}
+              onOpenChange={(open) =>
+                setOpenGroups((current) => ({
+                  ...current,
+                  [group.label]: open,
+                }))
+              }
+            >
+              <SidebarGroup className="pb-1">
+                <SidebarGroupLabel
+                  render={<CollapsibleTrigger />}
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 text-[11px] font-semibold tracking-wider text-sidebar-foreground/45 uppercase transition-colors hover:text-sidebar-foreground"
+                >
+                  <span className="truncate text-left">{group.label}</span>
+                  <ChevronDown
+                    className={cn(
+                      "h-3.5 w-3.5 shrink-0 transition-transform duration-200",
+                      isOpen && "rotate-180"
+                    )}
+                  />
+                </SidebarGroupLabel>
 
-                            {showBadge && (
-                              <span
-                                className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] leading-none font-bold text-white shadow-sm"
-                                title={`${nav.notif} notification${nav.notif === 1 ? "" : "s"}`}
-                              >
-                                {nav.notif! > 99 ? "99+" : nav.notif}
-                              </span>
+                <CollapsibleContent>
+                  <SidebarGroupContent>
+                    <SidebarMenu className="gap-1">
+                      {items.map((item) => {
+                        const isActive =
+                          pathname === item.url ||
+                          pathname.startsWith(item.url + "/")
+                        const notif = notifFor(item.data)
+                        const showBadge =
+                          notif !== null && notif !== undefined && notif > 0
+
+                        return (
+                          <SidebarMenuItem key={item.name}>
+                            {isActive && (
+                              <span className="absolute top-1/2 left-0 z-10 h-6 w-1 -translate-y-1/2 rounded-r-full bg-sidebar-primary" />
                             )}
-                          </span>
 
-                          {isActive && (
-                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500" />
-                          )}
-                        </Link>
-                      }
-                    />
-                  </SidebarMenuItem>
-                )
-              })}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
+                            <SidebarMenuButton
+                              isActive={isActive}
+                              className="h-11 rounded-lg px-3 text-sm font-medium transition-colors data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground"
+                              render={
+                                <Link
+                                  to={item.url}
+                                  className="flex w-full items-center gap-3"
+                                >
+                                  <span
+                                    className={
+                                      isActive
+                                        ? "text-sidebar-primary [&_svg]:size-4 [&_svg]:shrink-0"
+                                        : "text-sidebar-foreground/60 [&_svg]:size-4 [&_svg]:shrink-0"
+                                    }
+                                  >
+                                    {item.icon}
+                                  </span>
+
+                                  <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                                    <span className="truncate">
+                                      {item.name}
+                                    </span>
+
+                                    {showBadge && (
+                                      <span
+                                        className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] leading-none font-bold text-white shadow-sm"
+                                        title={`${notif} notification${notif === 1 ? "" : "s"}`}
+                                      >
+                                        {notif! > 99 ? "99+" : notif}
+                                      </span>
+                                    )}
+                                  </span>
+                                </Link>
+                              }
+                            />
+                          </SidebarMenuItem>
+                        )
+                      })}
+                    </SidebarMenu>
+                  </SidebarGroupContent>
+                </CollapsibleContent>
+              </SidebarGroup>
+            </Collapsible>
+          )
+        })}
       </SidebarContent>
 
       <SidebarFooter className="border-t border-sidebar-border">
         <div className="flex flex-col gap-0.5 px-3 py-4">
-          <span className="text-xs text-muted-foreground">{dateStr}</span>
-          <span className="text-sm font-semibold text-foreground">
+          <span className="text-xs text-sidebar-foreground/60">{dateStr}</span>
+          <span className="text-sm font-semibold text-sidebar-foreground">
             {timeStr}
           </span>
         </div>
