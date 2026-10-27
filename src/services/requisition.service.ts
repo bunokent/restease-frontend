@@ -869,3 +869,26 @@ export async function downloadCashAdvanceForm(
         advanceNumber || "cash-advance-form"
     );
 }
+// HR Cash Advances (payment_status based)
+export async function fetchHRCashAdvances(query: {
+    status?: string;
+    search?: string;
+    page?: number;
+    per_page?: number;
+} = {}) {
+    const params = new URLSearchParams();
+    if (query.status && query.status !== "all") {
+        params.set("status", query.status);
+    }
+    if (query.search) {
+        params.set("search", query.search);
+    }
+    if (query.page) {
+        params.set("page", String(query.page));
+    }
+    if (query.per_page) {
+        params.set("per_page", String(query.per_page));
+    }
+    const response = await api.get(`/api/cash-advances?${params.toString()}`);
+    return response.data.data;
+}

@@ -26,6 +26,8 @@ import {
   markPayslipPaid,
   refreshPayroll,
   downloadPayslipPdf,
+  updatePayrollPeriod,
+  closePayrollPeriod,
 } from "@/services/hris.service.ts"
 import type {
   PayrollPeriodDetails as PayrollPeriodDetailsData,
@@ -72,8 +74,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog.tsx"
-import { updatePayrollPeriod } from "@/services/hris.service.ts"
-
 const formatDateInput = (date: Date): string => {
   const year = date.getFullYear()
   const month = String(date.getMonth() + 1).padStart(2, "0")
@@ -246,6 +246,16 @@ const PayrollPeriodDetails = () => {
     }
   }
 
+  const handleClosePeriod = async () => {
+    try {
+      await closePayrollPeriod(period.id)
+      toast.success("Payroll period closed")
+      revalidator.revalidate()
+    } catch (error) {
+      toast.error(resolveErrorMessage(error, "Failed to close period"))
+    }
+  }
+
   const handleFinalize = async (target: Payslip) => {
     setFinalizingId(target.id)
     try {
@@ -350,6 +360,14 @@ const PayrollPeriodDetails = () => {
               >
                 <Edit className="mr-2 h-4 w-4" />
                 Update Period
+              </Button>
+              <Button
+                variant="destructive"
+                className="cursor-pointer"
+                onClick={handleClosePeriod}
+              >
+                <Lock className="mr-2 h-4 w-4" />
+                Close Period
               </Button>
             </div>
           )}

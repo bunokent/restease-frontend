@@ -26,10 +26,7 @@ import PayslipDetails, {
 import PayslipHistory, {
   payslipHistoryLoader,
 } from "@/pages/roles/hr/PayslipHistory.tsx"
-import HRCashRequestsIndex from "@/pages/roles/hr/requisition/cash_requests/Index.tsx"
-import HRCashRequestProcess, {
-  hrCashRequestProcessLoader,
-} from "@/pages/roles/hr/requisition/cash_requests/Process.tsx"
+import HRCashAdvanceIndex from "@/pages/roles/hr/cash-advance/Index.tsx"
 import ErrorBoundary from "@/pages/errors/ErrorBoundary.tsx"
 
 export const hrRoutes: RouteObject = {
@@ -156,12 +153,11 @@ export const hrRoutes: RouteObject = {
         },
         {
           path: "cash-requests",
-          Component: HRCashRequestsIndex,
+          element: <Navigate to="/hr/cash-advance" replace />,
         },
         {
-          path: "cash-requests/advance/:id",
-          Component: HRCashRequestProcess,
-          loader: hrCashRequestProcessLoader,
+          path: "cash-advance",
+          Component: HRCashAdvanceIndex,
         },
       ],
     },
