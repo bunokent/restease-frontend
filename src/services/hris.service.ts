@@ -384,3 +384,8 @@ export const downloadPayslipPdf = async (
     throw error as AxiosError
   }
 }
+
+export async function closePayrollPeriod(periodId: string) {
+    const response = await api.patch(`/api/payrolls/periods/${periodId}/close`);
+    return response.data;
+}

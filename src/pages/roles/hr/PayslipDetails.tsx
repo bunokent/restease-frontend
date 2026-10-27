@@ -50,6 +50,7 @@ import {
   CheckCircle2,
   CircleDollarSign,
   Download,
+  FileText,
   Hammer,
   Hash,
   ListChecks,
@@ -440,6 +441,87 @@ const PayslipDetails = () => {
         </div>
 
 
+
+        {/* Task Breakdown */}
+        <div className="mb-4 flex items-baseline justify-between">
+          <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
+            <FileText className="h-4 w-4 text-muted-foreground" />
+            Task Breakdown
+          </h2>
+        </div>
+
+        <div className="mb-8">
+          <Card className="gap-0 overflow-hidden py-0">
+            <CardContent className="p-0">
+              {items.length === 0 ? (
+                <p className="px-5 py-10 text-center text-sm text-muted-foreground">
+                  No tasks recorded for this payslip.
+                </p>
+              ) : (
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/30 hover:bg-muted/30">
+                      <TableHead className="w-12 pl-5">#</TableHead>
+                      <TableHead>Task</TableHead>
+                      <TableHead>Reference</TableHead>
+                      <TableHead>Date</TableHead>
+                      {isHourly && <TableHead className="text-right">Hours</TableHead>}
+                      <TableHead>Rate</TableHead>
+                      <TableHead className="pr-5 text-right">Amount</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {items.map((item, index) => (
+                      <TableRow
+                        key={item.id}
+                        className="transition-colors hover:bg-muted/30"
+                      >
+                        <TableCell className="pl-5 text-sm text-muted-foreground tabular-nums">
+                          {index + 1}
+                        </TableCell>
+                        <TableCell className="text-sm font-medium">
+                          {taskName(item)}
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {taskReference(item) || "—"}
+                        </TableCell>
+                        <TableCell className="text-sm text-muted-foreground">
+                          {taskDate(payslip, item)
+                            ? format(parseISO(taskDate(payslip, item) as string), "MMM d, yyyy")
+                            : "—"}
+                        </TableCell>
+                        {isHourly && (
+                          <TableCell className="text-right text-sm tabular-nums">
+                            {item.hours_worked ?? "—"}
+                          </TableCell>
+                        )}
+                        <TableCell className="text-sm tabular-nums">
+                          {item.rate_type ? `${item.rate_type} • ${formatPeso(item.rate)}` : formatPeso(item.rate)}
+                        </TableCell>
+                        <TableCell className="pr-5 text-right text-sm font-semibold tabular-nums">
+                          {formatPeso(item.amount)}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                  <TableFooter>
+                    <TableRow className="hover:bg-transparent">
+                      <TableCell
+                        colSpan={isHourly ? 6 : 5}
+                        className="pl-5 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
+                      >
+                        Total
+                      </TableCell>
+                      <TableCell className="pr-5 text-right font-semibold tabular-nums">
+                        {formatPeso(tasksTotal)}
+                      </TableCell>
+                    </TableRow>
+                  </TableFooter>
+                </Table>
+              )}
+            </CardContent>
+          </Card>
+        </div>
 
         {/* Deductions */}
         <div className="mb-4 flex items-baseline justify-between">

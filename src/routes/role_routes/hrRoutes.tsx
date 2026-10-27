@@ -26,10 +26,10 @@ import PayslipDetails, {
 import PayslipHistory, {
   payslipHistoryLoader,
 } from "@/pages/roles/hr/PayslipHistory.tsx"
-import HRCashRequestsIndex from "@/pages/roles/hr/requisition/cash_requests/Index.tsx"
-import HRCashRequestProcess, {
-  hrCashRequestProcessLoader,
-} from "@/pages/roles/hr/requisition/cash_requests/Process.tsx"
+import HRCashAdvanceIndex from "@/pages/roles/hr/cash_advance/Index.tsx"
+import HRCashAdvanceDetails, {
+  cashAdvanceDetailsLoader,
+} from "@/pages/roles/hr/cash_advance/Details.tsx"
 import ErrorBoundary from "@/pages/errors/ErrorBoundary.tsx"
 
 export const hrRoutes: RouteObject = {
@@ -156,12 +156,24 @@ export const hrRoutes: RouteObject = {
         },
         {
           path: "cash-requests",
-          Component: HRCashRequestsIndex,
+          element: <Navigate to="/hr/cash_advance" replace />,
         },
         {
-          path: "cash-requests/advance/:id",
-          Component: HRCashRequestProcess,
-          loader: hrCashRequestProcessLoader,
+          path: "cash-advance",
+          element: <Navigate to="/hr/cash_advance" replace />,
+        },
+        {
+          path: "cash-advance/:id",
+          element: <Navigate to="/hr/cash_advance" replace />,
+        },
+        {
+          path: "cash_advance",
+          Component: HRCashAdvanceIndex,
+        },
+        {
+          path: "cash_advance/:id",
+          Component: HRCashAdvanceDetails,
+          loader: cashAdvanceDetailsLoader,
         },
       ],
     },

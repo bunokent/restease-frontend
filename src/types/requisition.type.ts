@@ -374,6 +374,8 @@ export type CashAdvanceStatus =
     | CashRequestWorkflowStatus
     | "released";
 
+export type CashAdvancePaymentStatus = "ongoing" | "paid";
+
 export type CashRequestKind = "disbursement" | "reimbursement" | "advance";
 
 /** What happened in a cash request's history trail. */
@@ -505,6 +507,7 @@ export interface CashAdvanceRequest {
     awaiting_signature_at: string | null;
     signed_at: string | null;
     completed_at: string | null;
+    payment_status?: CashAdvancePaymentStatus | null;
     remarks: string | null;
     created_at: string;
     updated_at: string;

@@ -32,7 +32,8 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   "payroll/history": { title: "Payslip History", subtitle: "Browse & search past payslips" },
   paylips: { title: "Payslip History", subtitle: "Browse & search past payslips" },
   payslips: { title: "Payslip History", subtitle: "Browse & search past payslips" },
-  "cash-requests": { title: "Cash Advances", subtitle: "Review & release employee cash advances" },
+  "cash-requests": { title: "Cash Advances", subtitle: "Track released cash advances by payment status" },
+  "cash_advance": { title: "Cash Advances", subtitle: "Track released cash advances by payment status" },
 }
 
 function resolveMeta(pathname: string) {
