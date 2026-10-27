@@ -300,15 +300,16 @@ const ClientPackagePicker = ({
                     </SelectContent>
                   </Select>
 
-                  <div className="mt-2 flex items-center justify-between rounded-md bg-muted/50 px-2 py-1.5 text-[11px]">
-                    <span className="text-muted-foreground">
-                      {selectedUpgrade
-                        ? "Upgraded package total"
-                        : "Package total"}
-                    </span>
-                    <span className="font-semibold tabular-nums">
-                      {formatPeso(projectedTotal)}
-                    </span>
+                  {/* Package Total (Actual amount before upgrade) */}
+                  <div className="mt-1.5 flex items-center justify-between rounded-md bg-muted/50 px-2 py-1 text-[10px] text-muted-foreground">
+                    <span>Package Total (Actual amount before upgrade)</span>
+                    <span className="tabular-nums">{formatPeso(packagePrice)}</span>
+                  </div>
+
+                  {/* Upgraded package total */}
+                  <div className="mt-1 flex items-center justify-between rounded-md border border-border px-2 py-1.5 text-[11px] font-semibold">
+                    <span className="text-muted-foreground">Upgraded package total</span>
+                    <span className="tabular-nums">{formatPeso(projectedTotal)}</span>
                   </div>
                 </>
               )}

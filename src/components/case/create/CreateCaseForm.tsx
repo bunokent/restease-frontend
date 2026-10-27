@@ -2,7 +2,19 @@ import { useState, useEffect, useMemo, useCallback } from "react"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Package, User, Loader2, UserPlus, TriangleAlert } from "lucide-react"
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
+import {
+  Package,
+  User,
+  Loader2,
+  UserPlus,
+  TriangleAlert,
+  ChevronDown,
+} from "lucide-react"
 import { toast } from "sonner"
 import type { AxiosError } from "axios"
 
@@ -435,7 +447,11 @@ const CreateCaseForm = ({
   /* ---------- Casket upgrade options ---------- */
   useEffect(() => {
     let cancelled = false
-    setLoadingCaskets(true)
+
+    // Deferred so we don't call setState synchronously inside the effect body.
+    setTimeout(() => {
+      if (!cancelled) setLoadingCaskets(true)
+    }, 0)
 
     fetchCasketOptions()
       .then((options) => {
@@ -797,11 +813,23 @@ const CreateCaseForm = ({
           {/* ---------- LEFT ---------- */}
           <aside className="flex w-full max-w-sm shrink-0 flex-col overflow-y-auto border-r bg-muted/10 p-6 sm:max-w-md">
             {/* ---------- Body retrieval record ---------- */}
-            <BodyRetrievalPicker
-              value={retrievalRecord?.id ?? null}
-              onSelect={handleRetrievalSelect}
-              error={errors.body_retrieval_record_id}
-            />
+            <Collapsible defaultOpen={true}>
+              <CollapsibleTrigger
+                className="w-full flex items-center justify-between gap-2 px-3 py-2 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted/50 rounded-md"
+              >
+                Body Retrieval Record (Optional)
+                <ChevronDown
+                  className="h-3 w-3 shrink-0 transition-transform duration-200"
+                />
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <BodyRetrievalPicker
+                  value={retrievalRecord?.id ?? null}
+                  onSelect={handleRetrievalSelect}
+                  error={errors.body_retrieval_record_id}
+                />
+              </CollapsibleContent>
+            </Collapsible>
 
             <Separator className="my-6" />
 
