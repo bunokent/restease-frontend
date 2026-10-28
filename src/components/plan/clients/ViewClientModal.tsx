@@ -18,13 +18,14 @@ import {
   TrendingUp,
   CheckCircle,
   AlertTriangle,
-  Heart
+  Heart,
+  Download,
 } from "lucide-react"
 import { toast } from "sonner"
 import { Link } from "react-router-dom"
 import { useState } from "react"
 import type { Client, Beneficiary, ClientPackageDetail, ClientPackage } from "@/types/plan.type"
-import { updateClientStatus } from "@/services/plan.service"
+import { updateClientStatus, downloadPackageCertificate } from "@/services/plan.service"
 import { useAuth } from "@/contexts/AuthContext";
 
 interface Props {
@@ -136,6 +137,7 @@ const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) =>
   const [isUpdating, setIsUpdating] = useState(false)
   const [showTransferModal, setShowTransferModal] = useState(false)
   const [isTransferring, setIsTransferring] = useState(false)
+  const [downloadingCertificate, setDownloadingCertificate] = useState<string | null>(null)
 
   const { user } = useAuth()
   if (!client) return null
@@ -208,6 +210,29 @@ const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) =>
       console.error(error)
     } finally {
       setIsUpdating(false)
+    }
+  }
+
+  const handleDownloadCertificate = async (
+    packageId: number,
+    fileName: string
+  ) => {
+    setDownloadingCertificate(packageId)
+    try {
+      const blob = await downloadPackageCertificate(client.id, packageId)
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = fileName
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      toast.error("Failed to download certificate")
+      console.error(error)
+    } finally {
+      setDownloadingCertificate(null)
     }
   }
 
@@ -620,6 +645,28 @@ const ViewClientModal = ({ open, client, onClose, onEdit, onSuccess }: Props) =>
                                   Remaining: {formatCurrency(remainingBalance)}
                                 </span>
                               </div>
+
+                              {detail.payment_status === "fully_paid" && (
+                                <Button
+                                  size="sm"
+                                  variant="default"
+                                  className="mt-2 gap-2 bg-emerald-600 hover:bg-emerald-700 text-white"
+                                  disabled={downloadingCertificate === pkg.id}
+                                  onClick={() =>
+                                    handleDownloadCertificate(
+                                      pkg.id,
+                                      `certificate-${client.l_name}-${pkg.id}.pdf`
+                                    )
+                                  }
+                                >
+                                  {downloadingCertificate === pkg.id ? (
+                                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                                  ) : (
+                                    <Download className="h-3.5 w-3.5" />
+                                  )}
+                                  Download Certificate
+                                </Button>
+                              )}
                             </div>
                           )}
                         </div>
