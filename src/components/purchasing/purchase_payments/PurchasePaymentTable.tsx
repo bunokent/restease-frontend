@@ -225,7 +225,11 @@ export function PurchasePaymentTable({
                     <TableCell>{po.supplier?.name ?? "—"}</TableCell>
                     <TableCell>
                       <Badge variant="outline" className="capitalize">
-                        {po.payment_terms?.replace("_", " ")}
+                        {po.payment_terms === "on_purchase"
+                          ? "Pay on Purchase"
+                          : po.payment_terms === "credit"
+                            ? "Credit"
+                            : (po.payment_terms ?? "—")}
                       </Badge>
                     </TableCell>
                     <TableCell>

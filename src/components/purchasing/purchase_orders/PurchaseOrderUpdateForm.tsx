@@ -794,7 +794,15 @@ export function PurchaseOrderUpdateForm({
                 onValueChange={(val) => updateHeader("payment_terms", val)}
               >
                 <SelectTrigger id="payment_terms" className="h-8 w-full">
-                  <SelectValue placeholder="Select payment terms" />
+                  <SelectValue>
+                    {(value) =>
+                      value === "on_purchase"
+                        ? "Pay on Purchase"
+                        : value === "credit"
+                          ? "Credit"
+                          : "Select payment terms"
+                    }
+                  </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="on_purchase">Pay on Purchase</SelectItem>
