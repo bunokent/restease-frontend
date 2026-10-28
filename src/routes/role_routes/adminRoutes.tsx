@@ -3,6 +3,7 @@ import PermissionRoute from "@/routes/PermissionRoute.tsx"
 import { AdminPermission } from "@/constants/Permissions.ts"
 import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
 import Home from "@/pages/roles/admin/Home.tsx"
+import AdminNotificationsIndex from "@/pages/roles/admin/notifications/Index.tsx"
 import { Navigate, type RouteObject } from "react-router-dom"
 import AdminLayout from "@/layouts/AdminLayout.tsx"
 import PurchaseRequestIndex from "@/pages/roles/admin/purchase_orders/Index.tsx"
@@ -128,6 +129,10 @@ export const adminRoutes: RouteObject = {
         {
           path: "dashboard",
           Component: Home,
+        },
+        {
+          path: "notifications",
+          Component: AdminNotificationsIndex,
         },
         {
           path: "employees",

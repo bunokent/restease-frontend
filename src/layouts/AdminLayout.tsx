@@ -2,6 +2,7 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar.tsx"
 import { Outlet, useLocation, useNavigation } from "react-router-dom"
 import { LoaderPinwheel, LogOut, ChevronDown, WifiOff } from "lucide-react"
 import AdminSidebar from "@/components/sidebars/AdminSidebar.tsx"
+import { AdminNotifications } from "@/components/notifications/AdminNotifications"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -139,6 +140,10 @@ const AdminLayout = () => {
                 Offline
               </span>
             )}
+
+            <AdminNotifications />
+
+            <div className="hidden h-6 w-px bg-border sm:block" />
 
             <DropdownMenu>
               <DropdownMenuTrigger className="flex cursor-pointer items-center gap-3 rounded-lg px-2 py-1.5 transition-colors outline-none hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring">

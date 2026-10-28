@@ -14,6 +14,9 @@ export type NotificationType =
   | "payroll_generated"
   | "payslip_finalized"
   | "payslip_paid"
+  | "purchase_order_pending"
+  | "purchase_order_approved"
+  | "purchase_order_declined"
   
 export interface AppNotification {
   id: string
