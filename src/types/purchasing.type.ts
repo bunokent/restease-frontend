@@ -425,8 +425,31 @@ export interface PurchaseOrder {
   deliveries?: Delivery[]
   payment_purchases?: PaymentPurchase[]
   payment_batch?: PaymentBatch | null
+  updates?: PurchaseOrderUpdate[]
 
   purchase_items_count?: number
+}
+
+/** What happened in a purchase order's update trail. */
+export type PurchaseOrderUpdateAction = "updated"
+
+/** A single field change recorded in the update trail. */
+export interface PurchaseOrderUpdateChange {
+  field: string
+  label: string
+  from: string | null
+  to: string | null
+}
+
+/** One entry of a purchase order's update trail. */
+export interface PurchaseOrderUpdate {
+  id: number
+  action: PurchaseOrderUpdateAction
+  status: string | null
+  changes: PurchaseOrderUpdateChange[]
+  note: string | null
+  created_at: string
+  edited_by?: Employee | null
 }
 
 export interface PurchaseItem {

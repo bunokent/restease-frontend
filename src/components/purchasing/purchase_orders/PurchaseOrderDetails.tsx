@@ -52,6 +52,7 @@ import { toast } from "sonner"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 import { Link } from "react-router-dom"
+import PurchaseOrderUpdates from "./PurchaseOrderUpdates"
 
 interface PurchaseOrderDetailsProps {
   purchaseOrder: PurchaseOrder
@@ -1052,6 +1053,8 @@ export function PurchaseOrderDetails({
         </Card>
         )}
       </div>
+
+      {status !== "draft" && <PurchaseOrderUpdates updates={PO.updates} />}
 
       {currentPO && (
         <CreateDeliveryFormDialog
