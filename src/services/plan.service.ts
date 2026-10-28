@@ -11,8 +11,7 @@ import type {
     InvoiceSummary, 
     AddPackageRequest,
     UpdateClientPackageRequest,
-    ApiResponse, 
-    ClientPagination,
+    ApiResponse,
     TransferPackagePayload,
     TransferPackageResponse,
 } from "@/types/plan.type";
@@ -144,6 +143,31 @@ export const downloadTransferForm = async (
     )
     return response.data as Blob
   } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const downloadPackageCertificate = async (
+  clientId: string,
+  packageId: number
+): Promise<Blob> => {
+  try {
+    const response = await api.get(
+      `/api/plan/client/${clientId}/package/${packageId}/certificate`,
+      { responseType: "blob" }
+    )
+    return response.data as Blob
+  } catch (error: any) {
+    // Axios error on 4xx/5xx with responseType blob: error.response.data is a Blob.
+    if (error?.response?.data instanceof Blob) {
+      const text = await error.response.data.text()
+      try {
+        const json = JSON.parse(text)
+        throw new Error(json.message || json.debug || "Failed to generate certificate")
+      } catch {
+        throw new Error(text || "Failed to generate certificate")
+      }
+    }
     throw error as AxiosError
   }
 }
