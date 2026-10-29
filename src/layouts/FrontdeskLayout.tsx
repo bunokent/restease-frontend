@@ -52,6 +52,10 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     title: "Body Retrieval",
     subtitle: "Record arrivals and deceased profiles",
   },
+  vehicles: {
+    title: "Vehicles",
+    subtitle: "Manage interment delivery vehicles",
+  },
 }
 
 function resolveMeta(pathname: string) {

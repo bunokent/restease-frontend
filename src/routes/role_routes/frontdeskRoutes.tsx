@@ -31,6 +31,7 @@ import WakeScheduleIndex from "@/pages/roles/admin/wake/Index.tsx"
 import WakeScheduleDetail from "@/pages/roles/admin/wake/Detail.tsx"
 import ChapelIndex from "@/pages/roles/admin/chapel/Index"
 import ChapelSchedules from "@/pages/roles/admin/chapel/Schedules"
+import VehicleIndex from "@/pages/roles/admin/vehicles/Index.tsx"
 
 export const frontdeskRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["frontdesk"]} />,
@@ -126,6 +127,15 @@ export const frontdeskRoutes: RouteObject = {
             {
               path: ":id",
               Component: WakeScheduleDetail,
+            },
+          ],
+        },
+        {
+          path: "vehicles",
+          children: [
+            {
+              index: true,
+              Component: VehicleIndex,
             },
           ],
         },

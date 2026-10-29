@@ -23,17 +23,23 @@ import {
   Loader2,
   MapPin,
   Phone,
+  Plus,
   RefreshCw,
   Search,
+  Truck,
   User,
   X,
 } from "lucide-react"
 import EmptyState from "@/components/EmptyState"
-import type { WakeSchedulePagination } from "@/types/case.type"
+import type {
+  WakeScheduleEntry,
+  WakeSchedulePagination,
+} from "@/types/case.type"
 import { fetchWakeSchedule } from "@/services/case.service"
 import { extractApiError } from "@/lib/apiError"
 import { cn } from "@/lib/utils"
 import { useWakeBasePath } from "@/lib/wakeRoutes"
+import { AssignIntermentDialog } from "@/components/case/AssignIntermentDialog"
 
 /* ============================================================
  * HELPERS
@@ -121,6 +127,9 @@ const WakeScheduleIndex = () => {
   const [isFetching, setIsFetching] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const reqIdRef = React.useRef(0)
+
+  const [assignOpen, setAssignOpen] = React.useState(false)
+  const [assignCase, setAssignCase] = React.useState<WakeScheduleEntry | null>(null)
 
   const isFiltered = Boolean(searchTerm)
 
@@ -372,8 +381,8 @@ const WakeScheduleIndex = () => {
                       <TableHead className="min-w-[190px]">
                         Contact Person
                       </TableHead>
-                      <TableHead className="w-[60px] text-right">
-                        <span className="sr-only">Open</span>
+                      <TableHead className="w-[140px]">
+                        <span className="sr-only">Action</span>
                       </TableHead>
                     </TableRow>
                   </TableHeader>
@@ -487,11 +496,48 @@ const WakeScheduleIndex = () => {
                           )}
                         </TableCell>
 
-                        {/* Open */}
+                        {/* Action */}
                         <TableCell className="text-right">
-                          <span className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-all group-hover:opacity-100 group-focus-visible:opacity-100">
-                            <ArrowUpRight className="h-4 w-4" />
-                          </span>
+                          {row.interment_assignment ? (
+                            <div className="flex items-center justify-end gap-2">
+                              <span
+                                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-all group-hover:opacity-100 group-focus-visible:opacity-100"
+                              >
+                                <ArrowUpRight className="h-4 w-4" />
+                              </span>
+                              <div className="flex flex-col items-end gap-1">
+                                <span
+                                  className="inline-flex items-center gap-1.5 rounded-md bg-blue-50 px-2 py-1 text-xs text-blue-700"
+                                >
+                                  <Truck className="h-3 w-3" />
+                                  {row.interment_assignment.driver?.name ?? "Driver"}
+                                </span>
+                                <span
+                                  className="inline-flex items-center gap-1.5 rounded-md bg-blue-50 px-2 py-1 text-xs text-blue-700"
+                                >
+                                  <MapPin className="h-3 w-3" />
+                                  {row.interment_assignment.vehicle?.name ?? "Vehicle"}
+                                </span>
+                              </div>
+                            </div>
+                          ) : (
+                            <Button
+                              size="sm"
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                setAssignCase(row)
+                                setAssignOpen(true)
+                              }}
+                              disabled={
+                                !row.internment_date ||
+                                !row.internment_place
+                              }
+                              className="h-8 w-8 p-0"
+                              aria-label="Assign driver and vehicle"
+                            >
+                              <Plus className="h-4 w-4" />
+                            </Button>
+                          )}
                         </TableCell>
                       </TableRow>
                     ))}
@@ -544,7 +590,19 @@ const WakeScheduleIndex = () => {
           </div>
         </Card>
       )}
-    </div>
+
+        {/* ---------- Assign driver & vehicle dialog ---------- */}
+        <AssignIntermentDialog
+          open={assignOpen}
+          onOpenChange={setAssignOpen}
+          case={assignCase!}
+          onSuccess={() => {
+            setAssignOpen(false)
+            setAssignCase(null)
+            void fetchBoard(1)
+          }}
+        />
+      </div>
   )
 }
 

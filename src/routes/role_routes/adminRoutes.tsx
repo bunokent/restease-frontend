@@ -66,6 +66,7 @@ import CaseCreate, {
 import WakeScheduleIndex from "@/pages/roles/admin/wake/Index.tsx"
 import WakeScheduleDetail from "@/pages/roles/admin/wake/Detail.tsx"
 import ChapelIndex from "@/pages/roles/admin/chapel/Index.tsx"
+import VehicleIndex from "@/pages/roles/admin/vehicles/Index.tsx"
 import ChapelSchedules from "@/pages/roles/admin/chapel/Schedules.tsx"
 import DamageLossReport from "@/pages/roles/admin/wake/DamageLoss.tsx"
 import BodyRetrievalIndex, {
@@ -420,6 +421,18 @@ export const adminRoutes: RouteObject = {
             {
               path: ":id",
               Component: WakeScheduleDetail,
+            },
+          ],
+        },
+        {
+          path: "vehicles",
+          element: (
+            <PermissionRoute permission={AdminPermission.CAN_MANAGE_CASES} />
+          ),
+          children: [
+            {
+              index: true,
+              Component: VehicleIndex,
             },
           ],
         },
