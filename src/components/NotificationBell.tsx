@@ -32,6 +32,9 @@ const ICONS: Record<string, React.ReactNode> = {
   payslip_finalized: <CheckCircle2 className="h-4 w-4" />,
   payslip_paid: <Banknote className="h-4 w-4" />,
   announcement: <Bell className="h-4 w-4" />,
+  request_item_approved: <CheckCircle2 className="h-4 w-4" />,
+  request_item_declined: <XCircle className="h-4 w-4" />,
+  request_item_changed: <Info className="h-4 w-4" />,
 }
 
 const COLORS: Record<string, string> = {
@@ -51,6 +54,9 @@ const COLORS: Record<string, string> = {
   payslip_finalized: "bg-blue-500/10 text-blue-500",
   payslip_paid: "bg-green-500/10 text-green-500",
   announcement: "bg-blue-500/10 text-blue-500",
+  request_item_approved: "bg-green-500/10 text-green-500",
+  request_item_declined: "bg-red-500/10 text-red-500",
+  request_item_changed: "bg-amber-500/10 text-amber-500",
 }
 
 function formatTimeAgo(iso: string) {

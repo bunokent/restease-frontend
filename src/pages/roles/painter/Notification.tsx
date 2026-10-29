@@ -31,6 +31,19 @@ const ICONS: Record<NotificationType, React.ReactNode> = {
   request_declined: <XCircle className="h-5 w-5" />,
   request_completed: <PackageCheck className="h-5 w-5" />,
   request_cancelled: <Ban className="h-5 w-5" />,
+  request_item_approved: <CheckCircle2 className="h-5 w-5" />,
+  request_item_declined: <XCircle className="h-5 w-5" />,
+  request_item_changed: <Info className="h-5 w-5" />,
+
+  // HR & Purchasing
+  employee_added: <Info className="h-5 w-5" />,
+  employee_status_changed: <Info className="h-5 w-5" />,
+  payroll_generated: <FileText className="h-5 w-5" />,
+  payslip_finalized: <CheckCircle2 className="h-5 w-5" />,
+  payslip_paid: <PackageCheck className="h-5 w-5" />,
+  purchase_order_pending: <FileText className="h-5 w-5" />,
+  purchase_order_approved: <CheckCircle2 className="h-5 w-5" />,
+  purchase_order_declined: <XCircle className="h-5 w-5" />,
 }
 
 const COLORS: Record<NotificationType, string> = {
@@ -47,6 +60,19 @@ const COLORS: Record<NotificationType, string> = {
   request_declined: "bg-red-500/10 text-red-500",
   request_completed: "bg-emerald-500/10 text-emerald-500",
   request_cancelled: "bg-zinc-500/10 text-zinc-500",
+  request_item_approved: "bg-green-500/10 text-green-500",
+  request_item_declined: "bg-red-500/10 text-red-500",
+  request_item_changed: "bg-amber-500/10 text-amber-500",
+
+  // HR & Purchasing
+  employee_added: "bg-teal-500/10 text-teal-500",
+  employee_status_changed: "bg-orange-500/10 text-orange-500",
+  payroll_generated: "bg-indigo-500/10 text-indigo-500",
+  payslip_finalized: "bg-blue-500/10 text-blue-500",
+  payslip_paid: "bg-green-500/10 text-green-500",
+  purchase_order_pending: "bg-amber-500/10 text-amber-500",
+  purchase_order_approved: "bg-green-500/10 text-green-500",
+  purchase_order_declined: "bg-red-500/10 text-red-500",
 }
 
 function formatTimeAgo(iso: string) {
