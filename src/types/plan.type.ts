@@ -56,6 +56,7 @@ export interface Client {
 // ============ CLIENT PACKAGES ============
 export interface ClientPackage {
     id: number;
+    package_no: string;
     client_id: string;
     service_package_id: number;
     /**
