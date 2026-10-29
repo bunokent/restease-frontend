@@ -355,7 +355,7 @@ const WakeScheduleDetail = () => {
                     {/* Interment type pill */}
                     <Badge variant="outline" className="gap-1.5 capitalize">
                       <IntermentIcon className="h-3 w-3" />
-                      {funeralCase.interment_type}
+                      {funeralCase.interment_type ?? "—"}
                     </Badge>
 
                     {canEdit && (

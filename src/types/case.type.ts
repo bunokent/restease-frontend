@@ -58,11 +58,13 @@ export interface FuneralCase {
   chapel_id: string | null
   /** Date the wake actually starts; null until staff pick one. */
   wake_start_date: string | null
-  address: string
+  /** Wake location; null until the wake is scheduled or a chapel is booked. */
+  address: string | null
   interment_date: string | null
   interment_time: string | null
   interment_place: string | null
-  interment_type: IntermentType
+  /** Null until scheduling sets it from the wake board. */
+  interment_type: IntermentType | null
   status: FuneralCaseStatus
 
   // relationships (only present when loaded)
@@ -117,11 +119,9 @@ export interface CreateFuneralCaseRequest {
   mother_maid_name?: string | null
   relationship?: string | null
 
-  // Funeral Case — required
-  address: string
-  interment_type: IntermentType
-
-  // Funeral Case — optional
+  // Funeral Case — optional; the wake board schedules all of it later
+  address?: string | null
+  interment_type?: IntermentType | null
   interment_date?: string | null
   interment_time?: string | null
   interment_place?: string | null

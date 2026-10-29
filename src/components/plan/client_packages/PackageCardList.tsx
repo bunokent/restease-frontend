@@ -109,7 +109,8 @@ const PackageCard = ({
   const isFullyPaid = paymentStatus === "fully_paid"
 
   const StatusIcon = paymentStatusIcon(paymentStatus)
-  const packageName = pkg.service_package?.name || `Package ${pkg.id}`
+  const packageName =
+    pkg.service_package?.name || pkg.package_no || `Package ${pkg.id}`
 
   const transferred = (pkg.status || "").toLowerCase() === "transferred"
 
@@ -126,8 +127,6 @@ const PackageCard = ({
     const hasBeneficiary = Boolean(p.details?.[0]?.beneficiary)
     return s !== "used" && s !== "transferred" && hasBeneficiary
   }
-
-  console.log(pkg)
 
   return (
     <Card
@@ -146,6 +145,9 @@ const PackageCard = ({
             >
               {packageName}
             </CardTitle>
+            <p className="mt-0.5 font-mono text-xs text-muted-foreground">
+              {pkg.package_no}
+            </p>
             <div className="mt-2 flex flex-wrap items-center gap-1.5">
               <Badge
                 variant={packageStatusVariant(pkg.status)}

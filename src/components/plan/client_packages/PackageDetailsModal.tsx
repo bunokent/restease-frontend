@@ -292,6 +292,12 @@ const PackageDetailsModal = ({
               <DialogDescription>
                 {servicePackage?.description ?? "Package information"}
               </DialogDescription>
+              <p className="text-xs text-muted-foreground">
+                Package No:{" "}
+                <span className="font-mono font-medium text-foreground">
+                  {selectedPackage.package_no}
+                </span>
+              </p>
             </DialogHeader>
 
             <div className="space-y-6 py-2">
