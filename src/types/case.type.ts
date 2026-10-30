@@ -58,11 +58,13 @@ export interface FuneralCase {
   chapel_id: string | null
   /** Date the wake actually starts; null until staff pick one. */
   wake_start_date: string | null
-  address: string
+  /** Wake location; null until the wake is scheduled or a chapel is booked. */
+  address: string | null
   interment_date: string | null
   interment_time: string | null
   interment_place: string | null
-  interment_type: IntermentType
+  /** Null until scheduling sets it from the wake board. */
+  interment_type: IntermentType | null
   status: FuneralCaseStatus
 
   // relationships (only present when loaded)
@@ -118,11 +120,9 @@ export interface CreateFuneralCaseRequest {
   mother_maid_name?: string | null
   relationship?: string | null
 
-  // Funeral Case — required
-  address: string
-  interment_type: IntermentType
-
-  // Funeral Case — optional
+  // Funeral Case — optional; the wake board schedules all of it later
+  address?: string | null
+  interment_type?: IntermentType | null
   interment_date?: string | null
   interment_time?: string | null
   interment_place?: string | null
@@ -465,4 +465,46 @@ export interface DamageLossPagination extends Pagination {
     damaged: number
     lost: number
   }
+}
+
+// Additional Expenses
+/** Whether an additional expense has been settled by the client. */
+export type AdditionalExpenseStatus = "unpaid" | "paid"
+
+/** An extra charge recorded on a funeral case, beyond its service package. */
+export interface AdditionalExpense {
+  id: string
+  funeral_case_id: string
+  name: string
+  description: string | null
+  amount: number
+  status: AdditionalExpenseStatus
+  paid_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface CreateAdditionalExpenseRequest {
+  name: string
+  description?: string | null
+  amount: number
+  /** Usually omitted — the API defaults new expenses to `unpaid`. */
+  status?: AdditionalExpenseStatus
+}
+
+export interface UpdateAdditionalExpenseRequest {
+  name?: string
+  description?: string | null
+  amount?: number
+  status?: AdditionalExpenseStatus
+}
+
+export interface AdditionalExpenseListResponse {
+  data: { additional_expenses: AdditionalExpense[] }
+  message: string
+}
+
+export interface AdditionalExpenseResponse {
+  data: { additional_expense: AdditionalExpense }
+  message: string
 }

@@ -32,6 +32,7 @@ import { cn } from "@/lib/utils"
 import type { FuneralCase, ApproveFuneralCasePayload } from "@/types/case.type"
 import type { Casket } from "@/types/plan.type"
 import { approveFuneralCase, fetchCaseById } from "@/services/case.service"
+import AdditionalExpensesCard from "@/components/case/AdditionalExpensesCard"
 import ApproveCaseDialog from "@/components/case/ApproveCaseDialog"
 import EditDeceasedProfileDialog from "@/components/case/EditDeceasedProfileDialog"
 import { useAuth } from "@/contexts/AuthContext"
@@ -604,6 +605,9 @@ const FuneralCaseDetails = () => {
                             </div>
                         </Section>
                     )}
+
+                    {/* Additional expenses */}
+                    <AdditionalExpensesCard caseId={funeralCase.id} />
 
                     {/* Schedule */}
                     {pkgDetail && (

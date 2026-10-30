@@ -8,7 +8,6 @@ import {
   CollapsibleTrigger,
 } from "@/components/ui/collapsible"
 import {
-  Package,
   User,
   Loader2,
   UserPlus,
@@ -41,7 +40,6 @@ import ClientPackagePicker, {
   type BeneficiaryOption,
 } from "./ClientPackagePicker"
 import DeceasedProfileFields from "./DeceasedProfileFields"
-import IntermentFields from "./IntermentFields"
 import NewClientFields from "./NewClientFields"
 
 /* ============================================================
@@ -90,11 +88,6 @@ const DEFAULTS: CreateFuneralCaseRequest = {
   name_of_father: "",
   mother_maid_name: "",
   relationship: "",
-  address: "",
-  interment_type: "burial",
-  interment_date: "",
-  interment_time: "",
-  interment_place: "",
 }
 
 /* ============================================================
@@ -222,8 +215,6 @@ const CreateCaseForm = ({
    * `null` means the user has not decided yet, so the guess applies.
    */
   const [manualPlanHolder, setManualPlanHolder] = useState<boolean | null>(null)
-  /** True once the user types their own case address. */
-  const [addressTouched, setAddressTouched] = useState(false)
 
   /* ---------- Derived ---------- */
   const hasExistingPackage = Boolean(form.client_package_id)
@@ -386,18 +377,6 @@ const CreateCaseForm = ({
     planHolderStatus,
   ])
 
-  /**
-   * The case address defaults to the client's address, but a manual edit
-   * always wins.
-   */
-  const clientAddress =
-    clientMode === "existing"
-      ? clients.find((c) => c.id === selectedClientId)?.address
-      : newClient.address
-
-  const caseAddress =
-    !addressTouched && clientAddress?.trim() ? clientAddress : form.address
-
   /* ---------- Client search (server-side, debounced) ---------- */
   useEffect(() => {
     if (clientMode !== "existing") return
@@ -475,7 +454,6 @@ const CreateCaseForm = ({
     value: CreateFuneralCaseRequest[K]
   ) => {
     setForm((prev) => ({ ...prev, [key]: value }))
-    if (key === "address") setAddressTouched(true)
     setErrors((prev) => {
       if (!prev[key as string]) return prev
       const next = { ...prev }
@@ -528,7 +506,7 @@ const CreateCaseForm = ({
     setManualPlanHolder(null)
 
     if (!record) {
-      setForm(() => ({ ...DEFAULTS, address: caseAddress }))
+      setForm(() => ({ ...DEFAULTS }))
       return
     }
 
@@ -585,14 +563,10 @@ const CreateCaseForm = ({
           "Service start date is required"
     }
 
-    // Case address
-    if (!caseAddress.trim()) next.address = "Address is required"
-
     // Deceased
     if (!form.f_name?.trim()) next.f_name = "First name is required"
     if (!form.l_name?.trim()) next.l_name = "Last name is required"
     if (!form.sex) next.sex = "Sex is required"
-    if (!form.interment_type) next.interment_type = "Interment type is required"
 
     // The linked person has to be the deceased on the retrieval record.
     if (identityError && !next[identityError.field]) {
@@ -692,14 +666,8 @@ const CreateCaseForm = ({
         mother_maid_name: form.mother_maid_name?.trim() || null,
         relationship: form.relationship?.trim() || null,
 
-        // Case address (defaulted from the client, still editable)
-        address: caseAddress.trim(),
-
-        // Interment
-        interment_type: form.interment_type,
-        interment_date: form.interment_date || null,
-        interment_time: form.interment_time || null,
-        interment_place: form.interment_place?.trim() || null,
+        // The wake is scheduled from the wake board afterwards, so the
+        // case starts without a location or interment details.
 
         // Package — mutually exclusive
         ...(hasNewPackage
@@ -777,7 +745,7 @@ const CreateCaseForm = ({
   /* ---------- Copy ---------- */
   const headerDescription = useMemo(() => {
     if (!retrievalRecord) {
-      return "Optionally file from a body retrieval record, then link a client and a package and complete the interment details."
+      return "Optionally file from a body retrieval record, then link a client and a package. The wake is scheduled afterwards."
     }
     if (clientMode === "new") {
       return "Register a new client and file their first funeral case."
@@ -785,7 +753,7 @@ const CreateCaseForm = ({
     if (clientId && activeClient) {
       return `Filing a case for ${activeClient.f_name} ${activeClient.l_name}`
     }
-    return "Pick a client, choose a package, then complete the interment details."
+    return "Pick a client and a package. The wake is scheduled afterwards."
   }, [clientMode, clientId, activeClient, retrievalRecord])
 
   const footerHint = identityError
@@ -975,22 +943,6 @@ const CreateCaseForm = ({
                   onChange={setField}
                   errors={errors}
                   locked={Boolean(retrievalRecord)}
-                />
-              </div>
-
-              <Separator />
-
-              <div>
-                <div className="mb-3 flex items-center gap-2">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10">
-                    <Package className="h-3.5 w-3.5 text-primary" />
-                  </div>
-                  <h3 className="text-sm font-semibold">Interment Details</h3>
-                </div>
-                <IntermentFields
-                  values={{ ...form, address: caseAddress }}
-                  onChange={setField}
-                  errors={errors}
                 />
               </div>
             </div>

@@ -8,7 +8,6 @@ import {
   Inbox,
   MapPin,
   CalendarDays,
-  Clock,
   Flame,
   Archive,
   ArrowUpRight,
@@ -28,6 +27,7 @@ import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { useNavigate } from "react-router-dom"
 import { useAuth } from "@/contexts/AuthContext"
+import { useWakeBasePath } from "@/lib/wakeRoutes"
 
 /* ============================================================
  * PROPS
@@ -65,35 +65,6 @@ const formatDate = (value?: string | null) => {
   })
 }
 
-const formatTime = (value?: string | null) => {
-  if (!value) return "—"
-  if (/\b(AM|PM)\b/i.test(value)) return value
-  const [hStr, mStr] = value.split(":")
-  const h = Number(hStr)
-  if (isNaN(h)) return value
-  const meridiem = h >= 12 ? "PM" : "AM"
-  const h12 = h % 12 === 0 ? 12 : h % 12
-  return `${h12}:${mStr?.slice(0, 2) ?? "00"} ${meridiem}`
-}
-
-const relativeDayHint = (value?: string | null): string | null => {
-  if (!value) return null
-  const d = new Date(value)
-  if (isNaN(d.getTime())) return null
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-  const target = new Date(d)
-  target.setHours(0, 0, 0, 0)
-  const diffDays = Math.round(
-    (target.getTime() - today.getTime()) / (1000 * 60 * 60 * 24),
-  )
-  if (diffDays === 0) return "Today"
-  if (diffDays === 1) return "Tomorrow"
-  if (diffDays === -1) return "Yesterday"
-  if (diffDays > 1) return `In ${diffDays} days`
-  return `${Math.abs(diffDays)} days ago`
-}
-
 const statusVariant = (
   status?: string,
 ): "default" | "secondary" | "destructive" | "outline" => {
@@ -116,7 +87,7 @@ const statusDot = (status?: string) => {
   }
 }
 
-const intermentIcon = (type?: string) =>
+const intermentIcon = (type?: string | null) =>
   type === "cremation" ? Flame : Archive
 
 /* ============================================================
@@ -136,6 +107,7 @@ const FuneralCaseTableList = ({
 
   const navigate = useNavigate()
   const { user } = useAuth()
+  const wakeBasePath = useWakeBasePath()
 
   const role = user?.active_role ?? "admin"
 
@@ -293,11 +265,10 @@ const FuneralCaseTableList = ({
                   <TableHead className="min-w-[220px]">Deceased</TableHead>
                   <TableHead className="w-[150px]">Case #</TableHead>
                   <TableHead className="min-w-[180px]">Retrieval</TableHead>
-                  <TableHead className="w-[200px]">Interment</TableHead>
                   <TableHead className="min-w-[180px]">Location</TableHead>
                   <TableHead className="w-[120px] text-center">Type</TableHead>
                   <TableHead className="w-[140px] text-center">Status</TableHead>
-                  <TableHead className="w-[70px] text-right">
+                  <TableHead className="w-[190px] text-right">
                     <span className="sr-only">Actions</span>
                   </TableHead>
                 </TableRow>
@@ -310,7 +281,6 @@ const FuneralCaseTableList = ({
                     "Unnamed"
                   const status = funeralCase.status || "pending"
                   const TypeIcon = intermentIcon(funeralCase.interment_type)
-                  const dayHint = relativeDayHint(funeralCase.interment_date)
 
                   return (
                     <TableRow
@@ -382,31 +352,6 @@ const FuneralCaseTableList = ({
                         )}
                       </TableCell>
 
-                      {/* Interment */}
-                      <TableCell>
-                        <div className="flex flex-col gap-0.5">
-                          <div className="flex items-center gap-1.5 text-sm">
-                            <CalendarDays className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                            <span className="font-medium">
-                              {formatDate(funeralCase.interment_date)}
-                            </span>
-                            {dayHint && (
-                              <span className="text-xs text-muted-foreground">
-                                · {dayHint}
-                              </span>
-                            )}
-                          </div>
-                          {funeralCase.interment_time && (
-                            <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                              <Clock className="h-3 w-3 shrink-0" />
-                              <span>
-                                {formatTime(funeralCase.interment_time)}
-                              </span>
-                            </div>
-                          )}
-                        </div>
-                      </TableCell>
-
                       {/* Location */}
                       <TableCell>
                         <div className="flex items-start gap-1.5">
@@ -421,7 +366,7 @@ const FuneralCaseTableList = ({
                       <TableCell className="text-center">
                         <Badge variant="secondary" className="gap-1 text-xs capitalize">
                           <TypeIcon className="h-3 w-3" />
-                          {funeralCase.interment_type}
+                          {funeralCase.interment_type ?? "—"}
                         </Badge>
                       </TableCell>
 
@@ -446,17 +391,37 @@ const FuneralCaseTableList = ({
                         className="text-right"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <Link
-                          to={`/admin/cases/${funeralCase.id}`}
-                          aria-label={`Open ${funeralCase.case_number}`}
-                          onClick={(e) => e.stopPropagation()}
-                          className={cn(
-                            buttonVariants({ variant: "ghost", size: "icon" }),
-                            "h-8 w-8 opacity-0 transition-all group-hover:opacity-100 focus-visible:opacity-100"
-                          )}
-                        >
-                          <ArrowUpRight className="h-4 w-4" />
-                        </Link>
+                        <div className="flex items-center justify-end gap-1.5">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-8 gap-1.5"
+                            disabled={status !== "ongoing"}
+                            title={
+                              status === "ongoing"
+                                ? `Open the wake schedule for ${funeralCase.case_number}`
+                                : "Only ongoing cases can be scheduled"
+                            }
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              navigate(`${wakeBasePath}/${funeralCase.id}`)
+                            }}
+                          >
+                            <CalendarDays className="h-3.5 w-3.5" />
+                            Schedule
+                          </Button>
+                          <Link
+                            to={`/admin/cases/${funeralCase.id}`}
+                            aria-label={`Open ${funeralCase.case_number}`}
+                            onClick={(e) => e.stopPropagation()}
+                            className={cn(
+                              buttonVariants({ variant: "ghost", size: "icon" }),
+                              "h-8 w-8 opacity-0 transition-all group-hover:opacity-100 focus-visible:opacity-100"
+                            )}
+                          >
+                            <ArrowUpRight className="h-4 w-4" />
+                          </Link>
+                        </div>
                       </TableCell>
                     </TableRow>
                   )

@@ -8,15 +8,11 @@ import {
 } from "@/components/ui/select"
 import { FieldLabel } from "./DeceasedProfileFields"
 import type { CreateFuneralCaseRequest } from "@/types/case.type"
-import TimeField from "./TimeField"
 
 type IntermentField = keyof Pick<
     CreateFuneralCaseRequest,
     | "address"
     | "interment_type"
-    | "interment_date"
-    | "interment_time"
-    | "interment_place"
 >
 
 const INTERMENT_TYPE_LABELS: Record<string, string> = {
@@ -34,15 +30,6 @@ interface Props {
 }
 
 const IntermentFields = ({ values, onChange, errors }: Props) => {
-    const to12Hour = (value: string): string => {
-        if (!value) return ""
-        const [hStr, mStr] = value.split(":")
-        const h = Number(hStr)
-        if (isNaN(h)) return value
-        const meridiem = h >= 12 ? "PM" : "AM"
-        const h12 = h % 12 === 0 ? 12 : h % 12
-        return `${String(h12).padStart(2, "0")}:${mStr} ${meridiem}`
-    }
     return (
         <div className="grid grid-cols-2 gap-4">
             <div className="col-span-2 space-y-2">
@@ -78,42 +65,6 @@ const IntermentFields = ({ values, onChange, errors }: Props) => {
                 {errors?.interment_type && (
                     <p className="text-xs text-destructive">
                         {errors.interment_type}
-                    </p>
-                )}
-            </div>
-
-            <div className="space-y-2">
-                <FieldLabel optional>Interment Date</FieldLabel>
-                <Input
-                    type="date"
-                    value={values.interment_date ?? ""}
-                    onChange={(e) => onChange("interment_date", e.target.value)}
-                />
-                {errors?.interment_date && (
-                    <p className="text-xs text-destructive">
-                        {errors.interment_date}
-                    </p>
-                )}
-            </div>
-
-            <div className="space-y-2">
-                <TimeField
-                    value={values.interment_time ?? ""}
-                    onChange={(next) => onChange("interment_time", next)}
-                    error={errors?.interment_time}
-                />
-            </div>
-
-            <div className="space-y-2">
-                <FieldLabel optional>Interment Place</FieldLabel>
-                <Input
-                    placeholder="e.g. Manila Memorial Park"
-                    value={values.interment_place ?? ""}
-                    onChange={(e) => onChange("interment_place", e.target.value)}
-                />
-                {errors?.interment_place && (
-                    <p className="text-xs text-destructive">
-                        {errors.interment_place}
                     </p>
                 )}
             </div>

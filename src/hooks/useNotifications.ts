@@ -1,11 +1,16 @@
 import { useCallback, useEffect, useState } from "react"
 import { useAuth } from "@/contexts/AuthContext"
+import { echo } from "@/lib/echo.ts"
 import type { AppNotification } from "@/types/notification.types.ts"
 import {
   fetchNotifications,
   markAllAsRead,
   markAsRead,
 } from "@/services/notification.service.ts"
+
+// Websocket is the primary transport; this is only a safety net for dropped
+// connections so the bell still updates without a manual refresh.
+const POLL_INTERVAL_MS = 30000
 
 export function useNotifications() {
   const { user } = useAuth()
@@ -17,7 +22,7 @@ export function useNotifications() {
       setNotifications([])
       return
     }
-    
+
     // Only show the loading state on the initial load, not on background polls
     if (!isBackgroundRefresh) {
       setLoading(true)
@@ -40,18 +45,38 @@ export function useNotifications() {
     load()
   }, [load])
 
-  // 2. Polling: Check for new notifications every 15 seconds
+  // 2. Realtime push: listen on the user's private notification channel
+  useEffect(() => {
+    const client = echo
+    if (!user || !client) return
+
+    const channelName = `notifications.${user.id}`
+    const channel = client.private(channelName)
+
+    channel.listen(".notification.created", (notification: AppNotification) => {
+      setNotifications((prev) => {
+        if (prev.some((item) => item.id === notification.id)) return prev
+        return [notification, ...prev]
+      })
+    })
+
+    return () => {
+      client.leave(channelName)
+    }
+  }, [user])
+
+  // 3. Fallback polling in case the websocket drops
   useEffect(() => {
     if (!user) return
 
     const intervalId = setInterval(() => {
-      load(true) 
-    }, 5000) 
+      load(true)
+    }, POLL_INTERVAL_MS)
 
     return () => clearInterval(intervalId)
   }, [user, load])
 
-  // 3. Also refresh when the user switches back to the tab
+  // 4. Also refresh when the user switches back to the tab
   useEffect(() => {
     const handleFocus = () => load(true)
     window.addEventListener("focus", handleFocus)
@@ -66,14 +91,18 @@ export function useNotifications() {
     )
     try {
       await markAsRead(id)
-    } catch {}
+    } catch {
+      // Optimistic update already applied; ignore network failures.
+    }
   }
 
   async function handleMarkAllAsRead() {
     setNotifications((prev) => prev.map((n) => ({ ...n, isRead: true })))
     try {
       await markAllAsRead()
-    } catch {}
+    } catch {
+      // Optimistic update already applied; ignore network failures.
+    }
   }
 
   return {
