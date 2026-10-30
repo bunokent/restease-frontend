@@ -7,6 +7,7 @@ import type {
   EditPayRateRequest,
   EditRoleRequest,
   GeneratePayrollRequest,
+  RequestPayrollDisbursementRequest,
   UpdatePayrollDeductionsRequest,
   UpdatePayrollSettingsRequest,
 } from "@/types/hris.type.ts"
@@ -226,9 +227,12 @@ export const fetchPayrollPeriods = async (params?: {
   }
 }
 
-export const fetchPayrollPeriod = async (id: string) => {
+export const fetchPayrollPeriod = async (
+  id: string,
+  params?: { page?: string | number }
+) => {
   try {
-    const response = await api.get(`/api/payrolls/periods/${id}`)
+    const response = await api.get(`/api/payrolls/periods/${id}`, { params })
 
     if (response.status === 200) {
       return response.data
@@ -388,4 +392,20 @@ export const downloadPayslipPdf = async (
 export async function closePayrollPeriod(periodId: string) {
     const response = await api.patch(`/api/payrolls/periods/${periodId}/close`);
     return response.data;
+}
+
+/**
+ * Raise a cash disbursement request for a payroll period. The backend derives
+ * the amount from the period's finalized payslips (their net total).
+ */
+export async function requestPayrollDisbursement(
+  periodId: string,
+  data: RequestPayrollDisbursementRequest
+) {
+  const response = await api.post(
+    `/api/payrolls/periods/${periodId}/request-disbursement`,
+    data
+  )
+
+  return response.data
 }

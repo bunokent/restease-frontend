@@ -34,6 +34,7 @@ import {
   AlertTriangle,
   Church,
   ChevronDown,
+  Coins,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -219,6 +220,13 @@ const sidebarGroups: SidebarNavGroup[] = [
         icon: <Shield />,
         data: "roles",
         permission: AdminPermission.CAN_MANAGE_ROLES,
+      },
+      {
+        name: "Pay Rates",
+        url: "/admin/pay-rates",
+        icon: <Coins />,
+        data: "pay-rates",
+        permission: AdminPermission.CAN_MANAGE_PAY_RATES,
       },
     ],
   },

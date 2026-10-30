@@ -65,6 +65,10 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     title: "Cash Requests",
     subtitle: "Review and process employee cash requests",
   },
+  "pay-rates": {
+    title: "Pay Rates",
+    subtitle: "Day & night rates per role",
+  },
 }
 
 function resolveMeta(pathname: string) {

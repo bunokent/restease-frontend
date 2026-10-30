@@ -50,10 +50,18 @@ import {
   PencilLine,
   ReceiptText,
   RefreshCw,
+  Send,
   User,
   Wallet,
 } from "lucide-react"
 import PayrollAdjustmentDialog from "@/components/hris/PayrollAdjustmentDialog.tsx"
+import PayrollDisbursementDialog from "@/components/hris/PayrollDisbursementDialog.tsx"
+import PayrollDisbursementTable from "@/components/hris/PayrollDisbursementTable.tsx"
+import HrCashDisbursementViewDialog from "@/components/requisition/cash/hr/HrCashDisbursementViewDialog.tsx"
+import HrCashDisbursementResubmitDialog from "@/components/requisition/cash/hr/HrCashDisbursementResubmitDialog.tsx"
+import { cashStatusStyle } from "@/components/requisition/cash/constants"
+import { useAuth } from "@/contexts/AuthContext"
+import type { CashDisbursementRequest } from "@/types/requisition.type.ts"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -140,10 +148,16 @@ const joinRoleNames = (names: string[]) => {
 }
 
 // eslint-disable-next-line react-refresh/only-export-components
-export const payrollPeriodDetailsLoader = async ({ params }: LoaderFunctionArgs) => {
+export const payrollPeriodDetailsLoader = async ({
+  params,
+  request,
+}: LoaderFunctionArgs) => {
   try {
     const id = params.id ?? ""
-    const response = await fetchPayrollPeriod(id)
+    const url = new URL(request.url)
+    const page = url.searchParams.get("page") ?? "1"
+
+    const response = await fetchPayrollPeriod(id, { page })
     return response.data as PayrollPeriodDetailsData
   } catch (error) {
     console.error(error as AxiosError)
@@ -156,6 +170,7 @@ const PayrollPeriodDetails = () => {
   const navigate = useNavigate()
   const back = useGoBack()
   const revalidator = useRevalidator()
+  const { user } = useAuth()
 
   const [refreshing, setRefreshing] = useState(false)
   const [finalizingId, setFinalizingId] = useState<string | null>(null)
@@ -170,6 +185,12 @@ const PayrollPeriodDetails = () => {
   const [updateStartDate, setUpdateStartDate] = useState<string>("")
   const [updateEndDate, setUpdateEndDate] = useState<string>("")
   const [updatingPeriod, setUpdatingPeriod] = useState(false)
+  const [openDisbursement, setOpenDisbursement] = useState(false)
+  const [viewDisbursement, setViewDisbursement] =
+    useState<CashDisbursementRequest | null>(null)
+  const [editDisbursement, setEditDisbursement] =
+    useState<CashDisbursementRequest | null>(null)
+  const [openEditDisbursement, setOpenEditDisbursement] = useState(false)
 
   if (!data?.period) {
     return (
@@ -217,6 +238,18 @@ const PayrollPeriodDetails = () => {
 
   const totalGross = payslips.reduce((sum, p) => sum + Number(p.gross_amount), 0)
   const totalNet = payslips.reduce((sum, p) => sum + Number(p.net_amount), 0)
+
+  // A cash disbursement can be requested once every obligation (non-void)
+  // payslip is finalized and no active request has been raised yet.
+  const disbursement = data.disbursement_request ?? null
+  const nonVoidPayslips = payslips.filter((payslip) => payslip.status !== "void")
+  const allFinalized =
+    nonVoidPayslips.length > 0 &&
+    nonVoidPayslips.every((payslip) => payslip.status === "finalized")
+  const canRequestDisbursement = !isClosed && allFinalized && !disbursement
+  const disbursementStatus = disbursement
+    ? cashStatusStyle(disbursement.status, "disbursement")
+    : null
 
   const handleRefresh = async () => {
     if (isClosed) return
@@ -372,7 +405,28 @@ const PayrollPeriodDetails = () => {
 
           {!isClosed && (
             <div className="flex flex-col items-end gap-2">
+              {disbursementStatus && (
+                <Badge
+                  variant="outline"
+                  className={cn(
+                    "gap-1.5 rounded-full text-xs font-medium",
+                    disbursementStatus.className
+                  )}
+                >
+                  <Banknote className="h-3 w-3" />
+                  Disbursement {disbursementStatus.label}
+                </Badge>
+              )}
               <div className="flex gap-2">
+                {canRequestDisbursement && (
+                  <Button
+                    className="cursor-pointer"
+                    onClick={() => setOpenDisbursement(true)}
+                  >
+                    <Send className="mr-2 h-4 w-4" />
+                    Request Cash Disbursement
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   className="cursor-pointer"
@@ -405,6 +459,12 @@ const PayrollPeriodDetails = () => {
                   {unpaidPayslips.length}{" "}
                   {unpaidPayslips.length === 1 ? "payslip is" : "payslips are"}{" "}
                   not yet paid. All payslips must be paid before closing this
+                  period.
+                </p>
+              )}
+              {!disbursement && !allFinalized && (
+                <p className="text-right text-xs text-muted-foreground">
+                  Finalize all payslips to request a cash disbursement for this
                   period.
                 </p>
               )}
@@ -577,11 +637,54 @@ const PayrollPeriodDetails = () => {
         </CardContent>
       </Card>
 
+      {data.disbursement_requests && (
+        <PayrollDisbursementTable
+          data={data.disbursement_requests}
+          currentUserId={user?.id}
+          onView={(request) => setViewDisbursement(request)}
+          onEdit={(request) => {
+            setEditDisbursement(request)
+            setOpenEditDisbursement(true)
+          }}
+        />
+      )}
+
       <PayrollAdjustmentDialog
         key={editingPayslipFresh ? editingPayslipFresh.id : "new"}
         open={openAdjustment}
         setOpen={setOpenAdjustment}
         payslip={editingPayslipFresh}
+        onSuccess={() => revalidator.revalidate()}
+      />
+
+      <PayrollDisbursementDialog
+        open={openDisbursement}
+        setOpen={setOpenDisbursement}
+        period={period}
+        netTotal={totalNet}
+        onSuccess={() => revalidator.revalidate()}
+      />
+
+      <HrCashDisbursementViewDialog
+        open={viewDisbursement !== null}
+        onOpenChange={(open) => {
+          if (!open) setViewDisbursement(null)
+        }}
+        request={viewDisbursement}
+        currentUserId={user?.id}
+        currentEmployeeId={user?.employee?.id}
+        onChanged={() => revalidator.revalidate()}
+        onEdit={(request) => {
+          setViewDisbursement(null)
+          setEditDisbursement(request)
+          setOpenEditDisbursement(true)
+        }}
+      />
+
+      <HrCashDisbursementResubmitDialog
+        open={openEditDisbursement}
+        setOpen={setOpenEditDisbursement}
+        request={editDisbursement}
         onSuccess={() => revalidator.revalidate()}
       />
 

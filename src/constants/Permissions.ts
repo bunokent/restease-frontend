@@ -13,6 +13,7 @@ export const AdminPermission = {
   CAN_MANAGE_CASES: "can.manage.cases",
   CAN_MANAGE_PURCHASE_PAYMENTS: "can.manage.purchase.payments",
   CAN_MANAGE_ANNOUNCEMENTS: "can.manage.announcements",
+  CAN_MANAGE_PAY_RATES: "can.manage.pay.rates",
 } as const
 
 export const PropertyCustodianPermission = {
@@ -38,7 +39,6 @@ export const HRPersonnelPermission = {
   CAN_MANAGE_EMPLOYEES: "can.manage.employees",
   CAN_MANAGE_ROLES: "can.manage.roles",
   CAN_MANAGE_PAYROLL: "can.manage.payroll",
-  CAN_MANAGE_PAY_RATES: "can.manage.pay.rates",
 } as const
 
 export const CarpenterPermission = {

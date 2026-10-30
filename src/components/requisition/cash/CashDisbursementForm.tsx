@@ -37,6 +37,23 @@ interface Props {
      * new one. Only `pending` and `returned` requests may be edited.
      */
     request?: CashDisbursementRequest;
+    /**
+     * Payroll-period flow: the purpose and expense category are set by the
+     * period and stay read-only.
+     */
+    lockPurpose?: boolean;
+    lockExpenseCategory?: boolean;
+    /** Payroll-period flow: no supporting document is collected. */
+    hideSupportingDocument?: boolean;
+    /**
+     * Render the fields without the built-in submit footer, so the parent can
+     * place the button at the very bottom of its own dialog. Pair with
+     * `formId` so the external button can submit the form, and
+     * `onLoadingChange` to mirror the submit state.
+     */
+    hideFooter?: boolean;
+    formId?: string;
+    onLoadingChange?: (loading: boolean) => void;
 }
 
 /** Resolve the stored supporting document's file name from its URL. */
@@ -164,7 +181,16 @@ function ImageLightbox({
     );
 }
 
-export default function CashDisbursementForm({ onSuccess, request }: Props) {
+export default function CashDisbursementForm({
+    onSuccess,
+    request,
+    lockPurpose = false,
+    lockExpenseCategory = false,
+    hideSupportingDocument = false,
+    hideFooter = false,
+    formId,
+    onLoadingChange,
+}: Props) {
     const isEdit = !!request;
     const [loading, setLoading] = useState(false);
     const [errors, setErrors] = useState<Record<string, string[]> | null>(null);
@@ -269,15 +295,19 @@ export default function CashDisbursementForm({ onSuccess, request }: Props) {
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
         setLoading(true);
+        onLoadingChange?.(true);
         setErrors(null);
 
-        const resolvedCategory =
-            form.expense_category === "Others"
-                ? form.custom_expense_category.trim()
-                : form.expense_category;
+        const resolvedCategory = lockExpenseCategory
+            ? (request?.expense_category ?? form.expense_category)
+            : form.expense_category === "Others"
+              ? form.custom_expense_category.trim()
+              : form.expense_category;
 
         const payload = {
-            purpose: form.purpose,
+            purpose: lockPurpose
+                ? (request?.purpose ?? form.purpose)
+                : form.purpose,
             expense_category: resolvedCategory,
             requested_amount: Number(form.requested_amount),
             required_disbursement_date: form.required_disbursement_date,
@@ -331,6 +361,7 @@ export default function CashDisbursementForm({ onSuccess, request }: Props) {
             }
         } finally {
             setLoading(false);
+            onLoadingChange?.(false);
         }
     }
 
@@ -346,7 +377,11 @@ export default function CashDisbursementForm({ onSuccess, request }: Props) {
 
     return (
         <>
-            <form onSubmit={handleSubmit} className="flex flex-col">
+            <form
+                id={formId}
+                onSubmit={handleSubmit}
+                className="flex flex-col"
+            >
                 <div className="space-y-4 px-1 pb-6">
                     {/* Info banner */}
                     <div className="flex items-start gap-2.5 rounded-xl border border-primary/15 bg-primary/5 p-3">
@@ -373,75 +408,107 @@ export default function CashDisbursementForm({ onSuccess, request }: Props) {
                         label="Purpose"
                         required
                         error={errors?.["purpose"]?.[0]}
+                        hint={
+                            lockPurpose
+                                ? "Set by the payroll period and cannot be edited."
+                                : undefined
+                        }
                     >
-                        <Input
-                            className="h-11 rounded-xl"
-                            placeholder="e.g. Purchase of embalming supplies"
-                            value={form.purpose}
-                            onChange={(e) =>
-                                updateField("purpose", e.target.value)
-                            }
-                            disabled={loading}
-                            aria-invalid={!!errors?.["purpose"]}
-                        />
+                        {lockPurpose ? (
+                            <div className="flex min-h-11 items-center rounded-xl border border-dashed bg-muted/40 px-3.5 py-2 text-sm text-muted-foreground">
+                                {request?.purpose ?? form.purpose}
+                            </div>
+                        ) : (
+                            <Input
+                                className="h-11 rounded-xl"
+                                placeholder="e.g. Purchase of embalming supplies"
+                                value={form.purpose}
+                                onChange={(e) =>
+                                    updateField("purpose", e.target.value)
+                                }
+                                disabled={loading}
+                                aria-invalid={!!errors?.["purpose"]}
+                            />
+                        )}
                     </Field>
 
                     <Field
                         label="Expense category"
                         required
                         error={errors?.["expense_category"]?.[0]}
+                        hint={
+                            lockExpenseCategory
+                                ? "Set by the payroll period and cannot be edited."
+                                : undefined
+                        }
                     >
-                        <Select
-                            value={form.expense_category}
-                            onValueChange={(value) =>
-                                updateField("expense_category", value || "")
-                            }
-                            disabled={loading}
-                        >
-                            <SelectTrigger
-                                className="h-11 w-full rounded-xl"
-                                aria-invalid={!!errors?.["expense_category"]}
-                            >
-                                <SelectValue>
-                                    {form.expense_category ||
-                                        "Select a category"}
-                                </SelectValue>
-                            </SelectTrigger>
-                            <SelectContent
-                                className="max-h-60 overflow-y-auto"
-                            >
-                                {EXPENSE_CATEGORIES.map((category) => (
-                                    <SelectItem
-                                        key={category}
-                                        value={category}
+                        {lockExpenseCategory ? (
+                            <div className="flex min-h-11 items-center rounded-xl border border-dashed bg-muted/40 px-3.5 py-2 text-sm text-muted-foreground">
+                                {request?.expense_category ??
+                                    form.expense_category}
+                            </div>
+                        ) : (
+                            <>
+                                <Select
+                                    value={form.expense_category}
+                                    onValueChange={(value) =>
+                                        updateField(
+                                            "expense_category",
+                                            value || ""
+                                        )
+                                    }
+                                    disabled={loading}
+                                >
+                                    <SelectTrigger
+                                        className="h-11 w-full rounded-xl"
+                                        aria-invalid={
+                                            !!errors?.["expense_category"]
+                                        }
                                     >
-                                        {category}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                        {form.expense_category === "Others" && (
-                            <Input
-                                id="custom-expense-category"
-                                placeholder="Specify category"
-                                value={form.custom_expense_category}
-                                onChange={(e) =>
-                                    updateField(
-                                        "custom_expense_category",
-                                        e.target.value
-                                    )
-                                }
-                                disabled={loading}
-                                className="h-11 rounded-xl"
-                                aria-invalid={!!errors?.["expense_category"]}
-                            />
-                        )}
-                        {form.expense_category !== "Others" && (
-                            <p className="text-xs text-muted-foreground">
-                                Need a category not listed? Choose{" "}
-                                <span className="font-medium">Others</span>
-                                and type it in.
-                            </p>
+                                        <SelectValue>
+                                            {form.expense_category ||
+                                                "Select a category"}
+                                        </SelectValue>
+                                    </SelectTrigger>
+                                    <SelectContent className="max-h-60 overflow-y-auto">
+                                        {EXPENSE_CATEGORIES.map((category) => (
+                                            <SelectItem
+                                                key={category}
+                                                value={category}
+                                            >
+                                                {category}
+                                            </SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                                {form.expense_category === "Others" && (
+                                    <Input
+                                        id="custom-expense-category"
+                                        placeholder="Specify category"
+                                        value={form.custom_expense_category}
+                                        onChange={(e) =>
+                                            updateField(
+                                                "custom_expense_category",
+                                                e.target.value
+                                            )
+                                        }
+                                        disabled={loading}
+                                        className="h-11 rounded-xl"
+                                        aria-invalid={
+                                            !!errors?.["expense_category"]
+                                        }
+                                    />
+                                )}
+                                {form.expense_category !== "Others" && (
+                                    <p className="text-xs text-muted-foreground">
+                                        Need a category not listed? Choose{" "}
+                                        <span className="font-medium">
+                                            Others
+                                        </span>{" "}
+                                        and type it in.
+                                    </p>
+                                )}
+                            </>
                         )}
                     </Field>
 
@@ -543,6 +610,7 @@ export default function CashDisbursementForm({ onSuccess, request }: Props) {
                     </Field>
 
                     {/* Supporting document — custom upload UI with image preview */}
+                    {!hideSupportingDocument && (
                     <Field
                         label="Supporting document"
                         error={errors?.["supporting_document"]?.[0]}
@@ -692,6 +760,7 @@ export default function CashDisbursementForm({ onSuccess, request }: Props) {
                             </label>
                         )}
                     </Field>
+                    )}
 
                     <Field label="Remarks" error={errors?.["remarks"]?.[0]}>
                         <Textarea
@@ -709,29 +778,31 @@ export default function CashDisbursementForm({ onSuccess, request }: Props) {
                 </div>
 
                 {/* Sticky footer */}
-                <div
-                    className={cn(
-                        "sticky bottom-0 -mx-4 border-t bg-popover/95 backdrop-blur",
-                        "px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]",
-                    )}
-                >
-                    <Button
-                        type="submit"
-                        className="h-12 w-full rounded-xl text-sm font-semibold"
-                        disabled={loading}
-                    >
-                        {loading ? (
-                            <>
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                {isEdit ? "Saving..." : "Submitting..."}
-                            </>
-                        ) : isEdit ? (
-                            "Save Changes"
-                        ) : (
-                            "Submit Request"
+                {!hideFooter && (
+                    <div
+                        className={cn(
+                            "sticky bottom-0 -mx-4 border-t bg-popover/95 backdrop-blur",
+                            "px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]",
                         )}
-                    </Button>
-                </div>
+                    >
+                        <Button
+                            type="submit"
+                            className="h-12 w-full rounded-xl text-sm font-semibold"
+                            disabled={loading}
+                        >
+                            {loading ? (
+                                <>
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                    {isEdit ? "Saving..." : "Submitting..."}
+                                </>
+                            ) : isEdit ? (
+                                "Save Changes"
+                            ) : (
+                                "Submit Request"
+                            )}
+                        </Button>
+                    </div>
+                )}
             </form>
 
             {/* Full-screen image preview */}

@@ -47,6 +47,9 @@ import EmpDetails, {
 import RolesIndex, {
   employeesRolesLoader,
 } from "@/pages/roles/admin/roles/Index.tsx"
+import PayRatesIndex, {
+  payRatesLoader,
+} from "@/pages/roles/admin/pay_rates/Index.tsx"
 
 import ManufacturingIndex from "@/pages/roles/admin/manufacturing/Index.tsx"
 import ManufacturingDetails from "@/pages/roles/admin/manufacturing/Details.tsx"
@@ -164,6 +167,21 @@ export const adminRoutes: RouteObject = {
               index: true,
               Component: RolesIndex,
               loader: employeesRolesLoader,
+            },
+          ],
+        },
+        {
+          path: "pay-rates",
+          element: (
+            <PermissionRoute
+              permission={AdminPermission.CAN_MANAGE_PAY_RATES}
+            />
+          ),
+          children: [
+            {
+              index: true,
+              Component: PayRatesIndex,
+              loader: payRatesLoader,
             },
           ],
         },

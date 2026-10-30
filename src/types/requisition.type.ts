@@ -384,7 +384,12 @@ export type CashRequestHistoryAction =
     | "updated"
     | "returned"
     | "resubmitted"
-    | "cancelled";
+    | "cancelled"
+    | "approved"
+    | "rejected"
+    | "released"
+    | "awaiting_signature"
+    | "completed";
 
 /** A single field change recorded in the history trail. */
 export interface CashRequestChange {
@@ -420,6 +425,8 @@ export interface CashDisbursementRequest {
     id: string;
     request_number: string;
     employee_id: string;
+    /** Set when the request was raised from a payroll period's disbursement. */
+    payroll_period_id: string | null;
     purpose: string;
     expense_category: string;
     requested_amount: number;
