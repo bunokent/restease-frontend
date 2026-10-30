@@ -38,6 +38,7 @@ import type { FuneralCase } from "@/types/case.type"
 import { fetchFuneralCase } from "@/services/case.service"
 import { extractApiError } from "@/lib/apiError"
 import { cn } from "@/lib/utils"
+import { formatPersonName } from "@/lib/string_helpers"
 
 /* ============================================================
  * HELPERS
@@ -271,7 +272,7 @@ const WakeScheduleDetail = () => {
     funeralCase.interment_type === "cremation" ? Flame : Archive
 
   const clientName = client
-    ? `${client.f_name || ""} ${client.l_name || ""}`.trim() || "—"
+    ? formatPersonName(client) || "—"
     : "—"
 
   return (

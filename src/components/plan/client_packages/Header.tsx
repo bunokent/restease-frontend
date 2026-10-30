@@ -3,7 +3,6 @@ import {
   Package,
   Plus,
   ArrowLeft,
-  Users,
   Phone,
   Calendar,
   CheckCircle2,
@@ -16,6 +15,7 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import type { Client, ClientPackage } from "@/types/plan.type"
 import { cn } from "@/lib/utils"
+import { formatPersonName } from "@/lib/string_helpers"
 
 interface Props {
   client: Client
@@ -78,8 +78,7 @@ const Header = ({
   onAddPackage,
   isRefreshing = false,
 }: Props) => {
-  const clientName =
-    client.full_name || `${client.f_name} ${client.l_name}`.trim() || "Client"
+  const clientName = formatPersonName(client) || "Client"
 
   // Correct buckets per the migration enum:
   // active, suspended, transferred, ready_for_use, subject_for_approval, used

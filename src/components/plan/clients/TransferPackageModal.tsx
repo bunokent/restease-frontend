@@ -34,6 +34,7 @@ import {
 import { toast } from "sonner"
 import type { Client, ClientPackage, TransferPackagePayload } from "@/types/plan.type"
 import { cn } from "@/lib/utils"
+import { formatPersonName } from "@/lib/string_helpers"
 
 interface Props {
   open: boolean
@@ -150,8 +151,7 @@ const TransferPackageModal = ({
 
   if (!client || !clientPackage) return null
 
-  const clientName =
-    client.full_name || `${client.f_name} ${client.l_name}`.trim() || "Client"
+  const clientName = formatPersonName(client) || "Client"
   const packageName = clientPackage.service_package?.name || "Package"
 
   const isConfirmed = confirmText.trim().toUpperCase() === CONFIRM_WORD

@@ -35,6 +35,7 @@ import { approveFuneralCase } from "@/services/case.service"
 import ApproveCaseDialog from "./ApproveCaseDialog"
 import ScrollbarStyle from "./ScrollbarStyle"
 import { cn } from "@/lib/utils"
+import { formatPersonName } from "@/lib/string_helpers"
 import { useAutoHideScrollbar } from "@/hooks/useAutoHideScrollbar"
 
 /* ============================================================
@@ -387,8 +388,7 @@ const ViewFuneralCaseModal = ({
 
     const profile = funeralCase.deceased_profile
     const retrieval = funeralCase.body_retrieval_record
-    const fullName =
-        `${profile?.f_name || ""} ${profile?.l_name || ""}`.trim() || "Unnamed"
+    const fullName = formatPersonName(profile) || "Unnamed"
     const status = funeralCase.status || "pending"
     const initials = getInitials(profile?.f_name, profile?.l_name)
 
@@ -608,6 +608,12 @@ const ViewFuneralCaseModal = ({
                                 {/* Deceased */}
                                 <Section icon={User} title="Deceased Profile">
                                     <div className="rounded-lg border bg-card p-4">
+                                        <div className="mb-4 border-b pb-4">
+                                            <Field
+                                                label="Full Name"
+                                                value={fullName}
+                                            />
+                                        </div>
                                         <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
                                             <Field
                                                 label="First Name"

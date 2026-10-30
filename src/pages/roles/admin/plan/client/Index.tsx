@@ -3,9 +3,7 @@ import { useLoaderData, useRevalidator, useSearchParams } from "react-router-dom
 import { LoaderPinwheel } from "lucide-react"
 import { toast } from "sonner"
 import ClientTableList from "@/components/plan/clients/ClientTableList"
-import ViewClientModal from "@/components/plan/clients/ViewClientModal"
-import EditClientModal from "@/components/plan/clients/EditClientModal"
-import type { Client, ClientPagination } from "@/types/plan.type"
+import type { ClientPagination } from "@/types/plan.type"
 import Header from "@/components/plan/clients/Header"
 import { fetchClients } from "@/services/plan.service"
 
@@ -36,10 +34,6 @@ const Index = () => {
   useEffect(() => {
     setInputValue(searchTerm)
   }, [searchTerm])
-
-  const [openView, setOpenView] = useState(false)
-  const [openEdit, setOpenEdit] = useState(false)
-  const [currentClient, setCurrentClient] = useState<Client | null>(null)
 
   const isLoading = state === "loading"
 
@@ -115,41 +109,9 @@ const Index = () => {
       <ClientTableList
         clients={clients}
         setClients={setClients}
-        setOpenView={setOpenView}
-        setCurrentClient={setCurrentClient}
         searchTerm={searchTerm}
         statusFilter={statusFilter}
         onClearFilters={handleClearFilters}
-      />
-
-      <ViewClientModal
-        open={openView}
-        client={currentClient}
-        onClose={() => {
-          setOpenView(false)
-          setCurrentClient(null)
-        }}
-        onEdit={() => {
-          setOpenView(false)
-          setOpenEdit(true)
-        }}
-        onSuccess={() => {
-          revalidate()
-        }}
-      />
-
-      <EditClientModal
-        open={openEdit}
-        client={currentClient}
-        onClose={() => {
-          setOpenEdit(false)
-          setCurrentClient(null)
-        }}
-        onSuccess={() => {
-          setOpenEdit(false)
-          setCurrentClient(null)
-          revalidate()
-        }}
       />
     </div>
   )

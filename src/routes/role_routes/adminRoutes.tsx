@@ -28,6 +28,7 @@ import { casketsInventoryLoader } from "@/pages/roles/pc/inventory/caskets/Index
 import { inventoryCasketLoader } from "@/pages/roles/pc/inventory/caskets/Details"
 
 import { clientsLoader } from "@/pages/roles/admin/plan/client/Index"
+import ClientView, { clientViewLoader } from "@/pages/roles/admin/plan/client/View"
 import { clientPackagesLoader } from "@/pages/roles/admin/plan/client/client_packages/Index"
 import ClientPackageIndex from "@/pages/roles/admin/plan/client/client_packages/Index"
 import ClientCreate from "@/pages/roles/admin/plan/client/Create"
@@ -285,6 +286,11 @@ export const adminRoutes: RouteObject = {
             {
               path: "create",
               element: <ClientCreate />,
+            },
+            {
+              path: ":id",
+              Component: ClientView,
+              loader: clientViewLoader,
             },
             {
               path: ":id/packages",

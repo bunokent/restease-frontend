@@ -28,6 +28,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { cn } from "@/lib/utils"
+import { formatPersonName } from "@/lib/string_helpers"
 
 import type { FuneralCase, ApproveFuneralCasePayload } from "@/types/case.type"
 import type { Casket } from "@/types/plan.type"
@@ -290,7 +291,7 @@ const FuneralCaseDetails = () => {
 
     const profile = funeralCase.deceased_profile
     const retrieval = funeralCase.body_retrieval_record
-    const fullName = `${profile?.f_name || ""} ${profile?.l_name || ""}`.trim() || "Unnamed"
+    const fullName = formatPersonName(profile) || "Unnamed"
     const status = funeralCase.status || "pending"
     const initials = getInitials(profile?.f_name, profile?.l_name)
 
@@ -426,6 +427,9 @@ const FuneralCaseDetails = () => {
                     {/* Deceased */}
                     <Section icon={User} title="Deceased Profile">
                         <div className="rounded-lg border bg-card p-4">
+                            <div className="mb-4 border-b pb-4">
+                                <Field label="Full Name" value={fullName} />
+                            </div>
                             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
                                 <Field label="First Name" value={profile?.f_name} />
                                 <Field label="Last Name" value={profile?.l_name} />

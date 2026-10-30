@@ -9,6 +9,7 @@ import type {
 } from "@/types/plan.type"
 import { fetchClientById, transferClientPackage, downloadTransferForm } from "@/services/plan.service"
 import { useAuth } from "@/contexts/AuthContext"
+import { formatPersonName } from "@/lib/string_helpers"
 import { toast } from "sonner"
 
 import Header from "@/components/plan/client_packages/Header"
@@ -57,8 +58,7 @@ const Index = () => {
 
   const isLoading = state === "loading"
   const packages = client.packages || []
-  const clientName =
-    client.full_name || `${client.f_name} ${client.l_name}`.trim() || "Client"
+  const clientName = formatPersonName(client) || "Client"
 
   /* ---------- Formatters ---------- */
   const formatDate = (dateString: string | null | undefined): string => {

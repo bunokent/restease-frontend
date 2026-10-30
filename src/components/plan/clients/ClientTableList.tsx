@@ -26,12 +26,11 @@ import { fetchClients } from "@/services/plan.service"
 import { AxiosError } from "axios"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
+import { formatPersonNameWithInitial } from "@/lib/string_helpers"
 
 interface Props {
   clients: ClientPagination
   setClients: React.Dispatch<React.SetStateAction<ClientPagination>>
-  setOpenView: React.Dispatch<React.SetStateAction<boolean>>
-  setCurrentClient: React.Dispatch<React.SetStateAction<Client | null>>
   searchTerm?: string
   statusFilter?: string
   onClearFilters?: () => void
@@ -76,7 +75,7 @@ const getClientRowData = (client: Client) => {
       (p) => p.status === "active" || p.status === "ready_for_use"
     ).length ?? 0
   const fullName =
-    `${client.l_name || ""}, ${client.f_name || ""}`.trim() || "Unnamed Client"
+    formatPersonNameWithInitial(client) || "Unnamed Client"
   return { age, totalPackages, activePackages, fullName }
 }
 
@@ -85,8 +84,6 @@ const getClientRowData = (client: Client) => {
 const ClientTableList = ({
   clients,
   setClients,
-  setOpenView,
-  setCurrentClient,
   searchTerm = "",
   statusFilter = "all",
   onClearFilters,
@@ -107,10 +104,9 @@ const ClientTableList = ({
 
   const openClient = useCallback(
     (client: Client) => {
-      setCurrentClient(client)
-      setOpenView(true)
+      navigate(`${prefix}/clients/${client.id}`)
     },
-    [setCurrentClient, setOpenView]
+    [navigate, prefix]
   )
 
   const goToCreateCase = useCallback(

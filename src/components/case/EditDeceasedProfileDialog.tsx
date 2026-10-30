@@ -29,6 +29,7 @@ import type {
 } from "@/types/case.type"
 import { updateDeceasedProfile } from "@/services/case.service"
 import { extractApiError } from "@/lib/apiError"
+import { formatPersonName } from "@/lib/string_helpers"
 
 /**
  * Admin-only editor for a case's deceased profile (including the informant
@@ -229,7 +230,7 @@ const EditDeceasedProfileDialog = ({
                                 Update the record for{" "}
                                 <span className="font-medium text-foreground">
                                     {profile
-                                        ? `${profile.f_name} ${profile.l_name}`.trim()
+                                        ? formatPersonName(profile) || "this deceased"
                                         : "this deceased"}
                                 </span>{" "}
                                 on case{" "}
