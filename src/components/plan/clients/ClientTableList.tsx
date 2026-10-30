@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from "react"
-import { Link, useNavigate, useSearchParams } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -10,7 +10,6 @@ import {
   Inbox,
   Phone,
   MapPin,
-  Package,
   Archive,
   Loader2,
   ChevronLeft,
@@ -401,44 +400,29 @@ const ClientTableList = ({
                         className="pr-6 text-right"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <div className="inline-flex items-center gap-2">
-                          <Link
-                            to={`${prefix}/clients/${client.id}/packages`}
-                            aria-label={`View packages for ${fullName}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className={cn(
-                              buttonVariants({ variant: "outline", size: "sm" }),
-                              "h-8 gap-1.5 text-xs inline-flex items-center"
-                            )}
-                          >
-                            <Package className="h-3.5 w-3.5" />
-                            <span>Packages</span>
-                          </Link>
-
-                          <Tooltip>
-                            <TooltipTrigger>
-                              <span>
-                                <Button
-                                  size="sm"
-                                  disabled={!hasActivePackage || isFetching}
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    goToCreateCase(client)
-                                  }}
-                                  className="h-8 gap-1.5 text-xs"
-                                >
-                                  <Archive className="h-3.5 w-3.5" />
-                                  Create Case
-                                </Button>
-                              </span>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              {hasActivePackage
-                                ? "File a funeral case for this client"
-                                : "Client has no active package. Add a package first."}
-                            </TooltipContent>
-                          </Tooltip>
-                        </div>
+                        <Tooltip>
+                          <TooltipTrigger>
+                            <span>
+                              <Button
+                                size="sm"
+                                disabled={!hasActivePackage || isFetching}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  goToCreateCase(client)
+                                }}
+                                className="h-8 gap-1.5 text-xs"
+                              >
+                                <Archive className="h-3.5 w-3.5" />
+                                Create Case
+                              </Button>
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            {hasActivePackage
+                              ? "File a funeral case for this client"
+                              : "Client has no active package. Add a package first."}
+                          </TooltipContent>
+                        </Tooltip>
                       </TableCell>
                     </TableRow>
                   )

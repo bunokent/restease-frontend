@@ -13,9 +13,6 @@ import ClientView, {
   clientViewLoader,
 } from "@/pages/roles/admin/plan/client/View"
 import ClientCreate from "@/pages/roles/admin/plan/client/Create"
-import ClientPackageIndex, {
-  clientPackagesLoader,
-} from "@/pages/roles/admin/plan/client/client_packages/Index"
 
 import CaseIndex from "@/pages/roles/frontdesk/case/Index.tsx"
 import CaseCreate, {
@@ -68,11 +65,6 @@ export const frontdeskRoutes: RouteObject = {
               path: ":id",
               Component: ClientView,
               loader: clientViewLoader,
-            },
-            {
-              path: ":id/packages",
-              Component: ClientPackageIndex,
-              loader: clientPackagesLoader,
             },
           ],
         },

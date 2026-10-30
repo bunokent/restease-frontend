@@ -1,17 +1,16 @@
-import * as React from "react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
-  Package,
   CreditCard,
-  Eye,
+  Download,
   Edit,
   AlertTriangle,
   CheckCircle2,
   Clock,
   FileText,
   FileDown,
+  Loader2,
 } from "lucide-react"
 import type { ClientPackage, ClientPackageDetail } from "@/types/plan.type"
 import { useAuth } from "@/contexts/AuthContext";
@@ -23,6 +22,9 @@ interface PackageCardListProps {
   onViewInvoices: (detail: ClientPackageDetail) => void
   onEditPackage?: (pkg: ClientPackage) => void
   onTransferPackage: (pkg: ClientPackage) => void
+  /** Download the completion certificate for a fully paid package. */
+  onDownloadCertificate?: (pkg: ClientPackage) => void
+  downloadingCertificateId?: number | null
 }
 
 // ---------- Helpers ----------
@@ -90,6 +92,8 @@ const PackageCard = ({
   onViewInvoices,
   onEditPackage,
   onTransferPackage,
+  onDownloadCertificate,
+  downloadingCertificateId,
 }: {
   pkg: ClientPackage
   onViewPackage: (pkg: ClientPackage) => void
@@ -97,6 +101,8 @@ const PackageCard = ({
   onViewInvoices: (detail: ClientPackageDetail) => void
   onEditPackage?: (pkg: ClientPackage) => void
   onTransferPackage: (pkg: ClientPackage) => void
+  onDownloadCertificate?: (pkg: ClientPackage) => void
+  downloadingCertificateId?: number | null
 }) => {
   const detail = pkg.details?.[0]
   const { user } = useAuth()
@@ -130,8 +136,19 @@ const PackageCard = ({
 
   return (
     <Card
+      role="button"
+      tabIndex={0}
+      aria-label={`View details for ${packageName}`}
+      onClick={() => onViewPackage(pkg)}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault()
+          onViewPackage(pkg)
+        }
+      }}
       className={
-        "flex flex-col transition-shadow hover:shadow-md " +
+        "flex cursor-pointer flex-col transition-shadow hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none " +
         (transferred ? "border-dashed bg-muted/30" : "")
       }
     >
@@ -175,7 +192,10 @@ const PackageCard = ({
               size="icon"
               className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
               aria-label={`Edit ${packageName}`}
-              onClick={() => onEditPackage(pkg)}
+              onClick={(e) => {
+                e.stopPropagation()
+                onEditPackage(pkg)
+              }}
             >
               <Edit className="h-4 w-4" />
             </Button>
@@ -312,16 +332,19 @@ const PackageCard = ({
 
         {/* ---------- Actions ---------- */}
         <div className="mt-auto flex justify-end items-center gap-2 border-t pt-3">
-          {/* Process Payment: only for active, unpaid packages */}
+          {/* Payment: only for active, unpaid packages */}
           {!transferred && !isFullyPaid && user?.active_role === "admin" && (
             <Button
               variant="outline"
               size="sm"
               className="flex-1 gap-1.5"
-              onClick={() => onProcessPayment(pkg)}
+              onClick={(e) => {
+                e.stopPropagation()
+                onProcessPayment(pkg)
+              }}
             >
               <CreditCard className="h-3.5 w-3.5" />
-              Process Payment
+              Payment
             </Button>
           )}
 
@@ -331,7 +354,10 @@ const PackageCard = ({
               variant="outline"
               size="sm"
               className="gap-1.5"
-              onClick={() => onTransferPackage(pkg)}
+              onClick={(e) => {
+                e.stopPropagation()
+                onTransferPackage(pkg)
+              }}
               disabled={!canTransfer(pkg)}
               title={
                 canTransfer(pkg)
@@ -344,15 +370,26 @@ const PackageCard = ({
             </Button>
           )}
 
-          <Button
-            variant="ghost"
-            size="sm"
-            className="gap-1.5"
-            onClick={() => onViewPackage(pkg)}
-          >
-            <Eye className="h-3.5 w-3.5" />
-            Details
-          </Button>
+          {/* Certificate: only for fully paid, non-transferred packages */}
+          {!transferred && isFullyPaid && onDownloadCertificate && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-1.5"
+              disabled={downloadingCertificateId === pkg.id}
+              onClick={(e) => {
+                e.stopPropagation()
+                onDownloadCertificate(pkg)
+              }}
+            >
+              {downloadingCertificateId === pkg.id ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Download className="h-3.5 w-3.5" />
+              )}
+              Certificate
+            </Button>
+          )}
 
           {detail && (
             <Button
@@ -360,7 +397,10 @@ const PackageCard = ({
               size="icon"
               className="h-8 w-8 shrink-0"
               aria-label="View invoices"
-              onClick={() => onViewInvoices(detail)}
+              onClick={(e) => {
+                e.stopPropagation()
+                onViewInvoices(detail)
+              }}
             >
               <FileText className="h-4 w-4" />
             </Button>
@@ -380,6 +420,8 @@ const PackageCardList = ({
   onViewInvoices,
   onEditPackage,
   onTransferPackage,
+  onDownloadCertificate,
+  downloadingCertificateId,
 }: PackageCardListProps) => {
 
   return (
@@ -393,6 +435,8 @@ const PackageCardList = ({
           onViewInvoices={onViewInvoices}
           onEditPackage={onEditPackage}
           onTransferPackage={onTransferPackage}
+          onDownloadCertificate={onDownloadCertificate}
+          downloadingCertificateId={downloadingCertificateId}
         />
       ))}
     </div>

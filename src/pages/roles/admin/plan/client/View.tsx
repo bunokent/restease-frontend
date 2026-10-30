@@ -2,7 +2,6 @@ import { useState } from "react"
 import {
   Link,
   useLoaderData,
-  useNavigate,
   useRevalidator,
 } from "react-router-dom"
 import type { LoaderFunctionArgs } from "react-router-dom"
@@ -12,15 +11,14 @@ import { Button } from "@/components/ui/button"
 import {
   AlertTriangle,
   ArrowLeft,
-  ArrowRight,
   Ban,
   CheckCircle,
-  Download,
   Heart,
   Loader2,
   MapPin,
   Package,
   Pencil,
+  Plus,
   RefreshCw,
   TrendingUp,
   User,
@@ -32,14 +30,24 @@ import type {
   Client,
   ClientPackage,
   ClientPackageDetail,
+  TransferPackagePayload,
 } from "@/types/plan.type"
 import {
   downloadPackageCertificate,
+  downloadTransferForm,
   fetchClientById,
+  transferClientPackage,
   updateClientStatus,
 } from "@/services/plan.service"
 import { useAuth } from "@/contexts/AuthContext"
 import EditClientModal from "@/components/plan/clients/EditClientModal"
+import PackageCardList from "@/components/plan/client_packages/PackageCardList"
+import PackageDetailsModal from "@/components/plan/client_packages/PackageDetailsModal"
+import AddPackageModal from "@/components/plan/client_packages/AddPackageModal"
+import ProcessPaymentModal from "@/components/plan/client_packages/ProcessPaymentModal"
+import InvoicesModal from "@/components/plan/client_packages/InvoicesModal"
+import EditPackageModal from "@/components/plan/client_packages/EditPackageModal"
+import TransferPackageModal from "@/components/plan/clients/TransferPackageModal"
 import { formatPersonName } from "@/lib/string_helpers"
 
 export const clientViewLoader = async ({ params }: LoaderFunctionArgs) => {
@@ -53,73 +61,6 @@ export const clientViewLoader = async ({ params }: LoaderFunctionArgs) => {
     console.error("Failed to load client:", error)
     throw new Error("Failed to load client")
   }
-}
-
-type PackageStatus = ClientPackage["status"]
-
-const STATUS_CONFIG: Record<
-  PackageStatus,
-  {
-    label: string
-    badgeVariant: "default" | "secondary" | "destructive" | "outline"
-    cardClass: string
-    progressClass: string
-  }
-> = {
-  active: {
-    label: "Active",
-    badgeVariant: "default",
-    cardClass:
-      "border-green-300 bg-green-50/50 dark:border-green-800 dark:bg-green-950/20",
-    progressClass: "bg-green-500",
-  },
-  suspended: {
-    label: "Suspended",
-    badgeVariant: "destructive",
-    cardClass:
-      "border-amber-300 bg-amber-50/50 dark:border-amber-700 dark:bg-amber-950/20",
-    progressClass: "bg-amber-500",
-  },
-  transferred: {
-    label: "Transferred",
-    badgeVariant: "outline",
-    cardClass:
-      "border-blue-300 bg-blue-50/50 dark:border-blue-800 dark:bg-blue-950/20",
-    progressClass: "bg-blue-500",
-  },
-  ready_for_use: {
-    label: "Ready for Use",
-    badgeVariant: "default",
-    cardClass:
-      "border-emerald-300 bg-emerald-50/50 dark:border-emerald-800 dark:bg-emerald-950/20",
-    progressClass: "bg-emerald-500",
-  },
-  subject_for_approval: {
-    label: "Subject for Case Approval",
-    badgeVariant: "outline",
-    cardClass:
-      "border-amber-300 bg-amber-50/50 dark:border-amber-700 dark:bg-amber-950/20",
-    progressClass: "bg-emerald-500",
-  },
-  used: {
-    label: "Used",
-    badgeVariant: "secondary",
-    cardClass:
-      "border-slate-300 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-950/20",
-    progressClass: "bg-slate-500",
-  },
-}
-
-const getStatusConfig = (status: string | undefined | null) => {
-  const key = status?.toLowerCase() as PackageStatus
-  return (
-    STATUS_CONFIG[key] ?? {
-      label: status ? status.replace(/_/g, " ") : "Unknown",
-      badgeVariant: "secondary" as const,
-      cardClass: "border-muted bg-muted/5",
-      progressClass: "bg-muted-foreground",
-    }
-  )
 }
 
 const STATUS_STYLES: Record<
@@ -195,20 +136,35 @@ const formatCurrency = (amount: number | string | undefined): string => {
 const ViewClient = () => {
   const client = useLoaderData() as Client
   const { revalidate } = useRevalidator()
-  const navigate = useNavigate()
   const { user } = useAuth()
 
   const [isUpdating, setIsUpdating] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
+
+  // Package management
+  const [selectedPackage, setSelectedPackage] =
+    useState<ClientPackage | null>(null)
+  const [selectedDetail, setSelectedDetail] =
+    useState<ClientPackageDetail | null>(null)
+  const [showPaymentModal, setShowPaymentModal] = useState(false)
+  const [showAddPackageModal, setShowAddPackageModal] = useState(false)
+  const [showPackageDetails, setShowPackageDetails] = useState(false)
+  const [showInvoicesModal, setShowInvoicesModal] = useState(false)
+  const [showEditPackageModal, setShowEditPackageModal] = useState(false)
+  const [showTransferPackageModal, setShowTransferPackageModal] =
+    useState(false)
+  const [transferPackageTarget, setTransferPackageTarget] =
+    useState<ClientPackage | null>(null)
+  const [isDownloading, setIsDownloading] = useState(false)
+  const [confirmingTransfer, setConfirmingTransfer] = useState(false)
   const [downloadingCertificate, setDownloadingCertificate] = useState<
-    string | number | null
+    number | null
   >(null)
 
   const prefix = user!.active_role === "admin" ? "/admin" : "/frontdesk"
 
   const fullName = formatPersonName(client) || "Unnamed Client"
   const isActive = client.status?.toLowerCase() === "active"
-  const isDeceased = client.status?.toLowerCase() === "deceased"
   const isInactive = client.status?.toLowerCase() === "inactive"
   const statusLabel =
     client.status?.charAt(0).toUpperCase() + client.status?.slice(1) || "N/A"
@@ -243,17 +199,14 @@ const ViewClient = () => {
     }
   }
 
-  const handleDownloadCertificate = async (
-    packageId: number,
-    fileName: string
-  ) => {
-    setDownloadingCertificate(packageId)
+  const handleDownloadCertificate = async (pkg: ClientPackage) => {
+    setDownloadingCertificate(pkg.id)
     try {
-      const blob = await downloadPackageCertificate(client.id, packageId)
+      const blob = await downloadPackageCertificate(client.id, pkg.id)
       const url = URL.createObjectURL(blob)
       const a = document.createElement("a")
       a.href = url
-      a.download = fileName
+      a.download = `certificate-${client.l_name}-${pkg.id}.pdf`
       document.body.appendChild(a)
       a.click()
       a.remove()
@@ -266,43 +219,74 @@ const ViewClient = () => {
     }
   }
 
-  const getPaymentPercentage = (detail: ClientPackageDetail): number => {
-    if (detail.payment_progress !== undefined) {
-      return detail.payment_progress
-    }
-    const totalAmount = Number(detail.total_amount) || 0
-    const totalPaid =
-      detail.payment_invoices?.reduce(
-        (sum, inv) => sum + (Number(inv.amount_paid) || 0),
-        0
-      ) || 0
-    if (totalAmount === 0) return 0
-    return Math.round((totalPaid / totalAmount) * 100)
+  /* ---------- Package handlers ---------- */
+  const handleViewPackage = (pkg: ClientPackage): void => {
+    setSelectedPackage(pkg)
+    setShowPackageDetails(true)
   }
 
-  const getTotalPaid = (detail: ClientPackageDetail): number => {
-    if (detail.total_paid !== undefined) {
-      return detail.total_paid
-    }
-    return (
-      detail.payment_invoices?.reduce(
-        (sum, inv) => sum + (Number(inv.amount_paid) || 0),
-        0
-      ) || 0
-    )
+  const handleProcessPayment = (pkg: ClientPackage): void => {
+    setSelectedPackage(pkg)
+    setShowPaymentModal(true)
   }
 
-  const getRemainingBalance = (detail: ClientPackageDetail): number => {
-    if (detail.remaining_balance !== undefined) {
-      return detail.remaining_balance
+  const handleViewInvoices = (detail: ClientPackageDetail): void => {
+    setSelectedDetail(detail)
+    setShowInvoicesModal(true)
+  }
+
+  const handleEditPackage = (pkg: ClientPackage): void => {
+    setSelectedPackage(pkg)
+    setShowEditPackageModal(true)
+  }
+
+  const handleOpenTransfer = (pkg: ClientPackage) => {
+    setTransferPackageTarget(pkg)
+    setShowTransferPackageModal(true)
+  }
+
+  const handleDownloadTransferForm = async (pkg: ClientPackage) => {
+    try {
+      setIsDownloading(true)
+
+      const blob = await downloadTransferForm(client.id, pkg.id)
+
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = `transfer-form-${client.l_name}-${pkg.id}.pdf`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      toast.error("Failed to download transfer form")
+      console.error(error)
+    } finally {
+      setIsDownloading(false)
     }
-    const totalAmount = Number(detail.total_amount) || 0
-    const totalPaid =
-      detail.payment_invoices?.reduce(
-        (sum, inv) => sum + (Number(inv.amount_paid) || 0),
-        0
-      ) || 0
-    return totalAmount - totalPaid
+  }
+
+  const handleConfirmTransfer = async (
+    pkg: ClientPackage,
+    payload: TransferPackagePayload
+  ) => {
+    try {
+      setConfirmingTransfer(true)
+
+      await transferClientPackage(client.id, pkg.id, payload)
+
+      toast.success("Package transferred successfully")
+      setShowTransferPackageModal(false)
+      setTransferPackageTarget(null)
+
+      revalidate()
+    } catch (error) {
+      toast.error("Transfer failed")
+      console.error(error)
+    } finally {
+      setConfirmingTransfer(false)
+    }
   }
 
   const getBeneficiary = (): Beneficiary | null => {
@@ -380,6 +364,14 @@ const ViewClient = () => {
 
             <div className="flex shrink-0 flex-wrap items-center gap-2 sm:mt-1">
               <Button
+                size="sm"
+                className="gap-2"
+                onClick={() => setShowAddPackageModal(true)}
+              >
+                <Plus className="h-4 w-4" />
+                Add Package
+              </Button>
+              <Button
                 variant="outline"
                 size="sm"
                 className="gap-2"
@@ -422,19 +414,6 @@ const ViewClient = () => {
                       Deactivate
                     </>
                   )}
-                </Button>
-              ) : isDeceased ? (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="gap-2"
-                  onClick={() =>
-                    navigate(`${prefix}/clients/${client.id}/packages`)
-                  }
-                  disabled={isUpdating}
-                >
-                  <RefreshCw className="h-4 w-4" />
-                  Transfer Account
                 </Button>
               ) : null}
             </div>
@@ -604,164 +583,34 @@ const ViewClient = () => {
         )}
 
         {/* Packages Section */}
-        {packages.length > 0 && (
-          <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h4 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
-                <Package className="h-4 w-4" />
-                Packages ({packages.length})
-              </h4>
-              <Link to={`${prefix}/clients/${client.id}/packages`}>
-                <Button
-                  variant="default"
-                  size="sm"
-                  className="gap-2 bg-blue-600 hover:bg-blue-700"
-                >
-                  <Package className="h-3.5 w-3.5" />
-                  Manage Packages
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Button>
-              </Link>
+        <div className="space-y-3">
+          <h4 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+            <Package className="h-4 w-4" />
+            Packages ({packages.length})
+          </h4>
+
+          {packages.length > 0 ? (
+            <PackageCardList
+              packages={packages}
+              onViewPackage={handleViewPackage}
+              onProcessPayment={handleProcessPayment}
+              onViewInvoices={handleViewInvoices}
+              onEditPackage={handleEditPackage}
+              onTransferPackage={handleOpenTransfer}
+              onDownloadCertificate={handleDownloadCertificate}
+              downloadingCertificateId={downloadingCertificate}
+            />
+          ) : (
+            <div className="rounded-lg border border-dashed bg-muted/20 p-6 text-center">
+              <Package className="mx-auto h-8 w-8 text-muted-foreground/60" />
+              <p className="mt-2 text-sm font-medium">No packages yet</p>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Use the Add Package button above to enroll this client in a
+                service package.
+              </p>
             </div>
-
-            <div className="grid grid-cols-1 gap-3">
-              {packages.map((pkg: ClientPackage, index: number) => {
-                const detail = pkg.details?.[0]
-                const paymentPercentage = detail
-                  ? getPaymentPercentage(detail)
-                  : 0
-                const totalPaid = detail ? getTotalPaid(detail) : 0
-                const remainingBalance = detail
-                  ? getRemainingBalance(detail)
-                  : 0
-
-                const statusConfig = getStatusConfig(pkg.status)
-
-                return (
-                  <div
-                    key={pkg.id || index}
-                    className={`rounded-lg border p-4 transition-all ${statusConfig.cardClass}`}
-                  >
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <Package className="h-4 w-4 shrink-0 text-muted-foreground" />
-                          <span className="truncate font-medium">
-                            {pkg.service_package?.name || `Package ${index + 1}`}
-                          </span>
-                          <Badge
-                            variant={statusConfig.badgeVariant}
-                            className="shrink-0 text-xs"
-                          >
-                            {statusConfig.label}
-                          </Badge>
-                        </div>
-
-                        {pkg.service_package?.description && (
-                          <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">
-                            {pkg.service_package.description}
-                          </p>
-                        )}
-
-                        <div className="mt-1 flex flex-wrap gap-3 text-xs text-muted-foreground">
-                          <span>Quantity: {pkg.quantity}</span>
-                          {detail && (
-                            <>
-                              <span>
-                                Payment Frequency:{" "}
-                                {detail.payment_frequency?.replace(
-                                  /_/g,
-                                  " "
-                                ) || "N/A"}
-                              </span>
-                              <span>
-                                Service:{" "}
-                                {detail.service_status?.replace(/_/g, " ") ||
-                                  "N/A"}
-                              </span>
-                            </>
-                          )}
-                        </div>
-
-                        {/* Inline beneficiary preview (single) */}
-                        {detail?.beneficiary && (
-                          <div className="mt-2 flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <Heart className="h-3 w-3 shrink-0 text-rose-500" />
-                            <span className="truncate">
-                              Beneficiary:{" "}
-                              <span className="font-medium text-foreground">
-                                {detail.beneficiary.name}
-                              </span>
-                              {detail.beneficiary.beneficiary_relationship && (
-                                <span className="text-muted-foreground">
-                                  {" "}
-                                  ({detail.beneficiary.beneficiary_relationship})
-                                </span>
-                              )}
-                            </span>
-                          </div>
-                        )}
-                      </div>
-
-                      <div className="flex shrink-0 items-center gap-4">
-                        {detail && (
-                          <div className="text-right">
-                            <div className="flex items-center gap-2">
-                              <span className="text-sm font-medium">
-                                {paymentPercentage}% Paid
-                              </span>
-                              <div className="h-2 w-20 overflow-hidden rounded-full bg-muted">
-                                <div
-                                  className={`h-full transition-all ${statusConfig.progressClass}`}
-                                  style={{
-                                    width: `${Math.min(
-                                      paymentPercentage,
-                                      100
-                                    )}%`,
-                                  }}
-                                />
-                              </div>
-                            </div>
-                            <div className="mt-1 flex gap-2 text-xs">
-                              <span className="text-green-600">
-                                Paid: {formatCurrency(totalPaid)}
-                              </span>
-                              <span className="text-amber-600">
-                                Remaining: {formatCurrency(remainingBalance)}
-                              </span>
-                            </div>
-
-                            {detail.payment_status === "fully_paid" && (
-                              <Button
-                                size="sm"
-                                variant="default"
-                                className="mt-2 gap-2 bg-emerald-600 text-white hover:bg-emerald-700"
-                                disabled={downloadingCertificate === pkg.id}
-                                onClick={() =>
-                                  handleDownloadCertificate(
-                                    pkg.id,
-                                    `certificate-${client.l_name}-${pkg.id}.pdf`
-                                  )
-                                }
-                              >
-                                {downloadingCertificate === pkg.id ? (
-                                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                                ) : (
-                                  <Download className="h-3.5 w-3.5" />
-                                )}
-                                Download Certificate
-                              </Button>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
-        )}
+          )}
+        </div>
 
         <div className="flex flex-wrap items-center gap-2 border-t pt-4">
           <span className="text-xs text-muted-foreground">
@@ -780,6 +629,66 @@ const ViewClient = () => {
           )}
         </div>
       </div>
+
+      {/* ---------- Package modals ---------- */}
+      <PackageDetailsModal
+        open={showPackageDetails}
+        onOpenChange={setShowPackageDetails}
+        selectedPackage={selectedPackage}
+        formatDate={formatDate}
+        formatCurrency={formatCurrency}
+      />
+
+      <AddPackageModal
+        open={showAddPackageModal}
+        onOpenChange={setShowAddPackageModal}
+        clientId={client.id}
+        clientName={fullName}
+        onSuccess={() => {
+          revalidate()
+        }}
+      />
+
+      <ProcessPaymentModal
+        open={showPaymentModal}
+        onOpenChange={setShowPaymentModal}
+        selectedPackage={selectedPackage}
+        formatCurrency={formatCurrency}
+        onSuccess={() => {
+          revalidate()
+        }}
+      />
+
+      <InvoicesModal
+        open={showInvoicesModal}
+        onOpenChange={setShowInvoicesModal}
+        selectedDetail={selectedDetail}
+        packages={packages}
+        formatDate={formatDate}
+        formatCurrency={formatCurrency}
+      />
+
+      <EditPackageModal
+        open={showEditPackageModal}
+        onClose={() => setShowEditPackageModal(false)}
+        clientPackage={selectedPackage}
+        onSuccess={() => {
+          revalidate()
+        }}
+      />
+
+      <TransferPackageModal
+        open={showTransferPackageModal}
+        onClose={() => {
+          setShowTransferPackageModal(false)
+          setTransferPackageTarget(null)
+        }}
+        client={client}
+        clientPackage={transferPackageTarget}
+        onDownload={handleDownloadTransferForm}
+        onConfirm={handleConfirmTransfer}
+        submitting={isDownloading || confirmingTransfer}
+      />
 
       <EditClientModal
         open={editOpen}
