@@ -45,7 +45,25 @@ const emptyForm = (roleId: number): CreatePayRateRequest => ({
   effective_to: "",
 })
 
-const PayRateDialog = ({ open, setOpen, role, payRate }: Props) => {
+/**
+ * The feedback line under a field. It always reserves its height, so revealing
+ * an error never pushes the surrounding fields around (mirrors the employee
+ * form's `FieldError`).
+ */
+function FieldFeedback({ error, hint }: { error?: string; hint?: string }) {
+  return (
+    <p
+      className={cn(
+        "min-h-[1.125rem] text-xs leading-[1.125rem] break-words",
+        error ? "text-red-500" : "text-muted-foreground"
+      )}
+    >
+      {error ?? hint ?? ""}
+    </p>
+  )
+}
+
+const PayRatesDialog = ({ open, setOpen, role, payRate }: Props) => {
   const isEdit = Boolean(payRate)
 
   const [data, setData] = useState<CreatePayRateRequest>(() =>
@@ -172,12 +190,7 @@ const PayRateDialog = ({ open, setOpen, role, payRate }: Props) => {
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               <div className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <Label htmlFor="day_rate">Day Rate{rateUnit}</Label>
-                  {errors?.day_rate && (
-                    <p className="text-sm text-red-400">{errors.day_rate[0]}</p>
-                  )}
-                </div>
+                <Label htmlFor="day_rate">Day Rate{rateUnit}</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -189,17 +202,11 @@ const PayRateDialog = ({ open, setOpen, role, payRate }: Props) => {
                   onChange={handleChange}
                   aria-invalid={!!errors?.day_rate}
                 />
+                <FieldFeedback error={errors?.day_rate?.[0]} />
               </div>
 
               <div className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <Label htmlFor="night_rate">Night Rate{rateUnit}</Label>
-                  {errors?.night_rate && (
-                    <p className="text-sm text-red-400">
-                      {errors.night_rate[0]}
-                    </p>
-                  )}
-                </div>
+                <Label htmlFor="night_rate">Night Rate{rateUnit}</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -211,25 +218,21 @@ const PayRateDialog = ({ open, setOpen, role, payRate }: Props) => {
                   onChange={handleChange}
                   aria-invalid={!!errors?.night_rate}
                 />
-                <p className="text-xs text-muted-foreground">
-                  {hourly
-                    ? "Charged per hour worked (retrieved_at → arrived_at). Leave blank for no night differential."
-                    : "Leave blank for flat-rate roles with no shift differential."}
-                </p>
+                <FieldFeedback
+                  error={errors?.night_rate?.[0]}
+                  hint={
+                    hourly
+                      ? "Charged per hour worked (retrieved_at → arrived_at). Leave blank for no night differential."
+                      : "Leave blank for flat-rate roles with no shift differential."
+                  }
+                />
               </div>
             </div>
 
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
               {/* Effective From */}
               <div className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <Label htmlFor="effective_from">Effective From</Label>
-                  {errors?.effective_from && (
-                    <p className="text-sm text-red-400">
-                      {errors.effective_from[0]}
-                    </p>
-                  )}
-                </div>
+                <Label htmlFor="effective_from">Effective From</Label>
                 <Popover open={openFrom} onOpenChange={setOpenFrom}>
                   <PopoverTrigger
                     render={
@@ -269,18 +272,12 @@ const PayRateDialog = ({ open, setOpen, role, payRate }: Props) => {
                     />
                   </PopoverContent>
                 </Popover>
+                <FieldFeedback error={errors?.effective_from?.[0]} />
               </div>
 
               {/* Effective To */}
               <div className="space-y-2">
-                <div className="flex items-center gap-2">
-                  <Label htmlFor="effective_to">Effective To</Label>
-                  {errors?.effective_to && (
-                    <p className="text-sm text-red-400">
-                      {errors.effective_to[0]}
-                    </p>
-                  )}
-                </div>
+                <Label htmlFor="effective_to">Effective To</Label>
                 <Popover open={openTo} onOpenChange={setOpenTo}>
                   <PopoverTrigger
                     render={
@@ -320,9 +317,10 @@ const PayRateDialog = ({ open, setOpen, role, payRate }: Props) => {
                     />
                   </PopoverContent>
                 </Popover>
-                <p className="text-xs text-muted-foreground">
-                  Leave blank for the current/ongoing rate.
-                </p>
+                <FieldFeedback
+                  error={errors?.effective_to?.[0]}
+                  hint="Leave blank for the current/ongoing rate."
+                />
               </div>
             </div>
           </div>
@@ -360,4 +358,4 @@ const PayRateDialog = ({ open, setOpen, role, payRate }: Props) => {
   )
 }
 
-export default PayRateDialog
+export default PayRatesDialog

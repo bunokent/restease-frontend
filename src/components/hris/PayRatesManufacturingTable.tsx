@@ -62,7 +62,7 @@ function activeRate(
  * its own carpenter / painter / designer rate, so the table joins every
  * casket to its currently-in-effect rates.
  */
-const ManufacturingPayRatesTable = ({
+const PayRatesManufacturingTable = ({
   caskets,
   payRates,
   manufacturingRoles,
@@ -193,4 +193,4 @@ const ManufacturingPayRatesTable = ({
   )
 }
 
-export default ManufacturingPayRatesTable
+export default PayRatesManufacturingTable

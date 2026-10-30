@@ -213,6 +213,8 @@ export const fetchPayslips = async (params: {
 export const fetchPayrollPeriods = async (params?: {
   search?: string
   status?: string
+  year?: string | number
+  month?: string | number
   page?: string | number
   per_page?: string | number
 }) => {

@@ -4,7 +4,11 @@ import { AdminPermission } from "@/constants/Permissions.ts"
 import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
 import Home from "@/pages/roles/admin/Home.tsx"
 import AdminNotificationsIndex from "@/pages/roles/admin/notifications/Index.tsx"
-import { Navigate, type RouteObject } from "react-router-dom"
+import {
+  Navigate,
+  type LoaderFunctionArgs,
+  type RouteObject,
+} from "react-router-dom"
 import AdminLayout from "@/layouts/AdminLayout.tsx"
 import PurchaseRequestIndex from "@/pages/roles/admin/purchase_orders/Index.tsx"
 import { poIndexLoader } from "@/pages/roles/pc/purchase_orders/Index.tsx"
@@ -54,21 +58,21 @@ import RolesIndex, {
 } from "@/pages/roles/hr/roles/Index.tsx"
 import PayRatesIndex, {
   payRatesLoader,
-} from "@/pages/roles/hr/PayRates.tsx"
+} from "@/pages/roles/admin/pay_rates/Index.tsx"
 // Admin shares the HR task-based payroll pages (role-aware links keep the
 // navigation under /admin).
 import PayrollPeriods, {
   payrollPeriodsLoader,
-} from "@/pages/roles/hr/Payroll.tsx"
+} from "@/pages/roles/hr/payroll_periods/Index.tsx"
 import PayrollPeriodDetails, {
   payrollPeriodDetailsLoader,
-} from "@/pages/roles/hr/PayrollPeriodDetails.tsx"
+} from "@/pages/roles/hr/payroll_periods/Details.tsx"
 import PayslipDetails, {
   payslipDetailsLoader,
-} from "@/pages/roles/hr/PayslipDetails.tsx"
+} from "@/pages/roles/hr/payslip_history/Details.tsx"
 import PayslipHistory, {
   payslipHistoryLoader,
-} from "@/pages/roles/hr/PayslipHistory.tsx"
+} from "@/pages/roles/hr/payslip_history/Index.tsx"
 
 import ManufacturingIndex from "@/pages/roles/admin/manufacturing/Index.tsx"
 import ManufacturingDetails from "@/pages/roles/admin/manufacturing/Details.tsx"
@@ -132,7 +136,7 @@ const manufacturingIndexLoader = async () => {
   }
 }
 
-const manufacturingDetailsLoader = async ({ params }: any) => {
+const manufacturingDetailsLoader = async ({ params }: LoaderFunctionArgs) => {
   return await fetchJobOrder(Number(params.id))
 }
 

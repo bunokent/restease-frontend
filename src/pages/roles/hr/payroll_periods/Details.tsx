@@ -215,6 +215,8 @@ const PayrollPeriodDetails = () => {
   const [editDisbursement, setEditDisbursement] =
     useState<CashDisbursementRequest | null>(null)
   const [openEditDisbursement, setOpenEditDisbursement] = useState(false)
+  const [confirmClose, setConfirmClose] = useState(false)
+  const [closing, setClosing] = useState(false)
 
   if (!data?.period) {
     return (
@@ -343,9 +345,6 @@ const PayrollPeriodDetails = () => {
       setUpdatingPeriod(false)
     }
   }
-
-  const [confirmClose, setConfirmClose] = useState(false)
-  const [closing, setClosing] = useState(false)
 
   const handleClosePeriod = async () => {
     const hasUnpaid = (data?.payslips ?? []).some(
@@ -537,8 +536,31 @@ const PayrollPeriodDetails = () => {
         </div>
       </div>
 
-      {!isClosed && !allFinalized && (
-        <div className="mb-4 flex items-center justify-end gap-4">
+      {/* Filters live outside the table; the search sits inside it. */}
+      <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+        <Select
+          value={roleFilter}
+          onValueChange={(value) => setRoleFilter(value ?? "all")}
+        >
+          <SelectTrigger className="h-9 w-full cursor-pointer text-sm sm:w-[150px]">
+            <SelectValue>
+              {roleFilter === "all"
+                ? "All Roles"
+                : (ROLE_FILTERS.find((role) => role.value === roleFilter)
+                    ?.label ?? "All Roles")}
+            </SelectValue>
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">All Roles</SelectItem>
+            {ROLE_FILTERS.map((role) => (
+              <SelectItem key={role.value} value={role.value}>
+                {role.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+
+        {!isClosed && !allFinalized && (
           <Button
             size="sm"
             className="cursor-pointer"
@@ -552,8 +574,8 @@ const PayrollPeriodDetails = () => {
             )}
             Sync
           </Button>
-        </div>
-      )}
+        )}
+      </div>
 
       <Card className="gap-0 overflow-hidden py-0">
         <CardHeader className="flex flex-col gap-4 border-b px-6 sm:flex-row sm:items-center sm:justify-between">
@@ -565,48 +587,24 @@ const PayrollPeriodDetails = () => {
             </Badge>
           </CardTitle>
 
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-            <Select
-              value={roleFilter}
-              onValueChange={(value) => setRoleFilter(value ?? "all")}
-            >
-              <SelectTrigger className="h-9 w-full cursor-pointer text-sm sm:w-[150px]">
-                <SelectValue>
-                  {roleFilter === "all"
-                    ? "All Roles"
-                    : (ROLE_FILTERS.find((role) => role.value === roleFilter)
-                        ?.label ?? "All Roles")}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Roles</SelectItem>
-                {ROLE_FILTERS.map((role) => (
-                  <SelectItem key={role.value} value={role.value}>
-                    {role.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-
-            <div className="relative w-full sm:w-64">
-              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={searchInput}
-                onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Search employee name..."
-                className="h-9 pr-9 pl-9"
-              />
-              {searchInput && (
-                <button
-                  type="button"
-                  onClick={() => setSearchInput("")}
-                  className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
-                  aria-label="Clear search"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              )}
-            </div>
+          <div className="relative w-full sm:w-64">
+            <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              value={searchInput}
+              onChange={(event) => setSearchInput(event.target.value)}
+              placeholder="Search employee name..."
+              className="h-9 pr-9 pl-9"
+            />
+            {searchInput && (
+              <button
+                type="button"
+                onClick={() => setSearchInput("")}
+                className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
+                aria-label="Clear search"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            )}
           </div>
         </CardHeader>
 

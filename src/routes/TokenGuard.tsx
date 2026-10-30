@@ -1,9 +1,8 @@
 import { validateToken } from "@/services/auth.service.ts"
 import { useEffect, useState } from "react"
-import { Navigate, Outlet, useSearchParams } from "react-router-dom"
+import { Outlet, useSearchParams } from "react-router-dom"
 import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
 import { useAuth } from "@/contexts/AuthContext.tsx"
-import { ROLE_ROUTES } from "@/routes/roleroutes.ts"
 import BadRequest from "@/pages/errors/BadRequest.tsx"
 
 const TokenGuard = () => {

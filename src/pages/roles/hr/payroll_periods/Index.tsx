@@ -24,7 +24,6 @@ import {
   SelectContent,
   SelectItem,
   SelectTrigger,
-  SelectValue,
 } from "@/components/ui/select.tsx"
 import {
   Table,
@@ -35,7 +34,7 @@ import {
   TableRow,
 } from "@/components/ui/table.tsx"
 import PaginationFooter from "@/components/requisition/PaginationFooter.tsx"
-import { fetchPayrollPeriods, fetchPayRates, generatePayslipDrafts } from "@/services/hris.service.ts"
+import { fetchPayrollPeriods, generatePayslipDrafts } from "@/services/hris.service.ts"
 import { useAuth } from "@/contexts/AuthContext"
 import type { PayrollPeriodsPagination, PayrollSyncResult, PayRateIndex } from "@/types/hris.type.ts"
 import { formatPeriodRange } from "@/lib/week.ts"
@@ -170,18 +169,20 @@ const PayrollPeriods = () => {
     navigate(`?${params.toString()}`)
   }
 
-  const handleYearChange = (value: string) => {
-    setYearFilter(value)
-    navigateWith({ year: value === "all" ? null : value })
+  const handleYearChange = (value: string | null) => {
+    const next = value ?? "all"
+    setYearFilter(next)
+    navigateWith({ year: next === "all" ? null : next })
   }
 
-  const handleMonthChange = (value: string) => {
-    setMonthFilter(value)
-    navigateWith({ month: value === "all" ? null : value })
+  const handleMonthChange = (value: string | null) => {
+    const next = value ?? "all"
+    setMonthFilter(next)
+    navigateWith({ month: next === "all" ? null : next })
   }
 
-  const handleStatusChange = (value: string) => {
-    navigateWith({ status: value === "all" ? null : value })
+  const handleStatusChange = (value: string | null) => {
+    navigateWith({ status: !value || value === "all" ? null : value })
   }
 
   const handlePageChange = (page: number) => {
@@ -437,7 +438,7 @@ const PayrollPeriods = () => {
                       </Badge>
                     </TableCell>
                     <TableCell className="text-center text-sm">
-                      {(period as any).payslips_count ?? "—"}
+                      {period.payslips_count ?? "—"}
                     </TableCell>
                     <TableCell className="pr-6 text-right">
                       <Button

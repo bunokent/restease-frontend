@@ -36,9 +36,9 @@ import type {
 import { cn } from "@/lib/utils"
 import type { AxiosError } from "axios"
 import PayRatesTable from "@/components/hris/PayRatesTable.tsx"
-import ManufacturingPayRatesTable from "@/components/hris/ManufacturingPayRatesTable.tsx"
-import PayRateDialog from "@/components/hris/PayRateDialog.tsx"
-import CasketPayRateDialog from "@/components/hris/CasketPayRateDialog.tsx"
+import PayRatesManufacturingTable from "@/components/hris/PayRatesManufacturingTable.tsx"
+import PayRatesDialog from "@/components/hris/PayRatesDialog.tsx"
+import PayRatesCasketDialog from "@/components/hris/PayRatesCasketDialog.tsx"
 import PayrollSettingsDialog from "@/components/hris/PayrollSettingsDialog.tsx"
 
 const MONTHS = [
@@ -230,7 +230,7 @@ const PayRatesPage = () => {
 
           <div>
             <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
-              Human Resources
+              Administration
             </p>
             <h1 className="mt-1 flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-4xl">
               <Coins className="h-7 w-7 text-primary sm:h-8 sm:w-8" />
@@ -409,7 +409,7 @@ const PayRatesPage = () => {
           </div>
         )
       ) : (
-        <ManufacturingPayRatesTable
+        <PayRatesManufacturingTable
           caskets={caskets}
           payRates={manufacturingRates}
           manufacturingRoles={manufacturingRoles}
@@ -417,7 +417,7 @@ const PayRatesPage = () => {
         />
       )}
 
-      <PayRateDialog
+      <PayRatesDialog
         key={
           editingRate ? editingRate.id : `new-${rateDialogRole?.id ?? "none"}`
         }
@@ -427,7 +427,7 @@ const PayRatesPage = () => {
         payRate={editingRate}
       />
 
-      <CasketPayRateDialog
+      <PayRatesCasketDialog
         key={activeCasket?.id ?? "casket"}
         open={openCasketDialog}
         setOpen={setOpenCasketDialog}

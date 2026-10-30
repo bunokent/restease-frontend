@@ -94,7 +94,7 @@ function FieldFeedback({ error, hint }: { error?: string; hint?: string }) {
  * painter and designer each get their own rate (with its own effective
  * window), recorded here just like the role-based pay rates elsewhere.
  */
-const CasketPayRateDialog = ({
+const PayRatesCasketDialog = ({
   open,
   setOpen,
   casket,
@@ -460,4 +460,4 @@ const CasketPayRateDialog = ({
   )
 }
 
-export default CasketPayRateDialog
+export default PayRatesCasketDialog
