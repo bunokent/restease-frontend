@@ -25,7 +25,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog.tsx"
@@ -149,7 +148,7 @@ const PayRateDialog = ({ open, setOpen, role, payRate }: Props) => {
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="flex max-h-[90vh] flex-col gap-0 p-0 sm:max-w-lg">
+      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-lg">
         <DialogHeader className="border-b px-6 py-5">
           <DialogTitle className="text-xl">
             {isEdit ? "Edit Pay Rate" : "New Pay Rate"}
@@ -328,16 +327,21 @@ const PayRateDialog = ({ open, setOpen, role, payRate }: Props) => {
             </div>
           </div>
 
-          <DialogFooter className="border-t bg-muted/30 px-6 py-4 sm:justify-end">
+          <div className="flex shrink-0 items-center justify-end gap-2 border-t bg-muted/30 px-6 py-4">
             <Button
               type="button"
               variant="outline"
+              className="cursor-pointer"
               onClick={() => handleOpenChange(false)}
               disabled={loading}
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={loading}>
+            <Button
+              type="submit"
+              className="cursor-pointer"
+              disabled={loading}
+            >
               {loading ? (
                 <div className="flex items-center gap-2">
                   {isEdit ? "Saving" : "Creating"}
@@ -349,7 +353,7 @@ const PayRateDialog = ({ open, setOpen, role, payRate }: Props) => {
                 "Create Pay Rate"
               )}
             </Button>
-          </DialogFooter>
+          </div>
         </form>
       </DialogContent>
     </Dialog>

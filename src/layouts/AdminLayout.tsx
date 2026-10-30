@@ -69,6 +69,14 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     title: "Pay Rates",
     subtitle: "Day & night rates per role",
   },
+  payroll: {
+    title: "Task-based Payroll",
+    subtitle: "Generate & manage payslips",
+  },
+  "payroll/history": {
+    title: "Payslip History",
+    subtitle: "Browse & search past payslips",
+  },
 }
 
 function resolveMeta(pathname: string) {

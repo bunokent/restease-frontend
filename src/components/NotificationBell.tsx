@@ -1,7 +1,7 @@
 import { useNavigate, useLocation } from "react-router-dom"
 import {
   Bell, CheckCheck, FileText, CheckCircle2, Info, XCircle, PackageCheck,
-  UserPlus, UserMinus, Banknote, CalendarDays
+  UserPlus, UserMinus, Banknote
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -28,9 +28,7 @@ const ICONS: Record<string, React.ReactNode> = {
   request_cancelled: <XCircle className="h-4 w-4" />,
   employee_added: <UserPlus className="h-4 w-4" />,
   employee_status_changed: <UserMinus className="h-4 w-4" />,
-  payroll_generated: <CalendarDays className="h-4 w-4" />,
-  payslip_finalized: <CheckCircle2 className="h-4 w-4" />,
-  payslip_paid: <Banknote className="h-4 w-4" />,
+  cash_disbursement: <Banknote className="h-4 w-4" />,
   announcement: <Bell className="h-4 w-4" />,
   request_item_approved: <CheckCircle2 className="h-4 w-4" />,
   request_item_declined: <XCircle className="h-4 w-4" />,
@@ -50,9 +48,7 @@ const COLORS: Record<string, string> = {
   request_cancelled: "bg-zinc-500/10 text-zinc-500",
   employee_added: "bg-teal-500/10 text-teal-500",
   employee_status_changed: "bg-orange-500/10 text-orange-500",
-  payroll_generated: "bg-indigo-500/10 text-indigo-500",
-  payslip_finalized: "bg-blue-500/10 text-blue-500",
-  payslip_paid: "bg-green-500/10 text-green-500",
+  cash_disbursement: "bg-cyan-500/10 text-cyan-500",
   announcement: "bg-blue-500/10 text-blue-500",
   request_item_approved: "bg-green-500/10 text-green-500",
   request_item_declined: "bg-red-500/10 text-red-500",

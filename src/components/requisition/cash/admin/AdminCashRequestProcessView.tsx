@@ -70,6 +70,7 @@ import { toast } from "sonner";
 import type { AxiosError } from "axios";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
+import { useNavigate } from "react-router-dom";
 
 import CashRequestHistory from "../CashRequestHistory";
 import {
@@ -277,6 +278,8 @@ export default function AdminCashRequestProcessView({
     // The signed-in admin — the requester's name is skipped in the trail when
     // the admin is the one who filed the request.
     const { user } = useAuth();
+    const navigate = useNavigate();
+    const roleBase = user?.active_role === "admin" ? "/admin" : "/hr";
     const currentEmployeeId = user?.employee?.id ?? null;
 
     const isDisbursement = kind === "disbursement";
@@ -364,6 +367,14 @@ export default function AdminCashRequestProcessView({
     const hasForm = !!request.form_generated_at;
     const canReturn = isPending || isAwaiting;
     const hasRelease = detail.releaseAmount !== null;
+    // Payroll-category disbursements settle a payroll period; link straight to it.
+    const payrollPeriodId = isDisbursement
+        ? ((request as CashDisbursementRequest).payroll_period_id ?? null)
+        : null;
+    const showPayrollLink =
+        isDisbursement &&
+        (detail.category ?? "").trim().toLowerCase() === "payroll" &&
+        !!payrollPeriodId;
     // A release may be recorded while the request is approved, and corrected
     // later on — but never once the transaction is closed.
     const canRelease =
@@ -761,6 +772,22 @@ export default function AdminCashRequestProcessView({
                                 </Button>
                             )}
                         </div>
+
+                        {showPayrollLink && (
+                            <Button
+                                variant="outline"
+                                className="border-primary/30 bg-primary/5 text-primary hover:bg-primary/10 hover:text-primary"
+                                disabled={loading}
+                                onClick={() =>
+                                    navigate(
+                                        `${roleBase}/payroll/${payrollPeriodId}`
+                                    )
+                                }
+                            >
+                                <ReceiptText className="mr-1 h-4 w-4" />
+                                View Payroll Details
+                            </Button>
+                        )}
                     </div>
                 </div>
 

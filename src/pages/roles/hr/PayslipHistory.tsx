@@ -7,7 +7,12 @@ import {
 } from "react-router-dom"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
-import { Card, CardContent } from "@/components/ui/card.tsx"
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card.tsx"
 import { Input } from "@/components/ui/input.tsx"
 import {
   Select,
@@ -28,6 +33,7 @@ import PaginationFooter from "@/components/requisition/PaginationFooter.tsx"
 import { formatPeriodRange } from "@/lib/week.ts"
 import { cn } from "@/lib/utils"
 import { fetchPayslipHistory } from "@/services/hris.service.ts"
+import { useAuth } from "@/contexts/AuthContext"
 import type { Payslip, PayslipHistoryPagination } from "@/types/hris.type.ts"
 import type { AxiosError } from "axios"
 import {
@@ -42,6 +48,7 @@ import {
   ReceiptText,
   Search,
   User,
+  X,
 } from "lucide-react"
 
 const PER_PAGE = 8
@@ -66,6 +73,14 @@ const YEARS = (() => {
 
   return Array.from({ length: 5 }, (_, index) => String(current - index))
 })()
+
+// The roles offered in the history filter, defaulting to "All".
+const ROLE_FILTERS = [
+  { value: "carpenter", label: "Carpenter" },
+  { value: "painter", label: "Painter" },
+  { value: "driver", label: "Driver" },
+  { value: "designer", label: "Designer" },
+]
 
 type PayslipStatus = "draft" | "finalized" | "paid" | "void"
 
@@ -111,6 +126,7 @@ const formatPeso = (value: string | number) =>
 interface PayslipHistoryData {
   pagination: PayslipHistoryPagination | null
   search: string
+  role: string
   month: string
   year: string
 }
@@ -120,12 +136,14 @@ export const payslipHistoryLoader = async ({ request }: LoaderFunctionArgs) => {
   try {
     const url = new URL(request.url)
     const search = url.searchParams.get("search") ?? ""
+    const role = url.searchParams.get("role") ?? ""
     const month = url.searchParams.get("month") ?? ""
     const year = url.searchParams.get("year") ?? ""
     const page = url.searchParams.get("page") ?? "1"
 
     const response = await fetchPayslipHistory({
       search: search || undefined,
+      role: role || undefined,
       month: month || undefined,
       year: year || undefined,
       page,
@@ -135,6 +153,7 @@ export const payslipHistoryLoader = async ({ request }: LoaderFunctionArgs) => {
     return {
       pagination: response.data as PayslipHistoryPagination,
       search,
+      role,
       month,
       year,
     }
@@ -144,6 +163,7 @@ export const payslipHistoryLoader = async ({ request }: LoaderFunctionArgs) => {
     return {
       pagination: null,
       search: "",
+      role: "",
       month: "",
       year: "",
     } as PayslipHistoryData
@@ -159,6 +179,9 @@ const PayslipHistoryPage = () => {
   const data = useLoaderData<PayslipHistoryData>()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const { user } = useAuth()
+  const roleBase = user?.active_role === "admin" ? "/admin" : "/hr"
+  const isAdmin = user?.active_role === "admin"
 
   const pagination = data.pagination
   const payslips = pagination?.data ?? []
@@ -184,19 +207,23 @@ const PayslipHistoryPage = () => {
     navigateWith({ search: searchInput.trim() })
   }
 
-  const handleMonthChange = (value: string) => {
-    navigateWith({ month: value === "all" ? null : value })
+  const handleRoleChange = (value: string | null) => {
+    navigateWith({ role: !value || value === "all" ? null : value })
   }
 
-  const handleYearChange = (value: string) => {
-    navigateWith({ year: value === "all" ? null : value })
+  const handleMonthChange = (value: string | null) => {
+    navigateWith({ month: !value || value === "all" ? null : value })
+  }
+
+  const handleYearChange = (value: string | null) => {
+    navigateWith({ year: !value || value === "all" ? null : value })
   }
 
   const handlePageChange = (page: number) => {
     navigateWith({ page: String(page) })
   }
 
-  const hasFilters = Boolean(data.search || data.month || data.year)
+  const hasFilters = Boolean(data.search || data.role || data.month || data.year)
 
   return (
     <div className="container mx-auto max-w-6xl px-4 py-8">
@@ -218,7 +245,7 @@ const PayslipHistoryPage = () => {
 
           <div>
             <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
-              Human Resources
+              {isAdmin ? "Administration" : "Human Resources"}
             </p>
             <h1 className="mt-1 flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-4xl">
               <FileText className="h-7 w-7 text-primary sm:h-8 sm:w-8" />
@@ -227,8 +254,8 @@ const PayslipHistoryPage = () => {
           </div>
 
           <p className="max-w-xl text-sm text-muted-foreground">
-            Browse every generated payslip, filter by payroll month or year, and
-            search by payslip number.
+            Browse every generated payslip, search by payslip number or employee
+            name, and filter by role, month or year.
           </p>
         </div>
 
@@ -252,69 +279,114 @@ const PayslipHistoryPage = () => {
         </div>
       </div>
 
-      {/* ─── Filters ─── */}
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <form
-          className="relative w-full sm:max-w-xs"
-          onSubmit={handleSearchSubmit}
-        >
-          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={searchInput}
-            placeholder="Search payslip number…"
-            className="h-9 pl-9 text-sm"
-            onChange={(event) => setSearchInput(event.target.value)}
-          />
-        </form>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Select value={data.month || "all"} onValueChange={handleMonthChange}>
-            <SelectTrigger className="h-9 w-[140px] cursor-pointer text-xs">
-              <CalendarDays className="mr-1.5 h-3.5 w-3.5" />
-              <span>{data.month && data.month !== "all" ? MONTHS[Number(data.month) - 1] : "All"}</span>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Months</SelectItem>
-              {MONTHS.map((month, index) => (
-                <SelectItem key={month} value={String(index + 1)}>
-                  {month}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select value={data.year || "all"} onValueChange={handleYearChange}>
-            <SelectTrigger className="h-9 w-[110px] cursor-pointer text-xs">
-              <span>{data.year && data.year !== "all" ? data.year : "All"}</span>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">All Years</SelectItem>
-              {YEARS.map((year) => (
-                <SelectItem key={year} value={year}>
-                  {year}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          {hasFilters && (
-            <Button
-              size="sm"
-              variant="ghost"
-              className="cursor-pointer text-muted-foreground"
-              onClick={() => {
-                setSearchInput("")
-                navigate({})
-              }}
-            >
-              Clear filters
-            </Button>
-          )}
-        </div>
-      </div>
-
       {/* ─── History table ─── */}
       <Card className="gap-0 overflow-hidden py-0">
+        <CardHeader className="flex flex-col gap-4 border-b px-6 lg:flex-row lg:items-center lg:justify-between">
+          <CardTitle className="flex items-center gap-2 text-base font-semibold">
+            <FileText className="h-4 w-4 text-primary" />
+            Payslip History
+            <Badge variant="outline" className="rounded-full text-xs font-medium">
+              {pagination?.total ?? 0}
+            </Badge>
+          </CardTitle>
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center">
+            <form
+              className="relative w-full sm:w-64"
+              onSubmit={handleSearchSubmit}
+            >
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={searchInput}
+                placeholder="Search payslip # or employee..."
+                className="h-9 pr-9 pl-9"
+                onChange={(event) => setSearchInput(event.target.value)}
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchInput("")
+                    navigateWith({ search: null })
+                  }}
+                  className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
+                  aria-label="Clear search"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </form>
+
+            <Select value={data.role || "all"} onValueChange={handleRoleChange}>
+              <SelectTrigger className="h-9 w-full cursor-pointer text-sm sm:w-[140px]">
+                <SelectValue>
+                  {data.role && data.role !== "all"
+                    ? (ROLE_FILTERS.find((role) => role.value === data.role)
+                        ?.label ?? "All Roles")
+                    : "All Roles"}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Roles</SelectItem>
+                {ROLE_FILTERS.map((role) => (
+                  <SelectItem key={role.value} value={role.value}>
+                    {role.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={data.month || "all"} onValueChange={handleMonthChange}>
+              <SelectTrigger className="h-9 w-full cursor-pointer text-sm sm:w-[130px]">
+                <CalendarDays className="mr-1.5 h-3.5 w-3.5" />
+                <SelectValue>
+                  {data.month && data.month !== "all"
+                    ? MONTHS[Number(data.month) - 1]
+                    : "All Months"}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Months</SelectItem>
+                {MONTHS.map((month, index) => (
+                  <SelectItem key={month} value={String(index + 1)}>
+                    {month}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select value={data.year || "all"} onValueChange={handleYearChange}>
+              <SelectTrigger className="h-9 w-full cursor-pointer text-sm sm:w-[110px]">
+                <SelectValue>
+                  {data.year && data.year !== "all" ? data.year : "All Years"}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Years</SelectItem>
+                {YEARS.map((year) => (
+                  <SelectItem key={year} value={year}>
+                    {year}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            {hasFilters && (
+              <Button
+                size="sm"
+                variant="ghost"
+                className="cursor-pointer text-muted-foreground"
+                onClick={() => {
+                  setSearchInput("")
+                  navigate({})
+                }}
+              >
+                Clear filters
+              </Button>
+            )}
+          </div>
+        </CardHeader>
+
         <CardContent className="p-0">
           {!pagination ? (
             <div className="flex flex-col items-center gap-2 py-16 text-center text-muted-foreground">
@@ -346,7 +418,7 @@ const PayslipHistoryPage = () => {
                     Net Pay
                   </TableHead>
                   <TableHead className="w-[130px]">Status</TableHead>
-                  <TableHead className="w-[120px] pr-6 text-right">
+                  <TableHead className="w-[90px] pr-6 text-right">
                     Actions
                   </TableHead>
                 </TableRow>
@@ -369,7 +441,9 @@ const PayslipHistoryPage = () => {
                       </div>
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground">
-                      {payslip.role?.display_name ?? payslip.payroll_period?.role?.display_name ?? "—"}
+                      {payslip.role?.display_name ??
+                        payslip.payroll_period?.role?.display_name ??
+                        "—"}
                     </TableCell>
                     <TableCell className="text-sm whitespace-nowrap text-muted-foreground">
                       {payslip.payroll_period
@@ -394,16 +468,21 @@ const PayslipHistoryPage = () => {
                         {statusLabel(payslip.status)}
                       </Badge>
                     </TableCell>
-                    <TableCell className="pr-6 text-right">
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        className="cursor-pointer gap-1"
-                        onClick={() => navigate(`/hr/payslips/${payslip.id}`)}
-                      >
-                        <Eye className="h-4 w-4" />
-                        View
-                      </Button>
+                    <TableCell className="pr-6">
+                      <div className="flex items-center justify-end">
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          className="h-8 w-8 cursor-pointer"
+                          title="View payslip"
+                          onClick={() =>
+                            navigate(`${roleBase}/payroll/payslip/${payslip.id}`)
+                          }
+                        >
+                          <Eye className="h-4 w-4" />
+                          <span className="sr-only">View</span>
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}

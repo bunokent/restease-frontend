@@ -255,10 +255,10 @@ export const updatePayrollPeriod = async (id: string, data: { start_date: string
 }
 
 /**
- * Refresh the draft payslips of every payroll role in the period. Roles
+ * Sync the draft payslips of every payroll role in the period. Roles
  * without an active pay rate are skipped and reported back.
  */
-export const refreshPayroll = async (periodId: string) => {
+export const syncPayroll = async (periodId: string) => {
   try {
     const response = await api.post(`/api/payrolls/period/${periodId}`)
 
@@ -271,11 +271,12 @@ export const refreshPayroll = async (periodId: string) => {
 }
 
 /**
- * Paginated payslip history — filterable by month / year and searchable by
- * payslip number.
+ * Paginated payslip history — filterable by month / year / role and searchable
+ * by payslip number or the employee's name.
  */
 export const fetchPayslipHistory = async (params?: {
   search?: string
+  role?: string
   month?: string | number
   year?: string | number
   page?: string | number
@@ -316,7 +317,7 @@ export const generatePayslipDrafts = async (data: GeneratePayrollRequest) => {
   }
 }
 
-// refreshPayslipItems removed; use refreshPayroll.
+// refreshPayslipItems removed; use syncPayroll.
 
 export const updatePayslipDeductions = async (
   id: string,
@@ -336,6 +337,21 @@ export const updatePayslipDeductions = async (
 export const finalizePayslip = async (id: string) => {
   try {
     const response = await api.patch(`/api/payrolls/${id}/finalize`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+/**
+ * Unlock a finalized payslip, returning it to draft so it can be edited again.
+ */
+export const unfinalizePayslip = async (id: string) => {
+  try {
+    const response = await api.patch(`/api/payrolls/${id}/unfinalize`)
 
     if (response.status === 200) {
       return response.data

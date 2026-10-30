@@ -17,15 +17,20 @@ import { suppliersLoader } from "@/pages/roles/pc/supplier/Index.tsx"
 import { supplierItemsLoader } from "@/pages/roles/pc/supplier/items/Index.tsx"
 import SupplierItemUpdate from "@/pages/roles/admin/supplier/items/Update.tsx"
 import ClientIndex from "@/pages/roles/admin/plan/client/Index"
-import ItemsInventoryIndex from "@/pages/roles/admin/inventory/items/Index.tsx"
-import ItemsInventoryDetails from "@/pages/roles/admin/inventory/items/Details"
-import { inventoryItemsLoader } from "@/pages/roles/pc/inventory/items/Index"
-import { inventoryItemLoader } from "@/pages/roles/pc/inventory/items/Details"
+// Admin reuses the PC/HR pages directly (no redundant re-export files).
+import ItemsInventoryIndex, {
+  inventoryItemsLoader,
+} from "@/pages/roles/pc/inventory/items/Index"
+import ItemsInventoryDetails, {
+  inventoryItemLoader,
+} from "@/pages/roles/pc/inventory/items/Details"
 
-import CasketsInventoryIndex from "@/pages/roles/admin/inventory/caskets/Index.tsx"
-import CasketsInventoryDetails from "@/pages/roles/admin/inventory/caskets/Details.tsx"
-import { casketsInventoryLoader } from "@/pages/roles/pc/inventory/caskets/Index"
-import { inventoryCasketLoader } from "@/pages/roles/pc/inventory/caskets/Details"
+import CasketsInventoryIndex, {
+  casketsInventoryLoader,
+} from "@/pages/roles/pc/inventory/caskets/Index"
+import CasketsInventoryDetails, {
+  inventoryCasketLoader,
+} from "@/pages/roles/pc/inventory/caskets/Details"
 
 import { clientsLoader } from "@/pages/roles/admin/plan/client/Index"
 import { clientPackagesLoader } from "@/pages/roles/admin/plan/client/client_packages/Index"
@@ -40,16 +45,30 @@ import AnnouncementsIndex from "@/pages/roles/admin/announcement/Index"
 // ✅ EMPLOYEE & ROLES IMPORTS
 import EmpIndex, {
   empIndexLoader,
-} from "@/pages/roles/admin/employees/Index.tsx"
+} from "@/pages/roles/hr/employees/Index.tsx"
 import EmpDetails, {
   empDetailsLoader,
-} from "@/pages/roles/admin/employees/Details.tsx"
+} from "@/pages/roles/hr/employees/Details.tsx"
 import RolesIndex, {
   employeesRolesLoader,
-} from "@/pages/roles/admin/roles/Index.tsx"
+} from "@/pages/roles/hr/roles/Index.tsx"
 import PayRatesIndex, {
   payRatesLoader,
-} from "@/pages/roles/admin/pay_rates/Index.tsx"
+} from "@/pages/roles/hr/PayRates.tsx"
+// Admin shares the HR task-based payroll pages (role-aware links keep the
+// navigation under /admin).
+import PayrollPeriods, {
+  payrollPeriodsLoader,
+} from "@/pages/roles/hr/Payroll.tsx"
+import PayrollPeriodDetails, {
+  payrollPeriodDetailsLoader,
+} from "@/pages/roles/hr/PayrollPeriodDetails.tsx"
+import PayslipDetails, {
+  payslipDetailsLoader,
+} from "@/pages/roles/hr/PayslipDetails.tsx"
+import PayslipHistory, {
+  payslipHistoryLoader,
+} from "@/pages/roles/hr/PayslipHistory.tsx"
 
 import ManufacturingIndex from "@/pages/roles/admin/manufacturing/Index.tsx"
 import ManufacturingDetails from "@/pages/roles/admin/manufacturing/Details.tsx"
@@ -182,6 +201,34 @@ export const adminRoutes: RouteObject = {
               index: true,
               Component: PayRatesIndex,
               loader: payRatesLoader,
+            },
+          ],
+        },
+        {
+          path: "payroll",
+          element: (
+            <PermissionRoute permission={AdminPermission.CAN_MANAGE_PAYROLL} />
+          ),
+          children: [
+            {
+              index: true,
+              Component: PayrollPeriods,
+              loader: payrollPeriodsLoader,
+            },
+            {
+              path: "history",
+              Component: PayslipHistory,
+              loader: payslipHistoryLoader,
+            },
+            {
+              path: ":id",
+              Component: PayrollPeriodDetails,
+              loader: payrollPeriodDetailsLoader,
+            },
+            {
+              path: "payslip/:id",
+              Component: PayslipDetails,
+              loader: payslipDetailsLoader,
             },
           ],
         },

@@ -11,6 +11,7 @@ import {
   Hash,
   Loader2,
   Pencil,
+  ReceiptText,
   RotateCcw,
   Tag,
   User,
@@ -56,6 +57,8 @@ interface Props {
   onChanged?: () => void
   /** Ask the parent to open the update / resubmit dialog for this request. */
   onEdit: (request: CashDisbursementRequest) => void
+  /** Jump to the payroll period this payroll-category request settles. */
+  onViewPayroll?: (periodId: string) => void
 }
 
 function extractErrorMessage(error: unknown): string {
@@ -115,6 +118,7 @@ const HrCashDisbursementViewDialog = ({
   currentEmployeeId,
   onChanged,
   onEdit,
+  onViewPayroll,
 }: Props) => {
   const [loading, setLoading] = useState(false)
 
@@ -130,6 +134,11 @@ const HrCashDisbursementViewDialog = ({
   const canCancel = isOwner && (isPending || isReturned)
   const canEdit = isOwner && (isPending || isReturned)
   const canDownloadForm = !!request.form_generated_at
+  const isPayrollCategory =
+    request.expense_category.trim().toLowerCase() === "payroll"
+  const payrollPeriodId = request.payroll_period_id
+  const showPayrollLink =
+    isPayrollCategory && !!payrollPeriodId && !!onViewPayroll
 
   const close = () => {
     if (!loading) onOpenChange(false)
@@ -202,6 +211,21 @@ const HrCashDisbursementViewDialog = ({
               {request.purpose}
             </p>
           </div>
+
+          {showPayrollLink && (
+            <Button
+              variant="outline"
+              className="relative mt-3 w-full cursor-pointer border-primary/30 bg-primary/5 text-primary hover:bg-primary/10 hover:text-primary"
+              disabled={loading}
+              onClick={() => {
+                onViewPayroll?.(payrollPeriodId as string)
+                onOpenChange(false)
+              }}
+            >
+              <ReceiptText className="mr-2 h-4 w-4" />
+              View Payroll Details
+            </Button>
+          )}
         </div>
 
         {/* ── Scrollable body ─────────────────────────────────── */}

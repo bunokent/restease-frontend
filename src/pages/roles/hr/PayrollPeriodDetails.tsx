@@ -7,7 +7,15 @@ import {
 } from "react-router-dom"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
-import { Card, CardContent } from "@/components/ui/card.tsx"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx"
+import { Input } from "@/components/ui/input.tsx"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select.tsx"
 import { Spinner } from "@/components/ui/spinner.tsx"
 import {
   Table,
@@ -23,8 +31,9 @@ import { cn } from "@/lib/utils"
 import {
   fetchPayrollPeriod,
   finalizePayslip,
+  unfinalizePayslip,
   markPayslipPaid,
-  refreshPayroll,
+  syncPayroll,
   downloadPayslipPdf,
   updatePayrollPeriod,
   closePayrollPeriod,
@@ -41,18 +50,21 @@ import {
   BadgeCheck,
   Banknote,
   CalendarDays,
-  CheckCircle2,
   Clock,
   Download,
   Edit,
+  Eye,
   FileText,
   Lock,
   PencilLine,
   ReceiptText,
   RefreshCw,
+  Search,
   Send,
+  Unlock,
   User,
   Wallet,
+  X,
 } from "lucide-react"
 import PayrollAdjustmentDialog from "@/components/hris/PayrollAdjustmentDialog.tsx"
 import PayrollDisbursementDialog from "@/components/hris/PayrollDisbursementDialog.tsx"
@@ -72,7 +84,6 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog.tsx"
-import { Input } from "@/components/ui/input.tsx"
 import { Label } from "@/components/ui/label.tsx"
 import {
   Dialog,
@@ -147,6 +158,14 @@ const joinRoleNames = (names: string[]) => {
   return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`
 }
 
+// Roles offered in the payslip table's role filter, defaulting to "All".
+const ROLE_FILTERS = [
+  { value: "carpenter", label: "Carpenter" },
+  { value: "painter", label: "Painter" },
+  { value: "driver", label: "Driver" },
+  { value: "designer", label: "Designer" },
+]
+
 // eslint-disable-next-line react-refresh/only-export-components
 export const payrollPeriodDetailsLoader = async ({
   params,
@@ -171,9 +190,14 @@ const PayrollPeriodDetails = () => {
   const back = useGoBack()
   const revalidator = useRevalidator()
   const { user } = useAuth()
+  const roleBase = user?.active_role === "admin" ? "/admin" : "/hr"
 
-  const [refreshing, setRefreshing] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const [searchInput, setSearchInput] = useState("")
+  const [roleFilter, setRoleFilter] = useState("all")
   const [finalizingId, setFinalizingId] = useState<string | null>(null)
+  const [unfinalizingId, setUnfinalizingId] = useState<string | null>(null)
+  const [confirmUnfinalize, setConfirmUnfinalize] = useState<Payslip | null>(null)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const [openAdjustment, setOpenAdjustment] = useState(false)
   const [editingPayslip, setEditingPayslip] = useState<Payslip | null>(null)
@@ -251,17 +275,51 @@ const PayrollPeriodDetails = () => {
     ? cashStatusStyle(disbursement.status, "disbursement")
     : null
 
-  const handleRefresh = async () => {
+  // Client-side search + role filter for the payslips table — kept local so
+  // narrowing the list never refetches the period.
+  const normalizedSearch = searchInput.trim().toLowerCase()
+  const filteredPayslips = payslips.filter((payslip) => {
+    if (roleFilter !== "all" && (payslip.role?.name ?? "") !== roleFilter) {
+      return false
+    }
+
+    if (!normalizedSearch) return true
+
+    const first = (payslip.employee?.f_name ?? "").toLowerCase()
+    const last = (payslip.employee?.l_name ?? "").toLowerCase()
+
+    return (
+      first.includes(normalizedSearch) ||
+      last.includes(normalizedSearch) ||
+      `${first} ${last}`.includes(normalizedSearch)
+    )
+  })
+
+  const handleSync = async () => {
     if (isClosed) return
-    setRefreshing(true)
+    setSyncing(true)
     try {
-      await refreshPayroll(period.id)
-      toast.success("Payslip items refreshed")
+      const response = await syncPayroll(period.id)
+      toast.success(response?.message || "Payslips synced")
       revalidator.revalidate()
     } catch (error) {
-      toast.error(resolveErrorMessage(error, "Failed to refresh"))
+      toast.error(resolveErrorMessage(error, "Failed to sync"))
     } finally {
-      setRefreshing(false)
+      setSyncing(false)
+    }
+  }
+
+  const handleUnfinalize = async (target: Payslip) => {
+    setUnfinalizingId(target.id)
+    try {
+      const response = await unfinalizePayslip(target.id)
+      toast.success(response?.message)
+      revalidator.revalidate()
+    } catch (error) {
+      toast.error(resolveErrorMessage(error, "Failed to unlock payslip"))
+    } finally {
+      setUnfinalizingId(null)
+      setConfirmUnfinalize(null)
     }
   }
 
@@ -479,25 +537,79 @@ const PayrollPeriodDetails = () => {
         </div>
       </div>
 
-      <div className="mb-4 flex items-center justify-end gap-4">
-        {!isClosed && (
+      {!isClosed && !allFinalized && (
+        <div className="mb-4 flex items-center justify-end gap-4">
           <Button
             size="sm"
             className="cursor-pointer"
-            disabled={refreshing}
-            onClick={handleRefresh}
+            disabled={syncing}
+            onClick={handleSync}
           >
-            {refreshing ? (
+            {syncing ? (
               <Spinner className="mr-2" />
             ) : (
               <RefreshCw className="mr-2 h-4 w-4" />
             )}
-            Refresh
+            Sync
           </Button>
-        )}
-      </div>
+        </div>
+      )}
 
       <Card className="gap-0 overflow-hidden py-0">
+        <CardHeader className="flex flex-col gap-4 border-b px-6 sm:flex-row sm:items-center sm:justify-between">
+          <CardTitle className="flex items-center gap-2 text-base font-semibold">
+            <ReceiptText className="h-4 w-4 text-primary" />
+            Payslips
+            <Badge variant="outline" className="rounded-full text-xs font-medium">
+              {payslips.length}
+            </Badge>
+          </CardTitle>
+
+          <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <Select
+              value={roleFilter}
+              onValueChange={(value) => setRoleFilter(value ?? "all")}
+            >
+              <SelectTrigger className="h-9 w-full cursor-pointer text-sm sm:w-[150px]">
+                <SelectValue>
+                  {roleFilter === "all"
+                    ? "All Roles"
+                    : (ROLE_FILTERS.find((role) => role.value === roleFilter)
+                        ?.label ?? "All Roles")}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Roles</SelectItem>
+                {ROLE_FILTERS.map((role) => (
+                  <SelectItem key={role.value} value={role.value}>
+                    {role.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <div className="relative w-full sm:w-64">
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={searchInput}
+                onChange={(event) => setSearchInput(event.target.value)}
+                placeholder="Search employee name..."
+                className="h-9 pr-9 pl-9"
+              />
+              {searchInput && (
+                <button
+                  type="button"
+                  onClick={() => setSearchInput("")}
+                  className="absolute top-1/2 right-3 -translate-y-1/2 text-muted-foreground transition hover:text-foreground"
+                  aria-label="Clear search"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          </div>
+        </CardHeader>
+
         <CardContent className="p-0">
           {rolesWithoutPayRate.length > 0 && (
             <div className="flex items-start gap-3 border-b bg-amber-500/5 px-6 py-3">
@@ -516,7 +628,15 @@ const PayrollPeriodDetails = () => {
               <p className="text-lg font-medium">No payslips in this period</p>
               <p className="text-sm">
                 No payslip found. No active pay rate for a role or no tasks completed. Add an active pay rate
-                and click Refresh.
+                and click Sync.
+              </p>
+            </div>
+          ) : filteredPayslips.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 py-16 text-center text-muted-foreground">
+              <Search className="h-12 w-12 opacity-30" />
+              <p className="text-lg font-medium">No matching payslips</p>
+              <p className="text-sm">
+                No payslips match your search or role filter.
               </p>
             </div>
           ) : (
@@ -534,10 +654,11 @@ const PayrollPeriodDetails = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {payslips.map((payslip) => {
+                {filteredPayslips.map((payslip) => {
                   const isDraft = payslip.status === "draft"
                   const isFinalized = payslip.status === "finalized"
                   const isFinalizing = finalizingId === payslip.id
+                  const isUnfinalizing = unfinalizingId === payslip.id
                   const isDownloading = downloadingId === payslip.id
                   const empName = payslip.employee
                     ? `${payslip.employee.f_name} ${payslip.employee.l_name}`.trim()
@@ -567,62 +688,96 @@ const PayrollPeriodDetails = () => {
                           {statusLabel(payslip.status)}
                         </Badge>
                       </TableCell>
-                      <TableCell className="pr-6 text-right">
-                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      <TableCell className="pr-6">
+                        <div className="flex items-center justify-end gap-1 whitespace-nowrap">
                           <Button
-                            size="sm"
+                            size="icon"
                             variant="outline"
-                            className="cursor-pointer"
-                            onClick={() => navigate(`/hr/payslips/${payslip.id}`)}
+                            className="h-8 w-8 cursor-pointer"
+                            title="View payslip"
+                            onClick={() =>
+                              navigate(`${roleBase}/payroll/payslip/${payslip.id}`)
+                            }
                           >
-                            View
+                            <Eye className="h-4 w-4" />
+                            <span className="sr-only">View</span>
                           </Button>
+
                           {isDraft && (
                             <>
                               <Button
-                                size="sm"
+                                size="icon"
                                 variant="outline"
-                                className="cursor-pointer"
+                                className="h-8 w-8 cursor-pointer"
+                                title="Deductions"
                                 onClick={() => {
                                   setEditingPayslip(payslip)
                                   setOpenAdjustment(true)
                                 }}
                               >
-                                Deductions
+                                <PencilLine className="h-4 w-4" />
+                                <span className="sr-only">Deductions</span>
                               </Button>
                               <Button
-                                size="sm"
-                                className="cursor-pointer"
+                                size="icon"
+                                className="h-8 w-8 cursor-pointer"
+                                title="Finalize (lock)"
                                 disabled={isFinalizing}
                                 onClick={() => setConfirmFinalize(payslip)}
                               >
-                                {isFinalizing ? <Spinner className="mr-1" /> : <CheckCircle2 className="mr-1 h-3.5 w-3.5" />}
-                                Finalize
+                                {isFinalizing ? (
+                                  <Spinner className="h-4 w-4" />
+                                ) : (
+                                  <Lock className="h-4 w-4" />
+                                )}
+                                <span className="sr-only">Finalize</span>
                               </Button>
                             </>
                           )}
+
                           {isFinalized && (
                             <>
                               <Button
-                                size="sm"
-                                className="cursor-pointer"
+                                size="icon"
+                                className="h-8 w-8 cursor-pointer"
+                                title="Mark as paid"
                                 onClick={() => {
                                   setPaidDate(formatDateInput(new Date()))
                                   setConfirmMarkPaid(payslip)
                                 }}
                               >
-                                <Banknote className="mr-1 h-3.5 w-3.5" />
-                                Mark as Paid
+                                <Banknote className="h-4 w-4" />
+                                <span className="sr-only">Mark as paid</span>
                               </Button>
                               <Button
                                 size="sm"
                                 variant="outline"
-                                className="cursor-pointer"
+                                className="cursor-pointer gap-1"
+                                title="Download payslip form"
                                 disabled={isDownloading}
                                 onClick={() => handleDownload(payslip)}
                               >
-                                {isDownloading ? <Spinner className="mr-1" /> : <Download className="mr-1 h-3.5 w-3.5" />}
-                                Download
+                                {isDownloading ? (
+                                  <Spinner className="h-4 w-4" />
+                                ) : (
+                                  <Download className="h-4 w-4" />
+                                )}
+                                Form
+                              </Button>
+                              <Button
+                                size="icon"
+                                variant="outline"
+                                className="h-8 w-8 cursor-pointer border-amber-500/40 text-amber-600 hover:bg-amber-50 hover:text-amber-700 dark:text-amber-400 dark:hover:bg-amber-950/30"
+                                title="Unlock (revert to draft)"
+                                disabled={isUnfinalizing}
+                                onClick={() => setConfirmUnfinalize(payslip)}
+                              >
+                                {isUnfinalizing ? (
+                                  <Spinner className="h-4 w-4" />
+                                ) : (
+                                  <Unlock className="h-4 w-4" />
+                                )}
+                                <span className="sr-only">Unlock</span>
                               </Button>
                             </>
                           )}
@@ -679,6 +834,9 @@ const PayrollPeriodDetails = () => {
           setEditDisbursement(request)
           setOpenEditDisbursement(true)
         }}
+        onViewPayroll={(periodId) =>
+          navigate(`${roleBase}/payroll/${periodId}`)
+        }
       />
 
       <HrCashDisbursementResubmitDialog
@@ -700,6 +858,32 @@ const PayrollPeriodDetails = () => {
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction disabled={finalizingId !== null} onClick={() => confirmFinalize && handleFinalize(confirmFinalize)}>
               {finalizingId !== null ? "Finalizing…" : "Finalize"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={confirmUnfinalize !== null}
+        onOpenChange={(open) => !open && setConfirmUnfinalize(null)}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Unlock this payslip?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This payslip will be reverted to draft and its payslip number
+              cleared, so it can be edited again.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={unfinalizingId !== null}
+              onClick={() =>
+                confirmUnfinalize && handleUnfinalize(confirmUnfinalize)
+              }
+            >
+              {unfinalizingId !== null ? "Unlocking…" : "Unlock"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

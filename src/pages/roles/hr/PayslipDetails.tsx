@@ -151,8 +151,14 @@ const resolveErrorMessage = (error: unknown, fallback: string) => {
 const isBodyRetrieval = (item: PayslipItem) =>
   item.source_type?.endsWith("BodyRetrievalRecord") ?? false
 
+/** The casket a manufacturing task produced — its rate is per casket. */
+const casketType = (item: PayslipItem) =>
+  item.source?.casket_request?.casket?.type ?? null
+
 const taskName = (item: PayslipItem) =>
-  isBodyRetrieval(item) ? "Body Retrieval" : "Manufactured Casket"
+  isBodyRetrieval(item)
+    ? "Body Retrieval"
+    : (casketType(item) ?? "Manufactured Casket")
 
 const taskReference = (item: PayslipItem) =>
   isBodyRetrieval(item)

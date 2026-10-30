@@ -35,6 +35,8 @@ import {
   Church,
   ChevronDown,
   Coins,
+  History,
+  ReceiptText,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -52,6 +54,8 @@ interface SidebarNavItem {
   /** Key used to resolve a live notification count for this entry. */
   data: string
   permission: string | null
+  /** Paths that start with `url` but should NOT mark this entry active. */
+  exclude?: string[]
 }
 
 interface SidebarNavGroup {
@@ -222,6 +226,21 @@ const sidebarGroups: SidebarNavGroup[] = [
         permission: AdminPermission.CAN_MANAGE_ROLES,
       },
       {
+        name: "Task-based Payroll",
+        url: "/admin/payroll",
+        icon: <ReceiptText />,
+        data: "payroll",
+        permission: AdminPermission.CAN_MANAGE_PAYROLL,
+        exclude: ["/admin/payroll/history", "/admin/payroll/payslip/"],
+      },
+      {
+        name: "Payslip History",
+        url: "/admin/payroll/history",
+        icon: <History />,
+        data: "payroll-history",
+        permission: AdminPermission.CAN_MANAGE_PAYROLL,
+      },
+      {
         name: "Pay Rates",
         url: "/admin/pay-rates",
         icon: <Coins />,
@@ -370,9 +389,15 @@ const AdminSidebar = () => {
                   <SidebarGroupContent>
                     <SidebarMenu className="gap-1">
                       {items.map((item) => {
+                        const excluded = (item.exclude ?? []).some(
+                          (path) =>
+                            pathname === path ||
+                            pathname.startsWith(path + "/")
+                        )
                         const isActive =
-                          pathname === item.url ||
-                          pathname.startsWith(item.url + "/")
+                          !excluded &&
+                          (pathname === item.url ||
+                            pathname.startsWith(item.url + "/"))
                         const notif = notifFor(item.data)
                         const showBadge =
                           notif !== null && notif !== undefined && notif > 0

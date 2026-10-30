@@ -172,6 +172,8 @@ export interface EditRoleRequest {
 
 export interface CreatePayRateRequest {
   role_id: number
+  /** Set for manufacturing roles — the casket the rate applies to. */
+  casket_id?: number | null
   day_rate: string | number
   night_rate?: string | number | null
   effective_from: string
@@ -180,6 +182,7 @@ export interface CreatePayRateRequest {
 
 export interface EditPayRateRequest {
   role_id: number
+  casket_id?: number | null
   day_rate: string | number
   night_rate?: string | number | null
   effective_from: string
@@ -233,9 +236,24 @@ export interface PayRateRole {
   display_name: string
 }
 
+/**
+ * A manufactured casket, listed on the pay rates page so each one can carry
+ * its own manufacturing rates.
+ */
+export interface PayRateCasket {
+  id: number
+  name: string
+  type: string
+  color: string
+  size: string
+  price: number
+}
+
 export interface PayRate {
   id: string
   role_id: number
+  /** The casket a manufacturing rate is tied to (null for role-wide rates). */
+  casket_id: number | null
   day_rate: string
   night_rate: string | null
   effective_from: string
@@ -245,6 +263,7 @@ export interface PayRate {
 
   // relationships
   role?: PayRateRole
+  casket?: PayRateCasket | null
   created_by?: Employee
 }
 
@@ -275,6 +294,8 @@ export interface EmployeeRolePagination extends Pagination {
 export interface PayRateIndex {
   pay_rates: PayRate[]
   roles: PayRateRole[]
+  /** Manufactured (non-purchasable) caskets that carry their own rates. */
+  caskets?: PayRateCasket[]
 }
 
 /**
@@ -386,6 +407,14 @@ export interface PayslipItem {
  * casket (carpenters, painters, designers). Only the fields of the matching
  * source type are present.
  */
+/** The casket behind a manufacturing task (priced at its own pay rate). */
+export interface PayslipItemCasket {
+  id: number
+  type: string
+  color: string
+  size: string
+}
+
 export interface PayslipItemSource {
   id: string
 
@@ -399,6 +428,7 @@ export interface PayslipItemSource {
   carpented?: string | null
   painted?: string | null
   designed?: string | null
+  casket_request?: { casket?: PayslipItemCasket | null } | null
 }
 
 export interface Payslip {

@@ -36,6 +36,7 @@ import {
 } from "@/components/ui/table.tsx"
 import PaginationFooter from "@/components/requisition/PaginationFooter.tsx"
 import { fetchPayrollPeriods, fetchPayRates, generatePayslipDrafts } from "@/services/hris.service.ts"
+import { useAuth } from "@/contexts/AuthContext"
 import type { PayrollPeriodsPagination, PayrollSyncResult, PayRateIndex } from "@/types/hris.type.ts"
 import { formatPeriodRange } from "@/lib/week.ts"
 import type { AxiosError } from "axios"
@@ -120,6 +121,8 @@ const PayrollPeriods = () => {
   const data = useLoaderData<PayrollPeriodsData>()
   const navigate = useNavigate()
   const [searchParams] = useSearchParams()
+  const { user } = useAuth()
+  const roleBase = user?.active_role === "admin" ? "/admin" : "/hr"
 
   const periodsPagination = data.periods
   const periods = periodsPagination?.data ?? []
@@ -237,7 +240,7 @@ const PayrollPeriods = () => {
       setOpenCreate(false)
       const periodId = (response?.data as PayrollSyncResult | undefined)?.period?.id
       if (periodId) {
-        navigate(`/hr/payroll/${periodId}`)
+        navigate(`${roleBase}/payroll/${periodId}`)
       } else {
         navigate(0)
       }
@@ -441,7 +444,7 @@ const PayrollPeriods = () => {
                         size="sm"
                         variant="outline"
                         className="cursor-pointer"
-                        onClick={() => navigate(`/hr/payroll/${period.id}`)}
+                        onClick={() => navigate(`${roleBase}/payroll/${period.id}`)}
                       >
                         View
                       </Button>

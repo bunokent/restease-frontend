@@ -13,6 +13,7 @@ import {
   XCircle,
   PackageCheck,
   Ban,
+  Banknote,
 } from "lucide-react"
 import { useNotificationsContext } from "@/contexts/NotificationsContext"
 import type { AppNotification, NotificationType } from "@/types/notification.types"
@@ -33,9 +34,7 @@ const ICONS: Record<NotificationType, React.ReactNode> = {
   request_cancelled: <Ban className="h-5 w-5" />,
   employee_added: <CheckCircle2 className="h-5 w-5" />,
   employee_status_changed: <Info className="h-5 w-5" />,
-  payroll_generated: <FileText className="h-5 w-5" />,
-  payslip_finalized: <CheckCircle2 className="h-5 w-5" />,
-  payslip_paid: <PackageCheck className="h-5 w-5" />,
+  cash_disbursement: <Banknote className="h-5 w-5" />,
   request_item_approved: <CheckCircle2 className="h-5 w-5" />,
   request_item_declined: <XCircle className="h-5 w-5" />,
   request_item_changed: <Info className="h-5 w-5" />,
@@ -62,9 +61,7 @@ const COLORS: Record<NotificationType, string> = {
   request_cancelled: "bg-zinc-500/10 text-zinc-500",
   employee_added: "bg-blue-500/10 text-blue-500",
   employee_status_changed: "bg-purple-500/10 text-purple-500",
-  payroll_generated: "bg-indigo-500/10 text-indigo-500",
-  payslip_finalized: "bg-green-500/10 text-green-500",
-  payslip_paid: "bg-emerald-500/10 text-emerald-500",
+  cash_disbursement: "bg-cyan-500/10 text-cyan-500",
   request_item_approved: "bg-green-500/10 text-green-500",
   request_item_declined: "bg-red-500/10 text-red-500",
   request_item_changed: "bg-amber-500/10 text-amber-500",

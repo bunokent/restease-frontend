@@ -69,17 +69,8 @@ export default function PayrollDisbursementTable({
     isOwner(request) &&
     (request.status === "pending" || request.status === "returned")
 
-  const reasonText = (request: CashDisbursementRequest) => {
-    if (request.status === "returned") {
-      return request.return_reason ?? "—"
-    }
-
-    if (request.status === "rejected") {
-      return request.rejection_reason ?? "—"
-    }
-
-    return request.remarks ?? "—"
-  }
+  const remarksText = (request: CashDisbursementRequest) =>
+    request.remarks ?? "—"
 
   return (
     <div className="mt-6 space-y-4">
@@ -125,7 +116,7 @@ export default function PayrollDisbursementTable({
                 </TableHead>
                 <TableHead>
                   <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                    Reason
+                    Remarks
                   </span>
                 </TableHead>
                 <TableHead className="pr-6 text-right">
@@ -160,8 +151,8 @@ export default function PayrollDisbursementTable({
               ) : (
                 requests.map((request) => {
                   const status = cashStatusStyle(request.status, "disbursement")
-                  const reason = reasonText(request)
-                  const hasReason = reason !== "—"
+                  const remarks = remarksText(request)
+                  const hasRemarks = remarks !== "—"
                   const modifiable = canModify(request)
                   const isReturned = request.status === "returned"
 
@@ -212,17 +203,13 @@ export default function PayrollDisbursementTable({
 
                       <TableCell className="max-w-xs">
                         <span
-                          title={hasReason ? reason : undefined}
+                          title={hasRemarks ? remarks : undefined}
                           className={cn(
                             "line-clamp-2 text-sm",
-                            !hasReason && "text-muted-foreground",
-                            request.status === "returned" &&
-                              "text-orange-600 dark:text-orange-400",
-                            request.status === "rejected" &&
-                              "text-red-600 dark:text-red-400"
+                            !hasRemarks && "text-muted-foreground"
                           )}
                         >
-                          {reason}
+                          {remarks}
                         </span>
                       </TableCell>
 

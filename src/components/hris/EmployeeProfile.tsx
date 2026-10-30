@@ -20,7 +20,7 @@ import {
   IdCard,
   UserPlus,
 } from "lucide-react"
-import { ucwords } from "@/lib/string_helpers.ts"
+
 import { Button } from "@/components/ui/button.tsx"
 import { toast } from "sonner"
 import { sendEmailVerification } from "@/services/auth.service.ts"
@@ -50,12 +50,12 @@ const EmployeeProfile = ({ employee }: Props) => {
     }
   }
 
-  const fullName = ucwords(
-    employee.f_name +
-      " " +
-      (employee.m_name ? employee.m_name + " " : "") +
-      employee.l_name
-  )
+  const fullName = [employee.f_name, employee.m_name, employee.l_name]
+    .filter(Boolean)
+    .map(
+      (part) => part.charAt(0).toUpperCase() + part.slice(1).toLowerCase()
+    )
+    .join(" ")
 
   const isVerified = employee.user?.email_verified_at
 

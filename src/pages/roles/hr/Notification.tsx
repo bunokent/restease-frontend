@@ -3,28 +3,32 @@ import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
-  Bell, CheckCheck, CheckCircle2, ChevronRight, 
-  UserPlus, UserMinus, Banknote, CalendarDays
+  Bell, CheckCheck, CheckCircle2, ChevronRight,
+  UserPlus, UserMinus, Banknote, FileText, XCircle, Info, PackageCheck
 } from "lucide-react"
 import { useNotificationsContext } from "@/contexts/NotificationsContext"
 import type { AppNotification } from "@/types/notification.types"
 
 const ICONS: Record<string, React.ReactNode> = {
-  
+  general: <Info className="h-5 w-5" />,
   employee_added: <UserPlus className="h-5 w-5" />,
   employee_status_changed: <UserMinus className="h-5 w-5" />,
-  payroll_generated: <CalendarDays className="h-5 w-5" />,
-  payslip_finalized: <CheckCircle2 className="h-5 w-5" />,
-  payslip_paid: <Banknote className="h-5 w-5" />,
+  cash_disbursement: <Banknote className="h-5 w-5" />,
+  request_submitted: <FileText className="h-5 w-5" />,
+  request_approved: <CheckCircle2 className="h-5 w-5" />,
+  request_declined: <XCircle className="h-5 w-5" />,
+  request_completed: <PackageCheck className="h-5 w-5" />,
 }
 
 const COLORS: Record<string, string> = {
-
+  general: "bg-gray-500/10 text-gray-500",
   employee_added: "bg-teal-500/10 text-teal-500",
   employee_status_changed: "bg-orange-500/10 text-orange-500",
-  payroll_generated: "bg-indigo-500/10 text-indigo-500",
-  payslip_finalized: "bg-blue-500/10 text-blue-500",
-  payslip_paid: "bg-green-500/10 text-green-500",
+  cash_disbursement: "bg-cyan-500/10 text-cyan-500",
+  request_submitted: "bg-indigo-500/10 text-indigo-500",
+  request_approved: "bg-green-500/10 text-green-500",
+  request_declined: "bg-red-500/10 text-red-500",
+  request_completed: "bg-emerald-500/10 text-emerald-500",
 }
 
 function formatTimeAgo(iso: string) {
