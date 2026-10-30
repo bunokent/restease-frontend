@@ -13,6 +13,11 @@ import type {
     WakeSchedulePagination,
     DamageLossPagination,
 } from "@/types/case.type";
+import type {
+    AdditionalExpense,
+    CreateAdditionalExpenseRequest,
+    UpdateAdditionalExpenseRequest,
+} from "@/types/case.type";
 
 /**
  *  =============== GET =======================
@@ -210,6 +215,63 @@ export const fetchDamageLossReport = async (
     try {
         const response = await api.get(`/api/case/equipment/damage-loss${params}`)
         return response.data.data
+    } catch (error) {
+        throw error as AxiosError
+    }
+}
+
+/**
+ *  =============== ADDITIONAL EXPENSES =======================
+ */
+
+export const fetchAdditionalExpenses = async (
+    caseId: string,
+): Promise<AdditionalExpense[]> => {
+    try {
+        const response = await api.get(`/api/case/${caseId}/additional-expenses`)
+        return response.data.data.additional_expenses
+    } catch (error) {
+        throw error as AxiosError
+    }
+}
+
+export const createAdditionalExpense = async (
+    caseId: string,
+    payload: CreateAdditionalExpenseRequest,
+): Promise<AdditionalExpense> => {
+    try {
+        const response = await api.post(
+            `/api/case/${caseId}/additional-expenses`,
+            payload,
+        )
+        return response.data.data.additional_expense
+    } catch (error) {
+        throw error as AxiosError
+    }
+}
+
+export const updateAdditionalExpense = async (
+    caseId: string,
+    expenseId: string,
+    payload: UpdateAdditionalExpenseRequest,
+): Promise<AdditionalExpense> => {
+    try {
+        const response = await api.patch(
+            `/api/case/${caseId}/additional-expenses/${expenseId}`,
+            payload,
+        )
+        return response.data.data.additional_expense
+    } catch (error) {
+        throw error as AxiosError
+    }
+}
+
+export const deleteAdditionalExpense = async (
+    caseId: string,
+    expenseId: string,
+): Promise<void> => {
+    try {
+        await api.delete(`/api/case/${caseId}/additional-expenses/${expenseId}`)
     } catch (error) {
         throw error as AxiosError
     }

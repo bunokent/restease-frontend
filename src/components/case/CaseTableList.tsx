@@ -87,7 +87,7 @@ const statusDot = (status?: string) => {
   }
 }
 
-const intermentIcon = (type?: string) =>
+const intermentIcon = (type?: string | null) =>
   type === "cremation" ? Flame : Archive
 
 /* ============================================================

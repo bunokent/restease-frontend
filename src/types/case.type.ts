@@ -346,3 +346,45 @@ export interface DamageLossPagination extends Pagination {
     lost: number
   }
 }
+
+// Additional Expenses
+/** Whether an additional expense has been settled by the client. */
+export type AdditionalExpenseStatus = "unpaid" | "paid"
+
+/** An extra charge recorded on a funeral case, beyond its service package. */
+export interface AdditionalExpense {
+  id: string
+  funeral_case_id: string
+  name: string
+  description: string | null
+  amount: number
+  status: AdditionalExpenseStatus
+  paid_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+export interface CreateAdditionalExpenseRequest {
+  name: string
+  description?: string | null
+  amount: number
+  /** Usually omitted — the API defaults new expenses to `unpaid`. */
+  status?: AdditionalExpenseStatus
+}
+
+export interface UpdateAdditionalExpenseRequest {
+  name?: string
+  description?: string | null
+  amount?: number
+  status?: AdditionalExpenseStatus
+}
+
+export interface AdditionalExpenseListResponse {
+  data: { additional_expenses: AdditionalExpense[] }
+  message: string
+}
+
+export interface AdditionalExpenseResponse {
+  data: { additional_expense: AdditionalExpense }
+  message: string
+}
