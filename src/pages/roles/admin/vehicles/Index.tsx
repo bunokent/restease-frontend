@@ -18,7 +18,6 @@ import {
   RefreshCw,
   Search,
   Truck,
-  X,
 } from "lucide-react"
 import EmptyState from "@/components/EmptyState"
 import VehicleFormDialog from "@/components/vehicle/VehicleFormDialog"
@@ -26,7 +25,6 @@ import type { Vehicle, VehicleStatus } from "@/types/case.type"
 import {
   fetchAllVehicles,
   updateVehicleStatus,
-  deleteVehicle,
 } from "@/services/case.service"
 import { extractApiError } from "@/lib/apiError"
 import { cn } from "@/lib/utils"
@@ -156,23 +154,6 @@ const VehicleIndex = () => {
     } catch (err: unknown) {
       // Per-action failures should not wipe the page — keep the list visible.
       toast.error(extractApiError(err, "Failed to update vehicle status."))
-    }
-  }
-
-  const handleDelete = async (vehicle: Vehicle) => {
-    if (
-      !window.confirm(
-        `Delete vehicle "${vehicle.name}"? This is not allowed if the vehicle is tied to an active interment.`
-      )
-    ) {
-      return
-    }
-    try {
-      await deleteVehicle(vehicle.id)
-      await fetchVehicles(true)
-      toast.success("Vehicle deleted successfully.")
-    } catch (err: unknown) {
-      toast.error(extractApiError(err, "Failed to delete vehicle."))
     }
   }
 
@@ -439,15 +420,6 @@ const VehicleIndex = () => {
                             aria-label={`Edit ${vehicle.name}`}
                           >
                             <Pencil className="h-4 w-4" />
-                          </Button>
-                          <Button
-                            variant="destructive"
-                            size="icon"
-                            className="h-8 w-8"
-                            onClick={() => handleDelete(vehicle)}
-                            aria-label={`Delete ${vehicle.name}`}
-                          >
-                            <X className="h-4 w-4" />
                           </Button>
                         </div>
                       </TableCell>

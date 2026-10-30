@@ -56,11 +56,9 @@ export function AssignIntermentDialog({
 }: Props) {
   const isEdit = Boolean(assignment)
 
-  const [driverId, setDriverId] = React.useState(
-    assignment?.driver?.id ?? "",
-  )
+  const [driverId, setDriverId] = React.useState(assignment?.driver?.id ?? "")
   const [vehicleId, setVehicleId] = React.useState(
-    assignment?.vehicle?.id?.toString() ?? "",
+    assignment?.vehicle?.id?.toString() ?? ""
   )
   const [drivers, setDrivers] = React.useState<DriverOption[]>([])
   const [vehicles, setVehicles] = React.useState<VehicleOption[]>([])
@@ -107,7 +105,7 @@ export function AssignIntermentDialog({
         }
 
         setOptionsLoading(false)
-      },
+      }
     )
 
     return () => {
@@ -126,13 +124,13 @@ export function AssignIntermentDialog({
       toast.success(
         isEdit
           ? "Interment assignment updated."
-          : "Driver and vehicle assigned.",
+          : "Driver and vehicle assigned."
       )
       await onSuccess()
       onOpenChange(false)
     } catch (error: unknown) {
       toast.error(
-        extractApiError(error, "Failed to update interment assignment."),
+        extractApiError(error, "Failed to update interment assignment.")
       )
     } finally {
       setLoading(false)
@@ -153,10 +151,12 @@ export function AssignIntermentDialog({
           <DialogDescription>
             Select the driver and vehicle that will deliver the deceased to{" "}
             <span className="font-medium">
-              {currentCase.internment_place ?? "—"}
+              {currentCase.interment_place ?? "—"}
             </span>{" "}
             on{" "}
-            <span className="font-medium">{currentCase.internment_date ?? "—"}</span>
+            <span className="font-medium">
+              {currentCase.interment_date ?? "—"}
+            </span>
             .
           </DialogDescription>
         </DialogHeader>
@@ -219,9 +219,11 @@ export function AssignIntermentDialog({
                       <span className="font-medium">
                         {selectedVehicle.plate_number ?? "—"}
                       </span>
-                      <span className="text-xs text-muted-foreground block mt-0.5">
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
                         {selectedVehicle.name}
-                        {selectedVehicle.type ? ` · ${selectedVehicle.type}` : ""}
+                        {selectedVehicle.type
+                          ? ` · ${selectedVehicle.type}`
+                          : ""}
                       </span>
                     </>
                   ) : (

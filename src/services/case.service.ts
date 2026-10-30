@@ -369,17 +369,6 @@ export const createAdditionalExpense = async (
 }
 
 /**
- * DELETE /api/vehicles/{id} — delete a vehicle.
- */
-export const deleteVehicle = async (id: string | number): Promise<void> => {
-  try {
-    await api.delete(`/api/vehicles/${id}`)
-  } catch (error) {
-    throw error as AxiosError
-  }
-}
-
-/**
  *  =============== INTERMENT ASSIGNMENT =======================
  */
 
