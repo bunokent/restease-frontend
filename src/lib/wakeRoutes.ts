@@ -6,14 +6,14 @@ import { useAuth } from "@/contexts/AuthContext"
  * place and decide whether the signed-in role may record equipment.
  */
 const BASE_BY_ROLE: Record<string, string> = {
-    admin: "/admin/wake-schedule",
-    frontdesk: "/frontdesk/wake-schedule",
-    property_custodian: "/pc/wake-schedule",
+  admin: "/admin/wake-schedule",
+  frontdesk: "/frontdesk/wake-schedule",
+  property_custodian: "/pc/wake-schedule",
 }
 
 export const useWakeBasePath = (): string => {
-    const { user } = useAuth()
-    return BASE_BY_ROLE[user?.active_role ?? ""] ?? "/admin/wake-schedule"
+  const { user } = useAuth()
+  return BASE_BY_ROLE[user?.active_role ?? ""] ?? "/admin/wake-schedule"
 }
 
 /**
@@ -21,11 +21,11 @@ export const useWakeBasePath = (): string => {
  * admin's role on the board is to view.
  */
 export const useCanRecordEquipment = (): boolean => {
-    const { user } = useAuth()
-    return (
-        user?.active_role === "frontdesk" ||
-        user?.active_role === "property_custodian"
-    )
+  const { user } = useAuth()
+  return (
+    user?.active_role === "frontdesk" ||
+    user?.active_role === "property_custodian"
+  )
 }
 
 /**
@@ -34,6 +34,15 @@ export const useCanRecordEquipment = (): boolean => {
  * the board view-only.
  */
 export const useCanEditCase = (): boolean => {
-    const { user } = useAuth()
-    return user?.active_role === "admin"
+  const { user } = useAuth()
+  return user?.active_role === "admin"
+}
+
+/**
+ * Assigning a driver and vehicle to an interment is allowed for admin
+ * and frontdesk — the same roles that can edit case data.
+ */
+export const useCanAssignInterment = (): boolean => {
+  const { user } = useAuth()
+  return user?.active_role === "admin" || user?.active_role === "frontdesk"
 }

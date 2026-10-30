@@ -20,6 +20,7 @@ import {
   Megaphone,
   CalendarDays,
   Church,
+  Truck,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -67,6 +68,12 @@ const sidebarNavigations: SidebarNav[] = [
     url: "/frontdesk/wake-schedule",
     icon: <CalendarDays />,
     data: "wake-schedule",
+  },
+  {
+    name: "Vehicles",
+    url: "/frontdesk/vehicles",
+    icon: <Truck />,
+    data: "vehicles",
   },
   {
     name: "Body Retrieval",

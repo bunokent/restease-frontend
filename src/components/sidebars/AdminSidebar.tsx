@@ -33,6 +33,7 @@ import {
   CalendarDays,
   AlertTriangle,
   Church,
+  Truck,
   ChevronDown,
 } from "lucide-react"
 
@@ -126,6 +127,13 @@ const sidebarGroups: SidebarNavGroup[] = [
         url: "/admin/chapels",
         icon: <Church />,
         data: "chapels",
+        permission: AdminPermission.CAN_MANAGE_CASES,
+      },
+      {
+        name: "Vehicles",
+        url: "/admin/vehicles",
+        icon: <Truck />,
+        data: "vehicles",
         permission: AdminPermission.CAN_MANAGE_CASES,
       },
       {

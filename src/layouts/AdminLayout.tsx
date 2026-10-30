@@ -49,6 +49,10 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     title: "Caskets",
     subtitle: "Manage caskets and production",
   },
+  vehicles: {
+    title: "Vehicles",
+    subtitle: "Manage interment delivery vehicles",
+  },
   cases: {
     title: "Cases",
     subtitle: "Manage cases and deceased profiles",

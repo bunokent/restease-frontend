@@ -25,6 +25,7 @@ export const PropertyCustodianPermission = {
   CAN_MANAGE_DELIVERIES: "can.manage.deliveries",
   CAN_MANAGE_RETURNS: "can.manage.returns",
   CAN_MANAGE_PURCHASE_PAYMENTS: "can.manage.purchase.payments",
+  CAN_VIEW_WAKE_SCHEDULE: "can.view.wake.schedule",
   CAN_VIEW_ANNOUNCEMENTS: "can.view.announcements",
 } as const
 

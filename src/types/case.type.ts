@@ -72,6 +72,7 @@ export interface FuneralCase {
   body_retrieval_record?: BodyRetrievalRecord | null
   client_package?: ClientPackage
   chapel?: Chapel | null
+  interment_assignment?: IntermentAssignment | null
 }
 
 /**
@@ -295,7 +296,118 @@ export interface ReturnEquipmentPayload {
 }
 
 /**
- *  =============== WAKE SCHEDULE BOARD =======================
+ *  =============== INTERMENT ASSIGNMENT ======================= 
+ */
+
+export type IntermentAssignmentStatus =
+  | 'assigned'
+  | 'picked_up'
+  | 'in_transit'
+  | 'completed'
+  | 'failed';
+
+export interface IntermentAssignmentDriver {
+  id: string
+  name: string
+  contact_number: string | null
+}
+
+export interface IntermentAssignmentVehicle {
+  id: string
+  name: string
+  type: string | null
+  plate_number: string | null
+  status: string | null
+}
+
+export interface IntermentAssignment {
+  id: string
+  funeral_case_id: string
+  case_number: string | null
+  driver: IntermentAssignmentDriver | null
+  vehicle: IntermentAssignmentVehicle | null
+  assigned_by: { id: string; name: string } | null
+  confirmed_by: { id: string; name: string } | null
+  status: IntermentAssignmentStatus
+  assigned_at: string | null
+  picked_up_at: string | null
+  in_transit_at: string | null
+  completed_at: string | null
+  completion_notes: string | null
+  completion_photo_path: string | null
+  completion_photo_url: string | null
+  failure_reason: string | null
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface AssignIntermentPayload {
+  driver_id: string
+  vehicle_id: string
+}
+
+export interface CompleteIntermentPayload {
+  completion_notes?: string | null
+  completion_photo?: File | Blob | null
+}
+
+export interface FailIntermentPayload {
+  failure_reason: string
+}
+
+/**
+ *  =============== VEHICLE ======================= 
+ */
+
+export type VehicleStatus =
+  | 'available'
+  | 'in_use'
+  | 'maintenance'
+  | 'inactive';
+
+export interface Vehicle {
+  id: string | number
+  name: string
+  type: string | null
+  plate_number: string | null
+  model: string | null
+  color: string | null
+  status: VehicleStatus
+  created_at: string | null
+  updated_at: string | null
+}
+
+export interface CreateVehiclePayload {
+  name: string
+  type: string
+  plate_number: string
+  model?: string | null
+  color?: string | null
+  status: VehicleStatus
+}
+
+export interface UpdateVehiclePayload extends CreateVehiclePayload {}
+
+export interface UpdateVehicleStatusPayload {
+  status: VehicleStatus
+}
+
+export interface VehicleListResponse {
+  data: {
+    vehicles: Vehicle[]
+  }
+  message: string
+}
+
+export interface VehicleResponse {
+  data: {
+    vehicle: Vehicle
+  }
+  message: string
+}
+
+/**
+ *  =============== WAKE SCHEDULE BOARD ======================= 
  */
 
 export interface WakeScheduleEntry {
@@ -313,6 +425,14 @@ export interface WakeScheduleEntry {
   contact_person: string | null
   contact_number: string | null
   status: FuneralCaseStatus
+  interment_assignment: {
+    id: string
+    status: IntermentAssignmentStatus
+    driver: { id: string; name: string } | null
+    vehicle: { id: string; name: string; type: string; plate_number: string } | null
+    picked_up_at: string | null
+    completed_at: string | null
+  } | null
 }
 
 export interface WakeSchedulePagination extends Pagination {
