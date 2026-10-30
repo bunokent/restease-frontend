@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom"
 import { useAuth } from "@/contexts/AuthContext"
-import { Home, Truck, Settings } from "lucide-react"
+import { Home, Truck, Settings, FilePlus2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 export default function DriverNavbar() {
@@ -19,6 +19,11 @@ export default function DriverNavbar() {
       name: "Assignments",
       url: `/${role}/interment-assignments`,
       icon: Truck,
+    },
+    {
+      name: "Request",
+      url: `/${role}/request`,
+      icon: FilePlus2,
     },
     {
       name: "Settings",

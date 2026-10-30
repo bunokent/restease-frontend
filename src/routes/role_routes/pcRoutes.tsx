@@ -267,6 +267,9 @@ export const pcRoutes: RouteObject = {
         },
         {
           path: "wake-schedule",
+          element: (
+            <PermissionRoute permission={PropertyCustodianPermission.CAN_VIEW_WAKE_SCHEDULE} />
+          ),
           children: [
             {
               index: true,

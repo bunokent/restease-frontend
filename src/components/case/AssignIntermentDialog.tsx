@@ -18,7 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Loader2 } from "lucide-react"
-import type { WakeScheduleEntry } from "@/types/case.type"
+import type { FuneralCase, IntermentAssignment } from "@/types/case.type"
 import {
   assignInterment,
   fetchDrivers,
@@ -42,7 +42,8 @@ interface VehicleOption {
 interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
-  case: WakeScheduleEntry
+  case: FuneralCase
+  assignment?: IntermentAssignment | null
   onSuccess: () => void | Promise<void>
 }
 
@@ -50,33 +51,69 @@ export function AssignIntermentDialog({
   open,
   onOpenChange,
   case: currentCase,
+  assignment,
   onSuccess,
 }: Props) {
-  // Guard against the dialog rendering before the case is set.
-  if (!open || !currentCase) {
-    return null
-  }
+  const isEdit = Boolean(assignment)
 
-  const [driverId, setDriverId] = React.useState("")
-  const [vehicleId, setVehicleId] = React.useState("")
+  const [driverId, setDriverId] = React.useState(
+    assignment?.driver?.id ?? "",
+  )
+  const [vehicleId, setVehicleId] = React.useState(
+    assignment?.vehicle?.id?.toString() ?? "",
+  )
   const [drivers, setDrivers] = React.useState<DriverOption[]>([])
   const [vehicles, setVehicles] = React.useState<VehicleOption[]>([])
   const [loading, setLoading] = React.useState(false)
-  const [driversLoading, setDriversLoading] = React.useState(false)
-  const [vehiclesLoading, setVehiclesLoading] = React.useState(false)
+  const [optionsLoading, setOptionsLoading] = React.useState(false)
 
+  const selectedDriver = drivers.find((d) => d.id === driverId)
+  const selectedVehicle = vehicles.find((v) => v.id === vehicleId)
+
+  // Reset the form each time the dialog opens, or when the assignment/case
+  // changes while it is open (e.g. editing a different case).
   React.useEffect(() => {
-    setDriversLoading(true)
-    setVehiclesLoading(true)
+    if (!open) return
 
-    Promise.allSettled([
-      fetchDrivers().then((d) => { setDrivers(d ?? []); setDriversLoading(false) }),
-      fetchVehicles().then((v) => { setVehicles(v ?? []); setVehiclesLoading(false) }),
-    ]).finally(() => {
-      setDriversLoading(false)
-      setVehiclesLoading(false)
-    })
-  }, [open, currentCase.id])
+    setDriverId(assignment?.driver?.id ?? "")
+    setVehicleId(assignment?.vehicle?.id?.toString() ?? "")
+  }, [open, assignment?.driver?.id, assignment?.vehicle?.id, currentCase.id])
+
+  // Load driver and vehicle options whenever the dialog opens.
+  React.useEffect(() => {
+    if (!open) return
+
+    let cancelled = false
+    setOptionsLoading(true)
+
+    Promise.allSettled([fetchDrivers(), fetchVehicles()]).then(
+      ([driversResult, vehiclesResult]) => {
+        if (cancelled) return
+
+        if (driversResult.status === "fulfilled") {
+          setDrivers(driversResult.value ?? [])
+        } else {
+          toast.error(
+            extractApiError(driversResult.reason, "Failed to load drivers.")
+          )
+        }
+
+        if (vehiclesResult.status === "fulfilled") {
+          setVehicles(vehiclesResult.value ?? [])
+        } else {
+          toast.error(
+            extractApiError(vehiclesResult.reason, "Failed to load vehicles.")
+          )
+        }
+
+        setOptionsLoading(false)
+      },
+    )
+
+    return () => {
+      cancelled = true
+    }
+  }, [open])
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
@@ -86,54 +123,79 @@ export function AssignIntermentDialog({
         driver_id: driverId,
         vehicle_id: vehicleId,
       })
-      toast.success("Driver and vehicle assigned.")
+      toast.success(
+        isEdit
+          ? "Interment assignment updated."
+          : "Driver and vehicle assigned.",
+      )
       await onSuccess()
       onOpenChange(false)
-    } catch (error: any) {
-      toast.error(extractApiError(error, "Failed to assign driver and vehicle."))
+    } catch (error: unknown) {
+      toast.error(
+        extractApiError(error, "Failed to update interment assignment."),
+      )
     } finally {
       setLoading(false)
     }
   }
 
+  if (!open || !currentCase) {
+    return null
+  }
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[420px]">
+      <DialogContent className="sm:max-w-[480px]">
         <DialogHeader>
-          <DialogTitle>Assign Driver & Vehicle</DialogTitle>
+          <DialogTitle>
+            {isEdit ? "Edit Driver & Vehicle" : "Assign Driver & Vehicle"}
+          </DialogTitle>
           <DialogDescription>
             Select the driver and vehicle that will deliver the deceased to{" "}
-            <span className="font-medium">{currentCase.internment_place ?? "—"}</span>
+            <span className="font-medium">
+              {currentCase.internment_place ?? "—"}
+            </span>{" "}
             on{" "}
-            <span className="font-medium">{currentCase.internment_date ?? "—"}</span>.
+            <span className="font-medium">{currentCase.internment_date ?? "—"}</span>
+            .
           </DialogDescription>
         </DialogHeader>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-5">
           <div className="space-y-2">
-            <Label>Driver</Label>
+            <Label htmlFor="assign-driver">Driver</Label>
             <Select
+              value={driverId}
               onValueChange={(value) => setDriverId(value ?? "")}
-              defaultValue={driverId || undefined}
-              disabled={driversLoading}
+              disabled={optionsLoading}
             >
-              <SelectTrigger className="w-[260px]">
-                <SelectValue placeholder="Select a driver" />
+              <SelectTrigger id="assign-driver" className="w-full">
+                <SelectValue placeholder="Select a driver">
+                  {selectedDriver ? selectedDriver.name : "Select a driver"}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                {driversLoading ? (
-                  <SelectItem disabled className="text-xs text-muted-foreground animate-pulse">
+                {optionsLoading ? (
+                  <SelectItem
+                    disabled
+                    value="__loading"
+                    className="animate-pulse text-xs text-muted-foreground"
+                  >
                     Loading drivers…
                   </SelectItem>
                 ) : drivers.length === 0 ? (
-                  <SelectItem disabled className="text-xs text-muted-foreground">
+                  <SelectItem
+                    disabled
+                    value="__empty"
+                    className="text-xs text-muted-foreground"
+                  >
                     No available drivers
                   </SelectItem>
                 ) : (
                   drivers.map((d) => (
                     <SelectItem key={d.id} value={d.id}>
-                      {d.name}
-                      <span className="text-xs text-muted-foreground block">
+                      <span className="font-medium">{d.name}</span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
                         {d.contact_number ?? "—"}
                       </span>
                     </SelectItem>
@@ -144,30 +206,55 @@ export function AssignIntermentDialog({
           </div>
 
           <div className="space-y-2">
-            <Label>Vehicle</Label>
+            <Label htmlFor="assign-vehicle">Vehicle</Label>
             <Select
+              value={vehicleId}
               onValueChange={(value) => setVehicleId(value ?? "")}
-              defaultValue={vehicleId || undefined}
-              disabled={vehiclesLoading}
+              disabled={optionsLoading}
             >
-              <SelectTrigger className="w-[260px]">
-                <SelectValue placeholder="Select a vehicle" />
+              <SelectTrigger id="assign-vehicle" className="w-full">
+                <SelectValue placeholder="Select a vehicle">
+                  {selectedVehicle ? (
+                    <>
+                      <span className="font-medium">
+                        {selectedVehicle.plate_number ?? "—"}
+                      </span>
+                      <span className="text-xs text-muted-foreground block mt-0.5">
+                        {selectedVehicle.name}
+                        {selectedVehicle.type ? ` · ${selectedVehicle.type}` : ""}
+                      </span>
+                    </>
+                  ) : (
+                    "Select a vehicle"
+                  )}
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
-                {vehiclesLoading ? (
-                  <SelectItem disabled className="text-xs text-muted-foreground animate-pulse">
+                {optionsLoading ? (
+                  <SelectItem
+                    disabled
+                    value="__loading"
+                    className="animate-pulse text-xs text-muted-foreground"
+                  >
                     Loading vehicles…
                   </SelectItem>
                 ) : vehicles.length === 0 ? (
-                  <SelectItem disabled className="text-xs text-muted-foreground">
+                  <SelectItem
+                    disabled
+                    value="__empty"
+                    className="text-xs text-muted-foreground"
+                  >
                     No available vehicles
                   </SelectItem>
                 ) : (
                   vehicles.map((v) => (
                     <SelectItem key={v.id} value={v.id}>
-                      {v.name} — {v.plate_number ?? "—"}
-                      <span className="text-xs text-muted-foreground block">
-                        {v.type ?? "—"}
+                      <span className="font-medium">
+                        {v.plate_number ?? "—"}
+                      </span>
+                      <span className="mt-0.5 block text-xs text-muted-foreground">
+                        {v.name}
+                        {v.type ? ` · ${v.type}` : ""}
                       </span>
                     </SelectItem>
                   ))
@@ -176,25 +263,22 @@ export function AssignIntermentDialog({
             </Select>
           </div>
 
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => onOpenChange(false)}
+            >
               Cancel
             </Button>
             <Button
               type="submit"
-              disabled={
-                loading ||
-                !driverId ||
-                !vehicleId ||
-                driversLoading ||
-                vehiclesLoading
-              }
-              className="w-full"
+              disabled={loading || !driverId || !vehicleId || optionsLoading}
             >
               {loading ? (
-                <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
               ) : null}
-              Assign
+              {isEdit ? "Update Assignment" : "Assign Driver & Vehicle"}
             </Button>
           </DialogFooter>
         </form>

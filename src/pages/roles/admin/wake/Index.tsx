@@ -23,7 +23,6 @@ import {
   Loader2,
   MapPin,
   Phone,
-  Plus,
   RefreshCw,
   Search,
   Truck,
@@ -39,7 +38,6 @@ import { fetchWakeSchedule } from "@/services/case.service"
 import { extractApiError } from "@/lib/apiError"
 import { cn } from "@/lib/utils"
 import { useWakeBasePath } from "@/lib/wakeRoutes"
-import { AssignIntermentDialog } from "@/components/case/AssignIntermentDialog"
 
 /* ============================================================
  * HELPERS
@@ -127,9 +125,6 @@ const WakeScheduleIndex = () => {
   const [isFetching, setIsFetching] = React.useState(false)
   const [error, setError] = React.useState<string | null>(null)
   const reqIdRef = React.useRef(0)
-
-  const [assignOpen, setAssignOpen] = React.useState(false)
-  const [assignCase, setAssignCase] = React.useState<WakeScheduleEntry | null>(null)
 
   const isFiltered = Boolean(searchTerm)
 
@@ -521,22 +516,9 @@ const WakeScheduleIndex = () => {
                               </div>
                             </div>
                           ) : (
-                            <Button
-                              size="sm"
-                              onClick={(event) => {
-                                event.stopPropagation()
-                                setAssignCase(row)
-                                setAssignOpen(true)
-                              }}
-                              disabled={
-                                !row.internment_date ||
-                                !row.internment_place
-                              }
-                              className="h-8 w-8 p-0"
-                              aria-label="Assign driver and vehicle"
-                            >
-                              <Plus className="h-4 w-4" />
-                            </Button>
+                            <span className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground opacity-0 transition-all group-hover:opacity-100 group-focus-visible:opacity-100">
+                              <ArrowUpRight className="h-4 w-4" />
+                            </span>
                           )}
                         </TableCell>
                       </TableRow>
@@ -590,18 +572,6 @@ const WakeScheduleIndex = () => {
           </div>
         </Card>
       )}
-
-        {/* ---------- Assign driver & vehicle dialog ---------- */}
-        <AssignIntermentDialog
-          open={assignOpen}
-          onOpenChange={setAssignOpen}
-          case={assignCase!}
-          onSuccess={() => {
-            setAssignOpen(false)
-            setAssignCase(null)
-            void fetchBoard(1)
-          }}
-        />
       </div>
   )
 }

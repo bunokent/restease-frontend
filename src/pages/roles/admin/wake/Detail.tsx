@@ -29,7 +29,9 @@ import EmptyState from "@/components/EmptyState"
 import EditDeceasedProfileDialog from "@/components/case/EditDeceasedProfileDialog"
 import EditInternmentDialog from "@/components/case/EditInternmentDialog"
 import FuneralCaseEquipment from "@/components/case/FuneralCaseEquipment"
+import { AssignIntermentDialog } from "@/components/case/AssignIntermentDialog"
 import {
+  useCanAssignInterment,
   useCanEditCase,
   useCanRecordEquipment,
   useWakeBasePath,
@@ -38,6 +40,7 @@ import type { FuneralCase } from "@/types/case.type"
 import { fetchFuneralCase } from "@/services/case.service"
 import { extractApiError } from "@/lib/apiError"
 import { cn } from "@/lib/utils"
+import { Truck } from "lucide-react"
 
 /* ============================================================
  * HELPERS
@@ -73,6 +76,18 @@ const formatTime = (value?: string | null) => {
   const display = hours % 12 === 0 ? 12 : hours % 12
   const suffix = meridiem ?? (hours >= 12 ? "PM" : "AM")
   return `${display}:${minutes} ${suffix}`
+}
+
+const formatDateTime = (value?: string | null) => {
+  if (!value) return "—"
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleString("en-US", {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  })
 }
 
 const formatCurrency = (v?: number | string | null) => {
@@ -179,12 +194,14 @@ const WakeScheduleDetail = () => {
   const basePath = useWakeBasePath()
   const canRecord = useCanRecordEquipment()
   const canEdit = useCanEditCase()
+  const canAssign = useCanAssignInterment()
 
   const [funeralCase, setFuneralCase] = React.useState<FuneralCase | null>(null)
   const [loading, setLoading] = React.useState(true)
   const [error, setError] = React.useState<string | null>(null)
   const [showEditProfile, setShowEditProfile] = React.useState(false)
   const [showEditInternment, setShowEditInternment] = React.useState(false)
+  const [showAssignInterment, setShowAssignInterment] = React.useState(false)
 
   const load = React.useCallback(async () => {
     if (!id) return
@@ -258,7 +275,7 @@ const WakeScheduleDetail = () => {
   const originalCasket = servicePackage?.casket ?? null
   const upgradedCasket = clientPackage?.casket ?? null
   const isCasketUpgraded = Boolean(
-    upgradedCasket && originalCasket && upgradedCasket.id !== originalCasket.id,
+    upgradedCasket && originalCasket && upgradedCasket.id !== originalCasket.id
   )
 
   const newPackageTotal = isCasketUpgraded
@@ -413,6 +430,104 @@ const WakeScheduleDetail = () => {
             </CardContent>
           </Card>
 
+          {/* Interment Assignment */}
+          <Card>
+            <CardHeader>
+              <SectionTitle
+                icon={Truck}
+                title="Interment Assignment"
+                action={
+                  canAssign ? (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="h-8 gap-1.5"
+                      onClick={() => setShowAssignInterment(true)}
+                    >
+                      <Truck className="h-3.5 w-3.5" />
+                      {funeralCase.interment_assignment
+                        ? "Edit Assignment"
+                        : "Assign Driver & Vehicle"}
+                    </Button>
+                  ) : undefined
+                }
+              />
+            </CardHeader>
+            <CardContent className="px-5">
+              {funeralCase.interment_assignment ? (
+                <div className="space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2">
+                      <Truck className="h-4 w-4 shrink-0 text-blue-600" />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">
+                          {funeralCase.interment_assignment.driver?.name ??
+                            "Driver"}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Assigned driver
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2">
+                      <MapPin className="h-4 w-4 shrink-0 text-blue-600" />
+                      <div className="min-w-0">
+                        <p className="truncate text-sm font-medium">
+                          {funeralCase.interment_assignment.vehicle?.name ??
+                            "Vehicle"}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Assigned vehicle
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4 text-xs">
+                    <div className="flex items-center gap-2">
+                      <Clock className="h-3 w-3 shrink-0 text-muted-foreground" />
+                      <span className="font-medium">
+                        Picked up{" "}
+                        {funeralCase.interment_assignment.picked_up_at
+                          ? formatDateTime(
+                              funeralCase.interment_assignment.picked_up_at
+                            )
+                          : "—"}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Clock className="h-3 w-3 shrink-0 text-muted-foreground" />
+                      <span className="font-medium">
+                        Completed{" "}
+                        {funeralCase.interment_assignment.completed_at
+                          ? formatDateTime(
+                              funeralCase.interment_assignment.completed_at
+                            )
+                          : "—"}
+                      </span>
+                    </div>
+                  </div>
+                  {funeralCase.interment_assignment.failure_reason && (
+                    <div className="rounded-lg border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
+                      <p className="font-semibold">Failure reason:</p>
+                      <p className="mt-1">
+                        {funeralCase.interment_assignment.failure_reason}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  No driver or vehicle assigned yet. {canAssign ? "Click " : ""}
+                  {canAssign && (
+                    <span className="font-medium">Assign Driver & Vehicle</span>
+                  )}
+                  {canAssign ? " to set up the interment delivery." : ""}
+                </p>
+              )}
+            </CardContent>
+          </Card>
+
           {/* Deceased */}
           <Card>
             <CardHeader>
@@ -521,7 +636,7 @@ const WakeScheduleDetail = () => {
 
                   {isCasketUpgraded ? (
                     <>
-                      <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">
+                      <p className="mb-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
                         Original / Included Casket
                       </p>
                       {originalCasket && (
@@ -535,7 +650,7 @@ const WakeScheduleDetail = () => {
                           </div>
                         </div>
                       )}
-                      <p className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 mt-3">
+                      <p className="mt-3 mb-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
                         Upgraded Casket
                       </p>
                       {upgradedCasket && (
@@ -568,10 +683,10 @@ const WakeScheduleDetail = () => {
 
                   {/* Package price breakdown */}
                   {isCasketUpgraded && newPackageTotal !== null && (
-                    <div className="rounded-lg border bg-muted/30 p-3 mb-3">
-                      <div className="flex items-center gap-2 mb-2">
+                    <div className="mb-3 rounded-lg border bg-muted/30 p-3">
+                      <div className="mb-2 flex items-center gap-2">
                         <RefreshCw className="h-3.5 w-3.5 text-amber-600" />
-                        <p className="text-[10px] font-semibold text-amber-800 uppercase tracking-wider">
+                        <p className="text-[10px] font-semibold tracking-wider text-amber-800 uppercase">
                           Package Price Breakdown
                         </p>
                       </div>
@@ -586,19 +701,17 @@ const WakeScheduleDetail = () => {
                         </div>
                         <div className="flex items-center justify-between">
                           <span className="text-muted-foreground">
-                            Less: Included Casket{" "}
-                            {originalCasket?.type ?? "—"}
+                            Less: Included Casket {originalCasket?.type ?? "—"}
                           </span>
-                          <span className="tabular-nums text-amber-600 font-medium">
+                          <span className="font-medium text-amber-600 tabular-nums">
                             − {formatCurrency(toMoney(originalCasket?.price))}
                           </span>
                         </div>
                         <div className="flex items-center justify-between">
                           <span className="text-muted-foreground">
-                            Plus: Upgraded Casket{" "}
-                            {upgradedCasket?.type ?? "—"}
+                            Plus: Upgraded Casket {upgradedCasket?.type ?? "—"}
                           </span>
-                          <span className="tabular-nums text-emerald-600 font-medium">
+                          <span className="font-medium text-emerald-600 tabular-nums">
                             + {formatCurrency(toMoney(upgradedCasket?.price))}
                           </span>
                         </div>
@@ -726,6 +839,19 @@ const WakeScheduleDetail = () => {
             onSaved={setFuneralCase}
           />
         </>
+      )}
+
+      {canAssign && (
+        <AssignIntermentDialog
+          open={showAssignInterment}
+          onOpenChange={setShowAssignInterment}
+          case={funeralCase}
+          assignment={funeralCase.interment_assignment ?? undefined}
+          onSuccess={() => {
+            setShowAssignInterment(false)
+            void load()
+          }}
+        />
       )}
     </div>
   )

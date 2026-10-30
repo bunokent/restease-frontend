@@ -70,6 +70,7 @@ export interface FuneralCase {
   body_retrieval_record?: BodyRetrievalRecord | null
   client_package?: ClientPackage
   chapel?: Chapel | null
+  interment_assignment?: IntermentAssignment | null
 }
 
 /**
