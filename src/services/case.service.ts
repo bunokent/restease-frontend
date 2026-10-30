@@ -1,33 +1,33 @@
-import type { AxiosError } from "axios";
-import { api } from "@/lib/axios";
+import type { AxiosError } from "axios"
+import { api } from "@/lib/axios"
 import type {
-    FuneralCase,
-    CreateFuneralCaseRequest,
-    ApproveFuneralCasePayload,
-    FuneralCaseEquipmentDispatch,
-    FixedItemDetail,
-    DispatchEquipmentPayload,
-    ReturnEquipmentPayload,
-    UpdateDeceasedProfilePayload,
-    UpdateInternmentPayload,
-    WakeSchedulePagination,
-    DamageLossPagination,
-    IntermentAssignment,
-    AssignIntermentPayload,
-    CompleteIntermentPayload,
-    FailIntermentPayload,
-    Vehicle,
-    VehicleListResponse,
-    VehicleResponse,
-    CreateVehiclePayload,
-    UpdateVehiclePayload,
-    VehicleStatus,
-} from "@/types/case.type";
+  FuneralCase,
+  CreateFuneralCaseRequest,
+  ApproveFuneralCasePayload,
+  FuneralCaseEquipmentDispatch,
+  FixedItemDetail,
+  DispatchEquipmentPayload,
+  ReturnEquipmentPayload,
+  UpdateDeceasedProfilePayload,
+  UpdateInternmentPayload,
+  WakeSchedulePagination,
+  DamageLossPagination,
+  IntermentAssignment,
+  AssignIntermentPayload,
+  CompleteIntermentPayload,
+  FailIntermentPayload,
+  Vehicle,
+  VehicleListResponse,
+  VehicleResponse,
+  CreateVehiclePayload,
+  UpdateVehiclePayload,
+  VehicleStatus,
+} from "@/types/case.type"
 import type {
-    AdditionalExpense,
-    CreateAdditionalExpenseRequest,
-    UpdateAdditionalExpenseRequest,
-} from "@/types/case.type";
+  AdditionalExpense,
+  CreateAdditionalExpenseRequest,
+  UpdateAdditionalExpenseRequest,
+} from "@/types/case.type"
 
 /**
  *  =============== GET =======================
@@ -46,8 +46,8 @@ export const fetchCases = async (params: string) => {
 }
 
 export const fetchCaseById = async (id: string): Promise<FuneralCase> => {
-    const { data } = await api.get(`api/case/get/${id}`)
-    return data.data ?? data
+  const { data } = await api.get(`api/case/get/${id}`)
+  return data.data ?? data
 }
 
 /**
@@ -56,45 +56,45 @@ export const fetchCaseById = async (id: string): Promise<FuneralCase> => {
 
 // Existing client path: POST /api/case/store/${clientId}
 export const createFuneralCase = async (
-    clientId: string,
-    payload: CreateFuneralCaseRequest,
+  clientId: string,
+  payload: CreateFuneralCaseRequest
 ): Promise<{
-    data: FuneralCase
-    message: string 
-} | null > => {
-    try {
-        const response = await api.post(`/api/case/store/${clientId}`, payload,);
+  data: FuneralCase
+  message: string
+} | null> => {
+  try {
+    const response = await api.post(`/api/case/store/${clientId}`, payload)
 
-        if (response.status === 201) {
-            return response.data;
-        }
-
-        return null
-    } catch (error) {
-        throw error as AxiosError;
+    if (response.status === 201) {
+      return response.data
     }
-};
+
+    return null
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
 
 // Inline client path: POST /api/case/store/new-client (no client bound)
 export const createFuneralCaseWithNewClient = async (
-    payload: CreateFuneralCaseRequest,
+  payload: CreateFuneralCaseRequest
 ) => {
-    const { data } = await api.post(`/api/case/store/new-client`, payload)
-    return data
+  const { data } = await api.post(`/api/case/store/new-client`, payload)
+  return data
 }
 
 export const approveFuneralCase = async (
-    caseId: string,
-    payload: ApproveFuneralCasePayload,
+  caseId: string,
+  payload: ApproveFuneralCasePayload
 ): Promise<{ data: FuneralCase; message: string } | null> => {
-    try {
-        const response = await api.post(`/api/case/${caseId}/approve`, payload)
-        return response.status === 200 || response.status === 201
-            ? response.data
-            : null
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    const response = await api.post(`/api/case/${caseId}/approve`, payload)
+    return response.status === 200 || response.status === 201
+      ? response.data
+      : null
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 /**
@@ -102,30 +102,30 @@ export const approveFuneralCase = async (
  */
 
 export const fetchWakeSchedule = async (
-    params: string,
+  params: string
 ): Promise<WakeSchedulePagination> => {
-    try {
-        const response = await api.get(`/api/case/schedule-board${params}`)
+  try {
+    const response = await api.get(`/api/case/schedule-board${params}`)
 
-        if (response.status === 200) {
-            return response.data.data
-        }
-
-        throw new Error("Unexpected response")
-    } catch (error) {
-        throw error as AxiosError
+    if (response.status === 200) {
+      return response.data.data
     }
+
+    throw new Error("Unexpected response")
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 export const fetchFuneralCase = async (
-    caseId: string,
+  caseId: string
 ): Promise<FuneralCase> => {
-    try {
-        const response = await api.get(`/api/case/get/${caseId}`)
-        return response.data.data
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    const response = await api.get(`/api/case/get/${caseId}`)
+    return response.data.data
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 /**
@@ -134,34 +134,31 @@ export const fetchFuneralCase = async (
 
 /** PUT /api/case/{id}/deceased-profile — returns the refreshed case. */
 export const updateDeceasedProfile = async (
-    caseId: string,
-    payload: UpdateDeceasedProfilePayload,
+  caseId: string,
+  payload: UpdateDeceasedProfilePayload
 ): Promise<FuneralCase> => {
-    try {
-        const response = await api.put(
-            `/api/case/${caseId}/deceased-profile`,
-            payload,
-        )
-        return response.data.data
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    const response = await api.put(
+      `/api/case/${caseId}/deceased-profile`,
+      payload
+    )
+    return response.data.data
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 /** PUT /api/case/{id}/internment — returns the refreshed case. */
 export const updateInternment = async (
-    caseId: string,
-    payload: UpdateInternmentPayload,
+  caseId: string,
+  payload: UpdateInternmentPayload
 ): Promise<FuneralCase> => {
-    try {
-        const response = await api.put(
-            `/api/case/${caseId}/internment`,
-            payload,
-        )
-        return response.data.data
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    const response = await api.put(`/api/case/${caseId}/internment`, payload)
+    return response.data.data
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 /**
@@ -169,217 +166,221 @@ export const updateInternment = async (
  */
 
 export const fetchFixedItems = async (): Promise<FixedItemDetail[]> => {
-    try {
-        const response = await api.get(`/api/case/equipment/fixed-items`)
-        return response.data.data
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    const response = await api.get(`/api/case/equipment/fixed-items`)
+    return response.data.data
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 export const fetchFuneralCaseEquipment = async (
-    caseId: string,
+  caseId: string
 ): Promise<FuneralCaseEquipmentDispatch[]> => {
-    try {
-        const response = await api.get(`/api/case/${caseId}/equipment`)
-        return response.data.data.dispatches
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    const response = await api.get(`/api/case/${caseId}/equipment`)
+    return response.data.data.dispatches
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 export const dispatchEquipment = async (
-    caseId: string,
-    payload: DispatchEquipmentPayload,
+  caseId: string,
+  payload: DispatchEquipmentPayload
 ): Promise<FuneralCaseEquipmentDispatch[]> => {
-    try {
-        const response = await api.post(
-            `/api/case/${caseId}/equipment/dispatch`,
-            payload,
-        )
-        return response.data.data.dispatches
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    const response = await api.post(
+      `/api/case/${caseId}/equipment/dispatch`,
+      payload
+    )
+    return response.data.data.dispatches
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 export const returnEquipment = async (
-    caseId: string,
-    payload: ReturnEquipmentPayload,
+  caseId: string,
+  payload: ReturnEquipmentPayload
 ): Promise<FuneralCaseEquipmentDispatch[]> => {
-    try {
-        const response = await api.post(
-            `/api/case/${caseId}/equipment/return`,
-            payload,
-        )
-        return response.data.data.dispatches
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    const response = await api.post(
+      `/api/case/${caseId}/equipment/return`,
+      payload
+    )
+    return response.data.data.dispatches
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 /** Admin-only report of every damaged / lost unit recorded on returns. */
 export const fetchDamageLossReport = async (
-    params = "",
+  params = ""
 ): Promise<DamageLossPagination> => {
-    try {
-        const response = await api.get(`/api/case/equipment/damage-loss${params}`)
-        return response.data.data
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    const response = await api.get(`/api/case/equipment/damage-loss${params}`)
+    return response.data.data
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 /**
- *  =============== INTERMENT ASSIGNMENT — REFERENCE DATA ======================= 
+ *  =============== INTERMENT ASSIGNMENT — REFERENCE DATA =======================
  */
 
 /**
  * GET /api/case/drivers — eligible drivers (Driver role, active).
  */
 export const fetchDrivers = async () => {
-    try {
-        const response = await api.get(`/api/case/drivers`)
-        return response.data.data
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    const response = await api.get(`/api/case/drivers`)
+    return response.data.data
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 /**
  * GET /api/case/vehicles — available vehicles.
  */
 export const fetchVehicles = async () => {
-    try {
-        const response = await api.get(`/api/case/vehicles`)
-        return response.data.data
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    const response = await api.get(`/api/case/vehicles`)
+    return response.data.data
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 /**
- *  =============== VEHICLE MANAGEMENT ======================= 
+ *  =============== VEHICLE MANAGEMENT =======================
  */
 
 /**
  * GET /api/vehicles — list all vehicles.
  */
 export const fetchAllVehicles = async (): Promise<Vehicle[]> => {
-    try {
-        const response = await api.get<VehicleListResponse>("/api/vehicles")
-        const vehicles = response.data?.data?.vehicles
-        if (vehicles === undefined) {
-            throw new Error("Unexpected API response format: missing vehicles data")
-        }
-        return vehicles
-    } catch (error) {
-        throw error as AxiosError
+  try {
+    const response = await api.get<VehicleListResponse>("/api/vehicles")
+    const vehicles = response.data?.data?.vehicles
+    if (vehicles === undefined) {
+      throw new Error("Unexpected API response format: missing vehicles data")
     }
+    return vehicles
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 /**
  * POST /api/vehicles — create a vehicle.
  */
 export const createVehicle = async (
-    payload: CreateVehiclePayload,
+  payload: CreateVehiclePayload
 ): Promise<Vehicle> => {
-    try {
-        const response = await api.post<VehicleResponse>(
-            "/api/vehicles",
-            payload,
-        )
-        return response.data.data.vehicle
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    const response = await api.post<VehicleResponse>("/api/vehicles", payload)
+    return response.data.data.vehicle
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 /**
  * GET /api/vehicles/{id} — get a single vehicle.
  */
-export const fetchVehicleById = async (id: string | number): Promise<Vehicle> => {
-    try {
-        const response = await api.get<VehicleResponse>(`/api/vehicles/${id}`)
-        return response.data.data.vehicle
-          } catch (error) {
-        throw error as AxiosError
-    }
+export const fetchVehicleById = async (
+  id: string | number
+): Promise<Vehicle> => {
+  try {
+    const response = await api.get<VehicleResponse>(`/api/vehicles/${id}`)
+    return response.data.data.vehicle
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
- *  =============== ADDITIONAL EXPENSES =======================
- */
+
+//  *  =============== ADDITIONAL EXPENSES =======================
+//  */
 
 export const fetchAdditionalExpenses = async (
-    caseId: string,
+  caseId: string
 ): Promise<AdditionalExpense[]> => {
-    try {
-        const response = await api.get(`/api/case/${caseId}/additional-expenses`)
-        return response.data.data.additional_expenses
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    const response = await api.get(`/api/case/${caseId}/additional-expenses`)
+    return response.data.data.additional_expenses
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 /**
  * PUT /api/vehicles/{id} — update a vehicle.
  */
 export const updateVehicle = async (
-    id: string | number,
-    payload: UpdateVehiclePayload,
+  id: string | number,
+  payload: UpdateVehiclePayload
 ): Promise<Vehicle> => {
-    try {
-        const response = await api.put<VehicleResponse>(
-            `/api/vehicles/${id}`,
-            payload,
-        )
-        return response.data.data.vehicle
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    const response = await api.put<VehicleResponse>(
+      `/api/vehicles/${id}`,
+      payload
+    )
+    return response.data.data.vehicle
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 /**
  * PATCH /api/vehicles/{id}/status — update vehicle status only.
  */
 export const updateVehicleStatus = async (
-    id: string | number,
-    status: VehicleStatus,
+  id: string | number,
+  status: VehicleStatus
 ): Promise<Vehicle> => {
-    try {
-        const response = await api.patch<VehicleResponse>(
-            `/api/vehicles/${id}/status`,
-            { status },
-        )
-        return response.data.data.vehicle
-    }
+  try {
+    const response = await api.patch<VehicleResponse>(
+      `/api/vehicles/${id}/status`,
+      { status }
+    )
+    return response.data.data.vehicle
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
 export const createAdditionalExpense = async (
-    caseId: string,
-    payload: CreateAdditionalExpenseRequest,
+  caseId: string,
+  payload: CreateAdditionalExpenseRequest
 ): Promise<AdditionalExpense> => {
-    try {
-        const response = await api.post(
-            `/api/case/${caseId}/additional-expenses`,
-            payload,
-        )
-        return response.data.data.additional_expense
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    const response = await api.post(
+      `/api/case/${caseId}/additional-expenses`,
+      payload
+    )
+    return response.data.data.additional_expense
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 /**
  * DELETE /api/vehicles/{id} — delete a vehicle.
  */
 export const deleteVehicle = async (id: string | number): Promise<void> => {
-    try {
-        await api.delete(`/api/vehicles/${id}`)
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    await api.delete(`/api/vehicles/${id}`)
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 /**
- *  =============== INTERMENT ASSIGNMENT ======================= 
+ *  =============== INTERMENT ASSIGNMENT =======================
  */
 
 /**
@@ -387,18 +388,18 @@ export const deleteVehicle = async (id: string | number): Promise<void> => {
  * Admin + frontdesk only. Returns the created assignment.
  */
 export const assignInterment = async (
-    caseId: string,
-    payload: AssignIntermentPayload,
+  caseId: string,
+  payload: AssignIntermentPayload
 ): Promise<IntermentAssignment> => {
-    try {
-        const response = await api.put(
-            `/api/case/${caseId}/interment-assignment`,
-            payload,
-        )
-        return response.data.data
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    const response = await api.put(
+      `/api/case/${caseId}/interment-assignment`,
+      payload
+    )
+    return response.data.data
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 /**
@@ -406,63 +407,63 @@ export const assignInterment = async (
  * scope: "active" | "history"
  */
 export const fetchDriverAssignments = async (
-    scope: "active" | "history" = "active",
+  scope: "active" | "history" = "active"
 ): Promise<IntermentAssignment[]> => {
-    try {
-        const response = await api.get(`/api/driver/interment-assignments`, {
-            params: { scope },
-        })
-        return response.data.data
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    const response = await api.get(`/api/driver/interment-assignments`, {
+      params: { scope },
+    })
+    return response.data.data
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 /**
  * POST /driver/interment-assignments/{id}/pick-up — assigned → picked_up.
  */
 export const pickUpInterment = async (
-    id: string,
+  id: string
 ): Promise<IntermentAssignment> => {
-    try {
-        const response = await api.post(
-            `/api/driver/interment-assignments/${id}/pick-up`,
-        )
-        return response.data.data
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    const response = await api.post(
+      `/api/driver/interment-assignments/${id}/pick-up`
+    )
+    return response.data.data
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 export const updateAdditionalExpense = async (
-    caseId: string,
-    expenseId: string,
-    payload: UpdateAdditionalExpenseRequest,
+  caseId: string,
+  expenseId: string,
+  payload: UpdateAdditionalExpenseRequest
 ): Promise<AdditionalExpense> => {
-    try {
-        const response = await api.patch(
-            `/api/case/${caseId}/additional-expenses/${expenseId}`,
-            payload,
-        )
-        return response.data.data.additional_expense
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    const response = await api.patch(
+      `/api/case/${caseId}/additional-expenses/${expenseId}`,
+      payload
+    )
+    return response.data.data.additional_expense
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 /**
  * POST /driver/interment-assignments/{id}/start-transit — picked_up → in_transit.
  */
 export const startTransitInterment = async (
-    id: string,
+  id: string
 ): Promise<IntermentAssignment> => {
-    try {
-        const response = await api.post(
-            `/api/driver/interment-assignments/${id}/start-transit`,
-        )
-        return response.data.data
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    const response = await api.post(
+      `/api/driver/interment-assignments/${id}/start-transit`
+    )
+    return response.data.data
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 /**
@@ -470,58 +471,58 @@ export const startTransitInterment = async (
  * Optionally uploads a completion photo.
  */
 export const completeInterment = async (
-    id: string,
-    payload: CompleteIntermentPayload,
+  id: string,
+  payload: CompleteIntermentPayload
 ): Promise<IntermentAssignment> => {
-    try {
-        const formData = new FormData()
-        if (payload.completion_notes) {
-            formData.append("completion_notes", payload.completion_notes)
-        }
-        if (payload.completion_photo) {
-            formData.append("completion_photo", payload.completion_photo)
-        }
-
-        const response = await api.post(
-            `/api/driver/interment-assignments/${id}/complete`,
-            formData,
-            {
-                headers: {
-                    "Content-Type": "multipart/form-data",
-                },
-            },
-        )
-        return response.data.data
-    } catch (error) {
-        throw error as AxiosError
+  try {
+    const formData = new FormData()
+    if (payload.completion_notes) {
+      formData.append("completion_notes", payload.completion_notes)
     }
+    if (payload.completion_photo) {
+      formData.append("completion_photo", payload.completion_photo)
+    }
+
+    const response = await api.post(
+      `/api/driver/interment-assignments/${id}/complete`,
+      formData,
+      {
+        headers: {
+          "Content-Type": "multipart/form-data",
+        },
+      }
+    )
+    return response.data.data
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
 
 /**
  * POST /driver/interment-assignments/{id}/fail — active → failed.
  */
 export const failInterment = async (
-    id: string,
-    payload: FailIntermentPayload,
+  id: string,
+  payload: FailIntermentPayload
 ): Promise<IntermentAssignment> => {
-    try {
-        const response = await api.post(
-            `/api/driver/interment-assignments/${id}/fail`,
-            payload,
-        )
-        return response.data.data
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    const response = await api.post(
+      `/api/driver/interment-assignments/${id}/fail`,
+      payload
+    )
+    return response.data.data
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
-  
+
 export const deleteAdditionalExpense = async (
-    caseId: string,
-    expenseId: string,
+  caseId: string,
+  expenseId: string
 ): Promise<void> => {
-    try {
-        await api.delete(`/api/case/${caseId}/additional-expenses/${expenseId}`)
-    } catch (error) {
-        throw error as AxiosError
-    }
+  try {
+    await api.delete(`/api/case/${caseId}/additional-expenses/${expenseId}`)
+  } catch (error) {
+    throw error as AxiosError
+  }
 }
