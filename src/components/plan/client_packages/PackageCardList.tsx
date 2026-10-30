@@ -4,7 +4,6 @@ import { Button } from "@/components/ui/button"
 import {
   CreditCard,
   Download,
-  Edit,
   AlertTriangle,
   CheckCircle2,
   Clock,
@@ -20,7 +19,6 @@ interface PackageCardListProps {
   onViewPackage: (pkg: ClientPackage) => void
   onProcessPayment: (pkg: ClientPackage) => void
   onViewInvoices: (detail: ClientPackageDetail) => void
-  onEditPackage?: (pkg: ClientPackage) => void
   onTransferPackage: (pkg: ClientPackage) => void
   /** Download the completion certificate for a fully paid package. */
   onDownloadCertificate?: (pkg: ClientPackage) => void
@@ -59,13 +57,12 @@ const paymentStatusVariant = (
 const paymentStatusIcon = (status: PaymentStatus) => {
   switch (status?.toLowerCase()) {
     case "fully_paid":
-      return CheckCircle2
+      return <CheckCircle2 className="h-3 w-3" />
     case "overdue":
-      return AlertTriangle
+      return <AlertTriangle className="h-3 w-3" />
     case "partial":
-      return Clock
     default:
-      return Clock
+      return <Clock className="h-3 w-3" />
   }
 }
 
@@ -90,7 +87,6 @@ const PackageCard = ({
   onViewPackage,
   onProcessPayment,
   onViewInvoices,
-  onEditPackage,
   onTransferPackage,
   onDownloadCertificate,
   downloadingCertificateId,
@@ -99,7 +95,6 @@ const PackageCard = ({
   onViewPackage: (pkg: ClientPackage) => void
   onProcessPayment: (pkg: ClientPackage) => void
   onViewInvoices: (detail: ClientPackageDetail) => void
-  onEditPackage?: (pkg: ClientPackage) => void
   onTransferPackage: (pkg: ClientPackage) => void
   onDownloadCertificate?: (pkg: ClientPackage) => void
   downloadingCertificateId?: number | null
@@ -114,7 +109,6 @@ const PackageCard = ({
   const totalAmount = detail?.total_amount ?? 0
   const isFullyPaid = paymentStatus === "fully_paid"
 
-  const StatusIcon = paymentStatusIcon(paymentStatus)
   const packageName =
     pkg.service_package?.name || pkg.package_no || `Package ${pkg.id}`
 
@@ -179,27 +173,13 @@ const PackageCard = ({
                   variant={paymentStatusVariant(paymentStatus)}
                   className="gap-1"
                 >
-                  <StatusIcon className="h-3 w-3" />
+                  {paymentStatusIcon(paymentStatus)}
                   {paymentStatusLabel(paymentStatus)}
                 </Badge>
               )}
             </div>
           </div>
 
-          {onEditPackage && !transferred && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 shrink-0 text-muted-foreground hover:text-foreground"
-              aria-label={`Edit ${packageName}`}
-              onClick={(e) => {
-                e.stopPropagation()
-                onEditPackage(pkg)
-              }}
-            >
-              <Edit className="h-4 w-4" />
-            </Button>
-          )}
         </div>
       </CardHeader>
 
@@ -418,7 +398,6 @@ const PackageCardList = ({
   onViewPackage,
   onProcessPayment,
   onViewInvoices,
-  onEditPackage,
   onTransferPackage,
   onDownloadCertificate,
   downloadingCertificateId,
@@ -433,7 +412,6 @@ const PackageCardList = ({
           onViewPackage={onViewPackage}
           onProcessPayment={onProcessPayment}
           onViewInvoices={onViewInvoices}
-          onEditPackage={onEditPackage}
           onTransferPackage={onTransferPackage}
           onDownloadCertificate={onDownloadCertificate}
           downloadingCertificateId={downloadingCertificateId}

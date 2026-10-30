@@ -595,7 +595,6 @@ const ViewClient = () => {
               onViewPackage={handleViewPackage}
               onProcessPayment={handleProcessPayment}
               onViewInvoices={handleViewInvoices}
-              onEditPackage={handleEditPackage}
               onTransferPackage={handleOpenTransfer}
               onDownloadCertificate={handleDownloadCertificate}
               downloadingCertificateId={downloadingCertificate}
@@ -637,6 +636,7 @@ const ViewClient = () => {
         selectedPackage={selectedPackage}
         formatDate={formatDate}
         formatCurrency={formatCurrency}
+        onEditPackage={handleEditPackage}
       />
 
       <AddPackageModal
