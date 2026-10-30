@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router-dom"
 import {
+  Banknote,
   Bell,
   CheckCheck,
   CheckCircle2,
@@ -7,6 +8,7 @@ import {
   ClipboardList,
   FileText,
   Info,
+  PackageCheck,
   ThumbsDown,
   ThumbsUp,
   XCircle,
@@ -22,6 +24,8 @@ const ICONS: Record<string, React.ReactNode> = {
   request_submitted: <FileText className="h-5 w-5" />,
   request_approved: <CheckCircle2 className="h-5 w-5" />,
   request_declined: <XCircle className="h-5 w-5" />,
+  request_completed: <PackageCheck className="h-5 w-5" />,
+  cash_disbursement: <Banknote className="h-5 w-5" />,
   purchase_order_pending: <ClipboardList className="h-5 w-5" />,
   purchase_order_approved: <ThumbsUp className="h-5 w-5" />,
   purchase_order_declined: <ThumbsDown className="h-5 w-5" />,
@@ -35,6 +39,8 @@ const COLORS: Record<string, string> = {
   request_submitted: "bg-indigo-500/10 text-indigo-500",
   request_approved: "bg-green-500/10 text-green-500",
   request_declined: "bg-red-500/10 text-red-500",
+  request_completed: "bg-emerald-500/10 text-emerald-500",
+  cash_disbursement: "bg-cyan-500/10 text-cyan-500",
   purchase_order_pending: "bg-amber-500/10 text-amber-500",
   purchase_order_approved: "bg-green-500/10 text-green-500",
   purchase_order_declined: "bg-red-500/10 text-red-500",

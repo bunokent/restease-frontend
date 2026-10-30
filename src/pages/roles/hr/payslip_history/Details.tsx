@@ -6,15 +6,6 @@ import { Input } from "@/components/ui/input.tsx"
 import { Label } from "@/components/ui/label.tsx"
 import { Spinner } from "@/components/ui/spinner.tsx"
 import {
-  Table,
-  TableBody,
-  TableCell,
-  TableFooter,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table.tsx"
-import {
   AlertDialog,
   AlertDialogAction,
   AlertDialogCancel,
@@ -33,11 +24,7 @@ import {
   finalizePayslip,
   markPayslipPaid,
 } from "@/services/hris.service.ts"
-import type {
-  PayrollAdjustment,
-  Payslip,
-  PayslipItem,
-} from "@/types/hris.type.ts"
+import type { Payslip } from "@/types/hris.type.ts"
 import type { AxiosError } from "axios"
 import { format, parseISO } from "date-fns"
 import { toast } from "sonner"
@@ -51,15 +38,11 @@ import {
   CircleDollarSign,
   Download,
   FileText,
-  Hammer,
   Hash,
-  ListChecks,
   Lock,
   PencilLine,
   Percent,
   Plus,
-  ReceiptText,
-  Truck,
   User,
   Wallet,
 } from "lucide-react"
@@ -69,6 +52,8 @@ import {
   type LoaderFunctionArgs,
 } from "react-router-dom"
 import PayrollAdjustmentDialog from "@/components/hris/PayrollAdjustmentDialog.tsx"
+import PayslipTaskBreakdown from "@/components/hris/PayslipTaskBreakdown.tsx"
+import PayslipDeductionsCard from "@/components/hris/PayslipDeductionsCard.tsx"
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const payslipDetailsLoader = async ({ params }: LoaderFunctionArgs) => {
@@ -147,37 +132,6 @@ const resolveErrorMessage = (error: unknown, fallback: string) => {
   return axiosError.response?.data?.message ?? fallback
 }
 
-/** Body retrieval tasks belong to drivers; everything else is a casket. */
-const isBodyRetrieval = (item: PayslipItem) =>
-  item.source_type?.endsWith("BodyRetrievalRecord") ?? false
-
-const taskName = (item: PayslipItem) =>
-  isBodyRetrieval(item) ? "Body Retrieval" : "Manufactured Casket"
-
-const taskReference = (item: PayslipItem) =>
-  isBodyRetrieval(item)
-    ? item.source?.hospital_or_morgue
-    : item.source?.serial_num
-
-/**
- * The completion timestamp for a task lives on the source model, on a different
- * column per role (carpenter → carpented, painter → painted, …).
- */
-const taskDate = (payslip: Payslip, item: PayslipItem) => {
-  switch (payslip.role?.name ?? payslip.payroll_period?.role?.name) {
-    case "driver":
-      return item.source?.arrived_at
-    case "carpenter":
-      return item.source?.carpented
-    case "painter":
-      return item.source?.painted
-    case "designer":
-      return item.source?.designed
-    default:
-      return null
-  }
-}
-
 const PayslipDetails = () => {
   const payslip = useLoaderData<Payslip>()
   const back = useGoBack()
@@ -211,7 +165,6 @@ const PayslipDetails = () => {
     )
   }
 
-  const items = payslip.payslip_items ?? []
   const deductions = payslip.deductions ?? []
   const period = payslip.payroll_period ?? null
 
@@ -223,16 +176,6 @@ const PayslipDetails = () => {
   // The download unlocks on finalize; once the payslip is settled (paid) the
   // acknowledgement has been issued physically, so the button goes away.
   const canDownload = payslip.status === "finalized"
-
-  const tasksTotal = items.reduce((sum, item) => sum + Number(item.amount), 0)
-
-  // Drivers are paid by the hour (retrieved_at → arrived_at); their items
-  // carry hours_worked. Manufacturing roles are paid per finished task.
-  const isHourly = items.some((item) => item.hours_worked != null)
-  const totalHours = items.reduce(
-    (sum, item) => sum + Number(item.hours_worked ?? 0),
-    0
-  )
 
   const employeeName = payslip.employee
     ? `${payslip.employee.f_name} ${payslip.employee.l_name}`.trim()
@@ -451,76 +394,7 @@ const PayslipDetails = () => {
         </div>
 
         <div className="mb-8">
-          <Card className="gap-0 overflow-hidden py-0">
-            <CardContent className="p-0">
-              {items.length === 0 ? (
-                <p className="px-5 py-10 text-center text-sm text-muted-foreground">
-                  No tasks recorded for this payslip.
-                </p>
-              ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-muted/30 hover:bg-muted/30">
-                      <TableHead className="w-12 pl-5">#</TableHead>
-                      <TableHead>Task</TableHead>
-                      <TableHead>Reference</TableHead>
-                      <TableHead>Date</TableHead>
-                      {isHourly && <TableHead className="text-right">Hours</TableHead>}
-                      <TableHead>Rate</TableHead>
-                      <TableHead className="pr-5 text-right">Amount</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {items.map((item, index) => (
-                      <TableRow
-                        key={item.id}
-                        className="transition-colors hover:bg-muted/30"
-                      >
-                        <TableCell className="pl-5 text-sm text-muted-foreground tabular-nums">
-                          {index + 1}
-                        </TableCell>
-                        <TableCell className="text-sm font-medium">
-                          {taskName(item)}
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {taskReference(item) || "—"}
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {taskDate(payslip, item)
-                            ? format(parseISO(taskDate(payslip, item) as string), "MMM d, yyyy")
-                            : "—"}
-                        </TableCell>
-                        {isHourly && (
-                          <TableCell className="text-right text-sm tabular-nums">
-                            {item.hours_worked ?? "—"}
-                          </TableCell>
-                        )}
-                        <TableCell className="text-sm tabular-nums">
-                          {item.rate_type ? `${item.rate_type} • ${formatPeso(item.rate)}` : formatPeso(item.rate)}
-                        </TableCell>
-                        <TableCell className="pr-5 text-right text-sm font-semibold tabular-nums">
-                          {formatPeso(item.amount)}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                  <TableFooter>
-                    <TableRow className="hover:bg-transparent">
-                      <TableCell
-                        colSpan={isHourly ? 6 : 5}
-                        className="pl-5 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
-                      >
-                        Total
-                      </TableCell>
-                      <TableCell className="pr-5 text-right font-semibold tabular-nums">
-                        {formatPeso(tasksTotal)}
-                      </TableCell>
-                    </TableRow>
-                  </TableFooter>
-                </Table>
-              )}
-            </CardContent>
-          </Card>
+          <PayslipTaskBreakdown payslip={payslip} />
         </div>
 
         {/* Deductions */}
@@ -537,7 +411,7 @@ const PayslipDetails = () => {
         </div>
 
         <div className="mb-8">
-          <AdjustmentCard
+          <PayslipDeductionsCard
             rows={deductions}
             emptyHint="No deductions applied to this payslip."
           />
@@ -679,81 +553,6 @@ const PayslipDetails = () => {
         </AlertDialogContent>
       </AlertDialog>
     </div>
-  )
-}
-
-function AdjustmentCard({
-  rows,
-  emptyHint,
-}: {
-  rows: PayrollAdjustment[]
-  emptyHint: string
-}) {
-  const total = rows.reduce((sum, row) => sum + Number(row.amount), 0)
-
-  return (
-    <Card className="gap-0 overflow-hidden py-0">
-      <div className="flex items-center justify-between border-b bg-muted/40 px-5 py-3">
-        <h3 className="flex items-center gap-2 text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-          <Percent className="h-3.5 w-3.5" />
-          Deductions
-        </h3>
-        <span className="text-sm font-semibold text-red-600 tabular-nums dark:text-red-400">
-          {formatPeso(total)}
-        </span>
-      </div>
-
-      <CardContent className="p-0">
-        {rows.length === 0 ? (
-          <p className="px-5 py-10 text-center text-sm text-muted-foreground">
-            {emptyHint}
-          </p>
-        ) : (
-          <Table>
-            <TableHeader>
-              <TableRow className="bg-muted/30 hover:bg-muted/30">
-                <TableHead className="w-12 pl-5">#</TableHead>
-                <TableHead>Name</TableHead>
-                <TableHead className="w-[140px] pr-5 text-right">
-                  Amount
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {rows.map((row, index) => (
-                <TableRow
-                  key={row.id}
-                  className="transition-colors hover:bg-muted/30"
-                >
-                  <TableCell className="pl-5 text-sm text-muted-foreground tabular-nums">
-                    {index + 1}
-                  </TableCell>
-                  <TableCell className="text-sm font-medium">
-                    {row.name}
-                  </TableCell>
-                  <TableCell className="pr-5 text-right text-sm font-semibold text-red-600 tabular-nums dark:text-red-400">
-                    −{formatPeso(row.amount)}
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-            <TableFooter>
-              <TableRow className="hover:bg-transparent">
-                <TableCell
-                  colSpan={2}
-                  className="pl-5 text-xs font-semibold tracking-wider text-muted-foreground uppercase"
-                >
-                  Total Deductions
-                </TableCell>
-                <TableCell className="pr-5 text-right font-semibold text-red-600 tabular-nums dark:text-red-400">
-                  −{formatPeso(total)}
-                </TableCell>
-              </TableRow>
-            </TableFooter>
-          </Table>
-        )}
-      </CardContent>
-    </Card>
   )
 }
 

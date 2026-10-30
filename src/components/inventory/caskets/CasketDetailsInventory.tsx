@@ -72,9 +72,9 @@ export function CasketDetailsInventory({
   const rolePath =
     user?.active_role === "property_custodian" ? "pc" : user?.active_role
 
-  const handleMonthChange = (value: string) => {
+  const handleMonthChange = (value: string | null) => {
     const params = new URLSearchParams(searchParams)
-    if (value === "all") {
+    if (!value || value === "all") {
       params.delete("month")
     } else {
       params.set("month", value)
@@ -83,9 +83,9 @@ export function CasketDetailsInventory({
     setSearchParams(params)
   }
 
-  const handleYearChange = (value: string) => {
+  const handleYearChange = (value: string | null) => {
     const params = new URLSearchParams(searchParams)
-    if (value === "all") {
+    if (!value || value === "all") {
       params.delete("year")
     } else {
       params.set("year", value)

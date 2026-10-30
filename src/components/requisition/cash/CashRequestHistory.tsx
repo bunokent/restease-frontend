@@ -1,8 +1,12 @@
 import { useState } from "react";
 import {
+    BadgeCheck,
+    Banknote,
+    CheckCircle2,
     ChevronDown,
     ChevronUp,
     FilePlus2,
+    FileSignature,
     PencilLine,
     RotateCcw,
     Undo2,
@@ -60,6 +64,41 @@ const ACTION_META: Record<CashRequestHistoryAction, ActionMeta> = {
         icon: XCircle,
         className:
             "border-gray-500/30 bg-gray-500/10 text-gray-600 dark:text-gray-400",
+    },
+    approved: {
+        label: "Approved",
+        description: "Reviewed and approved — awaiting fund release.",
+        icon: CheckCircle2,
+        className:
+            "border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400",
+    },
+    rejected: {
+        label: "Rejected",
+        description: "The request was rejected.",
+        icon: XCircle,
+        className:
+            "border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400",
+    },
+    released: {
+        label: "Funds released",
+        description: "The release details were recorded and the form generated.",
+        icon: Banknote,
+        className:
+            "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+    },
+    awaiting_signature: {
+        label: "Awaiting signed form",
+        description: "The form was handed over for the requester's signature.",
+        icon: FileSignature,
+        className:
+            "border-violet-500/30 bg-violet-500/10 text-violet-600 dark:text-violet-400",
+    },
+    completed: {
+        label: "Completed",
+        description: "The signed form was returned and the transaction closed.",
+        icon: BadgeCheck,
+        className:
+            "border-green-500/30 bg-green-500/10 text-green-600 dark:text-green-500",
     },
 };
 

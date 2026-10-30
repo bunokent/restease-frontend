@@ -28,7 +28,6 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   employees: { title: "Employees", subtitle: "Manage employee records" },
   roles: { title: "Roles & Permissions", subtitle: "Manage access control" },
   payroll: { title: "Task-based Payroll", subtitle: "Generate & manage payslips" },
-  "pay-rates": { title: "Pay Rates", subtitle: "Day & night rates per role" },
   "payroll/history": { title: "Payslip History", subtitle: "Browse & search past payslips" },
   paylips: { title: "Payslip History", subtitle: "Browse & search past payslips" },
   payslips: { title: "Payslip History", subtitle: "Browse & search past payslips" },

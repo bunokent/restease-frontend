@@ -16,7 +16,6 @@ import {
   Users,
   Shield,
   ReceiptText,
-  Coins,
   History,
   UserRound,
   Banknote,
@@ -66,13 +65,6 @@ const sidebarNavigations: SidebarNavigation[] = [
     data: "payroll",
     permission: HRPersonnelPermission.CAN_MANAGE_PAYROLL,
     exclude: ["/hr/payroll/history", "/hr/payroll/payslip/", "/hr/payslips/"],
-  },
-  {
-    name: "Pay Rates",
-    url: "/hr/pay-rates",
-    icon: <Coins />,
-    data: "pay-rates",
-    permission: HRPersonnelPermission.CAN_MANAGE_PAY_RATES,
   },
   {
     name: "Payslip History",

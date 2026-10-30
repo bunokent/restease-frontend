@@ -1,4 +1,5 @@
 import type { User } from "@/types/auth.types.ts"
+import type { CashDisbursementRequest, PaymentMethod } from "./requisition.type.ts"
 import type { Pagination } from "./shared.types.ts"
 
 /**
@@ -171,6 +172,8 @@ export interface EditRoleRequest {
 
 export interface CreatePayRateRequest {
   role_id: number
+  /** Set for manufacturing roles — the casket the rate applies to. */
+  casket_id?: number | null
   day_rate: string | number
   night_rate?: string | number | null
   effective_from: string
@@ -179,6 +182,7 @@ export interface CreatePayRateRequest {
 
 export interface EditPayRateRequest {
   role_id: number
+  casket_id?: number | null
   day_rate: string | number
   night_rate?: string | number | null
   effective_from: string
@@ -232,9 +236,24 @@ export interface PayRateRole {
   display_name: string
 }
 
+/**
+ * A manufactured casket, listed on the pay rates page so each one can carry
+ * its own manufacturing rates.
+ */
+export interface PayRateCasket {
+  id: number
+  name: string
+  type: string
+  color: string
+  size: string
+  price: number
+}
+
 export interface PayRate {
   id: string
   role_id: number
+  /** The casket a manufacturing rate is tied to (null for role-wide rates). */
+  casket_id: number | null
   day_rate: string
   night_rate: string | null
   effective_from: string
@@ -244,6 +263,7 @@ export interface PayRate {
 
   // relationships
   role?: PayRateRole
+  casket?: PayRateCasket | null
   created_by?: Employee
 }
 
@@ -274,6 +294,8 @@ export interface EmployeeRolePagination extends Pagination {
 export interface PayRateIndex {
   pay_rates: PayRate[]
   roles: PayRateRole[]
+  /** Manufactured (non-purchasable) caskets that carry their own rates. */
+  caskets?: PayRateCasket[]
 }
 
 /**
@@ -385,6 +407,14 @@ export interface PayslipItem {
  * casket (carpenters, painters, designers). Only the fields of the matching
  * source type are present.
  */
+/** The casket behind a manufacturing task (priced at its own pay rate). */
+export interface PayslipItemCasket {
+  id: number
+  type: string
+  color: string
+  size: string
+}
+
 export interface PayslipItemSource {
   id: string
 
@@ -398,6 +428,7 @@ export interface PayslipItemSource {
   carpented?: string | null
   painted?: string | null
   designed?: string | null
+  casket_request?: { casket?: PayslipItemCasket | null } | null
 }
 
 export interface Payslip {
@@ -451,6 +482,35 @@ export interface PayrollPeriodDetails {
    * generate no payslip.
    */
   roles_without_pay_rate: PayrollRoleWithoutRate[]
+  /**
+   * The active cash disbursement request raised for this period, if any. Set
+   * once HR requests the period's net total be disbursed for payroll.
+   */
+  disbursement_request?: CashDisbursementRequest | null
+  /**
+   * Every cash disbursement request ever raised for this period, newest first,
+   * paginated (8 per page), each carrying its full workflow trail. Powers the
+   * lifetime table below the payslips.
+   */
+  disbursement_requests?: PayrollDisbursementPagination
+}
+
+/**
+ * Paginated payroll-period cash disbursement requests. Mirrors the backend
+ * paginator spread into `disbursement_requests`.
+ */
+export interface PayrollDisbursementPagination extends Pagination {
+  data: CashDisbursementRequest[]
+}
+
+/**
+ * Payload for raising a cash disbursement request for a payroll period. The
+ * amount is derived server-side from the period's finalized payslips.
+ */
+export interface RequestPayrollDisbursementRequest {
+  required_disbursement_date: string
+  payment_method: PaymentMethod
+  remarks?: string | null
 }
 
 /**

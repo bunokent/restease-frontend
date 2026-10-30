@@ -15,17 +15,16 @@ import RolesIndex, {
 } from "@/pages/roles/hr/roles/Index.tsx"
 import PayrollPeriods, {
   payrollPeriodsLoader,
-} from "@/pages/roles/hr/Payroll.tsx"
+} from "@/pages/roles/hr/payroll_periods/Index.tsx"
 import PayrollPeriodDetails, {
   payrollPeriodDetailsLoader,
-} from "@/pages/roles/hr/PayrollPeriodDetails.tsx"
-import PayRates, { payRatesLoader } from "@/pages/roles/hr/PayRates.tsx"
+} from "@/pages/roles/hr/payroll_periods/Details.tsx"
 import PayslipDetails, {
   payslipDetailsLoader,
-} from "@/pages/roles/hr/PayslipDetails.tsx"
+} from "@/pages/roles/hr/payslip_history/Details.tsx"
 import PayslipHistory, {
   payslipHistoryLoader,
-} from "@/pages/roles/hr/PayslipHistory.tsx"
+} from "@/pages/roles/hr/payslip_history/Index.tsx"
 import HRCashAdvanceIndex from "@/pages/roles/hr/cash_advance/Index.tsx"
 import HRCashAdvanceDetails, {
   cashAdvanceDetailsLoader,
@@ -136,21 +135,6 @@ export const hrRoutes: RouteObject = {
               path: "payslip/:id",
               Component: PayslipDetails,
               loader: payslipDetailsLoader,
-            },
-          ],
-        },
-        {
-          path: "pay-rates",
-          element: (
-            <PermissionRoute
-              permission={HRPersonnelPermission.CAN_MANAGE_PAY_RATES}
-            />
-          ),
-          children: [
-            {
-              index: true,
-              Component: PayRates,
-              loader: payRatesLoader,
             },
           ],
         },
