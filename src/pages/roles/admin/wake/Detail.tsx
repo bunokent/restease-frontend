@@ -443,9 +443,14 @@ const WakeScheduleDetail = () => {
                       size="sm"
                       className="h-8 gap-1.5"
                       onClick={() => setShowAssignInterment(true)}
+                      disabled={
+                        !!funeralCase.interment_assignment &&
+                        funeralCase.interment_assignment.status !== 'assigned'
+                      }
                     >
                       <Truck className="h-3.5 w-3.5" />
-                      {funeralCase.interment_assignment
+                      {funeralCase.interment_assignment &&
+                      funeralCase.interment_assignment.status === 'assigned'
                         ? "Edit Assignment"
                         : "Assign Driver & Vehicle"}
                     </Button>

@@ -1,11 +1,9 @@
 // pages/roles/admin/plan/service_package/Index.tsx
 import { useEffect, useState, useCallback } from "react"
 import { useNavigate } from "react-router-dom"
-import { motion } from "framer-motion"
-import { Plus, Search, X, Filter, Package, AlertCircle } from "lucide-react"
+import { Plus, RefreshCw, Search, X, Filter, Package, AlertCircle } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
-import { Badge } from "@/components/ui/badge"
 import ServicePackageGrid from "@/components/plan/service_packages/ServicePackageGrid"
 import {
   Select,
@@ -23,12 +21,14 @@ import {
 } from "@/services/service-package.service"
 import type {
   ServicePackage,
-  ServicePackageFilters,
   Casket,
   Inclusion,
-  CreateServicePackageRequest,
-  UpdateServicePackageRequest,
 } from "@/types/plan.type"
+import type {
+  ServicePackageFilters,
+  CreateServicePackageRequest,
+} from "@/types/service-package.type.ts"
+import { cn } from "@/lib/utils"
 
 /* ─────────────────────────────────────────────
    Defaults
@@ -166,12 +166,10 @@ const ServicePackageIndex = () => {
     navigate(`${sp.id}`)
   }
 
-  const handleSubmit = async (
-    data: CreateServicePackageRequest | UpdateServicePackageRequest
-  ) => {
+  const handleSubmit = async (data: CreateServicePackageRequest) => {
     setSubmitting(true)
     try {
-      await createServicePackage(data as CreateServicePackageRequest)
+      await createServicePackage(data)
       setFormOpen(false)
       await load()
     } catch (err: any) {
@@ -200,38 +198,48 @@ const ServicePackageIndex = () => {
         </div>
       )}
 
-      {/* Header */}
-      <motion.div
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
-      >
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">
-            Service Packages
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Manage bundled service packages and their inclusions.
-          </p>
-        </div>
+      {/* Page header */}
+      <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 via-background to-background p-6 sm:p-8">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-primary opacity-20 blur-3xl"
+        />
 
-        <div className="flex items-center gap-2">
-          {!loading && servicePackages.length > 0 && (
-            <Badge
+        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-3">
+            <div>
+              <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
+                Service Packages
+              </p>
+              <h1 className="mt-1 flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+                <Package className="h-7 w-7 text-primary sm:h-8 sm:w-8" />
+                Service Packages
+              </h1>
+            </div>
+            <p className="max-w-xl text-sm text-muted-foreground">
+              Manage bundled service packages and their inclusions.
+            </p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
               variant="outline"
-              className="hidden h-6 gap-1 px-2 text-[11px] sm:flex"
+              size="icon"
+              onClick={() => void load()}
+              disabled={loading}
+              aria-label="Refresh service packages"
             >
-              <Package className="h-3 w-3" />
-              {pagination?.total ?? servicePackages.length}
-            </Badge>
-          )}
-
-          <Button onClick={handleCreateClick} className="gap-2">
-            <Plus className="h-4 w-4" />
-            New Package
-          </Button>
+              <RefreshCw
+                className={cn("h-4 w-4", loading && "animate-spin")}
+              />
+            </Button>
+            <Button onClick={handleCreateClick}>
+              <Plus className="h-4 w-4" />
+              New Package
+            </Button>
+          </div>
         </div>
-      </motion.div>
+      </div>
 
       {/* Toolbar */}
       <div className="mb-4 flex flex-col gap-3 rounded-xl border bg-card p-3 lg:flex-row lg:items-center lg:justify-between">
@@ -282,6 +290,7 @@ const ServicePackageIndex = () => {
           <Select
             value={`${filters.sort_by || "created_at"}:${filters.sort_order || "desc"}`}
             onValueChange={(v) => {
+              if (!v) return
               const [sort_by, sort_order] = v.split(":")
               setFilters((f) => ({
                 ...f,

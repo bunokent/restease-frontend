@@ -2,6 +2,14 @@ import * as React from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import {
   Table,
@@ -18,7 +26,6 @@ import {
   RefreshCw,
   Search,
   Truck,
-  X,
 } from "lucide-react"
 import EmptyState from "@/components/EmptyState"
 import VehicleFormDialog from "@/components/vehicle/VehicleFormDialog"
@@ -26,7 +33,6 @@ import type { Vehicle, VehicleStatus } from "@/types/case.type"
 import {
   fetchAllVehicles,
   updateVehicleStatus,
-  deleteVehicle,
 } from "@/services/case.service"
 import { extractApiError } from "@/lib/apiError"
 import { cn } from "@/lib/utils"
@@ -75,6 +81,10 @@ const VehicleIndex = () => {
   const [editingVehicle, setEditingVehicle] = React.useState<Vehicle | null>(
     null
   )
+  const [confirmStatus, setConfirmStatus] = React.useState<{
+    vehicle: Vehicle
+    status: VehicleStatus
+  } | null>(null)
 
   const fetchVehicles = React.useCallback(async (background = false) => {
     if (background) {
@@ -141,39 +151,7 @@ const VehicleIndex = () => {
   ) => {
     if (status === vehicle.status) return
 
-    if (
-      !window.confirm(
-        `Change "${vehicle.name}" status to "${labelForStatus(status)}"?`
-      )
-    ) {
-      return
-    }
-
-    try {
-      await updateVehicleStatus(vehicle.id, status)
-      await fetchVehicles(true)
-      toast.success(`Vehicle status updated to ${labelForStatus(status)}.`)
-    } catch (err: unknown) {
-      // Per-action failures should not wipe the page — keep the list visible.
-      toast.error(extractApiError(err, "Failed to update vehicle status."))
-    }
-  }
-
-  const handleDelete = async (vehicle: Vehicle) => {
-    if (
-      !window.confirm(
-        `Delete vehicle "${vehicle.name}"? This is not allowed if the vehicle is tied to an active interment.`
-      )
-    ) {
-      return
-    }
-    try {
-      await deleteVehicle(vehicle.id)
-      await fetchVehicles(true)
-      toast.success("Vehicle deleted successfully.")
-    } catch (err: unknown) {
-      toast.error(extractApiError(err, "Failed to delete vehicle."))
-    }
+    setConfirmStatus({ vehicle, status })
   }
 
   if (loading) {
@@ -440,15 +418,6 @@ const VehicleIndex = () => {
                           >
                             <Pencil className="h-4 w-4" />
                           </Button>
-                          <Button
-                            variant="destructive"
-                            size="icon"
-                            className="h-8 w-8"
-                            onClick={() => handleDelete(vehicle)}
-                            aria-label={`Delete ${vehicle.name}`}
-                          >
-                            <X className="h-4 w-4" />
-                          </Button>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -470,6 +439,57 @@ const VehicleIndex = () => {
           void fetchVehicles(true)
         }}
       />
+
+      <Dialog open={!!confirmStatus} onOpenChange={() => setConfirmStatus(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Change Vehicle Status</DialogTitle>
+            <DialogDescription>
+              Change <strong>{confirmStatus?.vehicle.name}</strong> from{" "}
+              <strong>{labelForStatus(confirmStatus?.vehicle.status)}</strong>{" "}
+              to{" "}
+              <strong>{labelForStatus(confirmStatus?.status)}</strong>?
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmStatus(null)}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              onClick={async () => {
+                if (!confirmStatus) return
+                try {
+                  await updateVehicleStatus(
+                    confirmStatus.vehicle.id,
+                    confirmStatus.status
+                  )
+                  await fetchVehicles(true)
+                  toast.success(
+                    `Vehicle status updated to ${labelForStatus(confirmStatus.status)}.`
+                  )
+                } catch (err: unknown) {
+                  toast.error(
+                    extractApiError(
+                      err,
+                      "Failed to update vehicle status."
+                    )
+                  )
+                } finally {
+                  setConfirmStatus(null)
+                }
+              }}
+            >
+              Confirm
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }

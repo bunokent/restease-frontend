@@ -1,6 +1,6 @@
 // components/announcements/AnnouncementsManager.tsx
 import { useCallback, useEffect, useState } from "react"
-import { Plus, Search } from "lucide-react"
+import { Plus, RefreshCw, Search } from "lucide-react"
 import { toast } from "sonner"
 import type { AxiosError } from "axios"
 
@@ -36,6 +36,7 @@ import type {
   CreateAnnouncementRequest,
   UpdateAnnouncementRequest,
 } from "@/types/announcement.type"
+import { cn } from "@/lib/utils"
 
 const STATUS_FILTERS = [
   { value: "all", label: "All Status" },
@@ -184,17 +185,44 @@ const AnnouncementsManager = () => {
   return (
     <div className="container mx-auto p-6">
       {/* Header */}
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold">Announcements</h1>
-          <p className="text-sm text-muted-foreground">
-            Manage your announcements
-          </p>
+      <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 via-background to-background p-6 sm:p-8">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-primary opacity-20 blur-3xl"
+        />
+
+        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-3">
+            <div>
+              <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
+                Announcements
+              </p>
+              <h1 className="mt-1 flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+                <Plus className="h-7 w-7 text-primary sm:h-8 sm:w-8" />
+                Announcements
+              </h1>
+            </div>
+            <p className="max-w-xl text-sm text-muted-foreground">
+              Manage your announcements
+            </p>
+          </div>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => void fetchAnnouncements()}
+              disabled={loading}
+              aria-label="Refresh announcements"
+            >
+              <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
+            </Button>
+            <Button onClick={handleCreateClick}>
+              <Plus className="h-4 w-4" />
+              New Announcement
+            </Button>
+          </div>
         </div>
-        <Button onClick={handleCreateClick}>
-          <Plus className="mr-2 h-4 w-4" />
-          New Announcement
-        </Button>
       </div>
 
       {/* Filters */}
