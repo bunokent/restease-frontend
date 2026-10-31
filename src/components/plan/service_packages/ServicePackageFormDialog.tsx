@@ -24,13 +24,14 @@ import CasketSelect from "./CasketSelect"
 import PaymentFrequencySelect from "./PaymentFrequencySelect"
 import InclusionMultiSelect from "./InclusionMultiSelect"
 import type {
-  CreateServicePackageRequest,
-  UpdateServicePackageRequest,
   ServicePackage,
   Casket,
   Inclusion,
   PaymentFrequency,
 } from "@/types/plan.type"
+import type {
+  CreateServicePackageRequest,
+} from "@/types/service-package.type.ts"
 
 interface ServicePackageFormDialogProps {
   open: boolean
@@ -40,9 +41,7 @@ interface ServicePackageFormDialogProps {
   inclusions: Inclusion[]
   loadingOptions?: boolean
   submitting?: boolean
-  onSubmit: (
-    data: CreateServicePackageRequest | UpdateServicePackageRequest
-  ) => Promise<void> | void
+  onSubmit: (data: CreateServicePackageRequest) => Promise<void> | void
 }
 
 interface FormState {

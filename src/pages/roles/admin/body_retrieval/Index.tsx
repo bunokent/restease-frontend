@@ -7,7 +7,6 @@ import {
 import { toast } from "sonner"
 import {
     Link2,
-    Loader2,
     MapPin,
     Plus,
     RefreshCw,
@@ -25,6 +24,7 @@ import type {
     BodyRetrievalPagination,
     BodyRetrievalRecord,
 } from "@/types/bodyRetrieval.type"
+import { cn } from "@/lib/utils"
 
 /* ============================================================
  * LOADER
@@ -147,34 +147,42 @@ const Index = () => {
 
     return (
         <div className="flex h-full flex-col gap-4 p-5">
-            {/* ---------- Header ---------- */}
-            <div className="flex flex-col gap-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                        <h1 className="flex items-center gap-2 text-xl font-semibold">
-                            <MapPin className="h-5 w-5 text-primary" />
-                            Body Retrieval
-                        </h1>
-                        <p className="mt-1 text-sm text-muted-foreground">
+            {/* ---------- Page header ---------- */}
+            <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 via-background to-background p-6 sm:p-8">
+                <div
+                    aria-hidden
+                    className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-primary opacity-20 blur-3xl"
+                />
+
+                <div className="relative flex flex-col gap-5 sm:flex-row sm:items-start sm:justify-between">
+                    <div className="space-y-3">
+                        <div>
+                            <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
+                                Operations
+                            </p>
+                            <h1 className="mt-1 flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+                                <MapPin className="h-7 w-7 text-primary sm:h-8 sm:w-8" />
+                                Body Retrieval
+                            </h1>
+                        </div>
+                        <p className="max-w-xl text-sm text-muted-foreground">
                             Record the arrival of a deceased person and their
                             profile. This is separate from creating a funeral
                             case.
                         </p>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-2">
                         <Button
                             variant="outline"
-                            size="sm"
+                            size="icon"
                             onClick={handleRefresh}
                             disabled={isLoading}
+                            aria-label="Refresh body retrievals"
                         >
-                            {isLoading ? (
-                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                            ) : (
-                                <RefreshCw className="mr-2 h-4 w-4" />
-                            )}
-                            Refresh
+                            <RefreshCw
+                                className={cn("h-4 w-4", isLoading && "animate-spin")}
+                            />
                         </Button>
                         <Button
                             variant="outline"
@@ -201,53 +209,53 @@ const Index = () => {
                         </Button>
                     </div>
                 </div>
+            </div>
 
-                {/* ---------- Stats + search ---------- */}
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-center gap-2">
-                        <StatChip
-                            icon={MapPin}
-                            label="Total records"
-                            value={stats?.total ?? records.total}
-                        />
-                        <StatChip
-                            icon={Link2}
-                            label="Awaiting retrieval"
-                            value={pendingProfiles}
+            {/* ---------- Stats + search ---------- */}
+            <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-2">
+                    <StatChip
+                        icon={MapPin}
+                        label="Total records"
+                        value={stats?.total ?? records.total}
+                    />
+                    <StatChip
+                        icon={Link2}
+                        label="Awaiting retrieval"
+                        value={pendingProfiles}
+                    />
+                </div>
+
+                <div className="flex w-full items-center gap-2 sm:w-auto">
+                    <div className="relative flex-1 sm:w-72">
+                        <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                        <Input
+                            placeholder="Search by name or hospital…"
+                            value={inputValue}
+                            onChange={(e) => setInputValue(e.target.value)}
+                            onKeyDown={(e) => {
+                                if (e.key === "Enter") handleSearchSubmit()
+                                if (e.key === "Escape") handleClearSearch()
+                            }}
+                            className="pl-8"
                         />
                     </div>
-
-                    <div className="flex w-full items-center gap-2 sm:w-auto">
-                        <div className="relative flex-1 sm:w-72">
-                            <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                            <Input
-                                placeholder="Search by name or hospital…"
-                                value={inputValue}
-                                onChange={(e) => setInputValue(e.target.value)}
-                                onKeyDown={(e) => {
-                                    if (e.key === "Enter") handleSearchSubmit()
-                                    if (e.key === "Escape") handleClearSearch()
-                                }}
-                                className="pl-8"
-                            />
-                        </div>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={handleSearchSubmit}
+                    >
+                        Search
+                    </Button>
+                    {searchTerm && (
                         <Button
-                            variant="outline"
+                            variant="ghost"
                             size="sm"
-                            onClick={handleSearchSubmit}
+                            onClick={handleClearSearch}
                         >
-                            Search
+                            Clear
                         </Button>
-                        {searchTerm && (
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={handleClearSearch}
-                            >
-                                Clear
-                            </Button>
-                        )}
-                    </div>
+                    )}
                 </div>
             </div>
 
