@@ -28,6 +28,8 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import type { Announcement } from "@/types/announcement.type"
+import { cn } from "@/lib/utils"
+import { getTypeConfig } from "@/lib/announcement-types"
 
 interface AnnouncementsGridProps {
   announcements: Announcement[]
@@ -66,6 +68,15 @@ const AnnouncementsGrid: React.FC<AnnouncementsGridProps> = ({
 
     const normalizedStatus = status?.toLowerCase() || ""
     return colors[normalizedStatus] || colors.draft
+  }
+
+  // Audience label: Everyone if global, otherwise role names (truncated)
+  const getAudienceLabel = (announcement: Announcement): string => {
+    if (announcement.is_global) return "Everyone"
+    const names = announcement.roles?.map((r) => r.name) ?? []
+    if (names.length === 0) return "No roles targeted"
+    if (names.length <= 3) return names.join(", ")
+    return `${names.slice(0, 3).join(", ")} +${names.length - 3} more`
   }
 
   // Format date
@@ -127,24 +138,44 @@ const AnnouncementsGrid: React.FC<AnnouncementsGridProps> = ({
   return (
     <>
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-        {announcements.map((announcement) => (
-          <Card
-            key={announcement.id}
-            className="relative cursor-pointer transition-all hover:scale-[1.02] hover:shadow-md"
-            onClick={() => handleCardClick(announcement)}
-          >
-            {announcement.is_pinned && (
-              <div className="absolute top-2 right-2">
-                <Pin className="h-4 w-4 text-primary" />
-              </div>
-            )}
-            <CardHeader>
-              <div className="flex items-start justify-between">
-                <div className="flex flex-wrap gap-1.5">
-                  <Badge className={getStatusColor(announcement.status_label)}>
-                    {announcement.status_label}
-                  </Badge>
-                  <Badge variant="outline">{announcement.type_label}</Badge>
+        {announcements.map((announcement) => {
+          const config = getTypeConfig(announcement.type)
+
+          return (
+            <Card
+              key={announcement.id}
+              className={cn(
+                "relative cursor-pointer transition-all hover:scale-[1.02] hover:shadow-md overflow-hidden",
+                config.glow,
+                announcement.is_pinned && "border-primary/40"
+              )}
+              onClick={() => handleCardClick(announcement)}
+            >
+              {announcement.is_pinned && (
+                <div className="absolute top-2 right-2">
+                  <Pin className="h-4 w-4 text-primary" />
+                </div>
+              )}
+              {/* Left accent bar colored by type */}
+              <div
+                className={cn(
+                  "absolute inset-y-0 left-0 w-1.5 opacity-70 transition-opacity group-hover:opacity-100",
+                  config.accent
+                )}
+              />
+              <CardHeader>
+                <div className="flex items-start justify-between">
+                  <div className="flex flex-wrap gap-1.5">
+                    <Badge className={getStatusColor(announcement.status_label)}>
+                      {announcement.status_label}
+                    </Badge>
+                    <Badge className={cn("h-5 gap-1 px-2 text-[10px] font-medium", config.badge)}>
+                      {announcement.type_label}
+                    </Badge>
+                    <Badge variant="outline" className="h-5 gap-1 px-2 text-[10px] text-muted-foreground">
+                      <Users className="h-3 w-3 mr-1" />
+                      {getAudienceLabel(announcement)}
+                    </Badge>
                 </div>
                 <div
                   className="flex gap-0.5"
@@ -192,7 +223,9 @@ const AnnouncementsGrid: React.FC<AnnouncementsGridProps> = ({
               </div>
             </CardContent>
           </Card>
-        ))}
+        )
+        }
+        )}
       </div>
 
       <Dialog open={showDetailModal} onOpenChange={setShowDetailModal}>
@@ -218,9 +251,22 @@ const AnnouncementsGrid: React.FC<AnnouncementsGridProps> = ({
                   >
                     {selectedAnnouncement?.status_label}
                   </Badge>
-                  <Badge variant="outline">
-                    {selectedAnnouncement?.type_label}
-                  </Badge>
+                  {selectedAnnouncement && (
+                    <Badge
+                      className={cn(
+                        "h-5 gap-1 px-2 text-[10px] font-medium",
+                        getTypeConfig(selectedAnnouncement.type).badge
+                      )}
+                    >
+                      {selectedAnnouncement.type_label}
+                    </Badge>
+                  )}
+                  {selectedAnnouncement && (
+                    <Badge variant="outline" className="h-5 gap-1 px-2 text-[10px] text-muted-foreground">
+                      <Users className="h-3 w-3 mr-1" />
+                      {getAudienceLabel(selectedAnnouncement)}
+                    </Badge>
+                  )}
                 </div>
               </DialogHeader>
             </div>
