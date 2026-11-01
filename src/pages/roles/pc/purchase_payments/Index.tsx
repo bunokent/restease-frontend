@@ -57,6 +57,7 @@ import {
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
 import type { AxiosError } from "axios"
+import { useAuth } from "@/contexts/AuthContext.tsx"
 import { PurchasePaymentTable } from "@/components/purchasing/purchase_payments/PurchasePaymentTable"
 import { RecordPaymentDialog } from "@/components/purchasing/purchase_payments/RecordPaymentDialog"
 import { PaymentBatchTable } from "@/components/purchasing/purchase_payments/PaymentBatchTable"
@@ -128,8 +129,14 @@ const PurchasePaymentsIndex = () => {
   const navigate = useNavigate()
   const revalidator = useRevalidator()
   const [searchParams] = useSearchParams()
+  const { user } = useAuth()
 
-  const activeTab = searchParams.get("tab") ?? "on_purchase"
+  // Credit purchases are settled by the administrator; a property custodian
+  // only records pay-on-purchase payments.
+  const canSeeCredit = user?.active_role !== "property_custodian"
+  const activeTab = canSeeCredit
+    ? (searchParams.get("tab") ?? "on_purchase")
+    : "on_purchase"
   const activeStatus = searchParams.get("status") ?? "all"
   const searchParam = searchParams.get("search") ?? ""
   const activeYear = searchParams.get("year") ?? "all"
@@ -335,10 +342,12 @@ const PurchasePaymentsIndex = () => {
             <ShoppingCart className="h-4 w-4" />
             Pay on Purchase
           </TabsTrigger>
-          <TabsTrigger value="credit" className="gap-1.5">
-            <CalendarRange className="h-4 w-4" />
-            Credit
-          </TabsTrigger>
+          {canSeeCredit && (
+            <TabsTrigger value="credit" className="gap-1.5">
+              <CalendarRange className="h-4 w-4" />
+              Credit
+            </TabsTrigger>
+          )}
         </TabsList>
 
         {/* ── Pay on Purchase tab ── */}

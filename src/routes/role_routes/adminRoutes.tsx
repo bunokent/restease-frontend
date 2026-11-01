@@ -20,6 +20,12 @@ import SupplierItemIndex from "@/pages/roles/admin/supplier/items/Index.tsx"
 import { suppliersLoader } from "@/pages/roles/pc/supplier/Index.tsx"
 import { supplierItemsLoader } from "@/pages/roles/pc/supplier/items/Index.tsx"
 import SupplierItemUpdate from "@/pages/roles/admin/supplier/items/Update.tsx"
+import PurchasePaymentsIndex, {
+  purchasePaymentsLoader,
+} from "@/pages/roles/pc/purchase_payments/Index"
+import PaymentBatchDetailsPage, {
+  paymentBatchDetailsLoader,
+} from "@/pages/roles/pc/purchase_payments/Details"
 import ClientIndex from "@/pages/roles/admin/plan/client/Index"
 // Admin reuses the PC/HR pages directly (no redundant re-export files).
 import ItemsInventoryIndex, {
@@ -284,6 +290,26 @@ export const adminRoutes: RouteObject = {
               path: ":id/review",
               Component: ReviewPO,
               loader: updatePurchaseOrderLoader,
+            },
+          ],
+        },
+        {
+          path: "purchase-payments",
+          element: (
+            <PermissionRoute
+              permission={AdminPermission.CAN_MANAGE_PURCHASE_PAYMENTS}
+            />
+          ),
+          children: [
+            {
+              index: true,
+              Component: PurchasePaymentsIndex,
+              loader: purchasePaymentsLoader,
+            },
+            {
+              path: "payment-batches/:id",
+              Component: PaymentBatchDetailsPage,
+              loader: paymentBatchDetailsLoader,
             },
           ],
         },

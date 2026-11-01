@@ -38,6 +38,7 @@ import {
   Coins,
   History,
   ReceiptText,
+  CreditCard,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -173,6 +174,13 @@ const sidebarGroups: SidebarNavGroup[] = [
         icon: <ShoppingCart />,
         data: "purchase-orders",
         permission: AdminPermission.CAN_REVIEW_PURCHASE_ORDERS,
+      },
+      {
+        name: "Purchase Payments",
+        url: "/admin/purchase-payments",
+        icon: <CreditCard />,
+        data: "purchase-payments",
+        permission: AdminPermission.CAN_MANAGE_PURCHASE_PAYMENTS,
       },
       {
         name: "Cash Requests",

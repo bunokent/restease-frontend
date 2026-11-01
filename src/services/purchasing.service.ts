@@ -24,6 +24,7 @@ import type {
   RecordPurchasePaymentRequest,
   CreatePaymentBatchRequest,
   UpdatePaymentBatchRequest,
+  CreatePurchaseOrderDisbursementRequest,
 } from "@/types/purchasing.type.ts"
 
 // **********************************  SUPPLIERS ********************************
@@ -310,11 +311,44 @@ export const createBulkPO = async (data: CreatePurchaseOrderRequest) => {
   }
 }
 
-export const fetchPO = async (id: string) => {
+export const fetchPO = async (id: string, page?: string | number) => {
   try {
-    const response = await api.get(`api/purchase-orders/${id}`)
+    const response = await api.get(`api/purchase-orders/${id}`, {
+      params: { page: page ?? "1" },
+    })
 
     if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+/** Raise the manual fallback disbursement on an approved purchase order. */
+export const createPurchaseOrderDisbursement = async (
+  id: string,
+  data: CreatePurchaseOrderDisbursementRequest,
+  supportingDocument?: File | null
+) => {
+  try {
+    const formData = new FormData()
+    formData.append("purpose", data.purpose)
+    formData.append("requested_amount", String(data.requested_amount))
+    formData.append("required_disbursement_date", data.required_disbursement_date)
+    formData.append("payment_method", data.payment_method)
+    if (data.remarks) formData.append("remarks", data.remarks)
+    if (supportingDocument) {
+      formData.append("supporting_document", supportingDocument)
+    }
+
+    const response = await api.post(
+      `api/purchase-orders/${id}/disbursements`,
+      formData,
+      { headers: { "Content-Type": "multipart/form-data" } }
+    )
+
+    if (response.status === 201) {
       return response.data
     }
   } catch (error) {

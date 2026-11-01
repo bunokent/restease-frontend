@@ -45,14 +45,19 @@ import type {
   PurchaseItem,
 } from "@/types/purchasing.type"
 import type { Employee } from "@/types/hris.type"
+import type { CashDisbursementRequest } from "@/types/requisition.type"
 import { useAuth } from "@/contexts/AuthContext.tsx"
 import { CreateDeliveryFormDialog } from "@/components/purchasing/deliveries/CreateDeliveryFormDialog"
 import { downloadPurchaseOrderPdf } from "@/services/purchasing.service"
 import { toast } from "sonner"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
-import { Link } from "react-router-dom"
+import { Link, useRevalidator } from "react-router-dom"
 import PurchaseOrderUpdates from "./PurchaseOrderUpdates"
+import PurchaseOrderDisbursements from "./PurchaseOrderDisbursements"
+import PurchaseOrderDisbursementViewDialog from "./PurchaseOrderDisbursementViewDialog"
+import PurchaseOrderDisbursementUpdateDialog from "./PurchaseOrderDisbursementUpdateDialog"
+import CreatePurchaseOrderDisbursementDialog from "./CreatePurchaseOrderDisbursementDialog"
 
 interface PurchaseOrderDetailsProps {
   purchaseOrder: PurchaseOrder
@@ -126,6 +131,16 @@ export function PurchaseOrderDetails({
   const [openDelivery, setOpenDelivery] = useState(false)
   const [currentPO, setCurrentPO] = useState<PurchaseOrder | null>(null)
   const [isDownloading, setIsDownloading] = useState(false)
+
+  const [viewDisbursement, setViewDisbursement] =
+    useState<CashDisbursementRequest | null>(null)
+  const [editDisbursement, setEditDisbursement] =
+    useState<CashDisbursementRequest | null>(null)
+  const [openEditDisbursement, setOpenEditDisbursement] = useState(false)
+  const [openCreateDisbursement, setOpenCreateDisbursement] = useState(false)
+
+  const revalidator = useRevalidator()
+  const refresh = () => revalidator.revalidate()
 
   const { user } = useAuth()
 
@@ -292,6 +307,14 @@ export function PurchaseOrderDetails({
     status
   )
 
+  // The manual fallback for a price mismatch — only pay-on-purchase orders
+  // are settled by cash, only once approved, and only the property custodian
+  // raises it (an administrator only views purchase orders).
+  const canCreateDisbursement =
+    status === "approved" &&
+    PO.payment_terms === "on_purchase" &&
+    user?.active_role === "property_custodian"
+
   return (
     <div className="space-y-6">
       {/* ─── Hero header ─── */}
@@ -372,6 +395,18 @@ export function PurchaseOrderDetails({
                 >
                   <Truck className="h-4 w-4" />
                   Create Delivery
+                </Button>
+              )}
+
+              {canCreateDisbursement && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setOpenCreateDisbursement(true)}
+                  className="cursor-pointer gap-1.5 bg-emerald-600 shadow-sm transition-all hover:bg-emerald-700 hover:shadow-md active:scale-[0.98]"
+                >
+                  <Wallet className="h-4 w-4" />
+                  Request Cash Disbursement
                 </Button>
               )}
             </div>
@@ -1054,6 +1089,18 @@ export function PurchaseOrderDetails({
         )}
       </div>
 
+      {PO.cash_disbursements && (
+        <PurchaseOrderDisbursements
+          data={PO.cash_disbursements}
+          currentUserId={user?.id}
+          onView={(request) => setViewDisbursement(request)}
+          onEdit={(request) => {
+            setEditDisbursement(request)
+            setOpenEditDisbursement(true)
+          }}
+        />
+      )}
+
       {status !== "draft" && <PurchaseOrderUpdates updates={PO.updates} />}
 
       {currentPO && (
@@ -1063,6 +1110,36 @@ export function PurchaseOrderDetails({
           setOpen={setOpenDelivery}
         />
       )}
+
+      <PurchaseOrderDisbursementViewDialog
+        open={viewDisbursement !== null}
+        onOpenChange={(open) => {
+          if (!open) setViewDisbursement(null)
+        }}
+        request={viewDisbursement}
+        currentUserId={user?.id}
+        currentEmployeeId={user?.employee?.id}
+        onChanged={refresh}
+        onEdit={(request) => {
+          setViewDisbursement(null)
+          setEditDisbursement(request)
+          setOpenEditDisbursement(true)
+        }}
+      />
+
+      <PurchaseOrderDisbursementUpdateDialog
+        open={openEditDisbursement}
+        setOpen={setOpenEditDisbursement}
+        request={editDisbursement}
+        onSuccess={refresh}
+      />
+
+      <CreatePurchaseOrderDisbursementDialog
+        open={openCreateDisbursement}
+        setOpen={setOpenCreateDisbursement}
+        purchaseOrder={PO}
+        onSuccess={refresh}
+      />
     </div>
   )
 }

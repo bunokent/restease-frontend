@@ -410,6 +410,14 @@ export interface CashRequestUpdate {
     edited_by?: CashRequestEmployee | null;
 }
 
+/** Minimal shape of the purchase order a disbursement pays for. */
+export interface CashRequestPurchaseOrder {
+    id: string;
+    po_number: string;
+    status: string;
+    total: number;
+}
+
 /** Minimal shape returned by the backend `EmployeeResource`. */
 export interface CashRequestEmployee {
     id: string;
@@ -427,9 +435,12 @@ export interface CashDisbursementRequest {
     employee_id: string;
     /** Set when the request was raised from a payroll period's disbursement. */
     payroll_period_id: string | null;
+    /** Set when the request was raised automatically from a purchase order. */
+    purchase_order_id: string | null;
     purpose: string;
     expense_category: string;
-    requested_amount: number;
+    /** Raw model — a `decimal:2` column serializes as a string. */
+    requested_amount: number | string;
     required_disbursement_date: string;
     payment_method: PaymentMethod;
     supporting_document_path: string | null;
@@ -439,7 +450,7 @@ export interface CashDisbursementRequest {
     rejection_reason: string | null;
     return_reason: string | null;
     returned_at: string | null;
-    actual_disbursed_amount: number | null;
+    actual_disbursed_amount: number | string | null;
     disbursed_at: string | null;
     actual_payment_method: PaymentMethod | null;
     reference_number: string | null;
@@ -454,6 +465,8 @@ export interface CashDisbursementRequest {
     reviewed_by?: CashRequestEmployee | null;
     form_generated_by?: CashRequestEmployee | null;
     completed_by?: CashRequestEmployee | null;
+    /** The purchase order this disbursement pays for, when raised from one. */
+    purchase_order?: CashRequestPurchaseOrder | null;
     /** History trail — every edit and workflow step of the request. */
     updates?: CashRequestUpdate[];
 }

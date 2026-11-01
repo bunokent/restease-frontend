@@ -4,6 +4,10 @@
 import type { Employee } from "@/types/hris.type.ts"
 import type { Casket, ItemInventoryLog, ItemInventoryLogPagination } from "@/types/inventory.type.ts"
 import type { JobOrderSummary } from "@/types/manufacturing.type.ts"
+import type {
+  CashDisbursementRequest,
+  PaymentMethod as CashPaymentMethod,
+} from "@/types/requisition.type.ts"
 import type { Pagination } from "./shared.types"
 
 export interface SupplierRequest {
@@ -426,8 +430,24 @@ export interface PurchaseOrder {
   payment_purchases?: PaymentPurchase[]
   payment_batch?: PaymentBatch | null
   updates?: PurchaseOrderUpdate[]
+  /** Cash disbursement requests raised to pay for this order (paginated). */
+  cash_disbursements?: CashDisbursementPagination
 
   purchase_items_count?: number
+}
+
+/** Paginated cash disbursement requests linked to a purchase order. */
+export interface CashDisbursementPagination extends Pagination {
+  data: CashDisbursementRequest[]
+}
+
+/** The manual fallback disbursement raised on an approved purchase order. */
+export interface CreatePurchaseOrderDisbursementRequest {
+  purpose: string
+  requested_amount: number
+  required_disbursement_date: string
+  payment_method: CashPaymentMethod
+  remarks?: string | null
 }
 
 /** What happened in a purchase order's update trail. */
