@@ -60,6 +60,7 @@ import type { AxiosError } from "axios"
 import { useAuth } from "@/contexts/AuthContext.tsx"
 import { PurchasePaymentTable } from "@/components/purchasing/purchase_payments/PurchasePaymentTable"
 import { RecordPaymentDialog } from "@/components/purchasing/purchase_payments/RecordPaymentDialog"
+import RecordPurchaseOrderPaymentDialog from "@/components/purchasing/purchase_payments/RecordPurchaseOrderPaymentDialog"
 import { PaymentBatchTable } from "@/components/purchasing/purchase_payments/PaymentBatchTable"
 import { UnbatchedCreditTable } from "@/components/purchasing/purchase_payments/UnbatchedCreditTable"
 import { CreatePaymentBatchDialog } from "@/components/purchasing/purchase_payments/CreatePaymentBatchDialog"
@@ -260,7 +261,8 @@ const PurchasePaymentsIndex = () => {
 
   const stats = payments?.stats
   const total = stats?.total ?? 0
-  const completed = stats?.completed ?? 0
+  const pending = stats?.pending ?? 0
+  const ongoing = stats?.ongoing ?? 0
   const paid = stats?.paid ?? 0
   const totalRemaining = stats?.total_remaining ?? 0
 
@@ -321,16 +323,17 @@ const PurchasePaymentsIndex = () => {
             />
           </div>
         ) : (
-          <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
+          <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-5">
             <Stat label="Total Orders" value={String(total)} icon={ShoppingCart} valueClassName="text-foreground" />
-            <Stat label="Completed" value={String(completed)} icon={Clock} valueClassName="text-primary" dot="bg-primary" />
+            <Stat label="Pending" value={String(pending)} icon={Clock} valueClassName="text-amber-600 dark:text-amber-500" dot="bg-amber-500" />
+            <Stat label="Ongoing" value={String(ongoing)} icon={CircleDollarSign} valueClassName="text-blue-600 dark:text-blue-500" dot="bg-blue-500" />
             <Stat label="Fully Settled" value={String(paid)} icon={CheckCircle2} valueClassName="text-emerald-600 dark:text-emerald-500" dot="bg-emerald-500" />
             <Stat
               label="Total Remaining"
               value={`₱${Number(totalRemaining).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
               icon={PhilippinePeso}
-              valueClassName="text-blue-600 dark:text-blue-500"
-              dot="bg-blue-500"
+              valueClassName="text-violet-600 dark:text-violet-500"
+              dot="bg-violet-500"
             />
           </div>
         )}
@@ -392,7 +395,8 @@ const PurchasePaymentsIndex = () => {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="completed">Completed</SelectItem>
+                <SelectItem value="pending">Pending</SelectItem>
+                <SelectItem value="ongoing">Ongoing</SelectItem>
                 <SelectItem value="paid">Paid</SelectItem>
               </SelectContent>
             </Select>
@@ -480,12 +484,13 @@ const PurchasePaymentsIndex = () => {
         </TabsContent>
       </Tabs>
 
-      {/* Record Payment Dialog Component */}
-      {openPaymentDialog && (
-        <RecordPaymentDialog
+      {/* Record Payment Dialog (pay-on-purchase — itemised) */}
+      {openPaymentDialog && selectedPO && (
+        <RecordPurchaseOrderPaymentDialog
+          key={selectedPO.id}
           open={openPaymentDialog}
-          onOpenChange={setOpenPaymentDialog}
-          purchaseOrder={selectedPO}
+          setOpen={setOpenPaymentDialog}
+          purchaseOrderId={selectedPO.id}
           onSuccess={refresh}
         />
       )}

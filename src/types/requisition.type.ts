@@ -441,6 +441,8 @@ export interface CashDisbursementRequest {
     expense_category: string;
     /** Raw model — a `decimal:2` column serializes as a string. */
     requested_amount: number | string;
+    /** Remaining unspent amount, drawn down as payments are recorded. */
+    balance: number | string;
     required_disbursement_date: string;
     payment_method: PaymentMethod;
     supporting_document_path: string | null;

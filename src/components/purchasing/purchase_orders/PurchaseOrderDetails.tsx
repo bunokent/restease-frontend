@@ -41,6 +41,7 @@ import {
 } from "lucide-react"
 import type {
   PaymentBatch,
+  PaymentPurchase,
   PurchaseOrder,
   PurchaseItem,
 } from "@/types/purchasing.type"
@@ -58,6 +59,7 @@ import PurchaseOrderDisbursements from "./PurchaseOrderDisbursements"
 import PurchaseOrderDisbursementViewDialog from "./PurchaseOrderDisbursementViewDialog"
 import PurchaseOrderDisbursementUpdateDialog from "./PurchaseOrderDisbursementUpdateDialog"
 import CreatePurchaseOrderDisbursementDialog from "./CreatePurchaseOrderDisbursementDialog"
+import PurchasePaymentViewDialog from "@/components/purchasing/purchase_payments/PurchasePaymentViewDialog"
 
 interface PurchaseOrderDetailsProps {
   purchaseOrder: PurchaseOrder
@@ -138,6 +140,8 @@ export function PurchaseOrderDetails({
     useState<CashDisbursementRequest | null>(null)
   const [openEditDisbursement, setOpenEditDisbursement] = useState(false)
   const [openCreateDisbursement, setOpenCreateDisbursement] = useState(false)
+
+  const [viewPayment, setViewPayment] = useState<PaymentPurchase | null>(null)
 
   const revalidator = useRevalidator()
   const refresh = () => revalidator.revalidate()
@@ -1003,10 +1007,10 @@ export function PurchaseOrderDetails({
                     <TableHead className="pl-6">Date Paid</TableHead>
                     <TableHead className="text-right">Amount</TableHead>
                     <TableHead>Method</TableHead>
-                    <TableHead>Reference</TableHead>
-                    <TableHead>Bank / Check</TableHead>
+                    <TableHead>Receipt No.</TableHead>
                     <TableHead>Recorded By</TableHead>
-                    <TableHead className="pr-6">Notes</TableHead>
+                    <TableHead>Notes</TableHead>
+                    <TableHead className="pr-6 text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1042,13 +1046,6 @@ export function PurchaseOrderDetails({
                             .filter(Boolean)
                             .join(" ")
                         : "—"
-                      const bankCheck = [
-                        payment.bank_name,
-                        payment.check_number,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")
-
                       return (
                         <TableRow
                           key={payment.id}
@@ -1067,15 +1064,23 @@ export function PurchaseOrderDetails({
                               {payment.payment_method}
                             </Badge>
                           </TableCell>
-                          <TableCell className="text-muted-foreground">
-                            {payment.reference_number || "—"}
-                          </TableCell>
-                          <TableCell className="text-muted-foreground">
-                            {bankCheck || "—"}
+                          <TableCell className="font-mono text-sm text-muted-foreground">
+                            {payment.receipt_number || "—"}
                           </TableCell>
                           <TableCell>{recordedName}</TableCell>
-                          <TableCell className="pr-6 text-muted-foreground">
+                          <TableCell className="text-muted-foreground">
                             {payment.notes || "—"}
+                          </TableCell>
+                          <TableCell className="pr-6 text-right">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="cursor-pointer"
+                              onClick={() => setViewPayment(payment)}
+                            >
+                              <Eye className="mr-1 h-3.5 w-3.5" />
+                              View
+                            </Button>
                           </TableCell>
                         </TableRow>
                       )
@@ -1139,6 +1144,16 @@ export function PurchaseOrderDetails({
         setOpen={setOpenCreateDisbursement}
         purchaseOrder={PO}
         onSuccess={refresh}
+      />
+
+      <PurchasePaymentViewDialog
+        open={viewPayment !== null}
+        onOpenChange={(open) => {
+          if (!open) setViewPayment(null)
+        }}
+        payment={viewPayment}
+        poNumber={PO.po_number}
+        supplierName={PO.supplier?.name ?? null}
       />
     </div>
   )

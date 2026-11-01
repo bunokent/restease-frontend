@@ -357,8 +357,14 @@ export interface PaymentPurchase {
   purchase_order_id?: string | null
   payment_batch_id?: string | null
   amount_paid: string | number
+  tax_amount?: string | number | null
+  shipping_cost?: string | number | null
+  discount_amount?: string | number | null
   payment_method: string
   reference_number?: string | null
+  receipt_number?: string | null
+  receipt_file?: string | null
+  receipt_url?: string | null
   bank_name?: string | null
   check_number?: string | null
   check_date?: string | null
@@ -366,6 +372,64 @@ export interface PaymentPurchase {
   paid_at?: string | null
   recorded_by?: Employee | null
   created_at: string
+  /** Itemised lines — pay-on-purchase payments only. */
+  lines?: PurchasePaymentLine[]
+}
+
+/** One itemised line of a pay-on-purchase payment. */
+export interface PurchasePaymentLine {
+  id: string
+  payment_purchase_id: string
+  purchase_item_id: number
+  quantity: string | number
+  unit_cost: string | number
+  total: string | number
+  purchase_item?: PurchaseItem
+}
+
+/** Form data for the record-payment dialog of a pay-on-purchase order. */
+export interface PurchasePaymentFormItem {
+  id: number
+  name: string | null
+  description: string | null
+  unit: string | null
+  quantity: number
+  unit_price: number
+  delivered_quantity: number
+  paid_quantity: number
+  /** Delivered minus already paid — the most that can still be recorded. */
+  remaining_quantity: number
+}
+
+export interface PurchasePaymentForm {
+  purchase_order: {
+    id: string
+    po_number: string
+    payment_method: string
+    payment_terms: string | null
+    total: number
+    remaining_balance: number
+    /** Spendable balance of the order's disbursed cash disbursements. */
+    available_balance: number
+    supplier: { id: string; name: string } | null
+  }
+  items: PurchasePaymentFormItem[]
+}
+
+export interface RecordPurchaseOrderPaymentRequest {
+  tax_amount: number
+  shipping_cost: number
+  discount_amount: number
+  receipt_number: string
+  receipt_file: File
+  reference_number?: string | null
+  notes?: string | null
+  paid_at: string
+  lines: {
+    purchase_item_id: number
+    quantity: number
+    unit_cost: number
+  }[]
 }
 
 export interface RecordPurchasePaymentRequest {
@@ -415,7 +479,11 @@ export interface PurchaseOrder {
   payment_method: PaymentMethod | string
   payment_terms: PaymentTerms | string
   remaining_balance: string | number
+  /** Spendable cash from the order's disbursed disbursements (payments queue). */
+  available_balance?: string | number
   status: "draft" | "pending" | "approved" | "declined" | "completed" | "paid" | string
+  /** Payment lifecycle: null until received, then pending -> ongoing -> paid. */
+  payment_status?: "pending" | "ongoing" | "paid" | null
   remarks?: string
   declined_reason?: string
   needed_at: string | null
@@ -619,7 +687,8 @@ export interface PurchasePaymentPagination extends Pagination {
   data: PurchaseOrder[]
   stats?: {
     total: number
-    completed: number
+    pending: number
+    ongoing: number
     paid: number
     total_remaining: number
   }

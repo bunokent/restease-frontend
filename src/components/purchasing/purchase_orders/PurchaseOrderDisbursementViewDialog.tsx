@@ -261,6 +261,11 @@ const PurchaseOrderDisbursementViewDialog = ({
                   value={request.expense_category}
                   icon={Tag}
                 />
+                <Row
+                  label="Balance"
+                  value={money(request.balance ?? request.requested_amount)}
+                  icon={Banknote}
+                />
                 {purchaseOrder && (
                   <Row
                     label="Purchase order"

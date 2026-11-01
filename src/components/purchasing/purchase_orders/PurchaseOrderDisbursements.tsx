@@ -79,7 +79,7 @@ export default function PurchaseOrderDisbursements({
       <CardHeader className="border-b px-6">
         <CardTitle className="flex items-center gap-2 text-base font-semibold">
           <Banknote className="h-4 w-4 text-primary" />
-          Cash Disbursement Requests
+          Cash Disbursement
           <Badge variant="outline" className="rounded-full text-xs font-medium">
             {data?.total ?? 0}
           </Badge>
@@ -110,6 +110,11 @@ export default function PurchaseOrderDisbursements({
                   Amount
                 </span>
               </TableHead>
+              <TableHead className="text-right">
+                <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
+                  Balance
+                </span>
+              </TableHead>
               <TableHead>
                 <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                   Needed By
@@ -130,7 +135,7 @@ export default function PurchaseOrderDisbursements({
           <TableBody>
             {isEmpty ? (
               <TableRow>
-                <TableCell colSpan={7} className="h-56 text-center">
+                <TableCell colSpan={8} className="h-56 text-center">
                   <div className="flex flex-col items-center justify-center gap-3">
                     <div className="rounded-full bg-muted p-3">
                       <Banknote
@@ -196,6 +201,10 @@ export default function PurchaseOrderDisbursements({
 
                     <TableCell className="text-right font-mono text-sm font-semibold tabular-nums">
                       {money(request.requested_amount)}
+                    </TableCell>
+
+                    <TableCell className="text-right font-mono text-sm tabular-nums text-muted-foreground">
+                      {money(request.balance ?? request.requested_amount)}
                     </TableCell>
 
                     <TableCell className="text-sm text-muted-foreground">
