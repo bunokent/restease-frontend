@@ -37,6 +37,7 @@ import {
 import type { CashDisbursementRequest } from "@/types/requisition.type.ts"
 
 import DocumentPreviewDialog from "@/components/requisition/DocumentPreviewDialog.tsx"
+import CashReturnForm from "@/components/requisition/cash/returns/CashReturnForm.tsx"
 import CashRequestHistory from "@/components/requisition/cash/CashRequestHistory.tsx"
 import {
   cashStatusStyle,
@@ -125,6 +126,7 @@ const PurchaseOrderDisbursementViewDialog = ({
 }: Props) => {
   const [loading, setLoading] = useState(false)
   const [previewOpen, setPreviewOpen] = useState(false)
+  const [openReturn, setOpenReturn] = useState(false)
 
   if (!request) {
     return null
@@ -137,6 +139,8 @@ const PurchaseOrderDisbursementViewDialog = ({
   const canCancel = isOwner && (isPending || isReturned)
   const canEdit = isOwner && (isPending || isReturned)
   const canDownloadForm = !!request.form_generated_at
+  // Unused cash can be returned while the disbursement still has a balance.
+  const hasBalance = Number(request.balance ?? 0) > 0
 
   const purchaseOrder = request.purchase_order ?? null
 
@@ -381,6 +385,18 @@ const PurchaseOrderDisbursementViewDialog = ({
           {/* ── Footer actions ──────────────────────────────────── */}
           <div className="flex flex-col-reverse gap-2 border-t bg-background/95 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
             <div className="flex flex-col-reverse gap-2 sm:flex-row">
+              {hasBalance && (
+                <Button
+                  variant="outline"
+                  className="cursor-pointer border-amber-500/40 text-amber-600 hover:bg-amber-50 hover:text-amber-700 dark:text-amber-400 dark:hover:bg-amber-950/30"
+                  disabled={loading}
+                  onClick={() => setOpenReturn(true)}
+                >
+                  <RotateCcw className="mr-2 h-4 w-4" />
+                  Issue Return
+                </Button>
+              )}
+
               {canCancel && (
                 <Button
                   variant="outline"
@@ -482,6 +498,17 @@ const PurchaseOrderDisbursementViewDialog = ({
           onOpenChange={setPreviewOpen}
         />
       )}
+
+      {/* Issue a cash return against the remaining balance. */}
+      <CashReturnForm
+        open={openReturn}
+        setOpen={setOpenReturn}
+        disbursement={request}
+        onSuccess={() => {
+          onChanged?.()
+          onOpenChange(false)
+        }}
+      />
     </>
   )
 }

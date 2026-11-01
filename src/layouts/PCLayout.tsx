@@ -43,6 +43,10 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     subtitle: "Monitor casket stock",
   },
   deliveries: { title: "Delivery", subtitle: "Log incoming deliveries" },
+  "cash-returns": {
+    title: "Cash Returns",
+    subtitle: "Unused cash you returned against disbursements",
+  },
 }
 
 function resolveMeta(pathname: string) {

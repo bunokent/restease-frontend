@@ -662,3 +662,41 @@ export interface CashRequestPagination<T> extends Pagination {
     data: T[];
     stats: CashRequestStats;
 }
+
+/* ============================================================
+ * Cash Returns — unused cash handed back against a disbursement
+ * ============================================================ */
+
+export interface CashReturn {
+    id: string;
+    cash_disbursement_request_id: string;
+    return_number: string;
+    amount: number | string;
+    returned_at: string;
+    remarks: string | null;
+    created_at: string;
+    /** Loaded relation — the employee who returned the cash. */
+    returned_by?: CashRequestEmployee | null;
+    /** Loaded relation — the administrator who received it. */
+    received_by?: CashRequestEmployee | null;
+    /** The disbursement the cash was returned against. */
+    cash_disbursement?: CashDisbursementRequest | null;
+}
+
+export interface CashReturnStats {
+    total: number;
+    total_amount: number;
+    this_month: number;
+}
+
+export interface CashReturnPagination extends Pagination {
+    data: CashReturn[];
+    returns: CashReturn[];
+    stats: CashReturnStats;
+}
+
+export interface CreateCashReturnRequest {
+    amount: number;
+    returned_at: string;
+    remarks?: string | null;
+}
