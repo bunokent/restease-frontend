@@ -6,7 +6,6 @@ import {
   Dialog,
   DialogContent,
   DialogDescription,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
@@ -29,7 +28,7 @@ import {
 } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Layers, Package, Plus, Trash2 } from "lucide-react"
+import { Package, Plus, Trash2 } from "lucide-react"
 import type { Item } from "@/types/purchasing.type"
 import type { CreateItemRequest } from "@/types/inventory.type"
 import { createItem, fetchItemsName } from "@/services/inventory.service"
@@ -302,8 +301,8 @@ export function CreateItemInventory({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-h-dvh overflow-hidden sm:max-w-6xl">
-        <DialogHeader>
+      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-6xl">
+        <DialogHeader className="border-b px-6 py-5">
           <DialogTitle className="flex items-center gap-2 text-xl">
             <Package className="h-5 w-5 text-primary" />
             Create Inventory Items
@@ -314,8 +313,8 @@ export function CreateItemInventory({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-5">
-          <div className="grid max-h-[70vh] grid-cols-1 gap-6 overflow-hidden lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-5">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)]">
             <div className="rounded-lg border border-border/60 p-5">
               <h3 className="mb-5 text-base font-semibold">Item Details</h3>
 
@@ -540,27 +539,27 @@ export function CreateItemInventory({
               )}
             </div>
           </div>
+        </div>
 
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={function () {
-                handleOpenChange(false)
-              }}
-              disabled={isSubmitting}
-            >
-              Close
-            </Button>
+        <div className="flex shrink-0 flex-col-reverse gap-2 border-t bg-muted/50 px-6 py-4 sm:flex-row sm:justify-end">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={function () {
+              handleOpenChange(false)
+            }}
+            disabled={isSubmitting}
+          >
+            Close
+          </Button>
 
-            <Button
-              type="button"
-              onClick={handleSubmit}
-              disabled={data.items.length === 0 || isSubmitting}
-            >
-              {isSubmitting ? "Submitting..." : "Submit"}
-            </Button>
-          </DialogFooter>
+          <Button
+            type="button"
+            onClick={handleSubmit}
+            disabled={data.items.length === 0 || isSubmitting}
+          >
+            {isSubmitting ? "Submitting..." : "Submit"}
+          </Button>
         </div>
       </DialogContent>
     </Dialog>

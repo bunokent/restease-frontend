@@ -96,10 +96,10 @@ function FieldFeedback({ error, hint }: { error?: string; hint?: string }) {
 }
 
 /**
- * Records a pay-on-purchase payment against a single order: pick the items
- * that were delivered, set the quantity (capped at the delivered quantity)
- * and unit cost, add the tax / shipping / discount adjustments, and attach the
- * receipt. The payment method follows the purchase order.
+ * Records a pay-on-purchase payment against a single order: pick the items to
+ * pay for, set the quantity (capped at the remaining payable quantity) at the
+ * order's unit price, and attach the receipt. The payment method follows the
+ * purchase order — bank details are only captured for non-cash payments.
  */
 const RecordPurchaseOrderPaymentDialog = ({
   open,
@@ -116,11 +116,6 @@ const RecordPurchaseOrderPaymentDialog = ({
 
   const [selected, setSelected] = useState<Record<number, boolean>>({})
   const [quantities, setQuantities] = useState<Record<number, string>>({})
-  const [unitCosts, setUnitCosts] = useState<Record<number, string>>({})
-
-  const [tax, setTax] = useState("0")
-  const [shipping, setShipping] = useState("0")
-  const [discount, setDiscount] = useState("0")
 
   const [receiptNumber, setReceiptNumber] = useState("")
   const [receiptFile, setReceiptFile] = useState<File | null>(null)
@@ -158,14 +153,6 @@ const RecordPurchaseOrderPaymentDialog = ({
             ])
           )
         )
-        setUnitCosts(
-          Object.fromEntries(
-            data.items.map((item) => [item.id, String(item.unit_price || "")])
-          )
-        )
-        setTax("0")
-        setShipping("0")
-        setDiscount("0")
         setReceiptNumber("")
         setReceiptFile(null)
         setReference("")
@@ -191,7 +178,8 @@ const RecordPurchaseOrderPaymentDialog = ({
       (form?.items ?? []).map((item) => {
         const checked = !!selected[item.id]
         const qty = number(quantities[item.id] ?? "")
-        const unitCost = number(unitCosts[item.id] ?? "")
+        // The unit price comes from the purchase order and is not editable.
+        const unitCost = item.unit_price
         return {
           item,
           checked,
@@ -201,7 +189,7 @@ const RecordPurchaseOrderPaymentDialog = ({
           isDiscrete: isDiscreteUnit(item.unit),
         }
       }),
-    [form, selected, quantities, unitCosts]
+    [form, selected, quantities]
   )
 
   const selectedRows = rows.filter((row) => row.checked)
@@ -212,10 +200,10 @@ const RecordPurchaseOrderPaymentDialog = ({
   selectedRows.forEach((row, index) => lineIndexById.set(row.item.id, index))
 
   const subtotal = selectedRows.reduce((sum, row) => sum + row.lineTotal, 0)
-  const taxAmount = number(tax)
-  const shippingCost = number(shipping)
-  const discountAmount = number(discount)
-  const total = subtotal + taxAmount + shippingCost - discountAmount
+  // Tax and shipping are fixed by the purchase order.
+  const taxAmount = po?.tax_amount ?? 0
+  const shippingCost = po?.shipping_charge ?? 0
+  const total = subtotal + taxAmount + shippingCost
   const remainingBalance = po?.remaining_balance ?? 0
   const availableBalance = po?.available_balance ?? 0
   const noFunds = availableBalance <= 0
@@ -228,10 +216,6 @@ const RecordPurchaseOrderPaymentDialog = ({
       setQuantities((prev) => ({
         ...prev,
         [item.id]: prev[item.id] || String(item.remaining_quantity || ""),
-      }))
-      setUnitCosts((prev) => ({
-        ...prev,
-        [item.id]: prev[item.id] || String(item.unit_price || ""),
       }))
     }
   }
@@ -255,11 +239,6 @@ const RecordPurchaseOrderPaymentDialog = ({
       } else if (row.qty > row.item.remaining_quantity) {
         localErrors[`lines.${index}.quantity`] = [
           `Cannot exceed the remaining quantity of ${row.item.remaining_quantity}.`,
-        ]
-      }
-      if (row.unitCost < 0) {
-        localErrors[`lines.${index}.unit_cost`] = [
-          "Unit cost cannot be negative.",
         ]
       }
     })
@@ -305,9 +284,6 @@ const RecordPurchaseOrderPaymentDialog = ({
 
     try {
       const response = await recordPurchaseOrderPayment(purchaseOrderId, {
-        tax_amount: taxAmount,
-        shipping_cost: shippingCost,
-        discount_amount: discountAmount,
         receipt_number: receiptNumber.trim(),
         receipt_file: receiptFile as File,
         reference_number: reference.trim() || null,
@@ -573,20 +549,10 @@ const RecordPurchaseOrderPaymentDialog = ({
                                 </p>
                               </TableCell>
                               <TableCell className="align-top text-right">
-                                <Input
-                                  type="number"
-                                  min="0"
-                                  step="0.01"
-                                  value={unitCosts[row.item.id] ?? ""}
-                                  onChange={(e) =>
-                                    setUnitCosts((prev) => ({
-                                      ...prev,
-                                      [row.item.id]: e.target.value,
-                                    }))
-                                  }
-                                  disabled={!row.checked || submitting}
-                                  className="h-9 text-right tabular-nums"
-                                />
+                                {/* Unit price comes from the order — read-only. */}
+                                <div className="flex h-9 items-center justify-end font-mono text-sm tabular-nums text-muted-foreground">
+                                  {money(row.item.unit_price)}
+                                </div>
                                 <p className="mt-1 min-h-[0.875rem] text-[10px] leading-[0.875rem] text-transparent">
                                   {"\u00A0"}
                                 </p>
@@ -608,50 +574,7 @@ const RecordPurchaseOrderPaymentDialog = ({
                 <FieldFeedback hint="Quantities are capped at what has been delivered (net of returns)." />
               </section>
 
-              {/* Adjustments */}
-              <section className="grid gap-4 sm:grid-cols-3">
-                <div className="space-y-1.5">
-                  <Label htmlFor="tax_amount">Tax amount (₱)</Label>
-                  <Input
-                    id="tax_amount"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={tax}
-                    onChange={(e) => setTax(e.target.value)}
-                    disabled={submitting}
-                    className="text-right tabular-nums"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="shipping_cost">Shipping cost (₱)</Label>
-                  <Input
-                    id="shipping_cost"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={shipping}
-                    onChange={(e) => setShipping(e.target.value)}
-                    disabled={submitting}
-                    className="text-right tabular-nums"
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="discount_amount">Discount (₱)</Label>
-                  <Input
-                    id="discount_amount"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={discount}
-                    onChange={(e) => setDiscount(e.target.value)}
-                    disabled={submitting}
-                    className="text-right tabular-nums"
-                  />
-                </div>
-              </section>
-
-              {/* Summary */}
+              {/* Summary — tax and shipping are the order's, read-only. */}
               <section className="rounded-xl border bg-muted/30 p-4">
                 <dl className="space-y-1.5 text-sm">
                   <div className="flex items-center justify-between">
@@ -668,12 +591,6 @@ const RecordPurchaseOrderPaymentDialog = ({
                     <dt className="text-muted-foreground">Shipping</dt>
                     <dd className="font-mono tabular-nums">
                       {money(shippingCost)}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt className="text-muted-foreground">Discount</dt>
-                    <dd className="font-mono tabular-nums text-destructive">
-                      −{money(discountAmount)}
                     </dd>
                   </div>
                   <div className="mt-1 flex items-center justify-between border-t pt-2 text-base font-semibold">
@@ -795,18 +712,21 @@ const RecordPurchaseOrderPaymentDialog = ({
                   <FieldFeedback error={errors?.receipt_file?.[0]} />
                 </div>
 
-                <div className="space-y-1.5">
-                  <Label htmlFor="reference_number">
-                    Reference number / bank details
-                  </Label>
-                  <Input
-                    id="reference_number"
-                    value={reference}
-                    onChange={(e) => setReference(e.target.value)}
-                    disabled={submitting}
-                    placeholder="Optional — cheque no., transaction ref."
-                  />
-                </div>
+                {/* Bank / cheque details only matter for non-cash payments. */}
+                {po?.payment_method !== "cash" && (
+                  <div className="space-y-1.5">
+                    <Label htmlFor="reference_number">
+                      Reference number / bank details
+                    </Label>
+                    <Input
+                      id="reference_number"
+                      value={reference}
+                      onChange={(e) => setReference(e.target.value)}
+                      disabled={submitting}
+                      placeholder="Optional — cheque no., transaction ref."
+                    />
+                  </div>
+                )}
 
                 <div className="space-y-1.5">
                   <Label htmlFor="notes">Notes / Remarks</Label>

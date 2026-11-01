@@ -491,6 +491,11 @@ export function PurchaseOrderDetails({
                   >
                     {isRejected ? declinedName : approvedName}
                   </p>
+                  {!isRejected && PO.approved_at && (
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {formatDateTime(PO.approved_at)}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>

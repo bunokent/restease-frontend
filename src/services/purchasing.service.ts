@@ -922,9 +922,6 @@ export const recordPurchaseOrderPayment = async (
   try {
     const formData = new FormData()
     formData.append("paid_at", data.paid_at)
-    formData.append("tax_amount", String(data.tax_amount))
-    formData.append("shipping_cost", String(data.shipping_cost))
-    formData.append("discount_amount", String(data.discount_amount))
     formData.append("receipt_number", data.receipt_number)
     formData.append("receipt_file", data.receipt_file)
     if (data.reference_number) {

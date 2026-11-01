@@ -99,8 +99,7 @@ const PurchasePaymentViewDialog = ({
   const subtotal = lines.reduce((sum, line) => sum + Number(line.total ?? 0), 0)
   const tax = Number(payment.tax_amount ?? 0)
   const shipping = Number(payment.shipping_cost ?? 0)
-  const discount = Number(payment.discount_amount ?? 0)
-  const hasAdjustments = tax > 0 || shipping > 0 || discount > 0
+  const hasAdjustments = tax > 0 || shipping > 0
   const recordedByName = payment.recorded_by
     ? [payment.recorded_by.f_name, payment.recorded_by.l_name]
         .filter(Boolean)
@@ -112,7 +111,7 @@ const PurchasePaymentViewDialog = ({
       <Dialog open={open} onOpenChange={onOpenChange}>
         <DialogContent className="flex max-h-[92vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
           {/* ── Hero banner ─────────────────────────────────────── */}
-          <div className="relative overflow-hidden border-b bg-gradient-to-br from-muted/60 via-background to-background px-6 pt-6 pb-5">
+          <div className="relative shrink-0 overflow-hidden border-b bg-gradient-to-br from-muted/60 via-background to-background px-6 pt-6 pb-5">
             <div
               aria-hidden
               className="pointer-events-none absolute -top-20 -right-16 h-44 w-44 rounded-full bg-emerald-500 opacity-20 blur-3xl"
@@ -276,12 +275,6 @@ const PurchasePaymentViewDialog = ({
                     </dt>
                     <dd className="font-mono tabular-nums">
                       {money(shipping)}
-                    </dd>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <dt className="text-muted-foreground">Discount</dt>
-                    <dd className="font-mono tabular-nums text-destructive">
-                      −{money(discount)}
                     </dd>
                   </div>
                   <div className="mt-1 flex items-center justify-between border-t pt-2 text-base font-semibold">

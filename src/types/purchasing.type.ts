@@ -359,7 +359,6 @@ export interface PaymentPurchase {
   amount_paid: string | number
   tax_amount?: string | number | null
   shipping_cost?: string | number | null
-  discount_amount?: string | number | null
   payment_method: string
   reference_number?: string | null
   receipt_number?: string | null
@@ -408,6 +407,9 @@ export interface PurchasePaymentForm {
     payment_method: string
     payment_terms: string | null
     total: number
+    /** The order's tax and shipping, carried onto the payment. */
+    tax_amount: number
+    shipping_charge: number
     remaining_balance: number
     /** Spendable balance of the order's disbursed cash disbursements. */
     available_balance: number
@@ -417,9 +419,6 @@ export interface PurchasePaymentForm {
 }
 
 export interface RecordPurchaseOrderPaymentRequest {
-  tax_amount: number
-  shipping_cost: number
-  discount_amount: number
   receipt_number: string
   receipt_file: File
   reference_number?: string | null
@@ -487,8 +486,8 @@ export interface PurchaseOrder {
   remarks?: string
   declined_reason?: string
   needed_at: string | null
+  approved_at: string | null
   completed_at: string | null
-  receipt_number: string
   po_date: string
   created_at: string
 
