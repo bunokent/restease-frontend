@@ -27,6 +27,9 @@ import type {
     ReleaseCashDisbursementPayload,
     ReleaseCashReimbursementPayload,
     ReleaseCashAdvancePayload,
+    CashReturn,
+    CashReturnPagination,
+    CreateCashReturnRequest,
 } from "@/types/requisition.type";
 
 // =========== ITEM REQUEST SERVICES ===============
@@ -578,6 +581,47 @@ export async function downloadCashDisbursementForm(
     await downloadPdf(
         `/api/cash-disbursement-request/${id}/form`,
         requestNumber || "cash-disbursement-form"
+    );
+}
+
+// =========== CASH RETURN SERVICES ===============
+
+export async function fetchCashReturns(
+    query: { search?: string; page?: number; per_page?: number } = {}
+) {
+    const response = await api.get<{ data: CashReturnPagination }>(
+        "/api/cash-returns",
+        { params: query }
+    );
+    return response.data.data;
+}
+
+export async function fetchCashReturn(id: string) {
+    const response = await api.get<{ data: CashReturn }>(
+        `/api/cash-returns/${id}`
+    );
+    return response.data.data;
+}
+
+/** Issue a cash return against a disbursement's remaining balance. */
+export async function createCashReturn(
+    disbursementId: string,
+    payload: CreateCashReturnRequest
+) {
+    const response = await api.post<{ data: CashReturn }>(
+        `/api/cash-disbursement-request/${disbursementId}/returns`,
+        payload
+    );
+    return response.data.data;
+}
+
+export async function downloadCashReturnForm(
+    id: string,
+    returnNumber?: string | null
+) {
+    await downloadPdf(
+        `/api/cash-returns/${id}/form`,
+        returnNumber || "cash-return-form"
     );
 }
 

@@ -375,6 +375,10 @@ export default function AdminCashRequestProcessView({
         isDisbursement &&
         (detail.category ?? "").trim().toLowerCase() === "payroll" &&
         !!payrollPeriodId;
+    // A disbursement raised automatically from a purchase order links back to it.
+    const linkedPurchaseOrder = isDisbursement
+        ? ((request as CashDisbursementRequest).purchase_order ?? null)
+        : null;
     // A release may be recorded while the request is approved, and corrected
     // later on — but never once the transaction is closed.
     const canRelease =
@@ -1243,6 +1247,31 @@ export default function AdminCashRequestProcessView({
                                 label="Submitted"
                                 value={dateTime(request.created_at)}
                             />
+
+                            {linkedPurchaseOrder && (
+                                <Detail
+                                    label="Purchase order"
+                                    value={
+                                        roleBase === "/admin" ? (
+                                            <Button
+                                                variant="link"
+                                                className="h-auto cursor-pointer p-0 font-mono text-sm font-medium"
+                                                onClick={() =>
+                                                    navigate(
+                                                        `/admin/purchase-orders/${linkedPurchaseOrder.id}`
+                                                    )
+                                                }
+                                            >
+                                                {linkedPurchaseOrder.po_number}
+                                            </Button>
+                                        ) : (
+                                            <span className="font-mono">
+                                                {linkedPurchaseOrder.po_number}
+                                            </span>
+                                        )
+                                    }
+                                />
+                            )}
 
                             {detail.description && (
                                 <Detail

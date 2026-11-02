@@ -74,6 +74,7 @@ import PurchasePaymentsIndex, {
 import PaymentBatchDetailsPage, {
   paymentBatchDetailsLoader,
 } from "@/pages/roles/pc/purchase_payments/Details"
+import PCCashReturnsIndex from "@/pages/roles/pc/cash_returns/Index"
 
 import TransportListPage from "@/pages/roles/pc/transports/Index"
 import TransportDetailsPage from "@/pages/roles/pc/transports/Details"
@@ -202,6 +203,15 @@ export const pcRoutes: RouteObject = {
               loader: paymentBatchDetailsLoader,
             },
           ],
+        },
+        {
+          path: "cash-returns",
+          element: (
+            <PermissionRoute
+              permission={PropertyCustodianPermission.CAN_MANAGE_CASH_RETURNS}
+            />
+          ),
+          children: [{ index: true, Component: PCCashReturnsIndex }],
         },
         {
           path: "inventory",

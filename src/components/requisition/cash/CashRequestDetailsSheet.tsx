@@ -4,6 +4,7 @@ import {
     CalendarDays,
     Download,
     FileText,
+    Hash,
     ImageIcon,
     Loader2,
     Pencil,
@@ -278,6 +279,10 @@ export default function CashRequestDetailsSheet({
     const canCancel = isOwner && (isPending || isReturned);
     const canEdit = isOwner && (isPending || isReturned);
     const canDownloadForm = !!request.form_generated_at;
+    // A disbursement raised from a purchase order shows that order's number.
+    const linkedPurchaseOrder = isDisbursement
+        ? ((request as CashDisbursementRequest).purchase_order ?? null)
+        : null;
 
     const attachmentIsImage =
         !!detail.documentUrl && isImageUrl(detail.documentUrl);
@@ -436,6 +441,17 @@ export default function CashRequestDetailsSheet({
                                         <Row
                                             label="Category"
                                             value={detail.category}
+                                        />
+                                    )}
+                                    {linkedPurchaseOrder && (
+                                        <Row
+                                            label="Purchase order"
+                                            value={
+                                                linkedPurchaseOrder.po_number
+                                            }
+                                            icon={
+                                                <Hash className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                                            }
                                         />
                                     )}
                                     <Row

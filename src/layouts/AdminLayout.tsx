@@ -69,6 +69,14 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     title: "Cash Requests",
     subtitle: "Review and process employee cash requests",
   },
+  "cash-returns": {
+    title: "Cash Returns",
+    subtitle: "Returned unused cash against disbursements",
+  },
+  "purchase-payments": {
+    title: "Purchase Payments",
+    subtitle: "Record & track pay-on-purchase and credit payments",
+  },
   "pay-rates": {
     title: "Pay Rates",
     subtitle: "Day & night rates per role",

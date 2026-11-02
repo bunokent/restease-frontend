@@ -142,6 +142,13 @@ const sidebarGroups: SidebarNavGroup[] = [
         data: "returns",
         permission: PropertyCustodianPermission.CAN_MANAGE_RETURNS,
       },
+      {
+        name: "Cash Returns",
+        url: "/pc/cash-returns",
+        icon: <RotateCcw />,
+        data: "cash-returns",
+        permission: PropertyCustodianPermission.CAN_MANAGE_CASH_RETURNS,
+      },
     ],
   },
   {

@@ -38,21 +38,36 @@ import {
   Receipt,
   Download,
   Eye,
+  MoreHorizontal,
 } from "lucide-react"
 import type {
   PaymentBatch,
+  PaymentPurchase,
   PurchaseOrder,
   PurchaseItem,
 } from "@/types/purchasing.type"
 import type { Employee } from "@/types/hris.type"
+import type { CashDisbursementRequest } from "@/types/requisition.type"
 import { useAuth } from "@/contexts/AuthContext.tsx"
 import { CreateDeliveryFormDialog } from "@/components/purchasing/deliveries/CreateDeliveryFormDialog"
 import { downloadPurchaseOrderPdf } from "@/services/purchasing.service"
 import { toast } from "sonner"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
-import { Link } from "react-router-dom"
+import { Link, useRevalidator } from "react-router-dom"
 import PurchaseOrderUpdates from "./PurchaseOrderUpdates"
+import PurchaseOrderDisbursements from "./PurchaseOrderDisbursements"
+import PurchaseOrderDisbursementViewDialog from "./PurchaseOrderDisbursementViewDialog"
+import PurchaseOrderDisbursementUpdateDialog from "./PurchaseOrderDisbursementUpdateDialog"
+import CreatePurchaseOrderDisbursementDialog from "./CreatePurchaseOrderDisbursementDialog"
+import CancelRemainingDialog from "./CancelRemainingDialog"
+import PurchasePaymentViewDialog from "@/components/purchasing/purchase_payments/PurchasePaymentViewDialog"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
 
 interface PurchaseOrderDetailsProps {
   purchaseOrder: PurchaseOrder
@@ -122,10 +137,23 @@ export function PurchaseOrderDetails({
 }: PurchaseOrderDetailsProps) {
   const [PO, setPO] = useState<PurchaseOrder>(purchaseOrder)
   const [showAllRequestors, setShowAllRequestors] = useState<boolean>(false)
+  const [cancelItem, setCancelItem] = useState<PurchaseItem | null>(null)
 
   const [openDelivery, setOpenDelivery] = useState(false)
   const [currentPO, setCurrentPO] = useState<PurchaseOrder | null>(null)
   const [isDownloading, setIsDownloading] = useState(false)
+
+  const [viewDisbursement, setViewDisbursement] =
+    useState<CashDisbursementRequest | null>(null)
+  const [editDisbursement, setEditDisbursement] =
+    useState<CashDisbursementRequest | null>(null)
+  const [openEditDisbursement, setOpenEditDisbursement] = useState(false)
+  const [openCreateDisbursement, setOpenCreateDisbursement] = useState(false)
+
+  const [viewPayment, setViewPayment] = useState<PaymentPurchase | null>(null)
+
+  const revalidator = useRevalidator()
+  const refresh = () => revalidator.revalidate()
 
   const { user } = useAuth()
 
@@ -281,6 +309,12 @@ export function PurchaseOrderDetails({
   const isCredit = PO.payment_terms === "credit"
   const paymentBatch = PO.payment_batch ?? null
 
+  // A purchase order is globally "short" when any of its lines was closed with
+  // a shortfall (fulfillment_status = cancelled_remaining).
+  const isShort = sortedItems.some(
+    (item) => item.fulfillment_status === "cancelled_remaining"
+  )
+
   const roleSegment =
     user?.active_role === "property_custodian" ? "pc" : user?.active_role
 
@@ -291,6 +325,14 @@ export function PurchaseOrderDetails({
   const canDownloadPdf = ["approved", "partially_delivered", "completed"].includes(
     status
   )
+
+  // The manual fallback for a price mismatch — only pay-on-purchase orders
+  // are settled by cash, only once approved, and only the property custodian
+  // raises it (an administrator only views purchase orders).
+  const canCreateDisbursement =
+    status === "approved" &&
+    PO.payment_terms === "on_purchase" &&
+    user?.active_role === "property_custodian"
 
   return (
     <div className="space-y-6">
@@ -319,6 +361,16 @@ export function PurchaseOrderDetails({
                 />
                 {status}
               </Badge>
+
+              {isShort && (
+                <Badge
+                  variant="destructive"
+                  className="gap-1.5 rounded-full text-xs font-medium"
+                >
+                  <AlertTriangle className="h-3 w-3" />
+                  Short
+                </Badge>
+              )}
             </div>
 
             <div>
@@ -372,6 +424,18 @@ export function PurchaseOrderDetails({
                 >
                   <Truck className="h-4 w-4" />
                   Create Delivery
+                </Button>
+              )}
+
+              {canCreateDisbursement && (
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setOpenCreateDisbursement(true)}
+                  className="cursor-pointer gap-1.5 bg-emerald-600 shadow-sm transition-all hover:bg-emerald-700 hover:shadow-md active:scale-[0.98]"
+                >
+                  <Wallet className="h-4 w-4" />
+                  Request Cash Disbursement
                 </Button>
               )}
             </div>
@@ -452,6 +516,11 @@ export function PurchaseOrderDetails({
                   >
                     {isRejected ? declinedName : approvedName}
                   </p>
+                  {!isRejected && PO.approved_at && (
+                    <p className="mt-0.5 text-[11px] text-muted-foreground">
+                      {formatDateTime(PO.approved_at)}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>
@@ -701,9 +770,257 @@ export function PurchaseOrderDetails({
         </div>
       </div>
 
-      {/* ─── Deliveries (1/4) + Purchase Items (3/4) ─── */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
-        <div className="lg:col-span-1">
+      {/* ─── Purchase Items, then Deliveries below ─── */}
+      <div className="space-y-6">
+        <div>
+          <div className="mb-4 flex items-baseline justify-between">
+            <h2 className="text-lg font-semibold tracking-tight">
+              Purchase Items
+            </h2>
+            <span className="text-xs text-muted-foreground">
+              {totalItems} item{totalItems !== 1 ? "s" : ""}
+            </span>
+          </div>
+
+          <Card className="gap-0 overflow-hidden py-0">
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/50 hover:bg-muted/50">
+                      <TableHead className="w-[22%]">Item</TableHead>
+                      <TableHead className="w-[16%]">Description</TableHead>
+                      <TableHead className="w-[7%] text-right">Qty</TableHead>
+                      <TableHead className="w-[8%] text-right">
+                        Delivered
+                      </TableHead>
+                      <TableHead className="w-[12%] text-right">
+                        Unit Price
+                      </TableHead>
+                      <TableHead className="w-[10%] text-right">
+                        Total
+                      </TableHead>
+                      <TableHead className="w-[13%] text-center">
+                        Status
+                      </TableHead>
+                      <TableHead className="w-[8%]">Requests</TableHead>
+                      <TableHead className="w-[4%] text-right">
+                        <span className="sr-only">Actions</span>
+                      </TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {sortedItems.map((item) => {
+                      const itemDetail = item.item_detail
+                      const quantity = parseFloat(item.quantity) || 0
+                      const unitPrice = parseFloat(item.unit_price) || 0
+                      const totalPrice = parseFloat(item.total) || 0
+                      const requestNumbers = getRequestNumbers(item)
+
+                      const itemStatus = item.status?.toLowerCase() || "pending"
+                      const itemStatusBadge =
+                        itemStatusVariant[itemStatus] || "outline"
+
+                      const isItemDeclined =
+                        itemStatus === "declined" || itemStatus === "rejected"
+
+                      const declineReason = isItemDeclined
+                        ? (item.declined_reason?.trim() ?? null)
+                        : null
+
+                      const canCancelRemaining =
+                        !item.fulfillment_status &&
+                        (itemStatus === "approved" ||
+                          itemStatus === "partially_delivered")
+
+                      return (
+                        <TableRow key={item.id}>
+                          <TableCell>
+                            <div className="leading-tight font-medium">
+                              {itemDetail?.id && roleSegment ? (() => {
+                                const isCasket = itemDetail.item?.type === "casket"
+                                const casketId = (itemDetail as any).casket_id || (itemDetail as any).casket?.id
+                                const href = isCasket && casketId
+                                  ? `/${roleSegment}/inventory/caskets/${casketId}`
+                                  : `/${roleSegment}/inventory/items/${itemDetail.id}`
+                                return (
+                                  <Link
+                                    to={href}
+                                    className="hover:text-primary hover:underline"
+                                  >
+                                    {itemDetail.item?.name || "—"}
+                                  </Link>
+                                )
+                              })() : (
+                                itemDetail?.item?.name || "—"
+                              )}
+                            </div>
+                            {itemDetail?.item?.unit && (
+                              <div className="mt-0.5 text-xs text-muted-foreground">
+                                Unit: {itemDetail.item.unit}
+                              </div>
+                            )}
+                          </TableCell>
+
+                          <TableCell className="align-top">
+                            <span className="text-sm text-muted-foreground">
+                              {itemDetail?.description || "—"}
+                            </span>
+                          </TableCell>
+
+                          <TableCell className="text-right align-top font-mono tabular-nums">
+                            {formatQuantity(quantity)}
+                          </TableCell>
+
+                          <TableCell className="text-right align-top font-mono tabular-nums text-muted-foreground">
+                            {formatQuantity(
+                              parseFloat(
+                                String(item.number_of_deliveries ?? 0)
+                              ) || 0
+                            )}
+                          </TableCell>
+
+                          <TableCell className="text-right align-top font-mono tabular-nums">
+                            {formatCurrency(unitPrice)}
+                          </TableCell>
+
+                          <TableCell className="text-right align-top font-medium tabular-nums">
+                            {formatCurrency(totalPrice)}
+                          </TableCell>
+
+                          <TableCell className="align-top">
+                            <div className="flex flex-col items-center gap-1.5">
+                              {item.fulfillment_status !==
+                                "cancelled_remaining" && (
+                                <Badge
+                                  variant={itemStatusBadge}
+                                  className="gap-1 capitalize"
+                                >
+                                  {itemStatus === "delivered" && (
+                                    <PackageCheck className="h-3 w-3" />
+                                  )}
+                                  {itemStatus === "partially_delivered" && (
+                                    <Truck className="h-3 w-3" />
+                                  )}
+                                  {itemStatus === "approved" && (
+                                    <CheckCircle2 className="h-3 w-3" />
+                                  )}
+                                  {isItemDeclined && (
+                                    <Ban className="h-3 w-3" />
+                                  )}
+                                  {itemStatus.replace("_", " ")}
+                                </Badge>
+                              )}
+
+                              {isItemDeclined && declineReason && (
+                                <div
+                                  className="w-full max-w-[180px] rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1"
+                                  title={declineReason}
+                                >
+                                  <p className="line-clamp-2 text-left text-[10px] leading-snug break-words text-destructive">
+                                    {declineReason}
+                                  </p>
+                                </div>
+                              )}
+
+                              {item.fulfillment_status && (
+                                <Badge
+                                  variant={
+                                    item.fulfillment_status ===
+                                    "cancelled_remaining"
+                                      ? "destructive"
+                                      : "outline"
+                                  }
+                                  className={cn(
+                                    "gap-1 capitalize",
+                                    item.fulfillment_status !==
+                                      "cancelled_remaining" && "text-[10px]"
+                                  )}
+                                >
+                                  {item.fulfillment_status ===
+                                  "cancelled_remaining"
+                                    ? "Cancelled remaining"
+                                    : item.fulfillment_status}
+                                </Badge>
+                              )}
+                            </div>
+                          </TableCell>
+
+                          <TableCell className="align-top">
+                            {requestNumbers && requestNumbers.length > 0 ? (
+                              <div className="flex flex-wrap gap-1">
+                                {requestNumbers.map((reqNum) => (
+                                  <span
+                                    key={reqNum}
+                                    className="inline-block rounded border bg-muted/50 px-1.5 py-0.5 text-[10px] text-muted-foreground"
+                                  >
+                                    {reqNum}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : (
+                              <span className="text-[10px] text-muted-foreground">
+                                —
+                              </span>
+                            )}
+                          </TableCell>
+
+                          <TableCell className="align-top pr-4 text-right">
+                            {canCancelRemaining ? (
+                              <DropdownMenu>
+                                <DropdownMenuTrigger
+                                  render={
+                                    <Button
+                                      variant="ghost"
+                                      size="icon"
+                                      className="h-8 w-8 cursor-pointer"
+                                    />
+                                  }
+                                >
+                                  <MoreHorizontal className="h-4 w-4" />
+                                  <span className="sr-only">Actions</span>
+                                </DropdownMenuTrigger>
+
+                                <DropdownMenuContent
+                                  align="end"
+                                  className="w-44"
+                                >
+                                  <DropdownMenuItem
+                                    className="cursor-pointer"
+                                    onClick={() => setCancelItem(item)}
+                                  >
+                                    <AlertTriangle className="mr-2 h-4 w-4" />
+                                    Cancel remaining
+                                  </DropdownMenuItem>
+                                </DropdownMenuContent>
+                              </DropdownMenu>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">
+                                —
+                              </span>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                    {sortedItems.length === 0 && (
+                      <TableRow>
+                        <TableCell
+                          colSpan={9}
+                          className="h-32 text-center text-muted-foreground"
+                        >
+                          No items in this purchase order.
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
+        </div>
+
+        <div>
           <div className="mb-4 flex items-baseline justify-between">
             <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
               <Truck className="h-4 w-4 text-muted-foreground" />
@@ -767,173 +1084,6 @@ export function PurchaseOrderDetails({
             </CardContent>
           </Card>
         </div>
-
-        <div className="lg:col-span-3">
-          <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="text-lg font-semibold tracking-tight">
-              Purchase Items
-            </h2>
-            <span className="text-xs text-muted-foreground">
-              {totalItems} item{totalItems !== 1 ? "s" : ""}
-            </span>
-          </div>
-
-          <Card className="gap-0 overflow-hidden py-0">
-            <CardContent className="p-0">
-              <div className="overflow-x-auto">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-muted/50 hover:bg-muted/50">
-                      <TableHead className="w-[24%]">Item</TableHead>
-                      <TableHead className="w-[22%]">Description</TableHead>
-                      <TableHead className="w-[8%] text-right">Qty</TableHead>
-                      <TableHead className="w-[14%] text-right">
-                        Unit Price
-                      </TableHead>
-                      <TableHead className="w-[12%] text-right">
-                        Total
-                      </TableHead>
-                      <TableHead className="w-[12%] text-center">
-                        Status
-                      </TableHead>
-                      <TableHead className="w-[8%]">Requests</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {sortedItems.map((item) => {
-                      const itemDetail = item.item_detail
-                      const quantity = parseFloat(item.quantity) || 0
-                      const unitPrice = parseFloat(item.unit_price) || 0
-                      const totalPrice = parseFloat(item.total) || 0
-                      const requestNumbers = getRequestNumbers(item)
-
-                      const itemStatus = item.status?.toLowerCase() || "pending"
-                      const itemStatusBadge =
-                        itemStatusVariant[itemStatus] || "outline"
-
-                      const isItemDeclined =
-                        itemStatus === "declined" || itemStatus === "rejected"
-
-                      const declineReason = isItemDeclined
-                        ? (item.declined_reason?.trim() ?? null)
-                        : null
-
-                      return (
-                        <TableRow key={item.id}>
-                          <TableCell>
-                            <div className="leading-tight font-medium">
-                              {itemDetail?.id && roleSegment ? (() => {
-                                const isCasket = itemDetail.item?.type === "casket"
-                                const casketId = (itemDetail as any).casket_id || (itemDetail as any).casket?.id
-                                const href = isCasket && casketId
-                                  ? `/${roleSegment}/inventory/caskets/${casketId}`
-                                  : `/${roleSegment}/inventory/items/${itemDetail.id}`
-                                return (
-                                  <Link
-                                    to={href}
-                                    className="hover:text-primary hover:underline"
-                                  >
-                                    {itemDetail.item?.name || "—"}
-                                  </Link>
-                                )
-                              })() : (
-                                itemDetail?.item?.name || "—"
-                              )}
-                            </div>
-                            {itemDetail?.item?.unit && (
-                              <div className="mt-0.5 text-xs text-muted-foreground">
-                                Unit: {itemDetail.item.unit}
-                              </div>
-                            )}
-                          </TableCell>
-
-                          <TableCell className="align-top">
-                            <span className="text-sm text-muted-foreground">
-                              {itemDetail?.description || "—"}
-                            </span>
-                          </TableCell>
-
-                          <TableCell className="text-right align-top font-mono tabular-nums">
-                            {formatQuantity(quantity)}
-                          </TableCell>
-
-                          <TableCell className="text-right align-top font-mono tabular-nums">
-                            {formatCurrency(unitPrice)}
-                          </TableCell>
-
-                          <TableCell className="text-right align-top font-medium tabular-nums">
-                            {formatCurrency(totalPrice)}
-                          </TableCell>
-
-                          <TableCell className="align-top">
-                            <div className="flex flex-col items-center gap-1.5">
-                              <Badge
-                                variant={itemStatusBadge}
-                                className="gap-1 capitalize"
-                              >
-                                {itemStatus === "delivered" && (
-                                  <PackageCheck className="h-3 w-3" />
-                                )}
-                                {itemStatus === "partially_delivered" && (
-                                  <Truck className="h-3 w-3" />
-                                )}
-                                {itemStatus === "approved" && (
-                                  <CheckCircle2 className="h-3 w-3" />
-                                )}
-                                {isItemDeclined && <Ban className="h-3 w-3" />}
-                                {itemStatus.replace("_", " ")}
-                              </Badge>
-
-                              {isItemDeclined && declineReason && (
-                                <div
-                                  className="w-full max-w-[180px] rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1"
-                                  title={declineReason}
-                                >
-                                  <p className="line-clamp-2 text-left text-[10px] leading-snug break-words text-destructive">
-                                    {declineReason}
-                                  </p>
-                                </div>
-                              )}
-                            </div>
-                          </TableCell>
-
-                          <TableCell className="align-top">
-                            {requestNumbers && requestNumbers.length > 0 ? (
-                              <div className="flex flex-wrap gap-1">
-                                {requestNumbers.map((reqNum) => (
-                                  <span
-                                    key={reqNum}
-                                    className="inline-block rounded border bg-muted/50 px-1.5 py-0.5 text-[10px] text-muted-foreground"
-                                  >
-                                    {reqNum}
-                                  </span>
-                                ))}
-                              </div>
-                            ) : (
-                              <span className="text-[10px] text-muted-foreground">
-                                —
-                              </span>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })}
-                    {sortedItems.length === 0 && (
-                      <TableRow>
-                        <TableCell
-                          colSpan={7}
-                          className="h-32 text-center text-muted-foreground"
-                        >
-                          No items in this purchase order.
-                        </TableCell>
-                      </TableRow>
-                    )}
-                  </TableBody>
-                </Table>
-              </div>
-            </CardContent>
-          </Card>
-        </div>
       </div>
 
       {/* ─── Payment Records ─── */}
@@ -968,10 +1118,10 @@ export function PurchaseOrderDetails({
                     <TableHead className="pl-6">Date Paid</TableHead>
                     <TableHead className="text-right">Amount</TableHead>
                     <TableHead>Method</TableHead>
-                    <TableHead>Reference</TableHead>
-                    <TableHead>Bank / Check</TableHead>
+                    <TableHead>Receipt No.</TableHead>
                     <TableHead>Recorded By</TableHead>
-                    <TableHead className="pr-6">Notes</TableHead>
+                    <TableHead>Notes</TableHead>
+                    <TableHead className="pr-6 text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1007,13 +1157,6 @@ export function PurchaseOrderDetails({
                             .filter(Boolean)
                             .join(" ")
                         : "—"
-                      const bankCheck = [
-                        payment.bank_name,
-                        payment.check_number,
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")
-
                       return (
                         <TableRow
                           key={payment.id}
@@ -1032,15 +1175,23 @@ export function PurchaseOrderDetails({
                               {payment.payment_method}
                             </Badge>
                           </TableCell>
-                          <TableCell className="text-muted-foreground">
-                            {payment.reference_number || "—"}
-                          </TableCell>
-                          <TableCell className="text-muted-foreground">
-                            {bankCheck || "—"}
+                          <TableCell className="font-mono text-sm text-muted-foreground">
+                            {payment.receipt_number || "—"}
                           </TableCell>
                           <TableCell>{recordedName}</TableCell>
-                          <TableCell className="pr-6 text-muted-foreground">
+                          <TableCell className="text-muted-foreground">
                             {payment.notes || "—"}
+                          </TableCell>
+                          <TableCell className="pr-6 text-right">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="cursor-pointer"
+                              onClick={() => setViewPayment(payment)}
+                            >
+                              <Eye className="mr-1 h-3.5 w-3.5" />
+                              View
+                            </Button>
                           </TableCell>
                         </TableRow>
                       )
@@ -1054,6 +1205,18 @@ export function PurchaseOrderDetails({
         )}
       </div>
 
+      {PO.cash_disbursements && (
+        <PurchaseOrderDisbursements
+          data={PO.cash_disbursements}
+          currentUserId={user?.id}
+          onView={(request) => setViewDisbursement(request)}
+          onEdit={(request) => {
+            setEditDisbursement(request)
+            setOpenEditDisbursement(true)
+          }}
+        />
+      )}
+
       {status !== "draft" && <PurchaseOrderUpdates updates={PO.updates} />}
 
       {currentPO && (
@@ -1063,6 +1226,59 @@ export function PurchaseOrderDetails({
           setOpen={setOpenDelivery}
         />
       )}
+
+      {cancelItem && (
+        <CancelRemainingDialog
+          key={cancelItem.id}
+          open
+          onOpenChange={(next) => {
+            if (!next) setCancelItem(null)
+          }}
+          purchaseOrderId={PO.id}
+          item={cancelItem}
+          onSuccess={refresh}
+        />
+      )}
+
+      <PurchaseOrderDisbursementViewDialog
+        open={viewDisbursement !== null}
+        onOpenChange={(open) => {
+          if (!open) setViewDisbursement(null)
+        }}
+        request={viewDisbursement}
+        currentUserId={user?.id}
+        currentEmployeeId={user?.employee?.id}
+        onChanged={refresh}
+        onEdit={(request) => {
+          setViewDisbursement(null)
+          setEditDisbursement(request)
+          setOpenEditDisbursement(true)
+        }}
+      />
+
+      <PurchaseOrderDisbursementUpdateDialog
+        open={openEditDisbursement}
+        setOpen={setOpenEditDisbursement}
+        request={editDisbursement}
+        onSuccess={refresh}
+      />
+
+      <CreatePurchaseOrderDisbursementDialog
+        open={openCreateDisbursement}
+        setOpen={setOpenCreateDisbursement}
+        purchaseOrder={PO}
+        onSuccess={refresh}
+      />
+
+      <PurchasePaymentViewDialog
+        open={viewPayment !== null}
+        onOpenChange={(open) => {
+          if (!open) setViewPayment(null)
+        }}
+        payment={viewPayment}
+        poNumber={PO.po_number}
+        supplierName={PO.supplier?.name ?? null}
+      />
     </div>
   )
 }

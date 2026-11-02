@@ -6,11 +6,15 @@ import type { PurchaseOrder } from "@/types/purchasing.type"
 import { ArrowLeftIcon } from "lucide-react"
 import { useLoaderData, type LoaderFunctionArgs } from "react-router-dom"
 
-export const PODetailLoader = async ({ params }: LoaderFunctionArgs) => {
+export const PODetailLoader = async ({
+  params,
+  request,
+}: LoaderFunctionArgs) => {
   try {
     const id = params.id ?? ""
+    const page = new URL(request.url).searchParams.get("page") ?? "1"
 
-    const response = await fetchPO(id)
+    const response = await fetchPO(id, page)
 
     return response.data
   } catch (error) {

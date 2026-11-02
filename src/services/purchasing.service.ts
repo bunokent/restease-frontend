@@ -24,6 +24,8 @@ import type {
   RecordPurchasePaymentRequest,
   CreatePaymentBatchRequest,
   UpdatePaymentBatchRequest,
+  CreatePurchaseOrderDisbursementRequest,
+  RecordPurchaseOrderPaymentRequest,
 } from "@/types/purchasing.type.ts"
 
 // **********************************  SUPPLIERS ********************************
@@ -310,11 +312,44 @@ export const createBulkPO = async (data: CreatePurchaseOrderRequest) => {
   }
 }
 
-export const fetchPO = async (id: string) => {
+export const fetchPO = async (id: string, page?: string | number) => {
   try {
-    const response = await api.get(`api/purchase-orders/${id}`)
+    const response = await api.get(`api/purchase-orders/${id}`, {
+      params: { page: page ?? "1" },
+    })
 
     if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+/** Raise the manual fallback disbursement on an approved purchase order. */
+export const createPurchaseOrderDisbursement = async (
+  id: string,
+  data: CreatePurchaseOrderDisbursementRequest,
+  supportingDocument?: File | null
+) => {
+  try {
+    const formData = new FormData()
+    formData.append("purpose", data.purpose)
+    formData.append("requested_amount", String(data.requested_amount))
+    formData.append("required_disbursement_date", data.required_disbursement_date)
+    formData.append("payment_method", data.payment_method)
+    if (data.remarks) formData.append("remarks", data.remarks)
+    if (supportingDocument) {
+      formData.append("supporting_document", supportingDocument)
+    }
+
+    const response = await api.post(
+      `api/purchase-orders/${id}/disbursements`,
+      formData,
+      { headers: { "Content-Type": "multipart/form-data" } }
+    )
+
+    if (response.status === 201) {
       return response.data
     }
   } catch (error) {
@@ -437,6 +472,31 @@ export const declinePO = async (id: string, data: { reason: string }) => {
 export const markAsPending = async (id: PurchaseOrder["id"]) => {
   try {
     const response = await api.patch(`api/purchase-orders/${id}/mark-pending`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+/**
+ * Close a purchase-order line early (short fulfilment). `items` attributes the
+ * quantity actually delivered to the requestors; omit it when nothing arrived.
+ */
+export const cancelRemainingPurchaseItem = async (
+  purchaseOrderId: string,
+  purchaseItemId: number,
+  data: {
+    items?: { request_item_id: number; quantity_received: number }[]
+  } = {}
+) => {
+  try {
+    const response = await api.post(
+      `api/purchase-orders/${purchaseOrderId}/items/${purchaseItemId}/cancel-remaining`,
+      data
+    )
 
     if (response.status === 200) {
       return response.data
@@ -858,6 +918,55 @@ export const recordPurchasePayment = async (
       `api/purchase-orders/${id}/record-payment`,
       data
     )
+    if (response.status === 201 || response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+/** The order, supplier and delivered quantities for the record-payment form. */
+export const fetchPurchasePaymentForm = async (id: string) => {
+  try {
+    const response = await api.get(`api/purchase-orders/${id}/payment-form`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+/** Record an itemised pay-on-purchase payment (multipart — includes receipt). */
+export const recordPurchaseOrderPayment = async (
+  id: string,
+  data: RecordPurchaseOrderPaymentRequest
+) => {
+  try {
+    const formData = new FormData()
+    formData.append("paid_at", data.paid_at)
+    formData.append("receipt_number", data.receipt_number)
+    formData.append("receipt_file", data.receipt_file)
+    if (data.reference_number) {
+      formData.append("reference_number", data.reference_number)
+    }
+    if (data.notes) {
+      formData.append("notes", data.notes)
+    }
+    data.lines.forEach((line, index) => {
+      formData.append(`lines[${index}][purchase_item_id]`, String(line.purchase_item_id))
+      formData.append(`lines[${index}][quantity]`, String(line.quantity))
+      formData.append(`lines[${index}][unit_cost]`, String(line.unit_cost))
+    })
+
+    const response = await api.post(
+      `api/purchase-orders/${id}/record-payment`,
+      formData,
+      { headers: { "Content-Type": "multipart/form-data" } }
+    )
+
     if (response.status === 201 || response.status === 200) {
       return response.data
     }

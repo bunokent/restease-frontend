@@ -24,6 +24,7 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { useAuth } from "@/contexts/AuthContext.tsx"
+import { cn } from "@/lib/utils"
 
 interface PurchasePaymentTableProps {
   data: PurchasePaymentPagination
@@ -169,7 +170,7 @@ export function PurchasePaymentTable({
               </TableHead>
               <TableHead>
                 <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                  Status
+                  Payment Status
                 </span>
               </TableHead>
               <TableHead className="pr-6 text-right">
@@ -205,9 +206,9 @@ export function PurchasePaymentTable({
               </TableRow>
             ) : (
               purchaseOrders.map((po) => {
-                const isCompleted = po.status === "completed"
-                const isPaid = po.status === "paid"
+                const paymentStatus = po.payment_status
                 const remaining = Number(po.remaining_balance ?? 0)
+                const availableBalance = Number(po.available_balance ?? 0)
 
                 return (
                   <TableRow
@@ -246,20 +247,18 @@ export function PurchasePaymentTable({
                     </TableCell>
                     <TableCell>
                       <Badge
-                        variant={
-                          isPaid
-                            ? "default"
-                            : isCompleted
-                              ? "secondary"
-                              : "outline"
-                        }
-                        className={
-                          isPaid
-                            ? "bg-emerald-600 text-white capitalize"
-                            : "capitalize"
-                        }
+                        variant="outline"
+                        className={cn(
+                          "capitalize",
+                          paymentStatus === "paid" &&
+                            "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
+                          paymentStatus === "pending" &&
+                            "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
+                          paymentStatus === "ongoing" &&
+                            "border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400"
+                        )}
                       >
-                        {po.status}
+                        {paymentStatus ?? "—"}
                       </Badge>
                     </TableCell>
                     <TableCell className="pr-6">
@@ -277,7 +276,10 @@ export function PurchasePaymentTable({
                           </Button>
                         </Link>
 
-                        {isCompleted && remaining > 0 && (
+                        {(paymentStatus === "pending" ||
+                          paymentStatus === "ongoing") &&
+                          remaining > 0 &&
+                          availableBalance > 0 && (
                           <Button
                             size="sm"
                             onClick={() => onOpenModal(po)}
