@@ -124,6 +124,27 @@ export const deleteCasket = async (id: number): Promise<void> => {
 // 2. PRODUCTION REQUESTS
 // ══════════════════════════════════════════════
 
+export interface CasketManufacturingRates {
+  carpenter_rate: number | null
+  painter_rate: number | null
+  designer_rate: number | null
+}
+
+/** The casket's active carpenter/painter/designer rates, as of today. */
+export const fetchCasketActiveRates = async (
+  casketId: number
+): Promise<CasketManufacturingRates> => {
+  try {
+    const response = await api.get(
+      `/api/manufacturing/caskets/${casketId}/active-rates`
+    )
+    if (response.status === 200) return response.data.data
+    throw new Error("Failed to fetch the casket's active rates")
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
 export const requestProduction = async (
   casketId: number,
   data: RequestProductionRequest

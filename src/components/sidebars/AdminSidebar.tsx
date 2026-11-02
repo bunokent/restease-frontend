@@ -279,6 +279,20 @@ const sidebarGroups: SidebarNavGroup[] = [
   },
 ]
 
+// Display order: Overview, HR, Operations, Inventory, then the rest.
+const GROUP_ORDER = [
+  "Overview",
+  "Human Resource",
+  "Operations & Purchasing",
+  "Inventory Management",
+  "Client & Case Management",
+  "Services & Scheduling",
+]
+
+const orderedSidebarGroups = [...sidebarGroups].sort(
+  (a, b) => GROUP_ORDER.indexOf(a.label) - GROUP_ORDER.indexOf(b.label)
+)
+
 const AdminSidebar = () => {
   const { pathname } = useLocation()
   const { user } = useAuth()
@@ -424,7 +438,7 @@ const AdminSidebar = () => {
       </SidebarHeader>
 
       <SidebarContent>
-        {sidebarGroups.map((group) => {
+        {orderedSidebarGroups.map((group) => {
           const items = group.items.filter(
             (item) => !item.permission || userPermissions.includes(item.permission)
           )
