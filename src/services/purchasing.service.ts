@@ -481,6 +481,31 @@ export const markAsPending = async (id: PurchaseOrder["id"]) => {
   }
 }
 
+/**
+ * Close a purchase-order line early (short fulfilment). `items` attributes the
+ * quantity actually delivered to the requestors; omit it when nothing arrived.
+ */
+export const cancelRemainingPurchaseItem = async (
+  purchaseOrderId: string,
+  purchaseItemId: number,
+  data: {
+    items?: { request_item_id: number; quantity_received: number }[]
+  } = {}
+) => {
+  try {
+    const response = await api.post(
+      `api/purchase-orders/${purchaseOrderId}/items/${purchaseItemId}/cancel-remaining`,
+      data
+    )
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
 export const getReceipt = async (id: string) => {
   try {
     const response = await api.get(`api/purchase-orders/${id}/receipt`, {

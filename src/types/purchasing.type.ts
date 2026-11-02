@@ -350,6 +350,12 @@ export interface RequestItem {
   // convert to po
   consumed_quantity?: number
   remaining_quantity?: number
+
+  /** `purchase_request_items` pivot data when loaded through a purchase item. */
+  pivot?: {
+    quantity?: string | number
+    quantity_received?: string | number
+  }
 }
 
 export interface PaymentPurchase {
@@ -553,6 +559,10 @@ export interface PurchaseItem {
   request_items?: RequestItem[]
   delivery_items?: DeliveryItem[]
   remaining_quantity?: number
+  /** Cumulative quantity received through inbound deliveries. */
+  number_of_deliveries?: string | number
+  /** How the line was closed: null (open), "complete" or "cancelled_remaining". */
+  fulfillment_status?: string | null
 }
 
 export interface Delivery {
