@@ -34,6 +34,7 @@ import EmployeeReferralsField, {
   type ReferralEmployeeOption,
 } from "@/components/hris/EmployeeReferralsField.tsx"
 import { EducationalBackgroundForm } from "@/components/hris/EducationalBackgroundForm.tsx"
+import { SignaturePad } from "@/components/hris/SignaturePad.tsx"
 import { Spinner } from "@/components/ui/spinner.tsx"
 import { toast } from "sonner"
 import {
@@ -49,7 +50,6 @@ import {
   FieldError,
   civil_status_options,
   employment_status_options,
-  highest_attainment_options,
   license_status_options,
   scrollToFirstError,
   sex_options,
@@ -97,6 +97,7 @@ const toFormData = (employee: Employee): EditEmployeeRequest => ({
   civil_status: employee.civil_status,
   contact_number: employee.contact_number,
   address: employee.address,
+  signature: employee.signature ?? null,
   educational_background: employee.educational_background
     ? {
         id: employee.educational_background.id,
@@ -676,6 +677,33 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
                 </div>
               </section>
 
+              {/* Signature */}
+              <section className="space-y-4">
+                <div className="space-y-0.5">
+                  <h3 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+                    Signature
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Optional — have the employee sign below.
+                  </p>
+                </div>
+
+                <div className="space-y-2" data-field="signature">
+                  <SignaturePad
+                    key={`signature-${employeeId}`}
+                    value={data.signature ?? null}
+                    onChange={(value) =>
+                      setData((prev) =>
+                        prev ? { ...prev, signature: value } : prev
+                      )
+                    }
+                    disabled={loading}
+                    invalid={!!errors?.signature}
+                  />
+                  <FieldError message={errors?.signature} />
+                </div>
+              </section>
+
               {/* Employment */}
               <section className="space-y-4 rounded-xl border bg-muted/30 p-5">
                 <h3 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
@@ -1144,7 +1172,7 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
               />
             </div>
 
-            <DialogFooter className="border-t bg-muted/30 px-6 py-4 sm:justify-end">
+            <DialogFooter className="mx-0 mb-0 border-t bg-muted/30 px-6 py-4 sm:justify-end">
               <Button
                 type="button"
                 variant="outline"

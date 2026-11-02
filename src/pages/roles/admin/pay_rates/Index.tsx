@@ -128,6 +128,9 @@ const PayRatesPage = () => {
   const [openCasketDialog, setOpenCasketDialog] = useState<boolean>(false)
   const [activeCasket, setActiveCasket] = useState<PayRateCasket | null>(null)
   const [openSettingsDialog, setOpenSettingsDialog] = useState<boolean>(false)
+  // Bumped on every open so the dialogs remount and re-read their props —
+  // otherwise reopening the same rate after an error keeps the reset form.
+  const [dialogNonce, setDialogNonce] = useState(0)
 
   // ─── Navigation (URL is the state) ───
   const navigateWith = (updates: Record<string, string | null>) => {
@@ -180,17 +183,20 @@ const PayRatesPage = () => {
     if (!driverRole) return
     setEditingRate(null)
     setRateDialogRole(driverRole)
+    setDialogNonce((n) => n + 1)
     setOpenRateDialog(true)
   }
 
   const handleEditDriverRate = (payRate: PayRate) => {
     setEditingRate(payRate)
     setRateDialogRole(driverRole)
+    setDialogNonce((n) => n + 1)
     setOpenRateDialog(true)
   }
 
   const handleManageCasket = (casket: PayRateCasket) => {
     setActiveCasket(casket)
+    setDialogNonce((n) => n + 1)
     setOpenCasketDialog(true)
   }
 
@@ -418,9 +424,9 @@ const PayRatesPage = () => {
       )}
 
       <PayRatesDialog
-        key={
+        key={`${
           editingRate ? editingRate.id : `new-${rateDialogRole?.id ?? "none"}`
-        }
+        }-${dialogNonce}`}
         open={openRateDialog}
         setOpen={setOpenRateDialog}
         role={rateDialogRole}
@@ -428,7 +434,7 @@ const PayRatesPage = () => {
       />
 
       <PayRatesCasketDialog
-        key={activeCasket?.id ?? "casket"}
+        key={`${activeCasket?.id ?? "casket"}-${dialogNonce}`}
         open={openCasketDialog}
         setOpen={setOpenCasketDialog}
         casket={activeCasket}

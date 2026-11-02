@@ -47,6 +47,10 @@ export interface RequestProductionRequest {
   custom_size?: string
   custom_color?: string
   custom_price?: number
+  /** Per-worker rates; default to the casket's active rates server-side. */
+  carpenter_rate?: number
+  painter_rate?: number
+  designer_rate?: number
 }
 
 export interface CarpentRequest {

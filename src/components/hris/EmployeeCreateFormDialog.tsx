@@ -50,7 +50,6 @@ import { useRevalidator } from "react-router-dom"
 import {
   FieldError,
   civil_status_options,
-  highest_attainment_options,
   license_status_options,
   scrollToFirstError,
   sex_options,
@@ -58,6 +57,7 @@ import {
 import EmployeeReferralsField, {
   type ReferralEmployeeOption,
 } from "@/components/hris/EmployeeReferralsField.tsx"
+import { SignaturePad } from "@/components/hris/SignaturePad.tsx"
 import type { ReferralInput } from "@/types/hris.type.ts"
 
 const ALLOWED_MULTI_ROLES = ["painter", "carpenter"]
@@ -72,6 +72,7 @@ const emptyForm: CreateEmployeeRequest = {
   civil_status: "",
   contact_number: "",
   address: "",
+  signature: null,
   roles: [],
   permissions: [],
   certificates: [],
@@ -624,6 +625,31 @@ const EmployeeCreateFormDialog = ({ open, setOpen }: Props) => {
                   aria-invalid={!!errors?.address}
                 />
                 <FieldError message={errors?.address} />
+              </div>
+            </section>
+
+            {/* Signature */}
+            <section className="space-y-4">
+              <div className="space-y-0.5">
+                <h3 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
+                  Signature
+                </h3>
+                <p className="text-xs text-muted-foreground">
+                  Optional — have the employee sign below.
+                </p>
+              </div>
+
+              <div className="space-y-2" data-field="signature">
+                <SignaturePad
+                  key={`signature-${open}`}
+                  value={data.signature ?? null}
+                  onChange={(value) =>
+                    setData((prev) => ({ ...prev, signature: value }))
+                  }
+                  disabled={loading}
+                  invalid={!!errors?.signature}
+                />
+                <FieldError message={errors?.signature} />
               </div>
             </section>
 
@@ -1222,7 +1248,7 @@ const EmployeeCreateFormDialog = ({ open, setOpen }: Props) => {
             </section>
           </div>
 
-          <DialogFooter className="border-t bg-muted/30 px-6 py-4 sm:justify-end">
+          <DialogFooter className="mx-0 mb-0 border-t bg-muted/30 px-6 py-4 sm:justify-end">
             <Button
               type="button"
               variant="outline"

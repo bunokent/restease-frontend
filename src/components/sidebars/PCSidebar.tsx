@@ -34,7 +34,10 @@ import {
 
 import { Link, useLocation, useRevalidator } from "react-router-dom"
 import { useEffect, useState, type ReactNode } from "react"
-import { fetchItemsLowStockCount } from "@/services/inventory.service"
+import {
+  fetchCasketsOutOfStockCount,
+  fetchItemsLowStockCount,
+} from "@/services/inventory.service"
 import {
   fetchApprovedPOCount,
   fetchPendingDeliveriesReturnCount,
@@ -177,6 +180,7 @@ const PCSidebar = () => {
   const { state } = useRevalidator()
   const { user } = useAuth()
   const [inventoryNotif, setInventoryNotif] = useState<number | null>(null)
+  const [casketNotif, setCasketNotif] = useState<number | null>(null)
   const [purchaseReqNotif, setPurchaseReqNotif] = useState<number | null>(null)
   const [pONotif, setPONotif] = useState<number | null>(null)
   const [deliveryNotif, setDeliveryNotif] = useState<number | null>(null)
@@ -276,6 +280,27 @@ const PCSidebar = () => {
     }
   }, [pathname, state])
 
+  useEffect(() => {
+    let isCancelled = false
+
+    async function getCasketOutOfStockCount() {
+      try {
+        const response = await fetchCasketsOutOfStockCount()
+
+        if (!isCancelled) {
+          setCasketNotif(response.data)
+        }
+      } catch (error) {
+        console.error(error)
+      }
+    }
+
+    getCasketOutOfStockCount()
+    return () => {
+      isCancelled = true
+    }
+  }, [pathname, state])
+
   // Always reveal the group that owns the current route. Adjusting state during
   // render (instead of in an effect) avoids a cascading re-render.
   const [lastPath, setLastPath] = useState(pathname)
@@ -296,22 +321,26 @@ const PCSidebar = () => {
   const notifFor = (data: string) =>
     data === "inventory/items"
       ? inventoryNotif
-      : data === "purchase-requests"
-        ? purchaseReqNotif
-        : data === "purchase-orders"
-          ? pONotif
-          : data === "deliveries"
-            ? deliveryNotif
-            : null
+      : data === "inventory/caskets"
+        ? casketNotif
+        : data === "purchase-requests"
+          ? purchaseReqNotif
+          : data === "purchase-orders"
+            ? pONotif
+            : data === "deliveries"
+              ? deliveryNotif
+              : null
 
   const badgeTitle = (data: string, notif: number) =>
     data === "purchase-requests"
       ? `${notif} pending request${notif === 1 ? "" : "s"}`
-      : data === "purchase-orders"
-        ? `${notif} approved purchase order${notif === 1 ? "" : "s"}`
-        : data === "deliveries"
-          ? `${notif} delivery with pending return${notif === 1 ? "" : "s"}`
-          : `${notif} low stock item${notif === 1 ? "" : "s"}`
+      : data === "inventory/caskets"
+        ? `${notif} out-of-stock casket${notif === 1 ? "" : "s"}`
+        : data === "purchase-orders"
+          ? `${notif} approved purchase order${notif === 1 ? "" : "s"}`
+          : data === "deliveries"
+            ? `${notif} delivery with pending return${notif === 1 ? "" : "s"}`
+            : `${notif} low stock item${notif === 1 ? "" : "s"}`
 
   const dateStr = now.toLocaleDateString("en-US", {
     weekday: "long",

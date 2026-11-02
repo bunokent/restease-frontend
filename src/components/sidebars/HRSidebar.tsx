@@ -25,6 +25,7 @@ import { Link, useLocation } from "react-router-dom"
 import { useEffect, useState, type ReactNode } from "react"
 import { useAuth } from "@/contexts/AuthContext"
 import { HRPersonnelPermission } from "@/constants/Permissions"
+import { fetchUnverifiedEmployeesCount } from "@/services/hris.service"
 
 interface SidebarNavigation {
   name: string
@@ -86,6 +87,7 @@ const HRSidebar = () => {
   const { pathname } = useLocation()
   const { user } = useAuth()
   const [now, setNow] = useState(new Date())
+  const [employeeNotif, setEmployeeNotif] = useState<number | null>(null)
 
   const userPermissions = user?.permissions?.map((p) => p.name) || []
 
@@ -93,6 +95,34 @@ const HRSidebar = () => {
     const id = setInterval(() => setNow(new Date()), 30_000)
     return () => clearInterval(id)
   }, [])
+
+  // Active employees whose account is still unverified.
+  useEffect(() => {
+    let isCancelled = false
+
+    async function getUnverifiedCount() {
+      try {
+        const response = await fetchUnverifiedEmployeesCount()
+
+        if (!isCancelled) {
+          setEmployeeNotif(response.data)
+        }
+      } catch (error) {
+        console.error(error)
+      }
+    }
+
+    getUnverifiedCount()
+    return () => {
+      isCancelled = true
+    }
+  }, [])
+
+  const notifFor = (data: string) =>
+    data === "employees" ? employeeNotif : null
+
+  const badgeTitle = (notif: number) =>
+    `${notif} unverified employee${notif === 1 ? "" : "s"}`
 
   const filteredNavigations = sidebarNavigations.filter(
     (nav) => !nav.permission || userPermissions.includes(nav.permission)
@@ -143,6 +173,9 @@ const HRSidebar = () => {
                 const isActive =
                   !excluded &&
                   (pathname === nav.url || pathname.startsWith(nav.url + "/"))
+                const notif = notifFor(nav.data)
+                const showBadge =
+                  notif !== null && notif !== undefined && notif > 0
                 return (
                   <SidebarMenuItem key={nav.name}>
                     <SidebarMenuButton
@@ -163,6 +196,14 @@ const HRSidebar = () => {
                             {nav.icon}
                           </span>
                           <span className="flex-1 truncate">{nav.name}</span>
+                          {showBadge && (
+                            <span
+                              className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] leading-none font-bold text-white shadow-sm"
+                              title={badgeTitle(notif!)}
+                            >
+                              {notif! > 99 ? "99+" : notif}
+                            </span>
+                          )}
                           {isActive && (
                             <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500" />
                           )}

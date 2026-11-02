@@ -572,7 +572,7 @@ const RolesEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
               </section>
             </div>
 
-            <DialogFooter className="border-t bg-muted/30 px-6 py-4 sm:justify-end">
+            <DialogFooter className="mx-0 mb-0 border-t bg-muted/30 px-6 py-4 sm:justify-end">
               <Button
                 type="button"
                 variant="outline"
