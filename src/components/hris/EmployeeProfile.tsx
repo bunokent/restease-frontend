@@ -132,7 +132,7 @@ const EmployeeProfile = ({ employee }: Props) => {
           />
           <Stat
             label="Employment Status"
-            value={employee.status || "N/A"}
+            value={employee.employment_status || "N/A"}
             icon={Clock}
           />
         </div>
@@ -218,17 +218,6 @@ const EmployeeProfile = ({ employee }: Props) => {
                   value={employee.code}
                   readOnly
                   className="bg-muted/30 font-mono"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs text-muted-foreground">
-                  <Clock className="mr-1 inline h-3 w-3" />
-                  Status
-                </Label>
-                <Input
-                  value={employee.status}
-                  readOnly
-                  className="bg-muted/30"
                 />
               </div>
               <div className="space-y-1.5">

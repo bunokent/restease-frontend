@@ -136,6 +136,8 @@ export interface CreateEmployeeRequest {
   civil_status: string
   contact_number: string
   address: string
+  /** Base64 PNG data URL captured on the signature pad (nullable). */
+  signature?: string | null
   roles: Role["id"][]
   permissions: Permission["id"][]
   educational_background?: EducationalBackgroundInput
@@ -155,6 +157,7 @@ export interface EditEmployeeRequest {
   employment_status: string
   contact_number: string
   address: string
+  signature?: string | null
   educational_background?: EducationalBackgroundInput | null
   certificates?: CertificateInput[]
   licenses?: LicenseInput[]
@@ -197,7 +200,6 @@ export interface Employee {
   id: string
   user_id: string
   code: string
-  status: string
   employment_status: string
   f_name: string
   l_name: string
@@ -207,6 +209,7 @@ export interface Employee {
   civil_status: string
   contact_number: string
   address: string
+  signature?: string | null
 
   // relationships
   user?: User

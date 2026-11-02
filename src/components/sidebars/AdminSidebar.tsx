@@ -44,8 +44,12 @@ import {
 
 import { Link, useLocation } from "react-router-dom"
 import { useEffect, useState, type ReactNode } from "react"
-import { fetchItemsLowStockCount } from "@/services/inventory.service"
+import {
+  fetchCasketsOutOfStockCount,
+  fetchItemsLowStockCount,
+} from "@/services/inventory.service"
 import { fetchPendingPOCount } from "@/services/purchasing.service"
+import { fetchUnverifiedEmployeesCount } from "@/services/hris.service"
 import { useAuth } from "@/contexts/AuthContext"
 import { AdminPermission } from "@/constants/Permissions"
 import { cn } from "@/lib/utils"
@@ -280,6 +284,8 @@ const AdminSidebar = () => {
   const { user } = useAuth()
   const [now, setNow] = useState(new Date())
   const [inventoryNotif, setInventoryNotif] = useState<number | null>(null)
+  const [casketNotif, setCasketNotif] = useState<number | null>(null)
+  const [employeeNotif, setEmployeeNotif] = useState<number | null>(null)
   const [PONotif, setPONotif] = useState<number | null>(null)
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(sidebarGroups.map((group) => [group.label, true]))
@@ -320,6 +326,34 @@ const AdminSidebar = () => {
     getPOCount()
   }, [])
 
+  useEffect(() => {
+    async function getCasketCount() {
+      try {
+        const response = await fetchCasketsOutOfStockCount()
+
+        setCasketNotif(response.data)
+      } catch (error) {
+        console.error(error)
+      }
+    }
+
+    getCasketCount()
+  }, [])
+
+  useEffect(() => {
+    async function getEmployeeCount() {
+      try {
+        const response = await fetchUnverifiedEmployeesCount()
+
+        setEmployeeNotif(response.data)
+      } catch (error) {
+        console.error(error)
+      }
+    }
+
+    getEmployeeCount()
+  }, [])
+
   // Always reveal the group that owns the current route. Adjusting state during
   // render (instead of in an effect) avoids a cascading re-render.
   const [lastPath, setLastPath] = useState(pathname)
@@ -340,9 +374,24 @@ const AdminSidebar = () => {
   const notifFor = (data: string) =>
     data === "inventory/items"
       ? inventoryNotif
-      : data === "purchase-orders"
-        ? PONotif
-        : null
+      : data === "inventory/caskets"
+        ? casketNotif
+        : data === "purchase-orders"
+          ? PONotif
+          : data === "employees"
+            ? employeeNotif
+            : null
+
+  const badgeTitle = (data: string, notif: number) =>
+    data === "inventory/items"
+      ? `${notif} low stock item${notif === 1 ? "" : "s"}`
+      : data === "inventory/caskets"
+        ? `${notif} out-of-stock casket${notif === 1 ? "" : "s"}`
+        : data === "purchase-orders"
+          ? `${notif} pending purchase order${notif === 1 ? "" : "s"}`
+          : data === "employees"
+            ? `${notif} unverified employee${notif === 1 ? "" : "s"}`
+            : `${notif} notification${notif === 1 ? "" : "s"}`
 
   const dateStr = now.toLocaleDateString("en-US", {
     weekday: "long",
@@ -458,7 +507,7 @@ const AdminSidebar = () => {
                                     {showBadge && (
                                       <span
                                         className="inline-flex h-4 min-w-4 shrink-0 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] leading-none font-bold text-white shadow-sm"
-                                        title={`${notif} notification${notif === 1 ? "" : "s"}`}
+                                        title={badgeTitle(item.data, notif!)}
                                       >
                                         {notif! > 99 ? "99+" : notif}
                                       </span>

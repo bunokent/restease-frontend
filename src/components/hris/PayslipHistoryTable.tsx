@@ -131,7 +131,7 @@ const PayslipHistoryTable = ({
 
   return (
     <Card className="gap-0 overflow-hidden py-0">
-      <CardHeader className="flex flex-col gap-4 border-b px-6 sm:flex-row sm:items-center sm:justify-between">
+      <CardHeader className="flex flex-col gap-4 border-b px-6 pt-4 sm:flex-row sm:items-center sm:justify-between">
         <CardTitle className="flex items-center gap-2 text-base font-semibold">
           <FileText className="h-4 w-4 text-primary" />
           Payslip History

@@ -120,6 +120,18 @@ export const editEmployee = async (id: string, data: EditEmployeeRequest) => {
   }
 }
 
+export const fetchUnverifiedEmployeesCount = async () => {
+  try {
+    const response = await api.get("/api/employees/unverified-count")
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
 export const editEmployeeRoles = async (id: string, data: EditRoleRequest) => {
   try {
     const response = await api.patch(`/api/employees/${id}/roles/edit`, data)
