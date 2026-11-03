@@ -6,6 +6,7 @@ import PainterRequest from "@/pages/roles/painter/Request.tsx"
 import ErrorBoundary from "@/pages/errors/ErrorBoundary";
 import EmployeeLayout from "@/layouts/EmployeeLayout";
 import PainterSettings from "@/pages/roles/painter/Settings.tsx";
+import PainterAnnouncement from "@/pages/roles/painter/Announcement.tsx";
 import PainterJobs from "@/pages/roles/painter/Jobs.tsx"
 import PainterHistory from "@/pages/roles/painter/History.tsx"
 import PainterNotification from "@/pages/roles/painter/Notification.tsx"
@@ -63,6 +64,7 @@ export const painterRoutes: RouteObject = {
         { path: "history", Component: PainterHistory, loader: painterHistoryLoader },
         { path: "settings", Component: PainterSettings },
         { path: "notifications", Component: PainterNotification },
+        { path: "announcement", Component: PainterAnnouncement },
       ],
     },
   ],

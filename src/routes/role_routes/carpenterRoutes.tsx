@@ -9,6 +9,7 @@ import CarpenterHome from "@/pages/roles/carpenter/Home"
 import CarpenterRequest from "@/pages/roles/carpenter/Request"
 import ErrorBoundary from "@/pages/errors/ErrorBoundary"
 import CarpenterSettings from "@/pages/roles/carpenter/Settings.tsx"
+import CarpenterAnnouncement from "@/pages/roles/carpenter/Announcement.tsx"
 
 import CarpenterJobs from "@/pages/roles/carpenter/Jobs"
 import CarpenterHistory from "@/pages/roles/carpenter/History"
@@ -66,6 +67,7 @@ export const carpenterRoutes: RouteObject = {
         { path: "history", Component: CarpenterHistory, loader: carpenterHistoryLoader },
         { path: "settings", Component: CarpenterSettings },
         { path: "notifications", Component: CarpenterNotification },
+        { path: "announcement", Component: CarpenterAnnouncement },
       ],
     },
   ],

@@ -7,6 +7,7 @@ import {
     History,
     Home,
     Bell,
+    Megaphone,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useNotificationsContext } from "@/contexts/NotificationsContext";
@@ -23,6 +24,7 @@ export default function EmployeeNavbar() {
         { name: "Jobs", url: `/${role}/job-orders`, icon: BriefcaseBusiness },
         { name: "Request", url: `/${role}/request`, icon: FilePlus2 },
         { name: "Alerts", url: `/${role}/notifications`, icon: Bell },
+        { name: "Announcement", url: `/${role}/announcement`, icon: Megaphone },
         { name: "History", url: `/${role}/history`, icon: History },
         { name: "Settings", url: `/${role}/settings`, icon: Settings },
     ];
@@ -35,7 +37,7 @@ export default function EmployeeNavbar() {
                 pb-[env(safe-area-inset-bottom)]
             "
         >
-            <div className="grid h-16 grid-cols-6">
+            <div className="grid h-16 grid-cols-7">
                 {navigations.map((nav) => {
                     const Icon = nav.icon;
                     const active =
