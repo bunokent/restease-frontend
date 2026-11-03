@@ -75,7 +75,7 @@ export default function PayrollDisbursementTable({
   return (
     <div className="mt-6 space-y-4">
       <Card className="gap-0 overflow-hidden py-0">
-        <CardHeader className="border-b px-6">
+        <CardHeader className="border-b px-6 pt-4">
           <CardTitle className="flex items-center gap-2 text-base font-semibold">
             <Banknote className="h-4 w-4 text-primary" />
             Cash Disbursement Requests

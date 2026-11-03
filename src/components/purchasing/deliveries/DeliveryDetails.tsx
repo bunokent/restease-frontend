@@ -114,7 +114,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
     delivery.type === "return" || delivery.return_origin_id != null
 
   const employee = delivery.employee as Employee | null | undefined
-  const isInternal = delivery.delivery_source === "internal"
+  const isInHouse = delivery.delivery_source === "in_house"
   const rider = delivery.rider as Employee | null | undefined
   const { user } = useAuth()
 
@@ -204,10 +204,10 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                   Delivery Receipt
                 </p>
                 <h1 className="mt-1 font-mono text-3xl font-semibold tracking-tight sm:text-4xl">
-                  {isInternal
+                  {isInHouse
                     ? rider
                       ? fullName(rider)
-                      : "Internal Delivery"
+                      : "In-House Delivery"
                     : (delivery.delivery_number ?? "—")}
                 </h1>
               </div>
@@ -323,7 +323,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                     Delivery Person
                   </p>
                   <p className="text-sm leading-tight font-medium break-words">
-                    {isInternal
+                    {isInHouse
                       ? rider
                         ? fullName(rider)
                         : "—"
@@ -331,7 +331,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                         ? fullName(employee)
                         : delivery.delivery_person || "—"}
                   </p>
-                  {isInternal && rider?.code && (
+                  {isInHouse && rider?.code && (
                     <p className="text-xs text-muted-foreground">
                       {rider.code}
                     </p>

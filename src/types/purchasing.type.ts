@@ -130,7 +130,7 @@ export interface UpdatePurchaseOrderRequest {
   }[]
 }
 
-export type DeliverySource = "supplier" | "internal"
+export type DeliverySource = "supplier" | "in_house"
 
 export interface CreateDeliveryRequest {
   purchase_order_id: string

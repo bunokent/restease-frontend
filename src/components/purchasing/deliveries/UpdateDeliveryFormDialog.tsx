@@ -116,7 +116,9 @@ export function UpdateDeliveryFormDialog({
         setDeliveredAt(currentDelivery.delivered_at ?? null)
         setDeliveryNumber(currentDelivery.delivery_number ?? "")
         setDeliverySource(
-          (currentDelivery.delivery_source as DeliverySource) ?? "supplier"
+          currentDelivery.delivery_source === "in_house"
+            ? "in_house"
+            : "supplier"
         )
         setEmployeeId(currentDelivery.employee_id ?? "")
         setRows(
@@ -182,7 +184,7 @@ export function UpdateDeliveryFormDialog({
 
     const payload: UpdateDeliveryRequest = {
       delivery_source: deliverySource,
-      employee_id: deliverySource === "internal" ? employeeId || null : null,
+      employee_id: deliverySource === "in_house" ? employeeId || null : null,
       delivery_person: deliverySource === "supplier" ? deliveryPerson : null,
       delivery_number: deliverySource === "supplier" ? deliveryNumber : null,
       delivered_at: deliveredAt,

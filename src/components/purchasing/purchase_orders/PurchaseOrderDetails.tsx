@@ -1048,7 +1048,7 @@ export function PurchaseOrderDetails({
               ) : (
                 <div className="divide-y divide-border">
                   {deliveries.map((delivery) => {
-                    const isInternal = delivery.delivery_source === "internal"
+                    const isInHouse = delivery.delivery_source === "in_house"
                     const rider = delivery.rider
                     const riderName = rider
                       ? [rider.f_name, rider.l_name].filter(Boolean).join(" ")
@@ -1061,11 +1061,11 @@ export function PurchaseOrderDetails({
                         className="block px-4 py-3 transition-colors hover:bg-muted/40"
                       >
                         <div className="font-mono text-sm font-semibold">
-                          {isInternal
-                            ? (riderName ?? "Internal delivery")
+                          {isInHouse
+                            ? (riderName ?? "In-House Delivery")
                             : (delivery.delivery_number ?? "—")}
                         </div>
-                        {isInternal && rider?.code ? (
+                        {isInHouse && rider?.code ? (
                           <div className="mt-0.5 text-xs text-muted-foreground">
                             Rider Code: {rider.code}
                           </div>
@@ -1205,7 +1205,7 @@ export function PurchaseOrderDetails({
         )}
       </div>
 
-      {PO.cash_disbursements && (
+      {!isCredit && PO.cash_disbursements && (
         <PurchaseOrderDisbursements
           data={PO.cash_disbursements}
           currentUserId={user?.id}

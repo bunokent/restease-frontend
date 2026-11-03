@@ -119,6 +119,11 @@ export function CreateDeliveryFormDialog({
         if (cancelled) return
         const po = (response?.data ?? response) as PurchaseOrder
         setPurchaseOrder(po)
+        // Pay-on-purchase orders are typically collected by our own rider, so
+        // default the delivery source to In-House for them.
+        setDeliverySource(
+          po.payment_terms === "on_purchase" ? "in_house" : "supplier"
+        )
         setRows(
           (po.purchase_items ?? []).map((item) => ({
             purchase_item_id: item.id,
@@ -206,7 +211,7 @@ export function CreateDeliveryFormDialog({
     const payload: CreateDeliveryRequest = {
       ...data,
       delivery_source: deliverySource,
-      employee_id: deliverySource === "internal" ? employeeId || null : null,
+      employee_id: deliverySource === "in_house" ? employeeId || null : null,
       delivery_person:
         deliverySource === "supplier" ? data.delivery_person : null,
       delivery_number:

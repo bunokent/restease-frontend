@@ -152,7 +152,9 @@ export function RecordReturnDeliveryFormDialog({
           setDeliveryNumber(currentDelivery.delivery_number ?? "")
           setDeliveryPerson(currentDelivery.delivery_person ?? "")
           setDeliverySource(
-            (currentDelivery.delivery_source as DeliverySource) ?? "supplier"
+            currentDelivery.delivery_source === "in_house"
+              ? "in_house"
+              : "supplier"
           )
           setEmployeeId(currentDelivery.employee_id ?? "")
           setDeliveredAt(currentDelivery.delivered_at ?? null)
@@ -314,7 +316,7 @@ export function RecordReturnDeliveryFormDialog({
 
     const deliveryFields = {
       delivery_source: deliverySource,
-      employee_id: deliverySource === "internal" ? employeeId || null : null,
+      employee_id: deliverySource === "in_house" ? employeeId || null : null,
       delivery_number: deliverySource === "supplier" ? deliveryNumber : null,
       delivery_person: deliverySource === "supplier" ? deliveryPerson : null,
     }

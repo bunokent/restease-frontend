@@ -339,7 +339,7 @@ export function DeliveryTable({
                         <div className="flex items-center gap-2 text-sm">
                           <User className="h-4 w-4 shrink-0 text-muted-foreground" />
                           <span>
-                            {delivery.delivery_source === "internal"
+                            {delivery.delivery_source === "in_house"
                               ? delivery.rider
                                 ? [
                                     delivery.rider.f_name,
@@ -347,7 +347,7 @@ export function DeliveryTable({
                                   ]
                                     .filter(Boolean)
                                     .join(" ")
-                                : "Internal"
+                                : "In-House"
                               : delivery.delivery_person || "—"}
                           </span>
                         </div>

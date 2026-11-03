@@ -159,7 +159,9 @@ export function CreateReturnSlipFormDialog({
 
   const deliveryLabel =
     delivery?.delivery_number ||
-    (delivery?.delivery_source === "internal" && delivery.rider
+    (delivery &&
+    delivery.delivery_source === "in_house" &&
+    delivery.rider
       ? [delivery.rider.f_name, delivery.rider.l_name]
           .filter(Boolean)
           .join(" ")

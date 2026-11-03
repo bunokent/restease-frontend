@@ -7,7 +7,7 @@ import {
   SelectTrigger,
 } from "@/components/ui/select"
 import { FieldError } from "@/components/hris/EmployeeFormFields.tsx"
-import { UserIcon } from "lucide-react"
+import { Building2, Truck, UserIcon } from "lucide-react"
 import type { DeliverySource } from "@/types/purchasing.type"
 import type { RiderOption } from "@/types/transport.type"
 
@@ -26,7 +26,7 @@ interface DeliverySourceFieldsProps {
 }
 
 const sourceLabel = (value: DeliverySource) =>
-  value === "internal" ? "Internal" : "Supplier"
+  value === "in_house" ? "In-House" : "Supplier"
 
 export function DeliverySourceFields({
   idPrefix,
@@ -41,7 +41,7 @@ export function DeliverySourceFields({
   riders,
   errors,
 }: DeliverySourceFieldsProps) {
-  const isInternal = deliverySource === "internal"
+  const isInHouse = deliverySource === "in_house"
   const selectedRider = riders.find((rider) => rider.id === employeeId)
 
   return (
@@ -64,14 +64,29 @@ export function DeliverySourceFields({
             </span>
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="supplier">Supplier</SelectItem>
-            <SelectItem value="internal">Internal</SelectItem>
+            <SelectItem value="supplier">
+              <span className="flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-muted-foreground" />
+                Supplier
+              </span>
+            </SelectItem>
+            <SelectItem value="in_house">
+              <span className="flex items-center gap-2">
+                <Truck className="h-4 w-4 text-muted-foreground" />
+                In-House
+              </span>
+            </SelectItem>
           </SelectContent>
         </Select>
         <FieldError message={errors?.delivery_source} />
+        <p className="text-xs leading-[1.125rem] text-muted-foreground">
+          {isInHouse
+            ? "Delivered by our own rider."
+            : "Delivered by the supplier."}
+        </p>
       </div>
 
-      {isInternal ? (
+      {isInHouse ? (
         <div className="space-y-2 sm:col-span-2" data-field="employee_id">
           <Label
             htmlFor={`${idPrefix}-rider`}
