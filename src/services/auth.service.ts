@@ -1,5 +1,6 @@
 import { api } from "@/lib/axios.ts"
 import type {
+  ChangePasswordForm,
   LoginUser,
   UpdatePasswordForm,
   User,
@@ -118,6 +119,18 @@ export const switchRole = async (data: { role: Role['id'] }) => {
 export const getUserRoles = async () => {
   try {
     const response = await api.get('/api/auth/user-roles');
+
+    if (response.status === 200) {
+      return response.data;
+    }
+  } catch (error) {
+    throw error as AxiosError;
+  }
+};
+
+export const changePassword = async (data: ChangePasswordForm) => {
+  try {
+    const response = await api.patch('/api/auth/change-password', data);
 
     if (response.status === 200) {
       return response.data;

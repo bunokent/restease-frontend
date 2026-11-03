@@ -1,7 +1,8 @@
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar.tsx"
 import { Outlet, useLocation, useNavigation, useNavigate } from "react-router-dom"
-import { LoaderPinwheel, LogOut, ChevronDown, WifiOff, Bell } from "lucide-react"
+import { LoaderPinwheel, LogOut, ChevronDown, WifiOff, Bell, KeyRound } from "lucide-react"
 import FrontdeskSidebar from "@/components/sidebars/FrontdeskSidebar.tsx"
+import ChangePasswordDialog from "@/components/auth/ChangePasswordDialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -77,6 +78,7 @@ const FrontdeskLayout = () => {
   const navigate = useNavigate()
   const { user, setUser } = useAuth()
   const [loggingOut, setLoggingOut] = useState(false)
+  const [openChangePassword, setOpenChangePassword] = useState(false)
   const isOnline = useOnlineStatus()
   const isLoading = state === "loading"
   
@@ -234,6 +236,16 @@ const FrontdeskLayout = () => {
                 <DropdownMenuSeparator />
 
                 <DropdownMenuItem
+                  onClick={() => setOpenChangePassword(true)}
+                  className="cursor-pointer font-medium"
+                >
+                  <KeyRound className="mr-2 h-4 w-4" />
+                  Change Password
+                </DropdownMenuItem>
+
+                <DropdownMenuSeparator />
+
+                <DropdownMenuItem
                   onClick={handleLogout}
                   disabled={loggingOut}
                   variant="destructive"
@@ -265,6 +277,11 @@ const FrontdeskLayout = () => {
           )}
         </div>
       </main>
+
+      <ChangePasswordDialog
+        open={openChangePassword}
+        setOpen={setOpenChangePassword}
+      />
     </SidebarProvider>
   )
 }

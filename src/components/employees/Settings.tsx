@@ -18,7 +18,6 @@ import { useAuth } from "@/contexts/AuthContext";
 import { logout, switchRole, getUserRoles } from "@/services/auth.service";
 import type { Role } from "@/types/hris.type";
 
-import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -39,6 +38,7 @@ import {
     AlertDialogHeader,
     AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import ChangePasswordDialog from "@/components/auth/ChangePasswordDialog";
 import { cn } from "@/lib/utils";
 
 /* ------------------------------------------------------------
@@ -158,6 +158,7 @@ export default function Settings() {
 
     const [loggingOut, setLoggingOut] = useState(false);
     const [confirmLogoutOpen, setConfirmLogoutOpen] = useState(false);
+    const [changePasswordOpen, setChangePasswordOpen] = useState(false);
 
     // Roles
     const [roles, setRoles] = useState<Role[]>([]);
@@ -321,7 +322,7 @@ export default function Settings() {
                     icon={ShieldCheck}
                     label="Change password"
                     description="Update your account password"
-                    onClick={() => navigate("/settings/password")}
+                    onClick={() => setChangePasswordOpen(true)}
                     right={
                         <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                     }
@@ -530,6 +531,14 @@ export default function Settings() {
                     </AlertDialogFooter>
                 </AlertDialogContent>
             </AlertDialog>
+
+            {/* =====================================================
+             *  Change password
+             * ===================================================== */}
+            <ChangePasswordDialog
+                open={changePasswordOpen}
+                setOpen={setChangePasswordOpen}
+            />
         </div>
     );
 }
