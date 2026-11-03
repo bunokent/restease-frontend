@@ -107,7 +107,7 @@ const AnnouncementsGrid: React.FC<AnnouncementsGridProps> = ({
 
   if (loading) {
     return (
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-1 lg:grid-cols-1">
         {[...Array(skeletonCount)].map((_, i) => (
           <Card key={i}>
             <CardHeader>
@@ -137,7 +137,7 @@ const AnnouncementsGrid: React.FC<AnnouncementsGridProps> = ({
 
   return (
     <>
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-4 md:grid-cols-1 lg:grid-cols-1">
         {announcements.map((announcement) => {
           const config = getTypeConfig(announcement.type)
 
@@ -145,7 +145,7 @@ const AnnouncementsGrid: React.FC<AnnouncementsGridProps> = ({
             <Card
               key={announcement.id}
               className={cn(
-                "relative cursor-pointer transition-all hover:scale-[1.02] hover:shadow-md overflow-hidden",
+                "relative cursor-pointer overflow-hidden transition-all hover:scale-[1.02] hover:shadow-md",
                 config.glow,
                 announcement.is_pinned && "border-primary/40"
               )}
@@ -166,66 +166,75 @@ const AnnouncementsGrid: React.FC<AnnouncementsGridProps> = ({
               <CardHeader>
                 <div className="flex items-start justify-between">
                   <div className="flex flex-wrap gap-1.5">
-                    <Badge className={getStatusColor(announcement.status_label)}>
+                    <Badge
+                      className={getStatusColor(announcement.status_label)}
+                    >
                       {announcement.status_label}
                     </Badge>
-                    <Badge className={cn("h-5 gap-1 px-2 text-[10px] font-medium", config.badge)}>
+                    <Badge
+                      className={cn(
+                        "h-5 gap-1 px-2 text-[10px] font-medium",
+                        config.badge
+                      )}
+                    >
                       {announcement.type_label}
                     </Badge>
-                    <Badge variant="outline" className="h-5 gap-1 px-2 text-[10px] text-muted-foreground">
-                      <Users className="h-3 w-3 mr-1" />
+                    <Badge
+                      variant="outline"
+                      className="h-5 gap-1 px-2 text-[10px] text-muted-foreground"
+                    >
+                      <Users className="mr-1 h-3 w-3" />
                       {getAudienceLabel(announcement)}
                     </Badge>
+                  </div>
+                  <div
+                    className="flex gap-0.5"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    {onEdit && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => onEdit(announcement.id)}
+                        className="h-8 w-8"
+                      >
+                        <Edit className="h-4 w-4" />
+                      </Button>
+                    )}
+                    {onDelete && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => onDelete(announcement.id)}
+                        className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
                 </div>
-                <div
-                  className="flex gap-0.5"
-                  onClick={(e) => e.stopPropagation()}
-                >
-                  {onEdit && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => onEdit(announcement.id)}
-                      className="h-8 w-8"
-                    >
-                      <Edit className="h-4 w-4" />
-                    </Button>
-                  )}
-                  {onDelete && (
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      onClick={() => onDelete(announcement.id)}
-                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  )}
+                <CardTitle className="mt-2 line-clamp-1">
+                  {announcement.title}
+                </CardTitle>
+                <CardDescription className="line-clamp-2">
+                  {announcement.content}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="flex items-center gap-4 text-sm text-muted-foreground">
+                  <div className="flex items-center gap-1.5">
+                    <Calendar className="h-3.5 w-3.5" />
+                    {formatDate(announcement.publish_date)}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Clock className="h-3.5 w-3.5" />
+                    {formatDate(announcement.expiry_date)}
+                  </div>
                 </div>
-              </div>
-              <CardTitle className="mt-2 line-clamp-1">
-                {announcement.title}
-              </CardTitle>
-              <CardDescription className="line-clamp-2">
-                {announcement.content}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                <div className="flex items-center gap-1.5">
-                  <Calendar className="h-3.5 w-3.5" />
-                  {formatDate(announcement.publish_date)}
-                </div>
-                <div className="flex items-center gap-1.5">
-                  <Clock className="h-3.5 w-3.5" />
-                  {formatDate(announcement.expiry_date)}
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        )
-        }
-        )}
+              </CardContent>
+            </Card>
+          )
+        })}
       </div>
 
       <Dialog open={showDetailModal} onOpenChange={setShowDetailModal}>
@@ -262,8 +271,11 @@ const AnnouncementsGrid: React.FC<AnnouncementsGridProps> = ({
                     </Badge>
                   )}
                   {selectedAnnouncement && (
-                    <Badge variant="outline" className="h-5 gap-1 px-2 text-[10px] text-muted-foreground">
-                      <Users className="h-3 w-3 mr-1" />
+                    <Badge
+                      variant="outline"
+                      className="h-5 gap-1 px-2 text-[10px] text-muted-foreground"
+                    >
+                      <Users className="mr-1 h-3 w-3" />
                       {getAudienceLabel(selectedAnnouncement)}
                     </Badge>
                   )}

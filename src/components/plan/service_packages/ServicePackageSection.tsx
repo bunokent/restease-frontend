@@ -84,7 +84,6 @@ const ServicePackageSection: React.FC<ServicePackageSectionProps> = ({
               <Button
                 variant="outline"
                 size="default"
-                asChild
                 className="shrink-0 whitespace-nowrap"
               >
                 <Link
