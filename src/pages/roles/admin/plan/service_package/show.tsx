@@ -29,7 +29,7 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { fetchServicePackage } from "@/services/service-package.service"
-import type { ServicePackage } from "@/types/plan.type"
+import type { ServicePackage } from "@/types/service-package.type"
 import { cn } from "@/lib/utils"
 
 /* ─────────────────────────────────────────────
@@ -205,7 +205,7 @@ const ServicePackageShow = () => {
       <div className="container mx-auto p-4 sm:p-6 lg:p-8">
         <Button
           variant="ghost"
-          onClick={() => navigate(-1)}
+          onClick={() => navigate("/admin/service-packages")}
           className="mb-4 gap-2"
         >
           <ArrowLeft className="h-4 w-4" /> Back
@@ -259,7 +259,7 @@ const ServicePackageShow = () => {
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => navigate(-1)}
+          onClick={() => navigate("/admin/service-packages")}
           className="mb-4 -ml-2 gap-2 text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -545,7 +545,9 @@ const ServicePackageShow = () => {
               </div>
               <div className="flex items-center justify-between">
                 <span className="text-muted-foreground">Discount</span>
-                <span className="font-medium">{discountPercent.toFixed(1)}%</span>
+                <span className="font-medium">
+                  {discountPercent.toFixed(1)}%
+                </span>
               </div>
               <Separator />
               <div className="flex items-center justify-between">

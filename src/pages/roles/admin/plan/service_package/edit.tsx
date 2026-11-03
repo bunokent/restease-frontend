@@ -37,7 +37,7 @@ import type {
   Inclusion,
   PaymentFrequency,
   UpdateServicePackageRequest,
-} from "@/types/plan.type"
+} from "@/types/service-package.type"
 import { cn } from "@/lib/utils"
 
 /* ─────────────────────────────────────────────
@@ -46,12 +46,14 @@ import { cn } from "@/lib/utils"
 
 // Normalize API payment frequency to the UI value
 const normalizeFrequency = (freq: string): PaymentFrequency => {
-  return freq === "one_time_payment" ? "one_time" : (freq as PaymentFrequency)
+  return freq === "one_time_payment"
+    ? "one_time_payment"
+    : (freq as PaymentFrequency)
 }
 
 // Normalize UI value back to what the API expects
 const denormalizeFrequency = (freq: PaymentFrequency): string => {
-  return freq === "one_time" ? "one_time_payment" : freq
+  return freq === "one_time_payment" ? "one_time_payment" : freq
 }
 
 // Strip ₱, commas, and spaces so values like "150,000.00" parse correctly
@@ -67,7 +69,7 @@ const PAYMENT_OPTIONS: { value: PaymentFrequency; label: string }[] = [
   { value: "monthly", label: "Monthly" },
   { value: "quarterly", label: "Quarterly" },
   { value: "annually", label: "Annually" },
-  { value: "one_time", label: "One-time" },
+  { value: "one_time_payment", label: "One-time" },
 ]
 
 /* ─────────────────────────────────────────────
@@ -266,7 +268,7 @@ const ServicePackageEdit = () => {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => navigate(-1)}
+            onClick={() => navigate(`/admin/service-packages/${id}`)}
             aria-label="Back"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -365,8 +367,8 @@ const ServicePackageEdit = () => {
               <CardHeader>
                 <CardTitle className="text-base">Pricing</CardTitle>
                 <CardDescription>
-                  base_price = casket price + inputted base price. Final
-                  package price = base_price − discount (%).
+                  base_price = casket price + inputted base price. Final package
+                  price = base_price − discount (%).
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -520,7 +522,7 @@ const ServicePackageEdit = () => {
                   type="button"
                   variant="outline"
                   className="w-full gap-2"
-                  onClick={() => navigate(-1)}
+                  onClick={() => navigate(`/admin/service-packages/${id}`)}
                   disabled={saving}
                 >
                   <X className="h-4 w-4" />

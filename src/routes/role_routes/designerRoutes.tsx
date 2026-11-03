@@ -6,6 +6,7 @@ import DesignerRequest from "@/pages/roles/designer/Request.tsx"
 import ErrorBoundary from "@/pages/errors/ErrorBoundary";
 import EmployeeLayout from "@/layouts/EmployeeLayout";
 import DesignerSettings from "@/pages/roles/designer/Settings.tsx";
+import DesignerAnnouncement from "@/pages/roles/designer/Announcement.tsx";
 import DesignerJobs from "@/pages/roles/designer/Jobs.tsx"
 import DesignerHistory from "@/pages/roles/designer/History.tsx"
 import DesignerNotification from "@/pages/roles/designer/Notification.tsx"
@@ -63,6 +64,7 @@ export const designerRoutes: RouteObject = {
         { path: "history", Component: DesignerHistory, loader: designerHistoryLoader },
         { path: "settings", Component: DesignerSettings },
         { path: "notifications", Component: DesignerNotification },
+        { path: "announcement", Component: DesignerAnnouncement },
       ],
     },
   ],
