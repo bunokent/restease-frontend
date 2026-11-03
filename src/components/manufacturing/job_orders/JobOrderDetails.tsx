@@ -1,18 +1,12 @@
 import { Card, CardContent } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { 
-  CheckCircle2, 
-  XCircle, 
-  Clock, 
-  User
-} from "lucide-react"
+import { CheckCircle2, XCircle, Clock, User } from "lucide-react"
 import type { CasketRequest } from "@/types/manufacturing.type"
 
 interface Props {
   jobOrder: CasketRequest
 }
 
-// Helper to safely format prices
 const formatPrice = (price: string | number | null | undefined) => {
   if (price === null || price === undefined || price === "") return "—"
   const num = Number(price)
@@ -20,34 +14,22 @@ const formatPrice = (price: string | number | null | undefined) => {
   return `₱${num.toLocaleString("en-PH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 }
 
-// Helper to format dates
 const formatDate = (dateStr: string | null | undefined) => {
   if (!dateStr) return "—"
   return new Date(dateStr).toLocaleString("en-US", {
-    month: "2-digit",
-    day: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit"
+    month: "2-digit", day: "2-digit", year: "numeric",
+    hour: "2-digit", minute: "2-digit", second: "2-digit"
   })
 }
 
-// ✅ UPDATED: Added currentStatus and completedStatuses props
-const WorkerStatus = ({ 
-  acceptedAt, 
-  completedAt, 
-  actionLabel,
-  currentStatus,
-  completedStatuses
-}: { 
-  acceptedAt?: string | null, 
-  completedAt?: string | null, 
-  actionLabel: string,
-  currentStatus?: string,
-  completedStatuses: string[]
-}) => {
-  // Fallback to checking the status string if the timestamp is missing
+// ✅ Helper to generate the correct URL for uploaded images
+const getImageUrl = (path: string | null | undefined) => {
+  if (!path) return null
+  const backendUrl = import.meta.env.VITE_API_URL || "http://localhost:8000"
+  return `${backendUrl}/storage/${path}`
+}
+
+const WorkerStatus = ({ acceptedAt, completedAt, actionLabel, currentStatus, completedStatuses }: any) => {
   const isCompleted = !!completedAt || completedStatuses.includes(currentStatus || "")
   const isAccepted = !!acceptedAt || isCompleted
 
@@ -93,7 +75,7 @@ export default function JobOrderDetails({ jobOrder }: Props) {
         </div>
       </div>
 
-      {/* Client Request (Customizations) */}
+      {/* Client Request */}
       <Card>
         <CardContent className="p-4 space-y-3">
           <h4 className="text-sm font-semibold">Client Request</h4>
@@ -136,6 +118,18 @@ export default function JobOrderDetails({ jobOrder }: Props) {
             <p className="text-[11px] text-muted-foreground pt-1">
               Accepted: {formatDate(mc?.carpenter_accepted_at)} | Done: {formatDate(mc?.carpented)}
             </p>
+            {/* ✅ Carpenter Image */}
+            {mc?.carpenter_image_path && (
+              <div className="mt-3 border-t pt-3">
+                <p className="text-xs font-medium mb-2 text-muted-foreground">Proof of Work:</p>
+                <img 
+                  src={getImageUrl(mc.carpenter_image_path)!} 
+                  alt="Carpenter Proof" 
+                  className="h-32 w-auto rounded-md border object-cover cursor-pointer hover:opacity-80 transition-opacity"
+                  onClick={() => window.open(getImageUrl(mc.carpenter_image_path)!, '_blank')}
+                />
+              </div>
+            )}
           </div>
 
           {/* Painter */}
@@ -155,6 +149,18 @@ export default function JobOrderDetails({ jobOrder }: Props) {
             <p className="text-[11px] text-muted-foreground pt-1">
               Accepted: {formatDate(mc?.painter_accepted_at)} | Done: {formatDate(mc?.painted)}
             </p>
+            {/* ✅ Painter Image */}
+            {mc?.painter_image_path && (
+              <div className="mt-3 border-t pt-3">
+                <p className="text-xs font-medium mb-2 text-muted-foreground">Proof of Work:</p>
+                <img 
+                  src={getImageUrl(mc.painter_image_path)!} 
+                  alt="Painter Proof" 
+                  className="h-32 w-auto rounded-md border object-cover cursor-pointer hover:opacity-80 transition-opacity"
+                  onClick={() => window.open(getImageUrl(mc.painter_image_path)!, '_blank')}
+                />
+              </div>
+            )}
           </div>
 
           {/* Designer */}
@@ -174,6 +180,18 @@ export default function JobOrderDetails({ jobOrder }: Props) {
             <p className="text-[11px] text-muted-foreground pt-1">
               Accepted: {formatDate(mc?.designer_accepted_at)} | Done: {formatDate(mc?.designed)}
             </p>
+            {/* ✅ Designer Image */}
+            {mc?.designer_image_path && (
+              <div className="mt-3 border-t pt-3">
+                <p className="text-xs font-medium mb-2 text-muted-foreground">Proof of Work:</p>
+                <img 
+                  src={getImageUrl(mc.designer_image_path)!} 
+                  alt="Designer Proof" 
+                  className="h-32 w-auto rounded-md border object-cover cursor-pointer hover:opacity-80 transition-opacity"
+                  onClick={() => window.open(getImageUrl(mc.designer_image_path)!, '_blank')}
+                />
+              </div>
+            )}
           </div>
         </CardContent>
       </Card>

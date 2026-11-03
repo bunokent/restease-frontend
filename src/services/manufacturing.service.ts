@@ -1,3 +1,5 @@
+// src/services/manufacturing.service.ts
+
 import { api } from "@/lib/axios.ts"
 import type {
   CreateCasketRequest,
@@ -367,54 +369,30 @@ export const acceptDesignJob = async (
 // 7. MARK AS DONE (after Accept)
 // ══════════════════════════════════════════════
 
-export const carpentJob = async (
-  id: number,
-  data: CarpentRequest
-): Promise<CasketRequest> => {
+
+export const carpentJob = async (id: number, data: FormData): Promise<CasketRequest> => {
   try {
-    const response = await api.patch(
-      `/api/manufacturing/job-orders/${id}/carpent`,
-      data
-    )
+    const response = await api.post(`/api/manufacturing/job-orders/${id}/carpent`, data)
     if (response.status === 200) return response.data.data
-    throw new Error("Failed to mark as carpented")
-  } catch (error) {
-    throw error as AxiosError
-  }
+    throw new Error("Failed")
+  } catch (error) { throw error as AxiosError }
 }
 
-export const paintJob = async (
-  id: number,
-  data: PaintRequest
-): Promise<CasketRequest> => {
+export const paintJob = async (id: number, data: FormData): Promise<CasketRequest> => {
   try {
-    const response = await api.patch(
-      `/api/manufacturing/job-orders/${id}/paint`,
-      data
-    )
+    const response = await api.post(`/api/manufacturing/job-orders/${id}/paint`, data)
     if (response.status === 200) return response.data.data
-    throw new Error("Failed to mark as painted")
-  } catch (error) {
-    throw error as AxiosError
-  }
+    throw new Error("Failed")
+  } catch (error) { throw error as AxiosError }
 }
 
-export const designJob = async (
-  id: number,
-  data: DesignRequest
-): Promise<CasketRequest> => {
+export const designJob = async (id: number, data: FormData): Promise<CasketRequest> => {
   try {
-    const response = await api.patch(
-      `/api/manufacturing/job-orders/${id}/design`,
-      data
-    )
+    const response = await api.post(`/api/manufacturing/job-orders/${id}/design`, data)
     if (response.status === 200) return response.data.data
-    throw new Error("Failed to mark as designed")
-  } catch (error) {
-    throw error as AxiosError
-  }
+    throw new Error("Failed")
+  } catch (error) { throw error as AxiosError }
 }
-
 // ══════════════════════════════════════════════
 // 8. WORKER HISTORY  (with date range)
 // ══════════════════════════════════════════════
@@ -469,14 +447,10 @@ export const fetchWorkersByRole = async (
   role: string
 ): Promise<WorkerOption[]> => {
   try {
-    
     const response = await api.get(`/api/manufacturing/workers?role=${role}`)
-    
     if (response.status === 200) {
-      // The backend already formats it as { value: ..., label: ... }
       return response.data.data ?? []
     }
-    
     throw new Error("Failed to fetch workers")
   } catch (error) {
     console.error(`[fetchWorkersByRole] Failed for role "${role}":`, error)

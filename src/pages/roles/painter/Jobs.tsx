@@ -18,6 +18,7 @@ import {
   paintJob,
 } from "@/services/manufacturing.service"
 import { useAuth } from "@/contexts/AuthContext"
+import { ImagePicker } from "@/components/ui/imagePicker"
 
 const Jobs = () => {
   const jobs = useLoaderData<CasketRequest[]>() ?? []
@@ -27,12 +28,9 @@ const Jobs = () => {
 
   const employeeId = user?.employee?.id
 
-  // Pending = carpented (waiting for painter to accept)
   const pendingJobs = jobs.filter(
     (j) => j.manufactured_casket?.status === "carpented"
   )
-
-  // In Progress = painter_accepted
   const inProgressJobs = jobs.filter(
     (j) => j.manufactured_casket?.status === "painter_accepted"
   )
@@ -55,14 +53,19 @@ const Jobs = () => {
     }
   }
 
-  async function handleDone(jobId: number) {
+  async function handleDone(jobId: number, formData?: FormData) {
+    if (!formData) {
+      toast.error("Please upload a photo of your finished work.")
+      return
+    }
     if (!employeeId) {
       toast.error("Employee not found.")
       return
     }
     try {
       setProcessing(jobId)
-      await paintJob(jobId, { painter_id: employeeId })
+      formData.append("painter_id", employeeId)
+      await paintJob(jobId, formData)
       toast.success("Marked as painted!")
       revalidator.revalidate()
     } catch (error) {
@@ -102,6 +105,7 @@ const Jobs = () => {
             buttonIcon={<CheckCircle2 className="h-4 w-4" />}
             onAction={handleAccept}
             processing={processing}
+            isDoneState={false}
           />
         </TabsContent>
 
@@ -113,6 +117,7 @@ const Jobs = () => {
             buttonIcon={<Paintbrush className="h-4 w-4" />}
             onAction={handleDone}
             processing={processing}
+            isDoneState={true} 
           />
         </TabsContent>
       </Tabs>
@@ -125,8 +130,9 @@ interface JobsGridProps {
   emptyMessage: string
   buttonLabel: string
   buttonIcon: React.ReactNode
-  onAction: (jobId: number) => void
+  onAction: (jobId: number, formData?: FormData) => void
   processing: number | null
+  isDoneState?: boolean 
 }
 
 function JobsGrid({
@@ -136,7 +142,11 @@ function JobsGrid({
   buttonIcon,
   onAction,
   processing,
+  isDoneState = false,
 }: JobsGridProps) {
+  const [uploadingJobId, setUploadingJobId] = useState<number | null>(null)
+  const [image, setImage] = useState<File | null>(null)
+
   if (jobs.length === 0) {
     return (
       <div className="rounded-md border py-12 text-center text-sm text-muted-foreground">
@@ -145,10 +155,30 @@ function JobsGrid({
     )
   }
 
+  const handleSubmit = (jobId: number) => {
+    if (isDoneState && !image) {
+      toast.error("Please upload a photo of your finished work.")
+      return
+    }
+    if (isDoneState) {
+      const formData = new FormData()
+      formData.append("image", image!)
+      
+      // ✅ Reset UI immediately after submit
+      setUploadingJobId(null)
+      setImage(null)
+      
+      onAction(jobId, formData)
+    } else {
+      onAction(jobId)
+    }
+  }
+
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {jobs.map((job) => {
         const mc = job.manufactured_casket
+        const isUploading = uploadingJobId === job.id
 
         return (
           <Card key={job.id}>
@@ -202,16 +232,52 @@ function JobsGrid({
                 <span className="font-medium">{job.deadline ?? "—"}</span>
               </div>
 
-              <Button
-                className="w-full cursor-pointer"
-                onClick={() => onAction(job.id)}
-                disabled={processing === job.id}
-              >
-                {buttonIcon}
-                <span className="ml-2">
-                  {processing === job.id ? "Processing..." : buttonLabel}
-                </span>
-              </Button>
+              {!isUploading ? (
+                <Button
+                  className="w-full cursor-pointer"
+                  onClick={() => {
+                    if (isDoneState) {
+                      setUploadingJobId(job.id)
+                      setImage(null)
+                    } else {
+                      onAction(job.id)
+                    }
+                  }}
+                  disabled={processing === job.id}
+                >
+                  {buttonIcon}
+                  <span className="ml-2">
+                    {processing === job.id ? "Processing..." : buttonLabel}
+                  </span>
+                </Button>
+              ) : (
+                <div className="border-t pt-3 mt-3">
+                  <p className="text-xs font-medium text-destructive mb-2">
+                    Proof of completion is required *
+                  </p>
+                  <ImagePicker value={image} onChange={setImage} />
+                  <div className="flex gap-2 pt-2 mt-2">
+                    <Button
+                      variant="outline"
+                      className="flex-1"
+                      onClick={() => {
+                        setUploadingJobId(null)
+                        setImage(null)
+                      }}
+                      disabled={processing === job.id}
+                    >
+                      Cancel
+                    </Button>
+                    <Button
+                      className="flex-1"
+                      onClick={() => handleSubmit(job.id)}
+                      disabled={!image || processing === job.id}
+                    >
+                      {processing === job.id ? "Saving..." : "Submit"}
+                    </Button>
+                  </div>
+                </div>
+              )}
             </CardContent>
           </Card>
         )

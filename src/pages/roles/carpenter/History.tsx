@@ -137,7 +137,8 @@ const History = () => {
       </div>
 
       <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+        {/* ✅ Increased width so images have more room to breathe */}
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>Job Order {selectedJob?.manufactured_casket?.serial_num ?? ""}</DialogTitle>
           </DialogHeader>
