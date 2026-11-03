@@ -141,6 +141,11 @@ export interface ManufacturedCasket {
   painter_accepted_at: string | null
   designer_accepted_at: string | null
 
+  // Image paths
+  carpenter_image_path: string | null
+  painter_image_path: string | null
+  designer_image_path: string | null
+
   created_at: string
   updated_at: string | null
 

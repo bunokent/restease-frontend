@@ -30,7 +30,6 @@ const History = () => {
   const [selectedJob, setSelectedJob] = useState<CasketRequest | null>(null)
   const [detailsOpen, setDetailsOpen] = useState(false)
 
-  // ✅ Matches Dashboard's counts exactly
   const stats = useMemo(() => {
     const completed = jobs.filter(
       (j) => j.manufactured_casket?.designed
@@ -76,7 +75,6 @@ const History = () => {
 
       <DateRangeFilter />
 
-      {/* Only 2 cards: Completed + In Progress */}
       <div className="grid gap-4 sm:grid-cols-2">
         <Card>
           <CardContent className="flex items-center gap-4 p-4">
@@ -177,7 +175,8 @@ const History = () => {
       </div>
 
       <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-3xl">
+        {/* ✅ Increased width so images have room */}
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
           <DialogHeader>
             <DialogTitle>
               Job Order {selectedJob?.manufactured_casket?.serial_num ?? ""}

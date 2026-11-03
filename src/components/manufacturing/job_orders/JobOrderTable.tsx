@@ -248,6 +248,7 @@ const JobOrderTable = ({
                     </TableCell>
                     <TableCell className="pr-6 text-right">
                       <div className="flex justify-end gap-2">
+                        {/* ✅ THIS IS THE VIEW BUTTON YOU WERE LOOKING FOR */}
                         <Button variant="outline" size="sm" className="cursor-pointer" onClick={() => onView?.(jobOrder)} title="View">
                           <Eye className="mr-1 h-3.5 w-3.5" />
                           View
