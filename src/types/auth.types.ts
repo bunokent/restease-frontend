@@ -41,3 +41,9 @@ export interface UpdatePasswordForm {
   password: string
   password_confirmation: string
 }
+
+export interface ChangePasswordForm {
+  current_password: string
+  password: string
+  password_confirmation: string
+}
