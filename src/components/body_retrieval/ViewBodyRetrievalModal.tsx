@@ -25,6 +25,7 @@ import { Badge } from "@/components/ui/badge"
 import { Button, buttonVariants } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { cn } from "@/lib/utils"
+import { formatPersonName } from "@/lib/name_formatter"
 import {
     downloadCertificate,
     markCertificateReceived,
@@ -103,7 +104,7 @@ const ViewBodyRetrievalModal = ({
     const creator = record.created_by_employee
 
     const deceasedName = profile
-        ? `${profile.f_name} ${profile.l_name}`
+        ? formatPersonName(profile) || "Unknown deceased"
         : "Unknown deceased"
 
     const handleDownload = async () => {

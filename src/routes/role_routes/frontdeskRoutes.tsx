@@ -9,10 +9,10 @@ import FrontdeskNotification from "@/pages/roles/frontdesk/Notification"
 import ClientIndex, {
   clientsLoader,
 } from "@/pages/roles/admin/plan/client/Index.tsx"
+import ClientView, {
+  clientViewLoader,
+} from "@/pages/roles/admin/plan/client/View"
 import ClientCreate from "@/pages/roles/admin/plan/client/Create"
-import ClientPackageIndex, {
-  clientPackagesLoader,
-} from "@/pages/roles/admin/plan/client/client_packages/Index"
 
 import CaseIndex from "@/pages/roles/frontdesk/case/Index.tsx"
 import CaseCreate, {
@@ -63,9 +63,9 @@ export const frontdeskRoutes: RouteObject = {
               element: <ClientCreate />,
             },
             {
-              path: ":id/packages",
-              Component: ClientPackageIndex,
-              loader: clientPackagesLoader,
+              path: ":id",
+              Component: ClientView,
+              loader: clientViewLoader,
             },
           ],
         },
