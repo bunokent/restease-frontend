@@ -4,7 +4,22 @@ import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { History, RefreshCw, ArrowUp, ArrowDown, Link2, Boxes, Hash, Palette, Ruler, Truck, RotateCcw, ArrowLeft } from "lucide-react"
+import { 
+  History, 
+  RefreshCw, 
+  ArrowUp, 
+  ArrowDown, 
+  Link2, 
+  Boxes, 
+  Hash, 
+  Palette, 
+  Ruler, 
+  Truck, 
+  RotateCcw, 
+  ArrowLeft,
+  Pencil, // ✅ Added Edit Icon
+  Image as ImageIcon // ✅ Added Image Icon
+} from "lucide-react"
 import type { Casket } from "@/types/inventory.type"
 import { format } from "date-fns"
 import { useAuth } from "@/contexts/AuthContext"
@@ -15,6 +30,14 @@ import { fetchCasket } from "@/services/manufacturing.service"
 import { AdjustCasketInventoryDialog } from "@/components/inventory/caskets/AdjustCasketInventoryDialog"
 import { LinkCasketToItemDialog } from "@/components/inventory/caskets/LinkCasketToItemDialog"
 import { UpdateItemInventory } from "@/components/inventory/items/UpdateItemInventory"
+import { EditCasketDialog } from "@/components/manufacturing/caskets/EditCasketDialog" // ✅ Import Edit Dialog
+
+// ✅ Helper to generate the image URL
+const getImageUrl = (path: string | null | undefined) => {
+  if (!path) return null
+  const backendUrl = import.meta.env.VITE_API_URL || "http://localhost:8000"
+  return `${backendUrl}/storage/${path}`
+}
 
 // ✅ DEDICATED LOADER FOR THIS PAGE (Place this in your routes file!)
 export async function casketDetailsLoader({ params }: any) {
@@ -22,7 +45,7 @@ export async function casketDetailsLoader({ params }: any) {
   if (!id) return null
   try {
     const casket = await fetchCasket(Number(id))
-    return { casket } // Wrapped in an object
+    return { casket }
   } catch (error) {
     console.error("Failed to load casket details:", error)
     return null
@@ -33,13 +56,13 @@ export function CasketDetails() {
   const loaderData = useLoaderData() as any
   const navigate = useNavigate()
   
-  // ✅ BULLETPROOF EXTRACTION: Handles { casket: {...} }, { data: {...} }, or direct {...}
   const casket: Casket = loaderData?.casket || loaderData?.data || loaderData
 
   const [openAdjust, setOpenAdjust] = useState(false)
   const [openLink, setOpenLink] = useState(false)
   const [openUpdateLink, setOpenUpdateLink] = useState(false)
-  
+  const [openEdit, setOpenEdit] = useState(false) // ✅ State for Edit
+
   if (!casket || !casket.id) {
     return (
       <div className="p-10 text-center">
@@ -50,7 +73,8 @@ export function CasketDetails() {
     )
   }
 
-  const logs = casket?.casket_inventory_logs || []
+  const inventoryLogs = casket?.casket_inventory_logs
+  const logs = Array.isArray(inventoryLogs) ? inventoryLogs : inventoryLogs?.data ?? []
   const { user } = useAuth()
   const rolePath = user?.active_role === "property_custodian" ? "pc" : user?.active_role
 
@@ -94,6 +118,8 @@ export function CasketDetails() {
   const totalReturns = sortedLogs.filter((log) => log.type?.toLowerCase() === "return").reduce((sum, log) => sum + Number(log.quantity_change), 0)
   const displayName = casket?.type ? casket.type.charAt(0).toUpperCase() + casket.type.slice(1) : "N/A"
 
+  const imageUrl = getImageUrl(casket?.image_path)
+
   return (
     <div className="space-y-6 p-5">
       <div>
@@ -104,18 +130,50 @@ export function CasketDetails() {
 
       <div className="relative mb-6 overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 via-background to-background p-6 sm:p-8">
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-3">
-            <div>
-              <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">Casket Inventory</p>
-              <h1 className="mt-1 font-mono text-3xl font-semibold tracking-tight sm:text-4xl">{displayName}</h1>
+          
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+            
+            {/* ✅ IMAGE SPACE - Matches Inventory */}
+            <div className="h-32 w-32 shrink-0 overflow-hidden rounded-xl border bg-muted shadow-sm sm:h-40 sm:w-40 flex items-center justify-center">
+              {imageUrl ? (
+                <img 
+                  src={imageUrl} 
+                  alt={displayName} 
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex flex-col items-center justify-center text-muted-foreground/50">
+                  <ImageIcon className="h-8 w-8 mb-1" />
+                  <span className="text-[10px] uppercase font-medium">No Image</span>
+                </div>
+              )}
             </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {casket?.color && <Badge variant="outline" className="gap-1.5 rounded-full capitalize"><Palette className="h-3 w-3" />{casket.color}</Badge>}
-              {casket?.size && <Badge variant="secondary" className="gap-1.5 rounded-full capitalize"><Ruler className="h-3 w-3" />{casket.size}</Badge>}
+
+            <div className="space-y-3">
+              <div>
+                <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">Casket Inventory</p>
+                <h1 className="mt-1 font-mono text-3xl font-semibold tracking-tight sm:text-4xl">{displayName}</h1>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {casket?.color && <Badge variant="outline" className="gap-1.5 rounded-full capitalize"><Palette className="h-3 w-3" />{casket.color}</Badge>}
+                {casket?.size && <Badge variant="secondary" className="gap-1.5 rounded-full capitalize"><Ruler className="h-3 w-3" />{casket.size}</Badge>}
+              </div>
             </div>
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row">
+            {/* ✅ EDIT BUTTON */}
+            <Button
+              type="button"
+              variant="outline"
+              className="relative w-full sm:w-auto"
+              onClick={() => setOpenEdit(true)}
+              disabled={!casket}
+            >
+              <Pencil className="mr-2 h-4 w-4" />
+              Edit Casket
+            </Button>
+
             <Button type="button" variant="outline" className="relative w-full sm:w-auto" onClick={() => setOpenAdjust(true)} disabled={!casket}><RefreshCw className="mr-2 h-4 w-4" /> Adjust Stock</Button>
             {casket?.item_detail?.id ? (
               <Button type="button" variant="default" className="relative w-full sm:w-auto" disabled={!casket} onClick={() => setOpenUpdateLink(true)}><Link2 className="mr-2 h-4 w-4" /> Update Linked Item</Button>
@@ -193,6 +251,16 @@ export function CasketDetails() {
           )}
         </CardContent>
       </Card>
+
+      {/* ✅ EDIT DIALOG */}
+      {casket && (
+        <EditCasketDialog
+          open={openEdit}
+          setOpen={setOpenEdit}
+          casket={casket}
+          onSuccess={() => window.location.reload()} 
+        />
+      )}
 
       {casket && <AdjustCasketInventoryDialog open={openAdjust} setOpen={setOpenAdjust} currentCasket={casket} />}
       <LinkCasketToItemDialog open={openLink} setOpen={setOpenLink} casket={casket} />

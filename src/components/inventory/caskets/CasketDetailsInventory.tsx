@@ -30,6 +30,8 @@ import {
   Ruler,
   Truck,
   RotateCcw,
+  Pencil, // ✅ Added Edit Icon
+  Image as ImageIcon // ✅ Added Image Icon
 } from "lucide-react"
 import type { Casket } from "@/types/inventory.type.ts"
 import { format } from "date-fns"
@@ -38,15 +40,19 @@ import { cn } from "@/lib/utils"
 import { AdjustCasketInventoryDialog } from "./AdjustCasketInventoryDialog"
 import { LinkCasketToItemDialog } from "./LinkCasketToItemDialog"
 import { UpdateItemInventory } from "../items/UpdateItemInventory"
+import { EditCasketDialog } from "@/components/manufacturing/caskets/EditCasketDialog" // ✅ Import Edit Dialog
 
 interface CasketDetailsInventoryProps {
   casket: Casket | null
 }
 
-/**
- * Formats a number by dropping trailing zeros.
- * 2.00 → "2", 2.50 → "2.5", 2.25 → "2.25", -1.50 → "-1.5"
- */
+// ✅ Helper to generate the image URL
+const getImageUrl = (path: string | null | undefined) => {
+  if (!path) return null
+  const backendUrl = import.meta.env.VITE_API_URL || "http://localhost:8000"
+  return `${backendUrl}/storage/${path}`
+}
+
 function formatQty(value: number): string {
   return parseFloat(value.toFixed(2)).toString()
 }
@@ -57,6 +63,8 @@ export function CasketDetailsInventory({
   const [openAdjust, setOpenAdjust] = useState(false)
   const [openLink, setOpenLink] = useState(false)
   const [openUpdateLink, setOpenUpdateLink] = useState(false)
+  const [openEdit, setOpenEdit] = useState(false) // ✅ State for Edit Dialog
+  
   const [searchParams, setSearchParams] = useSearchParams()
 
   const currentMonth = searchParams.get("month") || "all"
@@ -74,33 +82,24 @@ export function CasketDetailsInventory({
 
   const handleMonthChange = (value: string | null) => {
     const params = new URLSearchParams(searchParams)
-    if (!value || value === "all") {
-      params.delete("month")
-    } else {
-      params.set("month", value)
-    }
+    if (!value || value === "all") params.delete("month")
+    else params.set("month", value)
     params.delete("page")
     setSearchParams(params)
   }
 
   const handleYearChange = (value: string | null) => {
     const params = new URLSearchParams(searchParams)
-    if (!value || value === "all") {
-      params.delete("year")
-    } else {
-      params.set("year", value)
-    }
+    if (!value || value === "all") params.delete("year")
+    else params.set("year", value)
     params.delete("page")
     setSearchParams(params)
   }
 
   const handlePageChange = (newPage: number) => {
     const params = new URLSearchParams(searchParams)
-    if (newPage > 1) {
-      params.set("page", String(newPage))
-    } else {
-      params.delete("page")
-    }
+    if (newPage > 1) params.set("page", String(newPage))
+    else params.delete("page")
     setSearchParams(params)
   }
 
@@ -111,46 +110,31 @@ export function CasketDetailsInventory({
 
   const getTypeBadgeVariant = (type: string) => {
     switch (type?.toLowerCase()) {
-      case "adjustment":
-        return "secondary"
-      case "delivery":
-        return "default"
-      case "return":
-        return "secondary"
-      case "manufacture":
-        return "default"
-      default:
-        return "outline"
+      case "adjustment": return "secondary"
+      case "delivery": return "default"
+      case "return": return "secondary"
+      case "manufacture": return "default"
+      default: return "outline"
     }
   }
 
   const getTypeIcon = (type: string) => {
     switch (type?.toLowerCase()) {
-      case "adjustment":
-        return <RefreshCw className="h-4 w-4" />
-      case "delivery":
-        return <Truck className="h-4 w-4" />
-      case "return":
-        return <RotateCcw className="h-4 w-4" />
-      case "manufacture":
-        return <Boxes className="h-4 w-4" />
-      default:
-        return <History className="h-4 w-4" />
+      case "adjustment": return <RefreshCw className="h-4 w-4" />
+      case "delivery": return <Truck className="h-4 w-4" />
+      case "return": return <RotateCcw className="h-4 w-4" />
+      case "manufacture": return <Boxes className="h-4 w-4" />
+      default: return <History className="h-4 w-4" />
     }
   }
 
   const getTypeLabel = (type: string) => {
     switch (type?.toLowerCase()) {
-      case "adjustment":
-        return "Stock Adjustment"
-      case "delivery":
-        return "Delivery"
-      case "return":
-        return "Return"
-      case "manufacture":
-        return "Manufacture"
-      default:
-        return type || "N/A"
+      case "adjustment": return "Stock Adjustment"
+      case "delivery": return "Delivery"
+      case "return": return "Return"
+      case "manufacture": return "Manufacture"
+      default: return type || "N/A"
     }
   }
 
@@ -167,18 +151,12 @@ export function CasketDetailsInventory({
   }
 
   const formatDate = (date: string) => {
-    try {
-      return format(new Date(date), "MMM d, yyyy h:mm a")
-    } catch {
-      return date
-    }
+    try { return format(new Date(date), "MMM d, yyyy h:mm a") } 
+    catch { return date }
   }
 
   const formatCurrency = (value: number) =>
-    new Intl.NumberFormat("en-PH", {
-      style: "currency",
-      currency: "PHP",
-    }).format(value)
+    new Intl.NumberFormat("en-PH", { style: "currency", currency: "PHP" }).format(value)
 
   const totalAdjustments = sortedLogs
     .filter((log) => log.type?.toLowerCase() === "adjustment")
@@ -193,10 +171,11 @@ export function CasketDetailsInventory({
     .reduce((sum, log) => sum + Number(log.quantity_change), 0)
 
   const accentColor = "bg-primary"
-
   const displayName = casket?.type
     ? casket.type.charAt(0).toUpperCase() + casket.type.slice(1)
     : "N/A"
+
+  const imageUrl = getImageUrl(casket?.image_path)
 
   return (
     <>
@@ -211,39 +190,65 @@ export function CasketDetailsInventory({
         />
 
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-3">
-            <div>
-              <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
-                Casket Inventory
-              </p>
-              <h1 className="mt-1 font-mono text-3xl font-semibold tracking-tight sm:text-4xl">
-                {displayName}
-              </h1>
+          
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+            
+            {/* ✅ IMAGE SPACE - Always visible, even if empty */}
+            <div className="h-32 w-32 shrink-0 overflow-hidden rounded-xl border bg-muted shadow-sm sm:h-40 sm:w-40 flex items-center justify-center">
+              {imageUrl ? (
+                <img 
+                  src={imageUrl} 
+                  alt={displayName} 
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                <div className="flex flex-col items-center justify-center text-muted-foreground/50">
+                  <ImageIcon className="h-8 w-8 mb-1" />
+                  <span className="text-[10px] uppercase font-medium">No Image</span>
+                </div>
+              )}
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              {casket?.color && (
-                <Badge
-                  variant="outline"
-                  className="gap-1.5 rounded-full text-xs font-medium capitalize"
-                >
-                  <Palette className="h-3 w-3" />
-                  {casket.color}
-                </Badge>
-              )}
-              {casket?.size && (
-                <Badge
-                  variant="secondary"
-                  className="gap-1.5 rounded-full text-xs font-medium capitalize"
-                >
-                  <Ruler className="h-3 w-3" />
-                  {casket.size}
-                </Badge>
-              )}
+            <div className="space-y-3">
+              <div>
+                <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
+                  Casket Inventory
+                </p>
+                <h1 className="mt-1 font-mono text-3xl font-semibold tracking-tight sm:text-4xl">
+                  {displayName}
+                </h1>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {casket?.color && (
+                  <Badge variant="outline" className="gap-1.5 rounded-full text-xs font-medium capitalize">
+                    <Palette className="h-3 w-3" />
+                    {casket.color}
+                  </Badge>
+                )}
+                {casket?.size && (
+                  <Badge variant="secondary" className="gap-1.5 rounded-full text-xs font-medium capitalize">
+                    <Ruler className="h-3 w-3" />
+                    {casket.size}
+                  </Badge>
+                )}
+              </div>
             </div>
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row">
+            {/* ✅ ADDED EDIT BUTTON HERE */}
+            <Button
+              type="button"
+              variant="outline"
+              className="relative w-full sm:w-auto"
+              onClick={() => setOpenEdit(true)}
+              disabled={!casket}
+            >
+              <Pencil className="mr-2 h-4 w-4" />
+              Edit Casket
+            </Button>
+
             <Button
               type="button"
               variant="outline"
@@ -326,7 +331,6 @@ export function CasketDetailsInventory({
           Transaction History
         </h2>
         <div className="flex flex-wrap items-center gap-2">
-          {/* Month Select */}
           <Select value={currentMonth} onValueChange={handleMonthChange}>
             <SelectTrigger className="h-9 w-[130px]">
               <SelectValue placeholder="Month" />
@@ -348,7 +352,6 @@ export function CasketDetailsInventory({
             </SelectContent>
           </Select>
 
-          {/* Year Select */}
           <Select value={currentYear} onValueChange={handleYearChange}>
             <SelectTrigger className="h-9 w-[110px]">
               <SelectValue placeholder="Year" />
@@ -430,54 +433,32 @@ export function CasketDetailsInventory({
                         </TableCell>
                         <TableCell>
                           {type === "delivery" && log.delivery_id && (
-                            <Link
-                              to={`/${rolePath}/deliveries/${log.delivery_id}`}
-                              className="cursor-pointer hover:underline"
-                            >
+                            <Link to={`/${rolePath}/deliveries/${log.delivery_id}`} className="cursor-pointer hover:underline">
                               <div className="flex items-center gap-1 text-sm">
                                 <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
-                                <span className="font-mono text-xs">
-                                  {log.delivery?.delivery_number ??
-                                    log.delivery_id}
-                                </span>
+                                <span className="font-mono text-xs">{log.delivery?.delivery_number ?? log.delivery_id}</span>
                               </div>
                             </Link>
                           )}
                           {type === "return" && log.return_slip_id && (
-                            <Link
-                              to={`/${rolePath}/returns/${log.return_slip_id}`}
-                              className="cursor-pointer hover:underline"
-                            >
+                            <Link to={`/${rolePath}/returns/${log.return_slip_id}`} className="cursor-pointer hover:underline">
                               <div className="flex items-center gap-1 text-sm">
                                 <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
-                                <span className="font-mono text-xs">
-                                  {log.return_slip?.return_number ??
-                                    log.return_slip_id}
-                                </span>
+                                <span className="font-mono text-xs">{log.return_slip?.return_number ?? log.return_slip_id}</span>
                               </div>
                             </Link>
                           )}
                           {type === "manufacture" && log.manufactured_casket_id && (
-                            <Link
-                              to={`/${rolePath}/manufacturing/${log.manufactured_casket?.casket_request_id ?? log.manufactured_casket_id}`}
-                              className="cursor-pointer hover:underline"
-                            >
+                            <Link to={`/${rolePath}/manufacturing/${log.manufactured_casket?.casket_request_id ?? log.manufactured_casket_id}`} className="cursor-pointer hover:underline">
                               <div className="flex items-center gap-1 text-sm">
                                 <Link2 className="h-3.5 w-3.5 text-muted-foreground" />
-                                <span className="font-mono text-xs">
-                                  {log.manufactured_casket?.serial_num ??
-                                    `MC-${log.manufactured_casket_id}`}
-                                </span>
+                                <span className="font-mono text-xs">{log.manufactured_casket?.serial_num ?? `MC-${log.manufactured_casket_id}`}</span>
                               </div>
                             </Link>
                           )}
-                          {type !== "delivery" &&
-                            type !== "return" &&
-                            type !== "manufacture" && (
-                              <span className="text-sm text-muted-foreground">
-                                —
-                              </span>
-                            )}
+                          {type !== "delivery" && type !== "return" && type !== "manufacture" && (
+                            <span className="text-sm text-muted-foreground">—</span>
+                          )}
                         </TableCell>
                         <TableCell>
                           {log.note ? (
@@ -504,35 +485,24 @@ export function CasketDetailsInventory({
             <span className="text-muted-foreground">
               Showing {logsPaginator.from ?? 0}–{logsPaginator.to ?? 0} of {logsPaginator.total}
             </span>
-
             <div className="flex items-center gap-2">
-              <Button
-                size="sm"
-                variant="outline"
-                className="cursor-pointer"
-                disabled={logsPaginator.current_page <= 1}
-                onClick={() => handlePageChange(logsPaginator.current_page - 1)}
-              >
-                Previous
-              </Button>
-
-              <span className="text-muted-foreground">
-                Page {logsPaginator.current_page} of {logsPaginator.last_page}
-              </span>
-
-              <Button
-                size="sm"
-                variant="outline"
-                className="cursor-pointer"
-                disabled={logsPaginator.current_page >= logsPaginator.last_page}
-                onClick={() => handlePageChange(logsPaginator.current_page + 1)}
-              >
-                Next
-              </Button>
+              <Button size="sm" variant="outline" className="cursor-pointer" disabled={logsPaginator.current_page <= 1} onClick={() => handlePageChange(logsPaginator.current_page - 1)}>Previous</Button>
+              <span className="text-muted-foreground">Page {logsPaginator.current_page} of {logsPaginator.last_page}</span>
+              <Button size="sm" variant="outline" className="cursor-pointer" disabled={logsPaginator.current_page >= logsPaginator.last_page} onClick={() => handlePageChange(logsPaginator.current_page + 1)}>Next</Button>
             </div>
           </div>
         )}
       </Card>
+
+      {/* ✅ ADDED THE EDIT DIALOG AT THE BOTTOM */}
+      {casket && (
+        <EditCasketDialog
+          open={openEdit}
+          setOpen={setOpenEdit}
+          casket={casket}
+          onSuccess={() => window.location.reload()} 
+        />
+      )}
 
       {casket && (
         <AdjustCasketInventoryDialog

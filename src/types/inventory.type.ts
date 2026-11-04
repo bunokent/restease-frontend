@@ -108,6 +108,7 @@ export interface Casket {
   updated_at: string | null
   casket_inventory_logs?: CasketInventoryLogPagination | CasketInventoryLog[]
   item_detail?: ItemDetail
+  image_path?: string | null 
 }
 
 export interface CasketPagination extends Pagination {
