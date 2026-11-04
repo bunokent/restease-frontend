@@ -117,6 +117,22 @@ export const fetchWakeSchedule = async (
   }
 }
 
+export const fetchWakeScheduleHistory = async (
+  params: string
+): Promise<WakeSchedulePagination> => {
+  try {
+    const response = await api.get(`/api/case/schedule-board/history${params}`)
+
+    if (response.status === 200) {
+      return response.data.data
+    }
+
+    throw new Error("Unexpected response")
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
 export const fetchFuneralCase = async (
   caseId: string
 ): Promise<FuneralCase> => {

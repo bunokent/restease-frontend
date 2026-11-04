@@ -432,6 +432,8 @@ export interface WakeScheduleEntry {
     vehicle: { id: string; name: string; type: string; plate_number: string } | null
     picked_up_at: string | null
     completed_at: string | null
+    completion_photo_path: string | null
+    completion_photo_url: string | null
   } | null
 }
 
