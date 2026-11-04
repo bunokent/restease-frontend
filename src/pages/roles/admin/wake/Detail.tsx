@@ -3,6 +3,14 @@ import { useNavigate, useParams, Link } from "react-router-dom"
 import { Card, CardContent, CardHeader } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { Separator } from "@/components/ui/separator"
 import {
   Archive,
@@ -13,6 +21,7 @@ import {
   Clock,
   Flame,
   HeartHandshake,
+  Image,
   Inbox,
   Loader2,
   Mail,
@@ -203,6 +212,7 @@ const WakeScheduleDetail = () => {
   const [showEditProfile, setShowEditProfile] = React.useState(false)
   const [showEditInternment, setShowEditInternment] = React.useState(false)
   const [showAssignInterment, setShowAssignInterment] = React.useState(false)
+  const [showCompletionPhoto, setShowCompletionPhoto] = React.useState(false)
 
   const load = React.useCallback(async () => {
     if (!id) return
@@ -446,12 +456,12 @@ const WakeScheduleDetail = () => {
                       onClick={() => setShowAssignInterment(true)}
                       disabled={
                         !!funeralCase.interment_assignment &&
-                        funeralCase.interment_assignment.status !== 'assigned'
+                        funeralCase.interment_assignment.status !== "assigned"
                       }
                     >
                       <Truck className="h-3.5 w-3.5" />
                       {funeralCase.interment_assignment &&
-                      funeralCase.interment_assignment.status === 'assigned'
+                      funeralCase.interment_assignment.status === "assigned"
                         ? "Edit Assignment"
                         : "Assign Driver & Vehicle"}
                     </Button>
@@ -520,6 +530,16 @@ const WakeScheduleDetail = () => {
                         {funeralCase.interment_assignment.failure_reason}
                       </p>
                     </div>
+                  )}
+                  {funeralCase.interment_assignment.completion_photo_url && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="mt-2 h-8 gap-1.5"
+                      onClick={() => setShowCompletionPhoto(true)}
+                    >
+                      <Image className="h-3.5 w-3.5" /> View Completion Photo
+                    </Button>
                   )}
                 </div>
               ) : (
@@ -859,6 +879,46 @@ const WakeScheduleDetail = () => {
           }}
         />
       )}
+
+      {/* Completion photo dialog */}
+      <Dialog
+        open={showCompletionPhoto}
+        onOpenChange={(open) => setShowCompletionPhoto(open)}
+      >
+        <DialogContent className="sm:max-w-[420px]">
+          <DialogHeader>
+            <DialogTitle>Completion Photo</DialogTitle>
+            <DialogDescription>
+              Completion photo for case{" "}
+              <span className="font-mono">{funeralCase.case_number}</span>
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="flex items-center justify-center p-4">
+            {funeralCase.interment_assignment?.completion_photo_url ? (
+              <img
+                src={funeralCase.interment_assignment.completion_photo_url}
+                alt="Completion photo"
+                className="max-h-[400px] max-w-full rounded-md border border-muted object-contain shadow-sm"
+              />
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No completion photo available.
+              </p>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setShowCompletionPhoto(false)}
+            >
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
