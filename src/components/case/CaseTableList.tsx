@@ -28,6 +28,7 @@ import { cn } from "@/lib/utils"
 import { useNavigate } from "react-router-dom"
 import { useAuth } from "@/contexts/AuthContext"
 import { useWakeBasePath } from "@/lib/wakeRoutes"
+import { formatPersonNameWithInitial } from "@/lib/name_formatter"
 
 /* ============================================================
  * PROPS
@@ -277,8 +278,7 @@ const FuneralCaseTableList = ({
                 {data.map((funeralCase) => {
                   const profile = funeralCase.deceased_profile
                   const fullName =
-                    `${profile?.f_name || ""} ${profile?.l_name || ""}`.trim() ||
-                    "Unnamed"
+                    formatPersonNameWithInitial(profile) || "Unnamed"
                   const status = funeralCase.status || "pending"
                   const TypeIcon = intermentIcon(funeralCase.interment_type)
 

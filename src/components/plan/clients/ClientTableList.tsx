@@ -1,7 +1,7 @@
 import { useState, useCallback, useEffect, useRef } from "react"
-import { Link, useNavigate, useSearchParams } from "react-router-dom"
+import { useNavigate, useSearchParams } from "react-router-dom"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
@@ -10,7 +10,6 @@ import {
   Inbox,
   Phone,
   MapPin,
-  Package,
   Archive,
   Loader2,
   ChevronLeft,
@@ -26,12 +25,11 @@ import { fetchClients } from "@/services/plan.service"
 import { AxiosError } from "axios"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
+import { formatPersonNameWithInitial } from "@/lib/name_formatter"
 
 interface Props {
   clients: ClientPagination
   setClients: React.Dispatch<React.SetStateAction<ClientPagination>>
-  setOpenView: React.Dispatch<React.SetStateAction<boolean>>
-  setCurrentClient: React.Dispatch<React.SetStateAction<Client | null>>
   searchTerm?: string
   statusFilter?: string
   onClearFilters?: () => void
@@ -76,7 +74,7 @@ const getClientRowData = (client: Client) => {
       (p) => p.status === "active" || p.status === "ready_for_use"
     ).length ?? 0
   const fullName =
-    `${client.l_name || ""}, ${client.f_name || ""}`.trim() || "Unnamed Client"
+    formatPersonNameWithInitial(client) || "Unnamed Client"
   return { age, totalPackages, activePackages, fullName }
 }
 
@@ -85,8 +83,6 @@ const getClientRowData = (client: Client) => {
 const ClientTableList = ({
   clients,
   setClients,
-  setOpenView,
-  setCurrentClient,
   searchTerm = "",
   statusFilter = "all",
   onClearFilters,
@@ -107,10 +103,9 @@ const ClientTableList = ({
 
   const openClient = useCallback(
     (client: Client) => {
-      setCurrentClient(client)
-      setOpenView(true)
+      navigate(`${prefix}/clients/${client.id}`)
     },
-    [setCurrentClient, setOpenView]
+    [navigate, prefix]
   )
 
   const goToCreateCase = useCallback(
@@ -405,44 +400,29 @@ const ClientTableList = ({
                         className="pr-6 text-right"
                         onClick={(e) => e.stopPropagation()}
                       >
-                        <div className="inline-flex items-center gap-2">
-                          <Link
-                            to={`${prefix}/clients/${client.id}/packages`}
-                            aria-label={`View packages for ${fullName}`}
-                            onClick={(e) => e.stopPropagation()}
-                            className={cn(
-                              buttonVariants({ variant: "outline", size: "sm" }),
-                              "h-8 gap-1.5 text-xs inline-flex items-center"
-                            )}
-                          >
-                            <Package className="h-3.5 w-3.5" />
-                            <span>Packages</span>
-                          </Link>
-
-                          <Tooltip>
-                            <TooltipTrigger>
-                              <span>
-                                <Button
-                                  size="sm"
-                                  disabled={!hasActivePackage || isFetching}
-                                  onClick={(e) => {
-                                    e.stopPropagation()
-                                    goToCreateCase(client)
-                                  }}
-                                  className="h-8 gap-1.5 text-xs"
-                                >
-                                  <Archive className="h-3.5 w-3.5" />
-                                  Create Case
-                                </Button>
-                              </span>
-                            </TooltipTrigger>
-                            <TooltipContent>
-                              {hasActivePackage
-                                ? "File a funeral case for this client"
-                                : "Client has no active package. Add a package first."}
-                            </TooltipContent>
-                          </Tooltip>
-                        </div>
+                        <Tooltip>
+                          <TooltipTrigger>
+                            <span>
+                              <Button
+                                size="sm"
+                                disabled={!hasActivePackage || isFetching}
+                                onClick={(e) => {
+                                  e.stopPropagation()
+                                  goToCreateCase(client)
+                                }}
+                                className="h-8 gap-1.5 text-xs"
+                              >
+                                <Archive className="h-3.5 w-3.5" />
+                                Create Case
+                              </Button>
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            {hasActivePackage
+                              ? "File a funeral case for this client"
+                              : "Client has no active package. Add a package first."}
+                          </TooltipContent>
+                        </Tooltip>
                       </TableCell>
                     </TableRow>
                   )

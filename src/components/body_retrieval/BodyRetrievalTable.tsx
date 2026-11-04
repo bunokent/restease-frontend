@@ -31,6 +31,7 @@ import type {
     BodyRetrievalRecord,
 } from "@/types/bodyRetrieval.type"
 import { cn } from "@/lib/utils"
+import { formatPersonNameWithInitial } from "@/lib/name_formatter"
 
 interface Props {
     records: BodyRetrievalPagination
@@ -226,7 +227,7 @@ const BodyRetrievalTable = ({
                                 {data.map((record) => {
                                     const profile = record.deceased_profile
                                     const fullName =
-                                        `${profile?.f_name ?? ""} ${profile?.l_name ?? ""}`.trim() ||
+                                        formatPersonNameWithInitial(profile) ||
                                         "Unnamed"
                                     const driver = record.driver
 

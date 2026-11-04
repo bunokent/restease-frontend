@@ -18,17 +18,17 @@ import {
 } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
 import { toast } from "sonner"
+import type { AxiosError } from "axios"
 import {
   Loader2,
   Package,
   Heart,
   Plus,
   X,
-  Gift,
   Calendar,
-  Edit,
   AlertCircle,
   TrendingUp,
+  Save,
 } from "lucide-react"
 import {
   updateClientPackage,
@@ -130,6 +130,61 @@ const EMPTY_BENEFICIARY: BeneficiaryInput = {
 }
 
 // ---------------------------------------------------------------------------
+// FieldError — inline validation message
+// ---------------------------------------------------------------------------
+
+const FieldError = ({ message }: { message?: string }) => {
+  if (!message) return null
+  return (
+    <p className="flex items-start gap-1 text-xs text-red-600 mt-1">
+      <AlertCircle className="h-3 w-3 shrink-0 mt-px" />
+      <span>{message}</span>
+    </p>
+  )
+}
+
+// ---------------------------------------------------------------------------
+// Section — consistent card wrapper used across the form
+// ---------------------------------------------------------------------------
+
+const Section = ({
+  icon: Icon,
+  title,
+  description,
+  badge,
+  action,
+  children,
+}: {
+  icon: React.ElementType
+  title: string
+  description?: string
+  badge?: string
+  action?: React.ReactNode
+  children: React.ReactNode
+}) => (
+  <section className="overflow-hidden rounded-xl border bg-card shadow-sm">
+    <div className="flex items-center gap-2.5 border-b bg-muted/30 px-4 py-3">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10">
+        <Icon className="h-3.5 w-3.5 text-primary" />
+      </span>
+      <div className="min-w-0 flex-1">
+        <h3 className="text-sm font-semibold leading-tight">{title}</h3>
+        {description && (
+          <p className="mt-0.5 text-xs text-muted-foreground">{description}</p>
+        )}
+      </div>
+      {badge && (
+        <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+          {badge}
+        </span>
+      )}
+      {action}
+    </div>
+    <div className="p-4">{children}</div>
+  </section>
+)
+
+// ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
 
@@ -148,17 +203,7 @@ const EditPackageModal = ({
   const [loadingCaskets, setLoadingCaskets] = useState(false)
   const [selectedCasketId, setSelectedCasketId] = useState<number | null>(null)
 
-  const [activeTab, setActiveTab] = useState<"package" | "beneficiary">(
-    "package"
-  )
-
   const [backendErrors, setBackendErrors] = useState<BackendErrors>({})
-
-  const getFirstDetail = (): ClientPackageDetail | null => {
-    if (!clientPackage?.details || clientPackage.details.length === 0)
-      return null
-    return clientPackage.details[0]
-  }
 
   const [formData, setFormData] = useState<UpdateClientPackageRequest>({
     service_package_id: 0,
@@ -176,7 +221,7 @@ const EditPackageModal = ({
       setLoadingPackages(true)
       const data = await fetchServicePackages()
       setServicePackages(data)
-    } catch (error) {
+    } catch {
       toast.error("Failed to fetch service packages")
     } finally {
       setLoadingPackages(false)
@@ -188,7 +233,7 @@ const EditPackageModal = ({
       setLoadingCaskets(true)
       const data = await fetchCasketOptions()
       setCasketOptions(data ?? [])
-    } catch (error) {
+    } catch {
       toast.error("Failed to load caskets")
     } finally {
       setLoadingCaskets(false)
@@ -206,7 +251,8 @@ const EditPackageModal = ({
   // Initialize from client package
   useEffect(() => {
     if (clientPackage) {
-      const detail = getFirstDetail()
+      const detail: ClientPackageDetail | null =
+        clientPackage.details?.[0] ?? null
 
       const existing = detail?.beneficiary
       const beneficiary: BeneficiaryInput | null = existing
@@ -237,7 +283,6 @@ const EditPackageModal = ({
       })
       setHasBeneficiary(Boolean(beneficiary))
       setBackendErrors({})
-      setActiveTab("package")
 
       // Preserve the package's current casket as the default selection.
       setSelectedCasketId(clientPackage.casket_id ?? null)
@@ -256,7 +301,6 @@ const EditPackageModal = ({
     const valid = raw.filter(isPaymentFrequency)
 
     if (import.meta.env.DEV && valid.length !== raw.length) {
-      // eslint-disable-next-line no-console
       console.warn(
         `Service package ${selectedPackage?.id} has payment frequencies ` +
           `not in the PaymentFrequency union:`,
@@ -360,17 +404,6 @@ const EditPackageModal = ({
   const selectClass = (name: string, extra = "") =>
     `h-10! w-full ${hasError(name) ? "border-red-500 focus-visible:ring-red-500" : ""} ${extra}`
 
-  const FieldError = ({ name }: { name: string }) => {
-    const msg = backendErrors[name]?.[0]
-    if (!msg) return null
-    return (
-      <p className="flex items-start gap-1 text-xs text-red-600 mt-1">
-        <AlertCircle className="h-3 w-3 shrink-0 mt-px" />
-        <span>{msg}</span>
-      </p>
-    )
-  }
-
   // ---- Client-side validation (package fields only) ----
   const buildClientErrors = (): BackendErrors => {
     const errors: BackendErrors = {}
@@ -399,7 +432,6 @@ const EditPackageModal = ({
     if (!firstKey) return
 
     if (firstKey.startsWith("beneficiary")) {
-      setActiveTab("beneficiary")
       requestAnimationFrame(() => {
         const el = document.querySelector<HTMLElement>(
           "[data-beneficiary-section]"
@@ -451,18 +483,24 @@ const EditPackageModal = ({
       toast.success("Package updated successfully")
       onSuccess()
       onClose()
-    } catch (error: any) {
-      const response = error?.response?.data
-      const status = error?.response?.status
+    } catch (error) {
+      const axiosError = error as AxiosError<{
+        message?: string
+        errors?: BackendErrors
+      }>
+      const response = axiosError.response?.data
+      const status = axiosError.response?.status
 
       if (status === 422 && response?.errors) {
-        const errors: BackendErrors = response.errors
+        const errors = response.errors
         setBackendErrors(errors)
         toast.error(response?.message || "Please fix the highlighted fields")
         scrollToFirstError(errors)
       } else {
         toast.error(
-          response?.message || error?.message || "Failed to update package"
+          response?.message ||
+            axiosError.message ||
+            "Failed to update package"
         )
       }
     } finally {
@@ -485,408 +523,392 @@ const EditPackageModal = ({
 
   return (
     <Dialog open={open} onOpenChange={onClose}>
-      <DialogContent className="max-w-4xl! max-h-[95vh] flex flex-col overflow-hidden p-0 sm:p-0">
-        {/* Header */}
-        <div className="shrink-0 border-b px-4 pt-6 pb-2 sm:px-6">
-          <DialogHeader>
-            <DialogTitle className="flex items-center gap-3 text-xl font-semibold tracking-tight sm:text-2xl">
-              <Edit className="h-5 w-5 text-blue-600" />
-              Edit Package
-            </DialogTitle>
-            <DialogDescription className="mt-1 sm:mt-1.5">
-              Update package details and beneficiary for{" "}
-              <span className="font-medium">{packageName}</span>
-            </DialogDescription>
-          </DialogHeader>
-        </div>
-
-        {/* Tabs */}
-        <div className="shrink-0 border-b px-4 pt-2 sm:px-6">
-          <div className="flex gap-1">
-            {[
-              { id: "package", label: "Package Details", icon: Package },
-              { id: "beneficiary", label: "Beneficiary", icon: Heart },
-            ].map((tab) => (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => setActiveTab(tab.id as any)}
-                className={`flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-t-lg transition-colors ${
-                  activeTab === tab.id
-                    ? "bg-primary text-primary-foreground"
-                    : "hover:bg-muted text-muted-foreground hover:text-foreground"
-                }`}
-              >
-                <tab.icon className="h-4 w-4" />
-                {tab.label}
-                {tab.id === "beneficiary" &&
-                  Object.keys(backendErrors).some((k) =>
-                    k.startsWith("beneficiary")
-                  ) && (
-                    <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-                  )}
-              </button>
-            ))}
+      <DialogContent className="flex max-h-[92vh] max-w-4xl! flex-col gap-0 overflow-hidden p-0 sm:p-0">
+        {/* ---------- Header ---------- */}
+        <DialogHeader className="shrink-0 border-b bg-muted/30 px-4 py-5 pr-14 sm:px-6 sm:pr-14">
+          <div className="flex items-start gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+              <Package className="h-5 w-5 text-primary" />
+            </span>
+            <div className="min-w-0 space-y-1">
+              <DialogTitle className="text-lg font-semibold tracking-tight">
+                Edit Package
+              </DialogTitle>
+              <DialogDescription>
+                Update the plan, casket upgrade, and beneficiary for{" "}
+                <span className="font-medium text-foreground">
+                  {packageName}
+                </span>
+                {clientPackage.package_no && (
+                  <span className="ml-1.5 font-mono text-xs">
+                    ({clientPackage.package_no})
+                  </span>
+                )}
+              </DialogDescription>
+            </div>
           </div>
-        </div>
+        </DialogHeader>
 
-        <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6">
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Package Details Tab */}
-            {activeTab === "package" && (
-              <div className="space-y-4">
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div className="space-y-2 sm:col-span-2">
+        {/* ---------- Body ---------- */}
+        <div className="min-h-0 flex-1 overflow-y-auto bg-muted/10 px-4 py-5 sm:px-6">
+          <form
+            id="edit-package-form"
+            onSubmit={handleSubmit}
+            className="space-y-5"
+          >
+            {/* ============ Plan details ============ */}
+            <Section
+              icon={Package}
+              title="Plan details"
+              description="Service package, billing frequency, and payment start date."
+            >
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <div className="space-y-2 sm:col-span-2">
+                  <Label
+                    htmlFor="service_package_id"
+                    className="text-xs font-medium"
+                  >
+                    Service Package <span className="text-red-500">*</span>
+                  </Label>
+                  <Select
+                    value={
+                      formData.service_package_id
+                        ? String(formData.service_package_id)
+                        : ""
+                    }
+                    onValueChange={(value) => {
+                      handlePackageChange(
+                        "service_package_id",
+                        parseInt(value || "0")
+                      )
+                      // A casket upgrade applies to the current package —
+                      // reset it when the service package changes.
+                      setSelectedCasketId(null)
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-invalid={hasError("service_package_id")}
+                      className={selectClass("service_package_id")}
+                    >
+                      <SelectValue placeholder="Select package">
+                        {selectedPackage
+                          ? selectedPackage.name
+                          : "Select package"}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {loadingPackages ? (
+                        <SelectItem value="loading" disabled>
+                          Loading...
+                        </SelectItem>
+                      ) : (
+                        servicePackages.map((pkg) => (
+                          <SelectItem key={pkg.id} value={String(pkg.id)}>
+                            <div className="flex items-center justify-between w-full">
+                              <span className="truncate">{pkg.name}</span>
+                              <span className="ml-2 text-xs text-muted-foreground">
+                                ₱{pkg.price.toLocaleString()}
+                              </span>
+                            </div>
+                          </SelectItem>
+                        ))
+                      )}
+                    </SelectContent>
+                  </Select>
+                  <FieldError
+                    message={backendErrors["service_package_id"]?.[0]}
+                  />
+                </div>
+
+                {/* Payment Frequency — options driven by selected package */}
+                <div className="space-y-2">
+                  <Label
+                    htmlFor="payment_frequency"
+                    className="text-xs font-medium"
+                  >
+                    Payment Frequency <span className="text-red-500">*</span>
+                  </Label>
+                  <Select
+                    value={formData.payment_frequency}
+                    onValueChange={(value) => {
+                      if (!isPaymentFrequency(value)) return
+                      handlePackageChange("payment_frequency", value)
+                      // Clear installment term when switching to one-time
+                      if (value === "one_time_payment") {
+                        handlePackageChange("installment_term", null)
+                      }
+                    }}
+                    disabled={
+                      !selectedPackage || availableFrequencies.length === 0
+                    }
+                  >
+                    <SelectTrigger
+                      aria-invalid={hasError("payment_frequency")}
+                      className={selectClass("payment_frequency")}
+                    >
+                      <SelectValue
+                        placeholder={
+                          !selectedPackage
+                            ? "Select a package first"
+                            : availableFrequencies.length === 0
+                              ? "No frequencies available"
+                              : "Select payment frequency"
+                        }
+                      />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableFrequencies.length === 0 ? (
+                        <SelectItem value="__none" disabled>
+                          No payment frequencies available
+                        </SelectItem>
+                      ) : (
+                        availableFrequencies.map((freq) => (
+                          <SelectItem key={freq} value={freq}>
+                            {formatFrequencyLabel(freq)}
+                          </SelectItem>
+                        ))
+                      )}
+                    </SelectContent>
+                  </Select>
+                  {selectedPackage && (
+                    <p className="text-[10px] text-muted-foreground">
+                      Available for this package:{" "}
+                      <span className="font-medium">
+                        {getPaymentFrequencyDisplay(availableFrequencies)}
+                      </span>
+                    </p>
+                  )}
+                  <FieldError
+                    message={backendErrors["payment_frequency"]?.[0]}
+                  />
+                </div>
+
+                {/* Installment Term — only for non one-time frequencies */}
+                {formData.payment_frequency !== "one_time_payment" && (
+                  <div className="space-y-2">
                     <Label
-                      htmlFor="service_package_id"
+                      htmlFor="installment_term"
                       className="text-xs font-medium"
                     >
-                      Service Package <span className="text-red-500">*</span>
+                      Installment Term
                     </Label>
                     <Select
                       value={
-                        formData.service_package_id
-                          ? String(formData.service_package_id)
+                        formData.installment_term
+                          ? formData.installment_term.toString()
                           : ""
                       }
-                      onValueChange={(value) => {
+                      onValueChange={(value) =>
                         handlePackageChange(
-                          "service_package_id",
-                          parseInt(value || "0")
+                          "installment_term",
+                          value ? parseInt(value, 10) : null
                         )
-                        // A casket upgrade applies to the current package —
-                        // reset it when the service package changes.
-                        setSelectedCasketId(null)
-                      }}
+                      }
                     >
                       <SelectTrigger
-                        aria-invalid={hasError("service_package_id")}
-                        className={selectClass("service_package_id")}
+                        aria-invalid={hasError("installment_term")}
+                        className={selectClass("installment_term")}
                       >
-                        <SelectValue placeholder="Select package">
-                          {selectedPackage
-                            ? selectedPackage.name
-                            : "Select package"}
+                        <SelectValue placeholder="Select term">
+                          {formData.installment_term
+                            ? `${formData.installment_term} ${
+                                formData.installment_term === 1
+                                  ? "year"
+                                  : "years"
+                              }`
+                            : null}
                         </SelectValue>
                       </SelectTrigger>
                       <SelectContent>
-                        {loadingPackages ? (
-                          <SelectItem value="loading" disabled>
-                            Loading...
+                        {[1, 2, 3, 4, 5].map((year) => (
+                          <SelectItem key={year} value={year.toString()}>
+                            {year} {year === 1 ? "year" : "years"}
                           </SelectItem>
-                        ) : (
-                          servicePackages.map((pkg) => (
-                            <SelectItem key={pkg.id} value={String(pkg.id)}>
-                              <div className="flex items-center justify-between w-full">
-                                <span className="truncate">{pkg.name}</span>
-                                <span className="ml-2 text-xs text-muted-foreground">
-                                  ₱{pkg.price.toLocaleString()}
-                                </span>
-                              </div>
-                            </SelectItem>
-                          ))
-                        )}
+                        ))}
                       </SelectContent>
                     </Select>
-                    <FieldError name="service_package_id" />
-                  </div>
-
-                  {/* Payment Frequency — options driven by selected package */}
-                  <div className="space-y-2">
-                    <Label
-                      htmlFor="payment_frequency"
-                      className="text-xs font-medium"
-                    >
-                      Payment Frequency{" "}
-                      <span className="text-red-500">*</span>
-                    </Label>
-                    <Select
-                      value={formData.payment_frequency}
-                      onValueChange={(value) => {
-                        if (!isPaymentFrequency(value)) return
-                        handlePackageChange("payment_frequency", value)
-                        // Clear installment term when switching to one-time
-                        if (value === "one_time_payment") {
-                          handlePackageChange("installment_term", null)
-                        }
-                      }}
-                      disabled={
-                        !selectedPackage || availableFrequencies.length === 0
-                      }
-                    >
-                      <SelectTrigger
-                        aria-invalid={hasError("payment_frequency")}
-                        className={selectClass("payment_frequency")}
-                      >
-                        <SelectValue
-                          placeholder={
-                            !selectedPackage
-                              ? "Select a package first"
-                              : availableFrequencies.length === 0
-                                ? "No frequencies available"
-                                : "Select payment frequency"
-                          }
-                        />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {availableFrequencies.length === 0 ? (
-                          <SelectItem value="__none" disabled>
-                            No payment frequencies available
-                          </SelectItem>
-                        ) : (
-                          availableFrequencies.map((freq) => (
-                            <SelectItem key={freq} value={freq}>
-                              {formatFrequencyLabel(freq)}
-                            </SelectItem>
-                          ))
-                        )}
-                      </SelectContent>
-                    </Select>
-                    {selectedPackage && (
-                      <p className="text-[10px] text-muted-foreground">
-                        Available for this package:{" "}
-                        <span className="font-medium">
-                          {getPaymentFrequencyDisplay(availableFrequencies)}
-                        </span>
-                      </p>
-                    )}
-                    <FieldError name="payment_frequency" />
-                  </div>
-
-                  {/* Installment Term — only for non one-time frequencies */}
-                  {formData.payment_frequency !== "one_time_payment" && (
-                    <div className="space-y-2">
-                      <Label
-                        htmlFor="installment_term"
-                        className="text-xs font-medium"
-                      >
-                        Installment Term
-                      </Label>
-                      <Select
-                        value={
-                          formData.installment_term
-                            ? formData.installment_term.toString()
-                            : ""
-                        }
-                        onValueChange={(value) =>
-                          handlePackageChange(
-                            "installment_term",
-                            value ? parseInt(value, 10) : null
-                          )
-                        }
-                      >
-                        <SelectTrigger
-                          aria-invalid={hasError("installment_term")}
-                          className={selectClass("installment_term")}
-                        >
-                          <SelectValue placeholder="Select term">
-                            {formData.installment_term
-                              ? `${formData.installment_term} ${
-                                  formData.installment_term === 1
-                                    ? "year"
-                                    : "years"
-                                }`
-                              : null}
-                          </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                          {[1, 2, 3, 4, 5].map((year) => (
-                            <SelectItem key={year} value={year.toString()}>
-                              {year} {year === 1 ? "year" : "years"}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <p className="text-[10px] text-muted-foreground">
-                        Number of years to pay the full amount
-                      </p>
-                      <FieldError name="installment_term" />
-                    </div>
-                  )}
-
-                  <div className="space-y-2 sm:col-span-2">
-                    <Label
-                      htmlFor="payment_start_date"
-                      className="text-xs font-medium"
-                    >
-                      Payment Start Date{" "}
-                      <span className="text-red-500">*</span>
-                    </Label>
-                    <div className="relative">
-                      <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                      <Input
-                        id="payment_start_date"
-                        name="payment_start_date"
-                        type="date"
-                        value={formData.payment_start_date}
-                        onChange={(e) =>
-                          handlePackageChange(
-                            "payment_start_date",
-                            e.target.value
-                          )
-                        }
-                        aria-invalid={hasError("payment_start_date")}
-                        className={fieldClass("payment_start_date", "pl-9")}
-                      />
-                    </div>
-                    <FieldError name="payment_start_date" />
-                  </div>
-                </div>
-
-                {/* Package Details Preview */}
-                {selectedPackage && (
-                  <div className="rounded-lg border bg-muted/30 p-4">
-                    <h4 className="text-sm font-medium mb-2 flex items-center gap-2">
-                      <Gift className="h-4 w-4" />
-                      Package Details
-                    </h4>
-                    <div className="grid grid-cols-2 gap-3 text-sm">
-                      <div>
-                        <p className="text-xs text-muted-foreground">Price</p>
-                        <p className="font-medium">
-                          ₱{selectedPackage.price.toLocaleString()}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="text-xs text-muted-foreground">
-                          Base Price
-                        </p>
-                        <p className="font-medium">
-                          ₱{selectedPackage.base_price.toLocaleString()}
-                        </p>
-                      </div>
-                      <div className="col-span-2">
-                        <p className="text-xs text-muted-foreground">
-                          Available Payment Frequencies
-                        </p>
-                        <p className="font-medium">
-                          {getPaymentFrequencyDisplay(
-                            selectedPackage.available_payment_frequencies
-                          )}
-                        </p>
-                      </div>
-                      <div className="col-span-2">
-                        <p className="text-xs text-muted-foreground">Status</p>
-                        <Badge
-                          variant={
-                            selectedPackage.status === "active"
-                              ? "default"
-                              : "secondary"
-                          }
-                        >
-                          {selectedPackage.status}
-                        </Badge>
-                      </div>
-                    </div>
-                    {selectedPackage.inclusions &&
-                      selectedPackage.inclusions.length > 0 && (
-                        <div className="mt-2 pt-2 border-t">
-                          <p className="text-xs text-muted-foreground mb-1">
-                            Inclusions
-                          </p>
-                          <div className="flex flex-wrap gap-1">
-                            {selectedPackage.inclusions
-                              .slice(0, 5)
-                              .map((inc) => (
-                                <Badge
-                                  key={inc.id}
-                                  variant="secondary"
-                                  className="text-xs"
-                                >
-                                  {inc.name}
-                                </Badge>
-                              ))}
-                            {selectedPackage.inclusions.length > 5 && (
-                              <Badge variant="outline" className="text-xs">
-                                +{selectedPackage.inclusions.length - 5} more
-                              </Badge>
-                            )}
-                          </div>
-                        </div>
-                      )}
+                    <p className="text-[10px] text-muted-foreground">
+                      Number of years to pay the full amount
+                    </p>
+                    <FieldError
+                      message={backendErrors["installment_term"]?.[0]}
+                    />
                   </div>
                 )}
-              </div>
-            )}
 
-              {/* Casket Upgrade — swap for a higher-value casket and re-price */}
-              {selectedPackage && (
-                <div className="rounded-lg border bg-background p-4">
-                  <div className="mb-3 flex items-center gap-2">
-                    <TrendingUp className="h-4 w-4 text-muted-foreground" />
-                    <h4 className="text-sm font-medium">Casket Upgrade</h4>
-                    <span className="ml-auto rounded-full bg-muted px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
-                      Optional
-                    </span>
+                <div className="space-y-2 sm:col-span-2">
+                  <Label
+                    htmlFor="payment_start_date"
+                    className="text-xs font-medium"
+                  >
+                    Payment Start Date <span className="text-red-500">*</span>
+                  </Label>
+                  <div className="relative">
+                    <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      id="payment_start_date"
+                      name="payment_start_date"
+                      type="date"
+                      value={formData.payment_start_date}
+                      onChange={(e) =>
+                        handlePackageChange(
+                          "payment_start_date",
+                          e.target.value
+                        )
+                      }
+                      aria-invalid={hasError("payment_start_date")}
+                      className={fieldClass("payment_start_date", "pl-9")}
+                    />
                   </div>
+                  <FieldError
+                    message={backendErrors["payment_start_date"]?.[0]}
+                  />
+                </div>
+              </div>
 
-                  {includedCasket && (
-                    <p className="mb-3 text-[11px] text-muted-foreground">
-                      Included: {[
-                        includedCasket.color,
-                        includedCasket.type,
-                      ]
-                        .filter(Boolean)
-                        .join(" ")} Casket •{" "}
-                      {formatPeso(includedCasketPrice)}
+              {/* Selected package summary */}
+              {selectedPackage && (
+                <div className="mt-4 rounded-lg border bg-muted/30 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <p className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase">
+                      Selected package
                     </p>
-                  )}
-
-                  {loadingCaskets ? (
-                    <div className="flex items-center justify-center gap-2 rounded-md border border-dashed px-3 py-4 text-xs text-muted-foreground">
-                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      Loading caskets…
+                    <Badge
+                      variant={
+                        selectedPackage.status === "active"
+                          ? "default"
+                          : "secondary"
+                      }
+                      className="capitalize"
+                    >
+                      {selectedPackage.status}
+                    </Badge>
+                  </div>
+                  <div className="mt-3 grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
+                    <div>
+                      <p className="text-xs text-muted-foreground">Price</p>
+                      <p className="font-medium tabular-nums">
+                        {formatPeso(selectedPackage.price)}
+                      </p>
                     </div>
-                  ) : upgradeOptions.length === 0 ? (
-                    <p className="rounded-md border border-dashed px-3 py-3 text-[11px] text-muted-foreground">
-                      No higher-value casket is available for this package.
-                    </p>
-                  ) : (
-                    <>
-                      <Select
-                        value={
-                          selectedUpgrade
-                            ? String(selectedUpgrade.value)
-                            : "included"
-                        }
-                        onValueChange={(v) =>
-                          setSelectedCasketId(
-                            v === "included" ? null : Number(v)
-                          )
-                        }
-                      >
-                        <SelectTrigger className="h-10 w-full">
-                          <SelectValue placeholder="Keep the included casket">
-                            {selectedUpgrade
-                              ? selectedUpgrade.label
-                              : "Keep the included casket"}
-                          </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="included">
-                            Keep the included casket
-                          </SelectItem>
-                          {upgradeOptions.map((c) => (
-                            <SelectItem
-                              key={c.value}
-                              value={String(c.value)}
-                            >
-                              {c.label}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                    <div>
+                      <p className="text-xs text-muted-foreground">
+                        Base Price
+                      </p>
+                      <p className="font-medium tabular-nums">
+                        {formatPeso(selectedPackage.base_price)}
+                      </p>
+                    </div>
+                    <div className="col-span-2 sm:col-span-1">
+                      <p className="text-xs text-muted-foreground">
+                        Payment frequencies
+                      </p>
+                      <p className="font-medium">
+                        {getPaymentFrequencyDisplay(
+                          selectedPackage.available_payment_frequencies
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                  {selectedPackage.inclusions &&
+                    selectedPackage.inclusions.length > 0 && (
+                      <div className="mt-3 border-t pt-3">
+                        <p className="mb-1.5 text-xs text-muted-foreground">
+                          Inclusions
+                        </p>
+                        <div className="flex flex-wrap gap-1">
+                          {selectedPackage.inclusions
+                            .slice(0, 5)
+                            .map((inc) => (
+                              <Badge
+                                key={inc.id}
+                                variant="secondary"
+                                className="text-xs"
+                              >
+                                {inc.name}
+                              </Badge>
+                            ))}
+                          {selectedPackage.inclusions.length > 5 && (
+                            <Badge variant="outline" className="text-xs">
+                              +{selectedPackage.inclusions.length - 5} more
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                </div>
+              )}
+            </Section>
 
-                      {/* Package Total (actual before upgrade) */}
-                      <div className="mt-2 flex items-center justify-between rounded-md bg-muted/50 px-2 py-1 text-[10px] text-muted-foreground">
+            {/* ============ Casket upgrade ============ */}
+            {selectedPackage && (
+              <Section
+                icon={TrendingUp}
+                title="Casket upgrade"
+                description="Swap the included casket for a higher-value one."
+                badge="Optional"
+              >
+                {includedCasket && (
+                  <p className="mb-3 text-xs text-muted-foreground">
+                    Included:{" "}
+                    <span className="font-medium text-foreground">
+                      {[includedCasket.color, includedCasket.type]
+                        .filter(Boolean)
+                        .join(" ")}{" "}
+                      Casket
+                    </span>{" "}
+                    • {formatPeso(includedCasketPrice)}
+                  </p>
+                )}
+
+                {loadingCaskets ? (
+                  <div className="flex items-center justify-center gap-2 rounded-lg border border-dashed px-3 py-5 text-xs text-muted-foreground">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Loading caskets…
+                  </div>
+                ) : upgradeOptions.length === 0 ? (
+                  <p className="rounded-lg border border-dashed px-3 py-4 text-xs text-muted-foreground">
+                    No higher-value casket is available for this package.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    <Select
+                      value={
+                        selectedUpgrade
+                          ? String(selectedUpgrade.value)
+                          : "included"
+                      }
+                      onValueChange={(v) =>
+                        setSelectedCasketId(v === "included" ? null : Number(v))
+                      }
+                    >
+                      <SelectTrigger className="h-10 w-full">
+                        <SelectValue placeholder="Keep the included casket">
+                          {selectedUpgrade
+                            ? selectedUpgrade.label
+                            : "Keep the included casket"}
+                        </SelectValue>
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="included">
+                          Keep the included casket
+                        </SelectItem>
+                        {upgradeOptions.map((c) => (
+                          <SelectItem key={c.value} value={String(c.value)}>
+                            {c.label}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+
+                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      <div className="flex items-center justify-between rounded-lg border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
                         <span>Package Total (before upgrade)</span>
-                        <span className="tabular-nums">
+                        <span className="font-medium tabular-nums text-foreground">
                           {formatPeso(currentPackageTotal)}
                         </span>
                       </div>
-
-                      {/* Upgraded package total */}
-                      <div className="mt-1 flex items-center justify-between rounded-md border border-border px-2 py-1.5 text-[11px] font-semibold">
+                      <div className="flex items-center justify-between rounded-lg border px-3 py-2 text-xs font-semibold">
                         <span className="text-muted-foreground">
                           Upgraded package total
                         </span>
@@ -894,39 +916,47 @@ const EditPackageModal = ({
                           {formatPeso(projectedTotal)}
                         </span>
                       </div>
-                    </>
-                  )}
-                </div>
-              )}
+                    </div>
+                  </div>
+                )}
+              </Section>
+            )}
 
-            {/* Beneficiary Tab — unchanged */}
-            {activeTab === "beneficiary" && (
-              <div className="space-y-4" data-beneficiary-section>
-                <div className="flex items-center justify-between">
-                  <h4 className="text-sm font-medium text-muted-foreground flex items-center gap-2">
-                    <Heart className="h-4 w-4" />
-                    Beneficiary{" "}
-                    <span className="text-xs font-normal text-muted-foreground">
-                      (optional)
-                    </span>
-                  </h4>
-                  {!hasBeneficiary && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={addBeneficiary}
-                      className="h-8 gap-1"
-                    >
-                      <Plus className="h-3.5 w-3.5" />
-                      Add Beneficiary
-                    </Button>
-                  )}
-                </div>
-
+            {/* ============ Beneficiary ============ */}
+            <Section
+              icon={Heart}
+              title="Beneficiary"
+              description="Optional — the person this plan is used for."
+              action={
+                hasBeneficiary ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 gap-1 text-xs text-muted-foreground hover:text-destructive"
+                    onClick={removeBeneficiary}
+                  >
+                    <X className="h-3.5 w-3.5" />
+                    Remove
+                  </Button>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="h-7 gap-1 text-xs"
+                    onClick={addBeneficiary}
+                  >
+                    <Plus className="h-3.5 w-3.5" />
+                    Add
+                  </Button>
+                )
+              }
+            >
+              <div data-beneficiary-section>
                 {!hasBeneficiary ? (
-                  <div className="rounded-lg border border-dashed p-8 text-center">
-                    <Heart className="h-8 w-8 mx-auto text-muted-foreground/40 mb-2" />
+                  <div className="rounded-lg border border-dashed p-6 text-center">
+                    <Heart className="mx-auto mb-2 h-7 w-7 text-muted-foreground/40" />
                     <p className="text-sm text-muted-foreground">
                       No beneficiary assigned. This is optional.
                     </p>
@@ -942,126 +972,127 @@ const EditPackageModal = ({
                     </Button>
                   </div>
                 ) : (
-                  <div className="relative rounded-lg border p-4">
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      className="absolute right-2 top-2 h-6 w-6"
-                      onClick={removeBeneficiary}
-                      aria-label="Remove beneficiary"
-                    >
-                      <X className="h-3.5 w-3.5" />
-                    </Button>
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-medium">
-                          Name <span className="text-red-500">*</span>
-                        </Label>
-                        <Input
-                          value={beneficiary.name}
-                          onChange={(e) =>
-                            handleBeneficiaryChange("name", e.target.value)
-                          }
-                          placeholder="e.g., Dela Cruz, Juan, Santos"
-                          aria-invalid={hasError("beneficiary.name")}
-                          className={`h-9 ${hasError("beneficiary.name") ? "border-red-500 focus-visible:ring-red-500" : ""}`}
-                        />
-                        <p className="text-[10px] text-muted-foreground">
-                          Format:{" "}
-                          <span className="font-medium">
-                            Lastname, Firstname, Middlename
-                          </span>
-                        </p>
-                        <FieldError name="beneficiary.name" />
-                      </div>
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div className="space-y-2">
+                      <Label className="text-xs font-medium">
+                        Name <span className="text-red-500">*</span>
+                      </Label>
+                      <Input
+                        value={beneficiary.name}
+                        onChange={(e) =>
+                          handleBeneficiaryChange("name", e.target.value)
+                        }
+                        placeholder="e.g., Dela Cruz, Juan, Santos"
+                        aria-invalid={hasError("beneficiary.name")}
+                        className={`h-10 ${hasError("beneficiary.name") ? "border-red-500 focus-visible:ring-red-500" : ""}`}
+                      />
+                      <p className="text-[10px] text-muted-foreground">
+                        Format:{" "}
+                        <span className="font-medium">
+                          Lastname, Firstname, Middlename
+                        </span>
+                      </p>
+                      <FieldError
+                        message={backendErrors["beneficiary.name"]?.[0]}
+                      />
+                    </div>
 
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-medium">
-                          Birthdate <span className="text-red-500">*</span>
-                        </Label>
-                        <div className="relative">
-                          <Calendar className="absolute left-2.5 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
-                          <Input
-                            type="date"
-                            max={todayISO()}
-                            value={beneficiary.beneficiary_birthdate}
-                            onChange={(e) =>
-                              handleBeneficiaryChange(
-                                "beneficiary_birthdate",
-                                e.target.value
-                              )
-                            }
-                            aria-invalid={hasError(
-                              "beneficiary.beneficiary_birthdate"
-                            )}
-                            className={`h-9 pl-8 ${hasError("beneficiary.beneficiary_birthdate") ? "border-red-500 focus-visible:ring-red-500" : ""}`}
-                          />
-                        </div>
-                        <FieldError name="beneficiary.beneficiary_birthdate" />
-                      </div>
-
-                      <div className="space-y-1.5 sm:col-span-2">
-                        <Label className="text-xs font-medium">
-                          Relationship{" "}
-                          <span className="text-red-500">*</span>
-                        </Label>
+                    <div className="space-y-2">
+                      <Label className="text-xs font-medium">
+                        Birthdate <span className="text-red-500">*</span>
+                      </Label>
+                      <div className="relative">
+                        <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                         <Input
-                          value={beneficiary.beneficiary_relationship}
+                          type="date"
+                          max={todayISO()}
+                          value={beneficiary.beneficiary_birthdate}
                           onChange={(e) =>
                             handleBeneficiaryChange(
-                              "beneficiary_relationship",
+                              "beneficiary_birthdate",
                               e.target.value
                             )
                           }
-                          placeholder="e.g., Spouse, Child, Parent"
                           aria-invalid={hasError(
-                            "beneficiary.beneficiary_relationship"
+                            "beneficiary.beneficiary_birthdate"
                           )}
-                          className={`h-9 ${hasError("beneficiary.beneficiary_relationship") ? "border-red-500 focus-visible:ring-red-500" : ""}`}
+                          className={`h-10 pl-9 ${hasError("beneficiary.beneficiary_birthdate") ? "border-red-500 focus-visible:ring-red-500" : ""}`}
                         />
-                        <FieldError name="beneficiary.beneficiary_relationship" />
                       </div>
+                      <FieldError
+                        message={
+                          backendErrors["beneficiary.beneficiary_birthdate"]?.[0]
+                        }
+                      />
+                    </div>
+
+                    <div className="space-y-2 sm:col-span-2">
+                      <Label className="text-xs font-medium">
+                        Relationship <span className="text-red-500">*</span>
+                      </Label>
+                      <Input
+                        value={beneficiary.beneficiary_relationship}
+                        onChange={(e) =>
+                          handleBeneficiaryChange(
+                            "beneficiary_relationship",
+                            e.target.value
+                          )
+                        }
+                        placeholder="e.g., Spouse, Child, Parent"
+                        aria-invalid={hasError(
+                          "beneficiary.beneficiary_relationship"
+                        )}
+                        className={`h-10 ${hasError("beneficiary.beneficiary_relationship") ? "border-red-500 focus-visible:ring-red-500" : ""}`}
+                      />
+                      <FieldError
+                        message={
+                          backendErrors["beneficiary.beneficiary_relationship"]?.[0]
+                        }
+                      />
                     </div>
                   </div>
                 )}
-
-                <p className="text-xs text-muted-foreground">
-                  Beneficiary is optional. Leave it empty if not needed.
-                </p>
               </div>
-            )}
+            </Section>
+          </form>
+        </div>
 
-            {/* Footer */}
-            <div className="flex flex-col-reverse gap-3 pt-4 border-t sm:flex-row sm:justify-end">
+        {/* ---------- Footer ---------- */}
+        <div className="shrink-0 border-t bg-muted/30 px-4 py-4 sm:px-6">
+          <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <p className="text-xs text-muted-foreground">
+              Changes take effect immediately after saving.
+            </p>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
               <Button
                 type="button"
                 variant="outline"
                 onClick={onClose}
-                className="w-full sm:w-auto"
                 disabled={loading}
+                className="w-full sm:w-auto"
               >
                 Cancel
               </Button>
               <Button
                 type="submit"
+                form="edit-package-form"
                 disabled={loading}
-                className="w-full sm:w-auto bg-blue-600 hover:bg-blue-700"
+                className="w-full gap-2 sm:w-auto"
               >
                 {loading ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin mr-2" />
+                    <Loader2 className="h-4 w-4 animate-spin" />
                     Saving...
                   </>
                 ) : (
                   <>
-                    <Package className="h-4 w-4 mr-2" />
+                    <Save className="h-4 w-4" />
                     Save Changes
                   </>
                 )}
               </Button>
             </div>
-          </form>
+          </div>
         </div>
       </DialogContent>
     </Dialog>
