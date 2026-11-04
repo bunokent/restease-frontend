@@ -88,10 +88,15 @@ export const fetchCasket = async (id: number): Promise<Casket> => {
 }
 
 export const createCasket = async (
-  data: CreateCasketRequest
+  data: FormData | CreateCasketRequest
 ): Promise<Casket> => {
   try {
-    const response = await api.post("/api/manufacturing/caskets", data)
+    // ✅ Ensure it sends as multipart/form-data for the image
+    const response = await api.post("/api/manufacturing/caskets", data, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+      },
+    })
     if (response.status === 201) return response.data.data
     throw new Error("Failed to create casket")
   } catch (error) {

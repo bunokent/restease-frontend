@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 import { createCasket } from "@/services/manufacturing.service"
 import type { CreateCasketRequest } from "@/types/manufacturing.type"
+import { ImagePicker } from "@/components/ui/imagePicker" // ✅ Import ImagePicker
 
 interface AddCasketDialogProps {
   existingTypes?: string[]
@@ -17,6 +18,9 @@ interface AddCasketDialogProps {
 const AddCasketDialog = ({ onSuccess }: AddCasketDialogProps) => {
   const [open, setOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
+
+  // ✅ Added image state
+  const [image, setImage] = useState<File | null>(null)
 
   const [form, setForm] = useState<Omit<CreateCasketRequest, "mfg_point"> & { is_purchasable: boolean }>({
     type: "",
@@ -28,6 +32,7 @@ const AddCasketDialog = ({ onSuccess }: AddCasketDialogProps) => {
 
   function resetForm() {
     setForm({ type: "", color: "", size: "", price: 0, is_purchasable: false })
+    setImage(null) // ✅ Reset image
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -39,7 +44,21 @@ const AddCasketDialog = ({ onSuccess }: AddCasketDialogProps) => {
 
     try {
       setIsSubmitting(true)
-      await createCasket(form as CreateCasketRequest)
+      
+      // ✅ Build FormData instead of raw JSON
+      const formData = new FormData()
+      formData.append("type", form.type)
+      formData.append("color", form.color)
+      formData.append("size", form.size)
+      formData.append("price", form.price.toString())
+      formData.append("is_purchasable", form.is_purchasable ? "1" : "0")
+      
+      // ✅ Append image if selected
+      if (image) {
+        formData.append("image", image)
+      }
+
+      await createCasket(formData as any) // The 'as any' handles the CreateCasketRequest type difference
       toast.success(`Casket "${form.type}" created successfully!`)
       setOpen(false)
       resetForm()
@@ -53,7 +72,10 @@ const AddCasketDialog = ({ onSuccess }: AddCasketDialogProps) => {
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(val) => {
+      setOpen(val)
+      if (!val) resetForm() // ✅ Reset when closed
+    }}>
       <DialogTrigger render={<Button className="cursor-pointer" />}>
         + Add New Casket
       </DialogTrigger>
@@ -78,6 +100,13 @@ const AddCasketDialog = ({ onSuccess }: AddCasketDialogProps) => {
             <Label>Price (₱) *</Label>
             <Input type="number" step="0.01" min="0" value={form.price === 0 ? "" : form.price} onChange={(e) => setForm({ ...form, price: parseFloat(e.target.value) || 0 })} placeholder="e.g., 1500.00" />
           </div>
+          
+          {/* ✅ ADDED IMAGE UPLOAD */}
+          <div className="space-y-2 border-t pt-4">
+            <Label>Casket Image (Optional)</Label>
+            <ImagePicker value={image} onChange={setImage} />
+          </div>
+
           <div className="flex flex-row items-center space-x-3 space-y-0 rounded-md border p-4">
             <Checkbox
               id="is_purchasable"
