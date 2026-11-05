@@ -39,7 +39,7 @@ import {
   History,
   ReceiptText,
   CreditCard,
-  RotateCcw,
+  HandCoins,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -197,7 +197,7 @@ const sidebarGroups: SidebarNavGroup[] = [
       {
         name: "Cash Returns",
         url: "/admin/cash-returns",
-        icon: <RotateCcw />,
+        icon: <HandCoins />,
         data: "cash-returns",
         permission: AdminPermission.CAN_MANAGE_CASH_RETURNS,
       },

@@ -30,6 +30,7 @@ import {
   CreditCard,
   Megaphone,
   ChevronDown,
+  HandCoins,
 } from "lucide-react"
 
 import { Link, useLocation, useRevalidator } from "react-router-dom"
@@ -148,7 +149,7 @@ const sidebarGroups: SidebarNavGroup[] = [
       {
         name: "Cash Returns",
         url: "/pc/cash-returns",
-        icon: <RotateCcw />,
+        icon: <HandCoins />,
         data: "cash-returns",
         permission: PropertyCustodianPermission.CAN_MANAGE_CASH_RETURNS,
       },

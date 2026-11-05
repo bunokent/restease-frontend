@@ -227,12 +227,20 @@ export interface CreatePaymentBatchRequest {
   start_date: string
   end_date: string
   cutoff_time: string
+  /** Payment due date for the batch (YYYY-MM-DD). */
+  due_date: string
+  /** Per-day late-interest percentage charged on the outstanding balance. */
+  late_rate_percent: number
 }
 
 export interface UpdatePaymentBatchRequest {
   start_date: string
   end_date: string
   cutoff_time: string
+  /** Payment due date for the batch (YYYY-MM-DD). */
+  due_date?: string | null
+  /** Per-day late-interest percentage charged on the outstanding balance. */
+  late_rate_percent?: number | null
 }
 
 /**
@@ -441,9 +449,136 @@ export interface RecordPurchasePaymentRequest {
   amount_paid: number
   payment_method: "cash" | "cheque" | "check"
   reference_number?: string | null
+  /** Receipt number backing the payment — required. */
+  receipt_number: string
+  /** Uploaded receipt file — required. */
+  receipt_file: File
   bank_name?: string | null
   check_number?: string | null
   check_date?: string | null
+  notes?: string | null
+  paid_at: string
+}
+
+/** A credit invoice raised against a single delivery. */
+export interface Invoice {
+  id: string
+  invoice_number: string
+  delivery_id: Delivery["id"]
+  purchase_order_id: PurchaseOrder["id"]
+  recorded_by?: Employee | null
+  invoice_file?: string | null
+  invoice_file_url?: string | null
+  invoice_file_name?: string | null
+  sub_total: string | number
+  tax_amount: string | number
+  shipping_cost: string | number
+  total: string | number
+  remaining_balance: string | number
+  /** The batch this invoice is grouped into, once it falls in a window. */
+  payment_batch_id?: string | null
+  /** pending -> ongoing -> paid */
+  payment_status: "pending" | "ongoing" | "paid" | string
+  paid_at?: string | null
+  created_at: string
+
+  delivery?: Delivery
+  purchase_order?: PurchaseOrder
+  payment_batch?: PaymentBatch | null
+  updates?: InvoiceUpdate[]
+  payments?: InvoicePayment[]
+}
+
+/** One read-only delivery line on the record-invoice form. */
+export interface InvoiceFormItem {
+  id: string
+  purchase_item_id: number
+  name: string | null
+  description: string | null
+  unit: string | null
+  quantity: number
+  unit_price: number
+  total: number
+}
+
+/** Data for the record-invoice dialog of a credit delivery. */
+export interface InvoiceForm {
+  delivery: {
+    id: string
+    delivery_number: string | null
+    delivered_at: string
+    purchase_order: {
+      id: string
+      po_number: string
+      tax_percentage: number
+      payment_terms: string | null
+    } | null
+    supplier: { id: string; name: string } | null
+  }
+  items: InvoiceFormItem[]
+  sub_total: number
+}
+
+export interface RecordInvoiceRequest {
+  tax_amount: number
+  shipping_cost: number
+  /** The uploaded invoice copy — required. */
+  invoice_file: File
+}
+
+/** Update request for editing an existing invoice. */
+export interface UpdateInvoiceRequest {
+  tax_amount: number
+  shipping_cost: number
+  invoice_file?: File | null
+  /** Clear the currently attached invoice copy on save. */
+  remove_invoice_file?: boolean
+}
+
+/** What happened in an invoice's update trail. */
+export type InvoiceUpdateAction = "recorded" | "updated"
+
+/** A single field change recorded in the update trail. */
+export interface InvoiceUpdateChange {
+  field: string
+  label: string
+  from: string | null
+  to: string | null
+}
+
+/** One entry of an invoice's update trail. */
+export interface InvoiceUpdate {
+  id: number
+  action: InvoiceUpdateAction
+  status: string | null
+  changes: InvoiceUpdateChange[]
+  note: string | null
+  created_at: string
+  edited_by?: Employee | null
+}
+
+/** A payment recorded against a credit invoice. */
+export interface InvoicePayment {
+  id: number
+  invoice_id: string
+  recorded_by?: Employee | null
+  amount_paid: number
+  reference_number?: string | null
+  receipt_file?: string | null
+  receipt_url?: string | null
+  receipt_file_name?: string | null
+  notes?: string | null
+  paid_at: string
+  created_at: string
+}
+
+/** Request for recording a payment against an invoice. */
+export interface RecordInvoicePaymentRequest {
+  amount_paid: number
+  /** Receipt number or reference — required. */
+  reference_number: string
+  /** Uploaded receipt file — required. */
+  receipt_file: File
   notes?: string | null
   paid_at: string
 }
@@ -461,16 +596,26 @@ export interface PaymentBatch {
   paid_at?: string | null
   created_at: string
 
+  /** Payment terms for the whole batch. */
+  due_date?: string | null
+  /** Per-day late-interest percentage charged on the outstanding balance. */
+  late_rate_percent?: string | number | null
+  late_interest_date?: string | null
+  late_interest_amount?: string | number
+  late_interest_applied_at?: string | null
+
   supplier?: Supplier
-  purchase_orders?: PurchaseOrder[]
+  /** The credit invoices grouped into this batch. */
+  invoices?: Invoice[]
   payment_purchases?: PaymentPurchase[]
-  purchase_orders_count?: number
+  invoices_count?: number
 }
+
+
 
 export interface PurchaseOrder {
   id: string
   supplier_id: Supplier["id"]
-  payment_batch_id?: string | null
   approved_by?: Employee | null
   prepared_by: Employee
   declined_by?: Employee | null
@@ -487,8 +632,6 @@ export interface PurchaseOrder {
   /** Spendable cash from the order's disbursed disbursements (payments queue). */
   available_balance?: string | number
   status: "draft" | "pending" | "approved" | "declined" | "completed" | "paid" | string
-  /** Payment lifecycle: null until received, then pending -> ongoing -> paid. */
-  payment_status?: "pending" | "ongoing" | "paid" | null
   remarks?: string
   declined_reason?: string
   needed_at: string | null
@@ -501,7 +644,8 @@ export interface PurchaseOrder {
   purchase_items?: PurchaseItem[]
   deliveries?: Delivery[]
   payment_purchases?: PaymentPurchase[]
-  payment_batch?: PaymentBatch | null
+  /** Credit invoices raised against this order's deliveries. */
+  invoices?: Invoice[]
   updates?: PurchaseOrderUpdate[]
   /** Cash disbursement requests raised to pay for this order (paginated). */
   cash_disbursements?: CashDisbursementPagination
@@ -583,6 +727,8 @@ export interface Delivery {
   origin_return_slip?: ReturnSlip
   delivery_items?: DeliveryItem[]
   return_slips?: ReturnSlip[]
+  /** The invoice raised for this delivery (credit orders). */
+  invoice?: Invoice | null
 }
 
 export interface DeliveryItem {
@@ -711,8 +857,13 @@ export interface PaymentBatchPagination extends Pagination {
     closed: number
     paid: number
     total_remaining: number
-    unbatched_credit_orders: number
+    unbatched_invoices: number
   }
+}
+
+/** Paginated credit invoices (unbatched list). */
+export interface InvoicePagination extends Pagination {
+  data: Invoice[]
 }
 
 // convert to po

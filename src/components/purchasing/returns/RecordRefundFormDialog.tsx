@@ -248,9 +248,9 @@ export function RecordRefundFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[90vh] gap-0 overflow-hidden p-0 sm:max-w-3xl">
+      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
         {/* ─── Header ─── */}
-        <DialogHeader className="relative border-b bg-gradient-to-b from-muted/60 to-muted/20 px-6 py-5 text-left">
+        <DialogHeader className="relative shrink-0 border-b bg-gradient-to-b from-muted/60 to-muted/20 px-6 py-5 text-left">
           <div className="flex items-start gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-emerald-600/10">
               <Wallet className="h-5 w-5 text-emerald-600 dark:text-emerald-400" />
@@ -308,7 +308,7 @@ export function RecordRefundFormDialog({
         </DialogHeader>
 
         {/* ─── Body ─── */}
-        <div className="max-h-[60vh] space-y-5 overflow-y-auto px-6 py-5">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
           {loading && (
             <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -514,19 +514,18 @@ export function RecordRefundFormDialog({
         </div>
 
         {/* ─── Footer ─── */}
-        <DialogFooter className="border-t bg-muted/30 px-6 py-4">
+        <DialogFooter className="shrink-0 border-t bg-muted/30 px-6 py-4">
           <Button
             variant="outline"
             onClick={() => onOpenChange(false)}
             disabled={saving}
-            className="mb-4"
           >
             Cancel
           </Button>
           <Button
             onClick={submit}
             disabled={saving || loading || !canRender || selectedCount === 0}
-            className="mb-4 gap-2 bg-emerald-600 text-white hover:bg-emerald-700"
+            className="gap-2 bg-emerald-600 text-white hover:bg-emerald-700"
           >
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
             <Wallet className="h-4 w-4" />

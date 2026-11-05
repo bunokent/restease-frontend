@@ -9,7 +9,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   ChevronDown,
@@ -41,7 +41,7 @@ import {
   MoreHorizontal,
 } from "lucide-react"
 import type {
-  PaymentBatch,
+  Invoice,
   PaymentPurchase,
   PurchaseOrder,
   PurchaseItem,
@@ -62,6 +62,7 @@ import PurchaseOrderDisbursementUpdateDialog from "./PurchaseOrderDisbursementUp
 import CreatePurchaseOrderDisbursementDialog from "./CreatePurchaseOrderDisbursementDialog"
 import CancelRemainingDialog from "./CancelRemainingDialog"
 import PurchasePaymentViewDialog from "@/components/purchasing/purchase_payments/PurchasePaymentViewDialog"
+import InvoiceViewDialog from "@/components/purchasing/purchase_payments/InvoiceViewDialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -151,6 +152,7 @@ export function PurchaseOrderDetails({
   const [openCreateDisbursement, setOpenCreateDisbursement] = useState(false)
 
   const [viewPayment, setViewPayment] = useState<PaymentPurchase | null>(null)
+  const [viewInvoiceId, setViewInvoiceId] = useState<string | null>(null)
 
   const revalidator = useRevalidator()
   const refresh = () => revalidator.revalidate()
@@ -307,7 +309,13 @@ export function PurchaseOrderDetails({
   const deliveries = PO.deliveries ?? []
   const paymentRecords = PO.payment_purchases ?? []
   const isCredit = PO.payment_terms === "credit"
-  const paymentBatch = PO.payment_batch ?? null
+  const invoices = PO.invoices ?? []
+  const isFullyPaid =
+    isCredit &&
+    invoices.length > 0 &&
+    invoices.every(
+      (invoice: Invoice) => invoice.payment_status?.toLowerCase() === "paid"
+    )
 
   // A purchase order is globally "short" when any of its lines was closed with
   // a shortfall (fulfillment_status = cancelled_remaining).
@@ -318,9 +326,14 @@ export function PurchaseOrderDetails({
   const roleSegment =
     user?.active_role === "property_custodian" ? "pc" : user?.active_role
 
+  // An administrator reviews purchase orders but never mutates them; only the
+  // property custodian records deliveries, raises disbursements and closes
+  // lines short.
+  const isPropertyCustodian = user?.active_role === "property_custodian"
+
   const canCreateDelivery =
     (status === "approved" || status === "partially_delivered") &&
-    user?.active_role === "property_custodian"
+    isPropertyCustodian
 
   const canDownloadPdf = ["approved", "partially_delivered", "completed"].includes(
     status
@@ -332,7 +345,7 @@ export function PurchaseOrderDetails({
   const canCreateDisbursement =
     status === "approved" &&
     PO.payment_terms === "on_purchase" &&
-    user?.active_role === "property_custodian"
+    isPropertyCustodian
 
   return (
     <div className="space-y-6">
@@ -369,6 +382,13 @@ export function PurchaseOrderDetails({
                 >
                   <AlertTriangle className="h-3 w-3" />
                   Short
+                </Badge>
+              )}
+
+              {isFullyPaid && (
+                <Badge className="gap-1.5 rounded-full border-emerald-500/30 bg-emerald-600 text-xs font-medium text-white">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Paid
                 </Badge>
               )}
             </div>
@@ -829,6 +849,7 @@ export function PurchaseOrderDetails({
                         : null
 
                       const canCancelRemaining =
+                        isPropertyCustodian &&
                         !item.fulfillment_status &&
                         (itemStatus === "approved" ||
                           itemStatus === "partially_delivered")
@@ -1086,28 +1107,131 @@ export function PurchaseOrderDetails({
         </div>
       </div>
 
-      {/* ─── Payment Records ─── */}
+      {/* ─── Invoices / Payment Records ─── */}
       <div>
         <div className="mb-4 flex items-baseline justify-between">
           <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-            <CreditCard className="h-4 w-4 text-muted-foreground" />
-            {isCredit ? "Payment Batch" : "Payment Records"}
+            {isCredit ? (
+              <Receipt className="h-4 w-4 text-muted-foreground" />
+            ) : (
+              <CreditCard className="h-4 w-4 text-muted-foreground" />
+            )}
+            {isCredit ? "Invoices" : "Payment Records"}
           </h2>
-          {!isCredit && (
-            <span className="text-xs text-muted-foreground">
-              {paymentRecords.length} record
-              {paymentRecords.length !== 1 ? "s" : ""}
-            </span>
-          )}
+          <span className="text-xs text-muted-foreground">
+            {isCredit
+              ? `${invoices.length} invoice${invoices.length !== 1 ? "s" : ""}`
+              : `${paymentRecords.length} record${paymentRecords.length !== 1 ? "s" : ""}`}
+          </span>
         </div>
 
         {isCredit ? (
-          <PaymentBatchSummary
-            batch={paymentBatch}
-            roleSegment={roleSegment}
-            formatDate={formatDate}
-            formatCurrency={formatCurrency}
-          />
+          <Card className="gap-0 overflow-hidden py-0">
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/50 hover:bg-muted/50">
+                      <TableHead className="pl-6">Invoice</TableHead>
+                      <TableHead>Delivery</TableHead>
+                      <TableHead>Payment Batch</TableHead>
+                      <TableHead className="text-right">Total</TableHead>
+                      <TableHead className="text-right">Remaining</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="pr-6 text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {invoices.length === 0 ? (
+                      <TableRow>
+                        <TableCell
+                          colSpan={7}
+                          className="h-40 text-center text-muted-foreground"
+                        >
+                          <div className="flex flex-col items-center justify-center gap-3">
+                            <div className="rounded-full bg-muted p-3">
+                              <Receipt
+                                className="h-5 w-5 text-muted-foreground"
+                                strokeWidth={1.5}
+                              />
+                            </div>
+                            <div>
+                              <p className="text-sm font-medium text-foreground">
+                                No invoices yet
+                              </p>
+                              <p className="mt-0.5 text-xs text-muted-foreground">
+                                Record an invoice from each credit delivery.
+                              </p>
+                            </div>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      invoices.map((invoice: Invoice) => {
+                        const invoiceStatus =
+                          invoice.payment_status?.toLowerCase() || "pending"
+                        const isPaid = invoiceStatus === "paid"
+                        const isOngoing = invoiceStatus === "ongoing"
+
+                        return (
+                          <TableRow
+                            key={invoice.id}
+                            className="transition-colors hover:bg-muted/40"
+                          >
+                            <TableCell className="pl-6 font-mono text-xs font-semibold">
+                              {invoice.invoice_number}
+                            </TableCell>
+                            <TableCell className="text-muted-foreground">
+                              {invoice.delivery?.delivery_number ?? "—"}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs">
+                              {invoice.payment_batch?.code ?? "—"}
+                            </TableCell>
+                            <TableCell className="text-right font-medium tabular-nums">
+                              {formatCurrency(Number(invoice.total) || 0)}
+                            </TableCell>
+                            <TableCell className="text-right font-medium tabular-nums">
+                              {formatCurrency(
+                                Number(invoice.remaining_balance) || 0
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              <Badge
+                                variant={
+                                  isPaid
+                                    ? "default"
+                                    : isOngoing
+                                      ? "secondary"
+                                      : "outline"
+                                }
+                                className={cn(
+                                  "capitalize",
+                                  isPaid && "bg-emerald-600 text-white"
+                                )}
+                              >
+                                {invoiceStatus}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="pr-6 text-right">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setViewInvoiceId(invoice.id)}
+                                className="cursor-pointer gap-1.5"
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                                View
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
         ) : (
         <Card className="gap-0 overflow-hidden py-0">
           <CardContent className="p-0">
@@ -1279,120 +1403,17 @@ export function PurchaseOrderDetails({
         poNumber={PO.po_number}
         supplierName={PO.supplier?.name ?? null}
       />
+
+      <InvoiceViewDialog
+        key={viewInvoiceId ?? "none"}
+        open={viewInvoiceId !== null}
+        onOpenChange={(open) => {
+          if (!open) setViewInvoiceId(null)
+        }}
+        invoiceId={viewInvoiceId}
+        onSuccess={refresh}
+      />
     </div>
-  )
-}
-
-function PaymentBatchSummary({
-  batch,
-  roleSegment,
-  formatDate,
-  formatCurrency,
-}: {
-  batch: PaymentBatch | null
-  roleSegment: string | undefined
-  formatDate: (value?: string | null) => string
-  formatCurrency: (value: number) => string
-}) {
-  if (!batch) {
-    return (
-      <Card className="gap-0 overflow-hidden py-0">
-        <CardContent className="flex flex-col items-center justify-center gap-3 p-10 text-center">
-          <div className="rounded-full bg-muted p-3">
-            <CreditCard className="h-5 w-5 text-muted-foreground" strokeWidth={1.5} />
-          </div>
-          <div>
-            <p className="text-sm font-medium text-foreground">
-              Not part of a payment batch yet
-            </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              This credit order will appear here once it is grouped into a
-              payment batch.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-    )
-  }
-
-  const status = batch.status?.toLowerCase() || "open"
-  const to = `/${roleSegment}/purchase-payments/payment-batches/${batch.id}`
-
-  return (
-    <Card className="gap-0 overflow-hidden py-0">
-      <CardContent className="space-y-5 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
-              <CreditCard className="h-5 w-5 text-primary" />
-            </div>
-            <div>
-              <p className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-                Batch Code
-              </p>
-              <Link
-                to={to}
-                className="font-mono text-lg font-semibold hover:text-primary hover:underline"
-              >
-                {batch.code}
-              </Link>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Badge
-              variant={
-                status === "paid"
-                  ? "default"
-                  : status === "closed"
-                    ? "secondary"
-                    : "outline"
-              }
-              className={cn(
-                "capitalize",
-                status === "paid" && "bg-emerald-600 text-white"
-              )}
-            >
-              {status}
-            </Badge>
-
-            <Link
-              to={to}
-              className={cn(
-                buttonVariants({ variant: "outline", size: "sm" }),
-                "cursor-pointer gap-1.5"
-              )}
-            >
-              <Eye className="h-3.5 w-3.5" />
-              View Batch
-            </Link>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
-          <Stat
-            label="Period"
-            value={`${formatDate(batch.start_date)} – ${formatDate(batch.end_date)}`}
-            icon={CalendarIcon}
-          />
-          <Stat
-            label="Cutoff"
-            value={(batch.cutoff_time ?? "").slice(0, 5) || "—"}
-            icon={ClockIcon}
-          />
-          <Stat
-            label="Total"
-            value={formatCurrency(Number(batch.total) || 0)}
-            icon={Receipt}
-          />
-          <Stat
-            label="Remaining"
-            value={formatCurrency(Number(batch.remaining_balance) || 0)}
-            icon={Wallet}
-          />
-        </div>
-      </CardContent>
-    </Card>
   )
 }
 

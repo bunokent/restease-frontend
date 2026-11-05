@@ -24,7 +24,17 @@ import {
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { useAuth } from "@/contexts/AuthContext.tsx"
-import { cn } from "@/lib/utils"
+
+function formatDate(value?: string | null) {
+  if (!value) return "—"
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return value
+  return date.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  })
+}
 
 interface PurchasePaymentTableProps {
   data: PurchasePaymentPagination
@@ -170,7 +180,7 @@ export function PurchasePaymentTable({
               </TableHead>
               <TableHead>
                 <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                  Payment Status
+                  Paid At
                 </span>
               </TableHead>
               <TableHead className="pr-6 text-right">
@@ -206,9 +216,15 @@ export function PurchasePaymentTable({
               </TableRow>
             ) : (
               purchaseOrders.map((po) => {
-                const paymentStatus = po.payment_status
                 const remaining = Number(po.remaining_balance ?? 0)
                 const availableBalance = Number(po.available_balance ?? 0)
+                // The most recent payment recorded against this order.
+                const paidAt =
+                  (po.payment_purchases ?? [])
+                    .map((payment) => payment.paid_at)
+                    .filter((value): value is string => !!value)
+                    .sort()
+                    .at(-1) ?? null
 
                 return (
                   <TableRow
@@ -245,21 +261,8 @@ export function PurchasePaymentTable({
                         minimumFractionDigits: 2,
                       })}
                     </TableCell>
-                    <TableCell>
-                      <Badge
-                        variant="outline"
-                        className={cn(
-                          "capitalize",
-                          paymentStatus === "paid" &&
-                            "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-                          paymentStatus === "pending" &&
-                            "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
-                          paymentStatus === "ongoing" &&
-                            "border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400"
-                        )}
-                      >
-                        {paymentStatus ?? "—"}
-                      </Badge>
+                    <TableCell className="text-muted-foreground">
+                      {formatDate(paidAt)}
                     </TableCell>
                     <TableCell className="pr-6">
                       <div className="flex items-center justify-end gap-2">
@@ -276,10 +279,7 @@ export function PurchasePaymentTable({
                           </Button>
                         </Link>
 
-                        {(paymentStatus === "pending" ||
-                          paymentStatus === "ongoing") &&
-                          remaining > 0 &&
-                          availableBalance > 0 && (
+                        {remaining > 0 && availableBalance > 0 && (
                           <Button
                             size="sm"
                             onClick={() => onOpenModal(po)}

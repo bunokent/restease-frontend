@@ -199,10 +199,6 @@ export function ItemDetailsInventory({
     .filter((log) => log.type?.toLowerCase() === "delivery")
     .reduce((sum, log) => sum + Number(log.quantity_change), 0)
 
-  const totalPurchases = sortedLogs
-    .filter((log) => log.type?.toLowerCase() === "purchase")
-    .reduce((sum, log) => sum + Number(log.quantity_change), 0)
-
   const totalAdjustments = sortedLogs
     .filter((log) => log.type?.toLowerCase() === "adjustment")
     .reduce((sum, log) => sum + Number(log.quantity_change), 0)
@@ -351,12 +347,6 @@ export function ItemDetailsInventory({
             valueClassName="text-green-600"
           />
           <Stat
-            label="Purchases"
-            value={`+${totalPurchases.toFixed(2)}`}
-            icon={ShoppingCart}
-            valueClassName="text-emerald-600"
-          />
-          <Stat
             label="Adjustments"
             value={`${totalAdjustments >= 0 ? "+" : ""}${totalAdjustments.toFixed(2)}`}
             icon={RefreshCw}
@@ -385,6 +375,7 @@ export function ItemDetailsInventory({
             value={`${totalDispatchReturns >= 0 ? "+" : ""}${totalDispatchReturns.toFixed(2)}`}
             icon={RotateCcw}
             valueClassName="text-violet-600"
+            className="col-span-2"
           />
         </div>
       </div>
@@ -656,14 +647,16 @@ function Stat({
   value,
   icon: Icon,
   valueClassName,
+  className,
 }: {
   label: string
   value: string
   icon: React.ComponentType<{ className?: string }>
   valueClassName?: string
+  className?: string
 }) {
   return (
-    <div className="bg-background p-4">
+    <div className={cn("bg-background p-4", className)}>
       <div className="mb-1 flex items-center gap-1.5 text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
         <Icon className="h-3 w-3" />
         {label}
