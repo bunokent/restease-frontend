@@ -271,9 +271,13 @@ const PayrollPeriodDetails = () => {
   // payslip is finalized and no active request has been raised yet.
   const disbursement = data.disbursement_request ?? null
   const nonVoidPayslips = payslips.filter((payslip) => payslip.status !== "void")
+  // A paid payslip is already locked, so "all finalized" also covers fully
+  // settled periods.
   const allFinalized =
     nonVoidPayslips.length > 0 &&
-    nonVoidPayslips.every((payslip) => payslip.status === "finalized")
+    nonVoidPayslips.every(
+      (payslip) => payslip.status === "finalized" || payslip.status === "paid"
+    )
   const canRequestDisbursement = !isClosed && allFinalized && !disbursement
   const disbursementStatus = disbursement
     ? cashStatusStyle(disbursement.status, "disbursement")
@@ -281,8 +285,10 @@ const PayrollPeriodDetails = () => {
   // Payslips may only be marked paid once the period's cash is actually
   // disbursed (the admin releases the funds).
   const disbursementDisbursed = !!disbursement?.disbursed_at
+  // Only drafts can be finalized; paid/finalized payslips must not be
+  // re-processed (and keep the button hidden once everything is locked).
   const payslipsToFinalize = nonVoidPayslips.filter(
-    (payslip) => payslip.status !== "finalized"
+    (payslip) => payslip.status === "draft"
   )
 
   // Client-side search + role filter for the payslips table — kept local so

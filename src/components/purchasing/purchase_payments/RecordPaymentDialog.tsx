@@ -66,6 +66,11 @@ export function RecordPaymentDialog({
       totalAmount
   )
 
+  // A batch payment settles the period, so its date may never fall before the
+  // period's last day.
+  const today = new Date().toISOString().split("T")[0]
+  const minPaymentDate = isBatch ? (paymentBatch?.end_date ?? null) : null
+
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
   const [errors, setErrors] = useState<Record<string, string[]>>({})
 
@@ -79,8 +84,8 @@ export function RecordPaymentDialog({
   const [referenceNumber, setReferenceNumber] = useState<string>("")
   const [receiptNumber, setReceiptNumber] = useState<string>("")
   const [receiptFile, setReceiptFile] = useState<File | null>(null)
-  const [paidAt, setPaidAt] = useState<string>(
-    new Date().toISOString().split("T")[0]
+  const [paidAt, setPaidAt] = useState<string>(() =>
+    minPaymentDate && today < minPaymentDate ? minPaymentDate : today
   )
   const [notes, setNotes] = useState<string>("")
 
@@ -122,6 +127,15 @@ export function RecordPaymentDialog({
         setErrors(newErrors)
         return
       }
+    }
+
+    if (minPaymentDate && paidAt < minPaymentDate) {
+      setErrors({
+        paid_at: [
+          `Payment date cannot be earlier than the batch period end date (${minPaymentDate}).`,
+        ],
+      })
+      return
     }
 
     if (!receiptNumber.trim()) {
@@ -404,10 +418,17 @@ export function RecordPaymentDialog({
               id="paid_at"
               type="date"
               value={paidAt}
+              min={minPaymentDate ?? undefined}
               onChange={(e) => setPaidAt(e.target.value)}
               required
               aria-invalid={!!errors?.paid_at}
             />
+            {minPaymentDate && (
+              <p className="text-xs text-muted-foreground">
+                The payment date must be on or after the batch period end date
+                ({minPaymentDate}).
+              </p>
+            )}
             {errors?.paid_at && (
               <p className="mt-1 text-xs text-red-500">{errors.paid_at[0]}</p>
             )}

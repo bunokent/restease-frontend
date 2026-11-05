@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Building2,
   CalendarIcon,
@@ -309,6 +310,19 @@ export function PurchaseOrderDetails({
   const deliveries = PO.deliveries ?? []
   const paymentRecords = PO.payment_purchases ?? []
   const isCredit = PO.payment_terms === "credit"
+  const isOnPurchase = PO.payment_terms === "on_purchase"
+
+  // Pay-on-purchase orders are normally fulfilled by a single delivery, so it
+  // is surfaced in the hero banner instead of a separate list.
+  const onPurchaseDelivery =
+    isOnPurchase && deliveries.length === 1 ? deliveries[0] : null
+  const onPurchaseDeliveryLabel = onPurchaseDelivery
+    ? onPurchaseDelivery.delivery_source === "in_house"
+      ? [onPurchaseDelivery.rider?.f_name, onPurchaseDelivery.rider?.l_name]
+          .filter(Boolean)
+          .join(" ") || "In-House Delivery"
+      : (onPurchaseDelivery.delivery_number ?? "Delivery")
+    : null
   const invoices = PO.invoices ?? []
   const isFullyPaid =
     isCredit &&
@@ -414,6 +428,65 @@ export function PurchaseOrderDetails({
                 </span>
               )}
             </div>
+
+            {(onPurchaseDelivery ||
+              (isOnPurchase && paymentRecords.length > 0)) && (
+              <div className="flex flex-wrap gap-2.5 pt-1">
+                {onPurchaseDelivery && (
+                  <Link
+                    to={`/${roleSegment}/deliveries/${onPurchaseDelivery.id}`}
+                    className="group flex min-w-[210px] items-center gap-3 rounded-xl border border-sky-500/30 bg-gradient-to-r from-sky-500/10 via-sky-500/5 to-transparent px-4 py-3 shadow-sm transition-all hover:border-sky-500/50 hover:from-sky-500/20 hover:shadow-md active:scale-[0.99]"
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-600 ring-1 ring-sky-500/25 dark:text-sky-400">
+                      <Truck className="h-4 w-4" />
+                    </span>
+                    <span className="flex min-w-0 flex-col leading-tight">
+                      <span className="text-[10px] font-semibold tracking-wider text-sky-700/70 uppercase dark:text-sky-400/70">
+                        Delivery
+                      </span>
+                      <span className="truncate font-mono text-sm font-semibold">
+                        {onPurchaseDeliveryLabel}
+                      </span>
+                      <span className="truncate text-[11px] text-muted-foreground">
+                        {formatDateTime(onPurchaseDelivery.delivered_at)}
+                      </span>
+                    </span>
+                    <ChevronRight className="ml-1 h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-sky-600 dark:group-hover:text-sky-400" />
+                  </Link>
+                )}
+
+                {isOnPurchase && paymentRecords.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setViewPayment(paymentRecords[0])}
+                    className="group flex min-w-[210px] cursor-pointer items-center gap-3 rounded-xl border border-emerald-500/30 bg-gradient-to-r from-emerald-500/10 via-emerald-500/5 to-transparent px-4 py-3 text-left shadow-sm transition-all hover:border-emerald-500/50 hover:from-emerald-500/20 hover:shadow-md active:scale-[0.99]"
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 ring-1 ring-emerald-500/25 dark:text-emerald-400">
+                      <Receipt className="h-4 w-4" />
+                    </span>
+                    <span className="flex min-w-0 flex-col leading-tight">
+                      <span className="text-[10px] font-semibold tracking-wider text-emerald-700/70 uppercase dark:text-emerald-400/70">
+                        Payment
+                      </span>
+                      <span className="text-sm font-semibold tabular-nums">
+                        {formatCurrency(
+                          Number(paymentRecords[0].amount_paid) || 0
+                        )}
+                      </span>
+                      <span className="truncate text-[11px] text-muted-foreground">
+                        {paymentRecords[0].paid_at
+                          ? format(
+                              new Date(paymentRecords[0].paid_at),
+                              "MMM d, yyyy"
+                            )
+                          : "Recorded"}
+                      </span>
+                    </span>
+                    <Eye className="ml-1 h-4 w-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-emerald-600 dark:group-hover:text-emerald-400" />
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="flex shrink-0 flex-col items-stretch gap-3 sm:flex-row sm:items-start lg:flex-col lg:items-end">
@@ -458,6 +531,7 @@ export function PurchaseOrderDetails({
                   Request Cash Disbursement
                 </Button>
               )}
+
             </div>
 
             <div className="flex w-full flex-col gap-2 sm:w-[300px]">
@@ -1041,11 +1115,12 @@ export function PurchaseOrderDetails({
           </Card>
         </div>
 
+        {!onPurchaseDelivery && (
         <div>
           <div className="mb-4 flex items-baseline justify-between">
             <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
               <Truck className="h-4 w-4 text-muted-foreground" />
-              Deliveries
+              {isOnPurchase ? "Delivery" : "Deliveries"}
             </h2>
             <span className="text-xs text-muted-foreground">
               {deliveries.length}
@@ -1105,9 +1180,11 @@ export function PurchaseOrderDetails({
             </CardContent>
           </Card>
         </div>
+        )}
       </div>
 
       {/* ─── Invoices / Payment Records ─── */}
+      {!isOnPurchase && (
       <div>
         <div className="mb-4 flex items-baseline justify-between">
           <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
@@ -1328,6 +1405,7 @@ export function PurchaseOrderDetails({
         </Card>
         )}
       </div>
+      )}
 
       {!isCredit && PO.cash_disbursements && (
         <PurchaseOrderDisbursements

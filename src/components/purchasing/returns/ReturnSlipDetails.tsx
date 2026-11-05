@@ -623,7 +623,6 @@ export function ReturnSlipDetails({
                           Amount
                         </TableHead>
                         <TableHead className="w-[14%]">Reason</TableHead>
-                        <TableHead className="w-[10%]">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -631,8 +630,6 @@ export function ReturnSlipDetails({
                         const itemDetail = itemDetailOf(item)
                         const itemHrefValue = itemHref(itemDetail?.id, itemDetail)
                         const returnQty = Number(item.quantity ?? 0)
-                        const isDone =
-                          item.resolution_status?.toLowerCase() === "refunded"
 
                         return (
                           <TableRow key={item.id}>
@@ -701,34 +698,6 @@ export function ReturnSlipDetails({
                                 </span>
                               )}
                             </TableCell>
-
-                            <TableCell className="align-top">
-                              {!canManage ? (
-                                <span className="text-xs text-muted-foreground">
-                                  —
-                                </span>
-                              ) : isDone ? (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => openRefundFor(item.id)}
-                                  className="gap-1.5"
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                  Edit
-                                </Button>
-                              ) : (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => openRefundFor(item.id)}
-                                  className="gap-1.5 border-emerald-500/50 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
-                                >
-                                  <Wallet className="h-3.5 w-3.5" />
-                                  Record Refund
-                                </Button>
-                              )}
-                            </TableCell>
                           </TableRow>
                         )
                       })}
@@ -736,7 +705,7 @@ export function ReturnSlipDetails({
                       {refundItems.length === 0 && (
                         <TableRow>
                           <TableCell
-                            colSpan={7}
+                            colSpan={6}
                             className="h-32 text-center text-muted-foreground"
                           >
                             <div className="flex flex-col items-center justify-center gap-2">
@@ -774,7 +743,6 @@ export function ReturnSlipDetails({
                           Replacement Delivery
                         </TableHead>
                         <TableHead className="w-[18%]">Reason</TableHead>
-                        <TableHead className="w-[16%]">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -786,10 +754,6 @@ export function ReturnSlipDetails({
                         const linkedDeliveryItems = item.delivery_items ?? []
                         const replacedQty = linkedDeliveryItems.reduce(
                           (sum, di) => sum + (Number(di.quantity) || 0),
-                          0
-                        )
-                        const remainingQty = Math.max(
-                          returnQty - replacedQty,
                           0
                         )
 
@@ -894,28 +858,6 @@ export function ReturnSlipDetails({
                                 </span>
                               )}
                             </TableCell>
-
-                            <TableCell className="align-top">
-                              {!canManage ? (
-                                <span className="text-xs text-muted-foreground">
-                                  —
-                                </span>
-                              ) : remainingQty > 0 ? (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => openRecordDelivery(item.id)}
-                                  className="gap-1.5 border-sky-500/50 text-sky-700 hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-sky-950/40"
-                                >
-                                  <Truck className="h-3.5 w-3.5" />
-                                  Record Delivery
-                                </Button>
-                              ) : (
-                                <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                                  Fully replaced
-                                </span>
-                              )}
-                            </TableCell>
                           </TableRow>
                         )
                       })}
@@ -923,7 +865,7 @@ export function ReturnSlipDetails({
                       {replaceItems.length === 0 && (
                         <TableRow>
                           <TableCell
-                            colSpan={6}
+                            colSpan={5}
                             className="h-32 text-center text-muted-foreground"
                           >
                             <div className="flex flex-col items-center justify-center gap-2">
