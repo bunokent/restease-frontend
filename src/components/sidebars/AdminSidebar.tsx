@@ -39,6 +39,7 @@ import {
   History,
   ReceiptText,
   CreditCard,
+  HandCoins,
   RotateCcw,
 } from "lucide-react"
 
@@ -188,6 +189,20 @@ const sidebarGroups: SidebarNavGroup[] = [
         permission: AdminPermission.CAN_MANAGE_PURCHASE_PAYMENTS,
       },
       {
+        name: "Deliveries",
+        url: "/admin/deliveries",
+        icon: <Truck />,
+        data: "deliveries",
+        permission: AdminPermission.CAN_VIEW_DELIVERIES,
+      },
+      {
+        name: "Returns",
+        url: "/admin/returns",
+        icon: <RotateCcw />,
+        data: "returns",
+        permission: AdminPermission.CAN_VIEW_RETURNS,
+      },
+      {
         name: "Cash Requests",
         url: "/admin/cash-requests",
         icon: <Wallet />,
@@ -197,7 +212,7 @@ const sidebarGroups: SidebarNavGroup[] = [
       {
         name: "Cash Returns",
         url: "/admin/cash-returns",
-        icon: <RotateCcw />,
+        icon: <HandCoins />,
         data: "cash-returns",
         permission: AdminPermission.CAN_MANAGE_CASH_RETURNS,
       },

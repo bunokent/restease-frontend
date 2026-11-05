@@ -26,6 +26,9 @@ import type {
   UpdatePaymentBatchRequest,
   CreatePurchaseOrderDisbursementRequest,
   RecordPurchaseOrderPaymentRequest,
+  RecordInvoiceRequest,
+  UpdateInvoiceRequest,
+  RecordInvoicePaymentRequest,
 } from "@/types/purchasing.type.ts"
 
 // **********************************  SUPPLIERS ********************************
@@ -840,6 +843,20 @@ export const updateReturnSlip = async (
   }
 }
 
+/** Builds the multipart body for a refund (receipt file + line items). */
+const buildRefundFormData = (data: CreateRefundRequest | UpdateRefundRequest) => {
+  const formData = new FormData()
+  formData.append("receipt_number", data.receipt_number)
+  data.refund_items.forEach((item, index) => {
+    formData.append(`refund_items[${index}][return_item_id]`, item.return_item_id)
+    formData.append(`refund_items[${index}][refunded_amount]`, String(item.refunded_amount))
+  })
+  if (data.receipt_file) {
+    formData.append("receipt_file", data.receipt_file)
+  }
+  return formData
+}
+
 export const createReturnSlipRefund = async (
   id: string,
   data: CreateRefundRequest
@@ -847,7 +864,8 @@ export const createReturnSlipRefund = async (
   try {
     const response = await api.post(
       `api/return-slips/${id}/refund/create`,
-      data
+      buildRefundFormData(data),
+      { headers: { "Content-Type": "multipart/form-data" } }
     )
     if (response.status === 200) return response.data
   } catch (error) {
@@ -860,9 +878,14 @@ export const updateReturnSlipRefund = async (
   data: UpdateRefundRequest
 ) => {
   try {
-    const response = await api.patch(
+    // PHP only parses multipart bodies on POST, so spoof PATCH.
+    const formData = buildRefundFormData(data)
+    formData.append("_method", "PATCH")
+
+    const response = await api.post(
       `api/return-slips/${id}/refund/update`,
-      data
+      formData,
+      { headers: { "Content-Type": "multipart/form-data" } }
     )
     if (response.status === 200) return response.data
   } catch (error) {
@@ -873,6 +896,19 @@ export const updateReturnSlipRefund = async (
 export const fetchPendingDeliveriesReturnCount = async () => {
   try {
     const response = await api.get("api/deliveries/pending-returns-count")
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+/** Number of return slips that still have items awaiting resolution. */
+export const fetchProcessingReturnsCount = async () => {
+  try {
+    const response = await api.get("api/return-slips/processing-count")
 
     if (response.status === 200) {
       return response.data
@@ -1082,14 +1118,61 @@ export const markPaymentBatchClosed = async (id: string) => {
   }
 }
 
-export const recordBatchPayment = async (
-  id: string,
-  data: RecordPurchasePaymentRequest
+// **********************************  CREDIT INVOICES ********************************
+
+export const fetchCreditDeliveries = async (params?: {
+  search?: string
+  filter?: string
+  page?: string | number
+}) => {
+  try {
+    const response = await api.get("api/credit/deliveries", {
+      params: {
+        search: params?.search ?? "",
+        filter: params?.filter ?? "all",
+        page: params?.page ?? 1,
+      },
+    })
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchInvoiceForm = async (deliveryId: string) => {
+  try {
+    const response = await api.get(
+      `api/credit/deliveries/${deliveryId}/invoice-form`
+    )
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const recordInvoice = async (
+  deliveryId: string,
+  data: RecordInvoiceRequest
 ) => {
+  const formData = new FormData()
+  formData.append("tax_amount", String(data.tax_amount))
+  formData.append("shipping_cost", String(data.shipping_cost))
+
+  if (data.invoice_file) {
+    formData.append("invoice_file", data.invoice_file)
+  }
+
   try {
     const response = await api.post(
-      `api/payment-batches/${id}/record-payment`,
-      data
+      `api/credit/deliveries/${deliveryId}/invoice`,
+      formData,
+      { headers: { "Content-Type": "multipart/form-data" } }
     )
 
     if (response.status === 201 || response.status === 200) {
@@ -1099,3 +1182,136 @@ export const recordBatchPayment = async (
     throw error as AxiosError
   }
 }
+
+export const updateInvoice = async (
+  id: string,
+  data: UpdateInvoiceRequest
+) => {
+  const formData = new FormData()
+  formData.append("tax_amount", String(data.tax_amount))
+  formData.append("shipping_cost", String(data.shipping_cost))
+
+  if (data.invoice_file) {
+    formData.append("invoice_file", data.invoice_file)
+  }
+
+  if (data.remove_invoice_file) {
+    formData.append("remove_invoice_file", "1")
+  }
+
+  // PHP only parses multipart bodies on POST, so spoof PATCH.
+  formData.append("_method", "PATCH")
+
+  try {
+    const response = await api.post(
+      `api/credit/invoices/${id}`,
+      formData,
+      { headers: { "Content-Type": "multipart/form-data" } }
+    )
+
+    if (response.status === 200 || response.status === 201) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchInvoice = async (id: string) => {
+  try {
+    const response = await api.get(`api/credit/invoices/${id}`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const recordBatchPayment = async (
+  id: string,
+  data: RecordPurchasePaymentRequest
+) => {
+  const formData = new FormData()
+  formData.append("amount_paid", String(data.amount_paid))
+  formData.append("payment_method", data.payment_method)
+  formData.append("receipt_number", data.receipt_number)
+  formData.append("paid_at", data.paid_at)
+
+  if (data.reference_number) {
+    formData.append("reference_number", data.reference_number)
+  }
+
+  if (data.bank_name) {
+    formData.append("bank_name", data.bank_name)
+  }
+
+  if (data.check_number) {
+    formData.append("check_number", data.check_number)
+  }
+
+  if (data.check_date) {
+    formData.append("check_date", data.check_date)
+  }
+
+  if (data.notes) {
+    formData.append("notes", data.notes)
+  }
+
+  if (data.receipt_file) {
+    formData.append("receipt_file", data.receipt_file)
+  }
+
+  try {
+    const response = await api.post(
+      `api/payment-batches/${id}/record-payment`,
+      formData,
+      { headers: { "Content-Type": "multipart/form-data" } }
+    )
+
+    if (response.status === 201 || response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+/** Record a payment against a credit invoice with receipt file. */
+export const recordInvoicePayment = async (
+  invoiceId: string,
+  data: RecordInvoicePaymentRequest
+) => {
+  const formData = new FormData()
+  formData.append("amount_paid", String(data.amount_paid))
+  formData.append("paid_at", data.paid_at)
+
+  if (data.reference_number) {
+    formData.append("reference_number", data.reference_number)
+  }
+
+  if (data.notes) {
+    formData.append("notes", data.notes)
+  }
+
+  if (data.receipt_file) {
+    formData.append("receipt_file", data.receipt_file)
+  }
+
+  try {
+    const response = await api.post(
+      `api/credit/invoices/${invoiceId}/payments`,
+      formData,
+      { headers: { "Content-Type": "multipart/form-data" } }
+    )
+
+    if (response.status === 201 || response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+

@@ -361,6 +361,21 @@ export const finalizePayslip = async (id: string) => {
 }
 
 /**
+ * Finalize every draft payslip in a payroll period in one request.
+ */
+export const finalizeAllPayslips = async (periodId: string) => {
+  try {
+    const response = await api.post(`/api/payrolls/periods/${periodId}/finalize-all`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+/**
  * Unlock a finalized payslip, returning it to draft so it can be edited again.
  */
 export const unfinalizePayslip = async (id: string) => {

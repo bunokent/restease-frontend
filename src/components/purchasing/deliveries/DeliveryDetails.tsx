@@ -38,6 +38,7 @@ import type { Employee } from "@/types/hris.type"
 import { Link } from "react-router-dom"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/contexts/AuthContext"
+import { PropertyCustodianPermission } from "@/constants/Permissions"
 import { format } from "date-fns"
 import { UpdateDeliveryFormDialog } from "./UpdateDeliveryFormDialog"
 import { RecordReturnDeliveryFormDialog } from "../returns/RecordReturnDeliveryFormDialog"
@@ -114,9 +115,13 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
     delivery.type === "return" || delivery.return_origin_id != null
 
   const employee = delivery.employee as Employee | null | undefined
-  const isInternal = delivery.delivery_source === "internal"
+  const isInHouse = delivery.delivery_source === "in_house"
   const rider = delivery.rider as Employee | null | undefined
   const { user } = useAuth()
+  const canManageDeliveries =
+    user?.permissions?.some(
+      (p) => p.name === PropertyCustodianPermission.CAN_MANAGE_DELIVERIES
+    ) ?? false
 
   const [openUpdate, setOpenUpdate] = useState(false)
   const [openReturn, setOpenReturn] = useState(false)
@@ -204,10 +209,10 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                   Delivery Receipt
                 </p>
                 <h1 className="mt-1 font-mono text-3xl font-semibold tracking-tight sm:text-4xl">
-                  {isInternal
+                  {isInHouse
                     ? rider
                       ? fullName(rider)
-                      : "Internal Delivery"
+                      : "In-House Delivery"
                     : (delivery.delivery_number ?? "—")}
                 </h1>
               </div>
@@ -323,7 +328,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                     Delivery Person
                   </p>
                   <p className="text-sm leading-tight font-medium break-words">
-                    {isInternal
+                    {isInHouse
                       ? rider
                         ? fullName(rider)
                         : "—"
@@ -331,7 +336,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                         ? fullName(employee)
                         : delivery.delivery_person || "—"}
                   </p>
-                  {isInternal && rider?.code && (
+                  {isInHouse && rider?.code && (
                     <p className="text-xs text-muted-foreground">
                       {rider.code}
                     </p>
@@ -339,33 +344,35 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                 </div>
               </div>
 
-              <div className="flex gap-2">
-                <Button
-                  onClick={() => setOpenReturn(true)}
-                  variant="outline"
-                  className="h-11 flex-1 gap-2 text-sm font-semibold"
-                >
-                  <RotateCcw className="h-4 w-4 shrink-0" />
-                  <span className="truncate">Create Return</span>
-                </Button>
-                <Button
-                  onClick={() => setOpenUpdate(true)}
-                  disabled={isUpdateLocked}
-                  title={
-                    isUpdateLocked
-                      ? "This delivery can no longer be updated because a return has been created for it."
-                      : undefined
-                  }
-                  className={cn(
-                    "group h-11 flex-1 gap-2 rounded-lg border-0 text-sm font-semibold shadow-md transition-all active:scale-[0.98]",
-                    "bg-gradient-to-br from-primary via-primary to-primary/90 text-primary-foreground",
-                    "hover:from-primary/95 hover:via-primary/90 hover:to-primary/80 hover:shadow-lg"
-                  )}
-                >
-                  <Pencil className="h-4 w-4 shrink-0 transition-transform group-hover:-rotate-12" />
-                  <span className="truncate">Update Delivery</span>
-                </Button>
-              </div>
+              {canManageDeliveries && (
+                <div className="flex gap-2">
+                  <Button
+                    onClick={() => setOpenReturn(true)}
+                    variant="outline"
+                    className="h-11 flex-1 gap-2 text-sm font-semibold"
+                  >
+                    <RotateCcw className="h-4 w-4 shrink-0" />
+                    <span className="truncate">Create Return</span>
+                  </Button>
+                  <Button
+                    onClick={() => setOpenUpdate(true)}
+                    disabled={isUpdateLocked}
+                    title={
+                      isUpdateLocked
+                        ? "This delivery can no longer be updated because a return has been created for it."
+                        : undefined
+                    }
+                    className={cn(
+                      "group h-11 flex-1 gap-2 rounded-lg border-0 text-sm font-semibold shadow-md transition-all active:scale-[0.98]",
+                      "bg-gradient-to-br from-primary via-primary to-primary/90 text-primary-foreground",
+                      "hover:from-primary/95 hover:via-primary/90 hover:to-primary/80 hover:shadow-lg"
+                    )}
+                  >
+                    <Pencil className="h-4 w-4 shrink-0 transition-transform group-hover:-rotate-12" />
+                    <span className="truncate">Update Delivery</span>
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
 
@@ -487,7 +494,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
             </div>
 
             <div className="flex items-center gap-2">
-              {tab === "returned" && (
+              {tab === "returned" && canManageDeliveries && (
                 <Button
                   size="sm"
                   variant="outline"

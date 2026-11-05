@@ -26,6 +26,12 @@ import PurchasePaymentsIndex, {
 import PaymentBatchDetailsPage, {
   paymentBatchDetailsLoader,
 } from "@/pages/roles/pc/purchase_payments/Details"
+import DeliveryIndex, {
+  deliveryIndexLoader,
+} from "@/pages/roles/pc/deliveries/Index"
+import DeliveryDetails, {
+  deliveryDetailsLoader,
+} from "@/pages/roles/pc/deliveries/Details"
 import ClientIndex from "@/pages/roles/admin/plan/client/Index"
 // Admin reuses the PC/HR pages directly (no redundant re-export files).
 import ItemsInventoryIndex, {
@@ -107,6 +113,12 @@ import BodyRetrievalIndex, {
 import { PODetailLoader } from "@/pages/roles/pc/purchase_orders/Details"
 import CashRequestsIndex from "@/pages/roles/admin/requisition/cash_requests/Index.tsx"
 import AdminCashReturnsIndex from "@/pages/roles/admin/requisition/cash_returns/Index.tsx"
+import ReturnSlipIndex, {
+  returnSlipIndexLoader,
+} from "@/pages/roles/pc/returns/Index"
+import ReturnSlipDetails, {
+  returnSlipDetailsLoader,
+} from "@/pages/roles/pc/returns/Details"
 import CashRequestProcess, {
   cashRequestProcessLoader,
 } from "@/pages/roles/admin/requisition/cash_requests/Process.tsx"
@@ -310,6 +322,27 @@ export const adminRoutes: RouteObject = {
               path: "payment-batches/:id",
               Component: PaymentBatchDetailsPage,
               loader: paymentBatchDetailsLoader,
+            },
+          ],
+        },
+        {
+          // Administrators review deliveries read-only.
+          path: "deliveries",
+          element: (
+            <PermissionRoute
+              permission={AdminPermission.CAN_VIEW_DELIVERIES}
+            />
+          ),
+          children: [
+            {
+              index: true,
+              Component: DeliveryIndex,
+              loader: deliveryIndexLoader,
+            },
+            {
+              path: ":id",
+              Component: DeliveryDetails,
+              loader: deliveryDetailsLoader,
             },
           ],
         },
@@ -578,6 +611,25 @@ export const adminRoutes: RouteObject = {
             />
           ),
           children: [{ index: true, Component: AdminCashReturnsIndex }],
+        },
+        {
+          // Administrators review returns read-only.
+          path: "returns",
+          element: (
+            <PermissionRoute permission={AdminPermission.CAN_VIEW_RETURNS} />
+          ),
+          children: [
+            {
+              index: true,
+              Component: ReturnSlipIndex,
+              loader: returnSlipIndexLoader,
+            },
+            {
+              path: ":id",
+              Component: ReturnSlipDetails,
+              loader: returnSlipDetailsLoader,
+            },
+          ],
         },
         {
           path: "job-requests",

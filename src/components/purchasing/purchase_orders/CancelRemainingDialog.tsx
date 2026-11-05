@@ -307,7 +307,7 @@ export function CancelRemainingDialog({
           )}
         </div>
 
-        <DialogFooter className="border-t px-6 py-4">
+        <DialogFooter className="border-t px-6 py-4 pb-6">
           <Button
             type="button"
             variant="outline"

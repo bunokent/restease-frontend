@@ -362,8 +362,10 @@ const RolesEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
                     return (
                       <div
                         key={role.id}
-                        className={`flex items-start gap-3 rounded-lg border bg-background p-3 transition-colors ${
-                          isChecked ? "border-primary/40 bg-primary/5" : ""
+                        className={`flex items-start gap-3 rounded-lg border bg-muted/40 p-3 transition-colors dark:bg-muted/40 ${
+                          isChecked
+                            ? "border-emerald-500/40 bg-emerald-500/10 dark:bg-emerald-500/15"
+                            : ""
                         } ${isDisabled ? "opacity-50" : ""}`}
                       >
                         <Checkbox
@@ -456,6 +458,9 @@ const RolesEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
                           <Label
                             htmlFor={`role-${role.id}`}
                             className={`text-sm font-medium ${
+                              isChecked &&
+                              "font-medium text-emerald-700 dark:text-emerald-400"
+                            } ${
                               isDisabled
                                 ? "cursor-not-allowed"
                                 : "cursor-pointer"
@@ -464,7 +469,7 @@ const RolesEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
                             {role.display_name}
                           </Label>
                           {isAllowedRole && (
-                            <span className="text-[11px] font-medium text-primary">
+                            <span className="text-[11px] font-medium text-purple-600">
                               Multi-role allowed
                             </span>
                           )}
@@ -511,8 +516,10 @@ const RolesEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
                         return (
                           <div
                             key={permission.id}
-                            className={`flex items-center gap-3 rounded-lg border bg-background p-3 transition-colors ${
-                              isChecked ? "border-primary/40 bg-primary/5" : ""
+                            className={`flex items-center gap-3 rounded-lg border bg-muted/40 p-3 transition-colors dark:bg-muted/40 ${
+                              isChecked
+                                ? "border-emerald-500/40 bg-emerald-500/10 dark:bg-emerald-500/15"
+                                : ""
                             }`}
                           >
                             <Checkbox
@@ -548,7 +555,11 @@ const RolesEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
                             />
                             <Label
                               htmlFor={`permission-${permission.id}`}
-                              className="cursor-pointer text-sm"
+                              className={`cursor-pointer text-sm ${
+                                isChecked
+                                  ? "font-medium text-emerald-700 dark:text-emerald-400"
+                                  : ""
+                              }`}
                             >
                               {permission.name}
                             </Label>

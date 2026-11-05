@@ -9,7 +9,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   AlertDialog,
@@ -23,23 +23,29 @@ import {
 } from "@/components/ui/alert-dialog"
 import {
   Building2,
+  CalendarClock,
   CalendarIcon,
   CalendarRange,
   ClockIcon,
   CreditCard,
+  ExternalLink,
+  Eye,
   Mail,
+  Percent,
   PhoneIcon,
   Receipt,
-  ShoppingCart,
   Wallet,
   CheckCircle2,
-  ArrowUpRight,
   Pencil,
   Lock,
   Loader2,
   PhilippinePeso,
 } from "lucide-react"
-import type { PaymentBatch } from "@/types/purchasing.type"
+import type {
+  Invoice,
+  PaymentBatch,
+  PaymentPurchase,
+} from "@/types/purchasing.type"
 import { useAuth } from "@/contexts/AuthContext.tsx"
 import { Link, useRevalidator } from "react-router-dom"
 import { format } from "date-fns"
@@ -49,6 +55,8 @@ import { toast } from "sonner"
 import type { AxiosError } from "axios"
 import { EditPaymentBatchDialog } from "@/components/purchasing/purchase_payments/EditPaymentBatchDialog"
 import { RecordPaymentDialog } from "@/components/purchasing/purchase_payments/RecordPaymentDialog"
+import PaymentRecordViewDialog from "@/components/purchasing/purchase_payments/PaymentRecordViewDialog"
+import InvoiceViewDialog from "@/components/purchasing/purchase_payments/InvoiceViewDialog"
 
 interface PaymentBatchDetailsProps {
   paymentBatch: PaymentBatch
@@ -115,6 +123,8 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
   const [openPayment, setOpenPayment] = useState(false)
   const [openConfirmClose, setOpenConfirmClose] = useState(false)
   const [isClosing, setIsClosing] = useState(false)
+  const [viewInvoiceId, setViewInvoiceId] = useState<string | null>(null)
+  const [viewPayment, setViewPayment] = useState<PaymentPurchase | null>(null)
 
   const refresh = () => revalidator.revalidate()
 
@@ -123,7 +133,7 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
 
   const batch = paymentBatch
   const supplier = batch.supplier
-  const purchaseOrders = batch.purchase_orders ?? []
+  const invoices = batch.invoices ?? []
   const paymentRecords = batch.payment_purchases ?? []
 
   const status = batch.status?.toLowerCase() || "open"
@@ -133,9 +143,23 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
   const remaining = Number(batch.remaining_balance) || 0
   const paid = total - remaining
 
+  const hasTerms =
+    !!batch.due_date &&
+    batch.late_rate_percent !== null &&
+    batch.late_rate_percent !== undefined
+
+  // Recording a payment and settling a batch are administrator-only.
+  const isAdmin = user?.active_role === "admin"
+  const isPropertyCustodian = user?.active_role === "property_custodian"
+
   const canEdit = status === "open"
-  const canClose = status === "open"
-  const canRecordPayment = status === "closed" && remaining > 0
+  // Closing a period is the custodian's call; admins only review.
+  const canClose = isPropertyCustodian && status === "open"
+  // Payments can only be recorded once the billing terms are agreed.
+  const canRecordPayment =
+    isAdmin && status === "closed" && remaining > 0 && hasTerms
+  const needsTermsForPayment =
+    isAdmin && status === "closed" && remaining > 0 && !hasTerms
 
   const handleMarkClosed = async () => {
     setIsClosing(true)
@@ -261,7 +285,14 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
                     Record Payment
                   </Button>
                 )}
+
               </div>
+            )}
+
+            {needsTermsForPayment && (
+              <p className="text-right text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                Set the due date &amp; late interest before recording payments.
+              </p>
             )}
 
             <div className="flex items-center gap-3 rounded-lg border bg-background/70 px-3 py-2.5 backdrop-blur">
@@ -299,11 +330,11 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
           </div>
         </div>
 
-        <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3 lg:grid-cols-4">
+        <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-5">
           <Stat
-            label="Purchase Orders"
-            value={String(batch.purchase_orders_count ?? purchaseOrders.length)}
-            icon={ShoppingCart}
+            label="Invoices"
+            value={String(batch.invoices_count ?? invoices.length)}
+            icon={Receipt}
           />
           <Stat label="Total" value={formatCurrency(total)} icon={CreditCard} accent />
           <Stat
@@ -318,8 +349,22 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
           />
           <Stat
             label="Due Date"
-            value={formatDate(batch.end_date)}
+            value={batch.due_date ? formatDate(batch.due_date) : "Not set"}
             icon={CalendarIcon}
+          />
+          <Stat
+            label="Late Interest"
+            value={
+              batch.late_rate_percent
+                ? `${Number(batch.late_rate_percent)}% / day`
+                : "—"
+            }
+            icon={Percent}
+          />
+          <Stat
+            label="Interest Charged"
+            value={formatCurrency(Number(batch.late_interest_amount) || 0)}
+            icon={CalendarClock}
           />
           <Stat
             label="Cutoff Time"
@@ -339,16 +384,16 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
         </div>
       </div>
 
-      {/* ─── Purchase orders ─── */}
+      {/* ─── Invoices ─── */}
       <div>
         <div className="mb-4 flex items-baseline justify-between">
           <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-            <ShoppingCart className="h-4 w-4 text-muted-foreground" />
-            Purchase Orders
+            <Receipt className="h-4 w-4 text-muted-foreground" />
+            Invoices
           </h2>
           <span className="text-xs text-muted-foreground">
-            {purchaseOrders.length} order
-            {purchaseOrders.length !== 1 ? "s" : ""}
+            {invoices.length} invoice
+            {invoices.length !== 1 ? "s" : ""}
           </span>
         </div>
 
@@ -358,8 +403,9 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
               <Table>
                 <TableHeader>
                   <TableRow className="bg-muted/50 hover:bg-muted/50">
-                    <TableHead className="pl-6">PO Number</TableHead>
-                    <TableHead>Order Date</TableHead>
+                    <TableHead className="pl-6">Invoice</TableHead>
+                    <TableHead>PO Number</TableHead>
+                    <TableHead>Delivery</TableHead>
                     <TableHead className="text-right">Total</TableHead>
                     <TableHead className="text-right">
                       Remaining Balance
@@ -369,25 +415,25 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {purchaseOrders.length === 0 ? (
+                  {invoices.length === 0 ? (
                     <TableRow>
                       <TableCell
-                        colSpan={6}
+                        colSpan={7}
                         className="h-48 text-center text-muted-foreground"
                       >
                         <div className="flex flex-col items-center justify-center gap-3">
                           <div className="rounded-full bg-muted p-3">
-                            <ShoppingCart
+                            <Receipt
                               className="h-6 w-6 text-muted-foreground"
                               strokeWidth={1.5}
                             />
                           </div>
                           <div>
                             <p className="text-sm font-medium text-foreground">
-                              No purchase orders yet
+                              No invoices yet
                             </p>
                             <p className="mt-0.5 text-xs text-muted-foreground">
-                              Credit orders assigned to this batch will show up
+                              Credit invoices assigned to this batch will show up
                               here.
                             </p>
                           </div>
@@ -395,40 +441,48 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
                       </TableCell>
                     </TableRow>
                   ) : (
-                    purchaseOrders.map((po) => {
-                      const poRemaining = Number(po.remaining_balance ?? 0)
-                      const poStatus = po.status?.toLowerCase() || "pending"
-                      const isPaid = poStatus === "paid"
-                      const isCompleted = poStatus === "completed"
+                    invoices.map((invoice: Invoice) => {
+                      const invoiceRemaining = Number(
+                        invoice.remaining_balance ?? 0
+                      )
+                      const invoiceStatus =
+                        invoice.payment_status?.toLowerCase() || "pending"
+                      const isPaid = invoiceStatus === "paid"
+                      const isOngoing = invoiceStatus === "ongoing"
 
                       return (
                         <TableRow
-                          key={po.id}
+                          key={invoice.id}
                           className="transition-colors hover:bg-muted/40"
                         >
-                          <TableCell className="pl-6 font-semibold">
+                          <TableCell className="pl-6 font-mono text-xs font-semibold">
+                            {invoice.invoice_number}
+                          </TableCell>
+                          <TableCell className="font-mono text-xs">
                             <Link
-                              to={`/${roleSegment}/purchase-orders/${po.id}`}
-                              className="font-mono hover:text-primary hover:underline"
+                              to={`/${roleSegment}/purchase-orders/${invoice.purchase_order_id}`}
+                              className="hover:text-primary hover:underline"
                             >
-                              {po.po_number}
+                              {invoice.delivery?.purchase_order?.po_number ??
+                                "—"}
                             </Link>
                           </TableCell>
                           <TableCell className="text-muted-foreground">
-                            {formatDate(po.created_at)}
+                            {invoice.delivery?.delivery_number ??
+                              formatDate(invoice.created_at)}
                           </TableCell>
                           <TableCell className="text-right font-medium tabular-nums">
-                            {formatCurrency(Number(po.total) || 0)}
+                            {formatCurrency(Number(invoice.total) || 0)}
                           </TableCell>
                           <TableCell className="text-right font-medium tabular-nums">
-                            {formatCurrency(poRemaining)}
+                            {formatCurrency(invoiceRemaining)}
                           </TableCell>
                           <TableCell>
                             <Badge
                               variant={
                                 isPaid
                                   ? "default"
-                                  : isCompleted
+                                  : isOngoing
                                     ? "secondary"
                                     : "outline"
                               }
@@ -437,23 +491,19 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
                                 isPaid && "bg-emerald-600 text-white"
                               )}
                             >
-                              {poStatus}
+                              {invoiceStatus}
                             </Badge>
                           </TableCell>
                           <TableCell className="pr-6 text-right">
-                            <Link
-                              to={`/${roleSegment}/purchase-orders/${po.id}`}
-                              className={cn(
-                                buttonVariants({
-                                  variant: "outline",
-                                  size: "sm",
-                                }),
-                                "cursor-pointer gap-1.5"
-                              )}
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setViewInvoiceId(invoice.id)}
+                              className="cursor-pointer gap-1.5"
                             >
+                              <Eye className="h-3.5 w-3.5" />
                               View
-                              <ArrowUpRight className="h-3.5 w-3.5" />
-                            </Link>
+                            </Button>
                           </TableCell>
                         </TableRow>
                       )
@@ -489,16 +539,18 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
                     <TableHead className="text-right">Amount</TableHead>
                     <TableHead>Method</TableHead>
                     <TableHead>Reference</TableHead>
+                    <TableHead>Receipt</TableHead>
                     <TableHead>Bank / Check</TableHead>
                     <TableHead>Recorded By</TableHead>
-                    <TableHead className="pr-6">Notes</TableHead>
+                    <TableHead>Notes</TableHead>
+                    <TableHead className="pr-6 text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {paymentRecords.length === 0 ? (
                     <TableRow>
                       <TableCell
-                        colSpan={7}
+                        colSpan={9}
                         className="h-40 text-center text-muted-foreground"
                       >
                         <div className="flex flex-col items-center justify-center gap-3">
@@ -556,12 +608,40 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
                           <TableCell className="text-muted-foreground">
                             {payment.reference_number || "—"}
                           </TableCell>
+                          <TableCell>
+                            {payment.receipt_url ? (
+                              <a
+                                href={payment.receipt_url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 font-medium text-primary hover:underline"
+                              >
+                                {payment.receipt_number || "View"}
+                                <ExternalLink className="h-3 w-3" />
+                              </a>
+                            ) : (
+                              <span className="text-muted-foreground">
+                                {payment.receipt_number || "—"}
+                              </span>
+                            )}
+                          </TableCell>
                           <TableCell className="text-muted-foreground">
                             {bankCheck || "—"}
                           </TableCell>
                           <TableCell>{recordedName}</TableCell>
-                          <TableCell className="pr-6 text-muted-foreground">
+                          <TableCell className="text-muted-foreground">
                             {payment.notes || "—"}
+                          </TableCell>
+                          <TableCell className="pr-6 text-right">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="cursor-pointer gap-1.5"
+                              onClick={() => setViewPayment(payment)}
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                              View
+                            </Button>
                           </TableCell>
                         </TableRow>
                       )
@@ -599,8 +679,8 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
             <AlertDialogTitle>Mark batch as closed?</AlertDialogTitle>
             <AlertDialogDescription>
               Closing <strong>{batch.code}</strong> locks the period and its
-              purchase orders. You'll then be able to record payments against
-              this batch.
+              invoices. You'll then be able to record payments against this
+              batch.
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -642,6 +722,25 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <InvoiceViewDialog
+        key={viewInvoiceId ?? "none"}
+        open={viewInvoiceId !== null}
+        onOpenChange={(open) => {
+          if (!open) setViewInvoiceId(null)
+        }}
+        invoiceId={viewInvoiceId}
+        onSuccess={refresh}
+      />
+
+      <PaymentRecordViewDialog
+        open={viewPayment !== null}
+        onOpenChange={(open) => {
+          if (!open) setViewPayment(null)
+        }}
+        payment={viewPayment}
+        batchCode={batch.code}
+      />
     </div>
   )
 }

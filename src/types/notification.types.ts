@@ -12,6 +12,7 @@ export type NotificationType =
   | "employee_added"
   | "employee_status_changed"
   | "cash_disbursement"
+  | "cash_return"
   | "purchase_order_pending"
   | "purchase_order_approved"
   | "purchase_order_declined"

@@ -23,13 +23,22 @@ const RoleDialog = ({ employee, setOpen, open }: Props) => {
     return `${firstName?.charAt(0) ?? ""}${lastName?.charAt(0) ?? ""}`.toUpperCase()
   }
 
+  // Turn "can.manage.purchase.orders" into "Manage Purchase Orders".
+  const humanizePermission = (name: string) =>
+    name
+      .replace(/^can[._]/, "")
+      .split(/[._]/)
+      .filter(Boolean)
+      .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+      .join(" ")
+
   const roles = employee.user?.roles ?? []
   const permissions = employee.user?.permissions ?? []
   const fullName = `${employee.f_name ?? ""} ${employee.l_name ?? ""}`.trim()
 
   return (
     <Dialog open={open} onOpenChange={() => setOpen(false)}>
-      <DialogContent className="!w-fit max-w-[90vw] min-w-[360px] gap-0 overflow-hidden p-0 sm:!max-w-none">
+      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
         <DialogHeader className="sr-only">
           <DialogTitle>Employee Profile</DialogTitle>
           <DialogDescription>
@@ -38,7 +47,7 @@ const RoleDialog = ({ employee, setOpen, open }: Props) => {
         </DialogHeader>
 
         {/* Hero header */}
-        <div className="relative bg-muted/40 px-6 pt-8 pb-6">
+        <div className="relative shrink-0 bg-muted/40 px-6 pt-8 pb-6">
           <div className="flex items-start gap-4">
             <Avatar className="h-16 w-16 shrink-0 ring-4 ring-background">
               <AvatarFallback className="bg-primary text-lg font-semibold text-primary-foreground">
@@ -81,10 +90,10 @@ const RoleDialog = ({ employee, setOpen, open }: Props) => {
           )}
         </div>
 
-        <Separator />
+        <Separator className="shrink-0" />
 
         {/* Body */}
-        <div className="space-y-6 px-6 py-6">
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain px-6 py-6">
           {/* Roles */}
           <section className="space-y-3">
             <div className="flex items-center justify-between gap-6">
@@ -123,39 +132,32 @@ const RoleDialog = ({ employee, setOpen, open }: Props) => {
                 <Key className="h-3.5 w-3.5" />
                 Permissions
               </h3>
-              <span className="text-xs text-muted-foreground">
+              <Badge
+                variant="secondary"
+                className="rounded-full px-2 font-mono text-[11px] tabular-nums"
+              >
                 {permissions.length}
-              </span>
+              </Badge>
             </div>
 
             {permissions.length > 0 ? (
-              permissions.length > 1 ? (
-                <div className="grid grid-cols-[max-content_max-content] gap-x-6 gap-y-2.5">
-                  {permissions.map((permission, index) => (
-                    <Badge
-                      key={index}
-                      variant="outline"
-                      className="w-fit gap-2 rounded-full border-border/60 bg-background px-4 py-2 text-sm"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" />
-                      {permission.name}
-                    </Badge>
-                  ))}
-                </div>
-              ) : (
-                <div className="flex flex-wrap gap-2">
-                  {permissions.map((permission, index) => (
-                    <Badge
-                      key={index}
-                      variant="outline"
-                      className="gap-2 rounded-full border-border/60 bg-background px-4 py-2 text-sm"
-                    >
-                      <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-primary" />
-                      {permission.name}
-                    </Badge>
-                  ))}
-                </div>
-              )
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                {permissions.map((permission, index) => (
+                  <div
+                    key={index}
+                    className="flex items-start gap-3 rounded-lg border border-emerald-200/70 bg-emerald-50/60 p-3 transition-colors hover:bg-emerald-50 dark:border-emerald-500/20 dark:bg-emerald-950/30 dark:hover:bg-emerald-950/45"
+                  >
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-400">
+                      <CheckCircle2 className="h-4 w-4" />
+                    </span>
+                    <div className="min-w-0">
+                      <p className="text-sm leading-tight font-medium break-words text-foreground">
+                        {humanizePermission(permission.name)}
+                      </p>
+                    </div>
+                  </div>
+                ))}
+              </div>
             ) : (
               <p className="rounded-lg border border-dashed border-border/60 bg-muted/30 px-3 py-4 text-center text-sm text-muted-foreground italic">
                 No permissions assigned
@@ -164,10 +166,10 @@ const RoleDialog = ({ employee, setOpen, open }: Props) => {
           </section>
         </div>
 
-        <Separator />
+        <Separator className="shrink-0" />
 
         {/* Footer stats */}
-        <div className="grid grid-cols-2 bg-muted/40">
+        <div className="grid shrink-0 grid-cols-2 bg-muted/40">
           <div className="flex flex-col items-center justify-center gap-0.5 border-r border-border/60 py-4">
             <span className="text-2xl leading-none font-semibold text-foreground">
               {roles.length}

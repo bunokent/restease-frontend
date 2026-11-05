@@ -159,7 +159,9 @@ export function CreateReturnSlipFormDialog({
 
   const deliveryLabel =
     delivery?.delivery_number ||
-    (delivery?.delivery_source === "internal" && delivery.rider
+    (delivery &&
+    delivery.delivery_source === "in_house" &&
+    delivery.rider
       ? [delivery.rider.f_name, delivery.rider.l_name]
           .filter(Boolean)
           .join(" ")
@@ -294,9 +296,9 @@ export function CreateReturnSlipFormDialog({
   return (
     <>
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="max-h-[90vh] gap-0 overflow-hidden p-0 sm:max-w-6xl">
+        <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-6xl">
           {/* ─── Header ─── */}
-          <DialogHeader className="relative border-b bg-gradient-to-b from-muted/60 to-muted/20 px-6 py-5 text-left">
+          <DialogHeader className="relative shrink-0 border-b bg-gradient-to-b from-muted/60 to-muted/20 px-6 py-5 text-left">
             <div className="flex items-start gap-3">
               <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary/10">
                 <RotateCcw className="h-5 w-5 text-primary" />
@@ -341,7 +343,7 @@ export function CreateReturnSlipFormDialog({
           </DialogHeader>
 
           {/* ─── Body ─── */}
-          <div className="max-h-[65vh] space-y-5 overflow-y-auto px-6 py-5">
+          <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
             {loading && (
               <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
                 <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -704,12 +706,11 @@ export function CreateReturnSlipFormDialog({
           </div>
 
           {/* ─── Footer ─── */}
-          <DialogFooter className="border-t bg-muted/30 px-6">
+          <DialogFooter className="shrink-0 border-t bg-muted/30 px-6">
             <Button
               variant="outline"
               onClick={() => onOpenChange(false)}
               disabled={saving}
-              className="mb-4"
             >
               Cancel
             </Button>

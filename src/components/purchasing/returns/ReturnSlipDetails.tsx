@@ -167,6 +167,9 @@ export function ReturnSlipDetails({
   const preparedBy = returnSlip.prepared_by
   const { user } = useAuth()
 
+  // Administrators have view-only access to returns.
+  const canManage = user?.active_role === "property_custodian"
+
   const [openUpdate, setOpenUpdate] = useState(false)
   const [openRefund, setOpenRefund] = useState(false)
   const [refundItemID, setRefundItemID] = useState<string | null>(null)
@@ -390,23 +393,25 @@ export function ReturnSlipDetails({
                 </span>
               </Button>
 
-              <Button
-                onClick={() => setOpenUpdate(true)}
-                disabled={isUpdateLocked}
-                title={
-                  isUpdateLocked
-                    ? "This return slip can no longer be updated because a refund or replacement delivery has been recorded."
-                    : undefined
-                }
-                className={cn(
-                  "group h-11 w-full gap-2 rounded-lg border-0 text-sm font-semibold shadow-md transition-all active:scale-[0.98]",
-                  "bg-gradient-to-br from-primary via-primary to-primary/90 text-primary-foreground",
-                  "hover:from-primary/95 hover:via-primary/90 hover:to-primary/80 hover:shadow-lg"
-                )}
-              >
-                <Pencil className="h-4 w-4 shrink-0 transition-transform group-hover:-rotate-12" />
-                <span className="truncate">Update Return Slip</span>
-              </Button>
+              {canManage && (
+                <Button
+                  onClick={() => setOpenUpdate(true)}
+                  disabled={isUpdateLocked}
+                  title={
+                    isUpdateLocked
+                      ? "This return slip can no longer be updated because a refund or replacement delivery has been recorded."
+                      : undefined
+                  }
+                  className={cn(
+                    "group h-11 w-full gap-2 rounded-lg border-0 text-sm font-semibold shadow-md transition-all active:scale-[0.98]",
+                    "bg-gradient-to-br from-primary via-primary to-primary/90 text-primary-foreground",
+                    "hover:from-primary/95 hover:via-primary/90 hover:to-primary/80 hover:shadow-lg"
+                  )}
+                >
+                  <Pencil className="h-4 w-4 shrink-0 transition-transform group-hover:-rotate-12" />
+                  <span className="truncate">Update Return Slip</span>
+                </Button>
+              )}
             </div>
           </div>
 
@@ -546,7 +551,7 @@ export function ReturnSlipDetails({
             </div>
 
             <div className="flex items-center gap-2">
-              {tab === "refund" && (
+              {canManage && tab === "refund" && (
                 <Button
                   onClick={() => openRefundFor(null)}
                   className={cn(
@@ -560,7 +565,7 @@ export function ReturnSlipDetails({
                 </Button>
               )}
 
-              {tab === "replace" && (
+              {canManage && tab === "replace" && (
                 <Button
                   onClick={() => openRecordDelivery(null)}
                   className={cn(
@@ -618,7 +623,6 @@ export function ReturnSlipDetails({
                           Amount
                         </TableHead>
                         <TableHead className="w-[14%]">Reason</TableHead>
-                        <TableHead className="w-[10%]">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -626,8 +630,6 @@ export function ReturnSlipDetails({
                         const itemDetail = itemDetailOf(item)
                         const itemHrefValue = itemHref(itemDetail?.id, itemDetail)
                         const returnQty = Number(item.quantity ?? 0)
-                        const isDone =
-                          item.resolution_status?.toLowerCase() === "refunded"
 
                         return (
                           <TableRow key={item.id}>
@@ -647,12 +649,24 @@ export function ReturnSlipDetails({
                             </TableCell>
 
                             <TableCell className="align-top">
-                              {item.receipt_number ? (
+                              {item.receipt_number || item.receipt_url ? (
                                 <span className="inline-flex items-center gap-1.5 font-mono text-sm text-muted-foreground">
                                   <Receipt className="h-3.5 w-3.5 shrink-0" />
-                                  <span className="break-all">
-                                    {item.receipt_number}
-                                  </span>
+                                  {item.receipt_url ? (
+                                    <a
+                                      href={item.receipt_url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 break-all text-primary hover:underline"
+                                    >
+                                      {item.receipt_number || "View receipt"}
+                                      <ExternalLink className="h-3 w-3 shrink-0" />
+                                    </a>
+                                  ) : (
+                                    <span className="break-all">
+                                      {item.receipt_number}
+                                    </span>
+                                  )}
                                 </span>
                               ) : (
                                 <span className="text-xs text-muted-foreground">
@@ -684,30 +698,6 @@ export function ReturnSlipDetails({
                                 </span>
                               )}
                             </TableCell>
-
-                            <TableCell className="align-top">
-                              {isDone ? (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => openRefundFor(item.id)}
-                                  className="gap-1.5"
-                                >
-                                  <Pencil className="h-3.5 w-3.5" />
-                                  Edit
-                                </Button>
-                              ) : (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => openRefundFor(item.id)}
-                                  className="gap-1.5 border-emerald-500/50 text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
-                                >
-                                  <Wallet className="h-3.5 w-3.5" />
-                                  Record Refund
-                                </Button>
-                              )}
-                            </TableCell>
                           </TableRow>
                         )
                       })}
@@ -715,7 +705,7 @@ export function ReturnSlipDetails({
                       {refundItems.length === 0 && (
                         <TableRow>
                           <TableCell
-                            colSpan={7}
+                            colSpan={6}
                             className="h-32 text-center text-muted-foreground"
                           >
                             <div className="flex flex-col items-center justify-center gap-2">
@@ -753,7 +743,6 @@ export function ReturnSlipDetails({
                           Replacement Delivery
                         </TableHead>
                         <TableHead className="w-[18%]">Reason</TableHead>
-                        <TableHead className="w-[16%]">Actions</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -765,10 +754,6 @@ export function ReturnSlipDetails({
                         const linkedDeliveryItems = item.delivery_items ?? []
                         const replacedQty = linkedDeliveryItems.reduce(
                           (sum, di) => sum + (Number(di.quantity) || 0),
-                          0
-                        )
-                        const remainingQty = Math.max(
-                          returnQty - replacedQty,
                           0
                         )
 
@@ -841,18 +826,20 @@ export function ReturnSlipDetails({
                                           </p>
                                         </div>
 
-                                        <Button
-                                          variant="ghost"
-                                          size="sm"
-                                          aria-label="Edit replacement delivery"
-                                          title="Edit replacement delivery"
-                                          onClick={() =>
-                                            openEditDelivery(delivery.id)
-                                          }
-                                          className="h-7 shrink-0 px-2"
-                                        >
-                                          <Pencil className="h-3.5 w-3.5" />
-                                        </Button>
+                                        {canManage && (
+                                          <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            aria-label="Edit replacement delivery"
+                                            title="Edit replacement delivery"
+                                            onClick={() =>
+                                              openEditDelivery(delivery.id)
+                                            }
+                                            className="h-7 shrink-0 px-2"
+                                          >
+                                            <Pencil className="h-3.5 w-3.5" />
+                                          </Button>
+                                        )}
                                       </div>
                                     )
                                   })}
@@ -871,24 +858,6 @@ export function ReturnSlipDetails({
                                 </span>
                               )}
                             </TableCell>
-
-                            <TableCell className="align-top">
-                              {remainingQty > 0 ? (
-                                <Button
-                                  variant="outline"
-                                  size="sm"
-                                  onClick={() => openRecordDelivery(item.id)}
-                                  className="gap-1.5 border-sky-500/50 text-sky-700 hover:bg-sky-50 dark:text-sky-400 dark:hover:bg-sky-950/40"
-                                >
-                                  <Truck className="h-3.5 w-3.5" />
-                                  Record Delivery
-                                </Button>
-                              ) : (
-                                <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">
-                                  Fully replaced
-                                </span>
-                              )}
-                            </TableCell>
                           </TableRow>
                         )
                       })}
@@ -896,7 +865,7 @@ export function ReturnSlipDetails({
                       {replaceItems.length === 0 && (
                         <TableRow>
                           <TableCell
-                            colSpan={6}
+                            colSpan={5}
                             className="h-32 text-center text-muted-foreground"
                           >
                             <div className="flex flex-col items-center justify-center gap-2">

@@ -38,16 +38,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table.tsx"
-import { Checkbox } from "@/components/ui/checkbox.tsx"
-
 import {
   fetchPurchasePaymentForm,
   recordPurchaseOrderPayment,
 } from "@/services/purchasing.service.ts"
-import type {
-  PurchasePaymentForm,
-  PurchasePaymentFormItem,
-} from "@/types/purchasing.type.ts"
+import type { PurchasePaymentForm } from "@/types/purchasing.type.ts"
 import { cn } from "@/lib/utils"
 
 interface Props {
@@ -96,10 +91,10 @@ function FieldFeedback({ error, hint }: { error?: string; hint?: string }) {
 }
 
 /**
- * Records a pay-on-purchase payment against a single order: pick the items to
- * pay for, set the quantity (capped at the remaining payable quantity) at the
- * order's unit price, and attach the receipt. The payment method follows the
- * purchase order — bank details are only captured for non-cash payments.
+ * Records a pay-on-purchase payment against a single order. The full delivered
+ * quantity of every item is paid for in one go at the order's unit price, so
+ * there is nothing to select or edit — just attach the receipt. The payment
+ * method follows the purchase order.
  */
 const RecordPurchaseOrderPaymentDialog = ({
   open,
@@ -114,7 +109,6 @@ const RecordPurchaseOrderPaymentDialog = ({
   const [submitting, setSubmitting] = useState(false)
   const [errors, setErrors] = useState<Record<string, string[]> | null>(null)
 
-  const [selected, setSelected] = useState<Record<number, boolean>>({})
   const [quantities, setQuantities] = useState<Record<number, string>>({})
 
   const [receiptNumber, setReceiptNumber] = useState("")
@@ -140,11 +134,6 @@ const RecordPurchaseOrderPaymentDialog = ({
         }
 
         setForm(data)
-        setSelected(
-          Object.fromEntries(
-            data.items.map((item) => [item.id, item.remaining_quantity > 0])
-          )
-        )
         setQuantities(
           Object.fromEntries(
             data.items.map((item) => [
@@ -156,7 +145,10 @@ const RecordPurchaseOrderPaymentDialog = ({
         setReceiptNumber("")
         setReceiptFile(null)
         setReference("")
-        setPaidAt(today())
+        // Default to today, but never after the delivery date.
+        const deliveryLimit = data.purchase_order?.delivery_date
+        const t = today()
+        setPaidAt(deliveryLimit && deliveryLimit < t ? deliveryLimit : t)
         setNotes("")
       })
       .catch(() => {
@@ -176,23 +168,22 @@ const RecordPurchaseOrderPaymentDialog = ({
   const rows = useMemo(
     () =>
       (form?.items ?? []).map((item) => {
-        const checked = !!selected[item.id]
         const qty = number(quantities[item.id] ?? "")
         // The unit price comes from the purchase order and is not editable.
         const unitCost = item.unit_price
         return {
           item,
-          checked,
           qty,
           unitCost,
           lineTotal: qty * unitCost,
           isDiscrete: isDiscreteUnit(item.unit),
         }
       }),
-    [form, selected, quantities]
+    [form, quantities]
   )
 
-  const selectedRows = rows.filter((row) => row.checked)
+  // The full delivered quantity is paid for in one go — no per-item selection.
+  const selectedRows = rows.filter((row) => row.item.remaining_quantity > 0)
 
   // Server line errors are keyed by the order of the submitted lines, which is
   // the selected rows in table order.
@@ -210,21 +201,11 @@ const RecordPurchaseOrderPaymentDialog = ({
   const overRemaining = total > remainingBalance
   const overAvailable = total > availableBalance
 
-  function toggleItem(item: PurchasePaymentFormItem, checked: boolean) {
-    setSelected((prev) => ({ ...prev, [item.id]: checked }))
-    if (checked) {
-      setQuantities((prev) => ({
-        ...prev,
-        [item.id]: prev[item.id] || String(item.remaining_quantity || ""),
-      }))
-    }
-  }
-
   function validateLocally(): boolean {
     const localErrors: Record<string, string[]> = {}
 
     if (selectedRows.length === 0) {
-      localErrors.lines = ["Select at least one item to pay for."]
+      localErrors.lines = ["There is nothing delivered to pay for yet."]
     }
 
     selectedRows.forEach((row, index) => {
@@ -242,6 +223,12 @@ const RecordPurchaseOrderPaymentDialog = ({
         ]
       }
     })
+
+    if (po?.delivery_date && paidAt && paidAt > po.delivery_date) {
+      localErrors.paid_at = [
+        "The payment date cannot be later than the delivery date.",
+      ]
+    }
 
     if (!receiptNumber.trim()) {
       localErrors.receipt_number = ["The receipt number is required."]
@@ -437,7 +424,7 @@ const RecordPurchaseOrderPaymentDialog = ({
                 <div className="flex items-center justify-between">
                   <h3 className="text-sm font-semibold">Items</h3>
                   <span className="text-xs text-muted-foreground">
-                    {selectedRows.length} selected
+                    {selectedRows.length} item{selectedRows.length === 1 ? "" : "s"}
                   </span>
                 </div>
 
@@ -445,8 +432,7 @@ const RecordPurchaseOrderPaymentDialog = ({
                   <Table>
                     <TableHeader>
                       <TableRow className="bg-muted/50 hover:bg-muted/50">
-                        <TableHead className="w-10 pl-4"></TableHead>
-                        <TableHead>Item</TableHead>
+                        <TableHead className="pl-4">Item</TableHead>
                         <TableHead className="text-right">Remaining</TableHead>
                         <TableHead className="w-28 text-right">
                           Quantity
@@ -461,7 +447,7 @@ const RecordPurchaseOrderPaymentDialog = ({
                       {rows.length === 0 ? (
                         <TableRow>
                           <TableCell
-                            colSpan={6}
+                            colSpan={5}
                             className="h-24 text-center text-sm text-muted-foreground"
                           >
                             This purchase order has no items.
@@ -477,21 +463,9 @@ const RecordPurchaseOrderPaymentDialog = ({
                           return (
                             <TableRow
                               key={row.item.id}
-                              className={cn(
-                                "transition-colors",
-                                row.checked && "bg-primary/[0.03]"
-                              )}
+                              className="transition-colors"
                             >
                               <TableCell className="pl-4 align-top">
-                                <Checkbox
-                                  checked={row.checked}
-                                  onCheckedChange={(value) =>
-                                    toggleItem(row.item, !!value)
-                                  }
-                                  aria-label={`Include ${row.item.name ?? "item"}`}
-                                />
-                              </TableCell>
-                              <TableCell className="align-top">
                                 <div className="flex items-center gap-2">
                                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                                     <Package className="h-3.5 w-3.5" />
@@ -513,30 +487,15 @@ const RecordPurchaseOrderPaymentDialog = ({
                                 {row.item.unit ? ` ${row.item.unit}` : ""}
                               </TableCell>
                               <TableCell className="align-top text-right">
-                                <Input
-                                  type="number"
-                                  min={row.isDiscrete ? "1" : "0.01"}
-                                  step={row.isDiscrete ? "1" : "0.01"}
-                                  max={row.item.remaining_quantity}
-                                  value={quantities[row.item.id] ?? ""}
-                                  onChange={(e) =>
-                                    setQuantities((prev) => ({
-                                      ...prev,
-                                      [row.item.id]: e.target.value,
-                                    }))
-                                  }
-                                  disabled={!row.checked || submitting}
-                                  aria-invalid={!!rowError}
-                                  className={cn(
-                                    "h-9 text-right tabular-nums",
-                                    rowError &&
-                                      "border-destructive focus-visible:ring-destructive/30"
-                                  )}
-                                />
-                                {/*
-                                 * Always reserve the feedback line's height so
-                                 * showing an error never shifts the row.
-                                 */}
+                                {/* Quantity is fixed at what is still payable. */}
+                                <div className="flex h-9 items-center justify-end font-mono text-sm tabular-nums text-muted-foreground">
+                                  {row.item.remaining_quantity}
+                                  {row.item.unit ? (
+                                    <span className="ml-1 text-xs">
+                                      {row.item.unit}
+                                    </span>
+                                  ) : null}
+                                </div>
                                 <p
                                   className={cn(
                                     "mt-1 min-h-[0.875rem] text-right text-[10px] leading-[0.875rem] break-words",
@@ -558,7 +517,7 @@ const RecordPurchaseOrderPaymentDialog = ({
                                 </p>
                               </TableCell>
                               <TableCell className="align-top pr-4 text-right font-mono text-sm font-semibold tabular-nums">
-                                {money(row.checked ? row.lineTotal : 0)}
+                                {money(row.lineTotal)}
                               </TableCell>
                             </TableRow>
                           )
@@ -571,7 +530,7 @@ const RecordPurchaseOrderPaymentDialog = ({
                 {errors?.lines && (
                   <p className="text-xs text-red-500">{errors.lines[0]}</p>
                 )}
-                <FieldFeedback hint="Quantities are capped at what has been delivered (net of returns)." />
+                <FieldFeedback hint="The full delivered quantity is settled in this one payment." />
               </section>
 
               {/* Summary — tax and shipping are the order's, read-only. */}
@@ -650,11 +609,20 @@ const RecordPurchaseOrderPaymentDialog = ({
                         id="paid_at"
                         type="date"
                         value={paidAt}
+                        max={po?.delivery_date ?? undefined}
                         onChange={(e) => setPaidAt(e.target.value)}
                         disabled={submitting}
                         className="pl-10"
                       />
                     </div>
+                    {po?.delivery_date ? (
+                      <p className="text-[11px] text-muted-foreground">
+                        On or before the delivery date ({po.delivery_date}).
+                      </p>
+                    ) : null}
+                    {errors?.paid_at ? (
+                      <p className="text-xs text-red-500">{errors.paid_at[0]}</p>
+                    ) : null}
                   </div>
                 </div>
 

@@ -172,7 +172,10 @@ const PayslipDetails = () => {
   // Finalizing locks the payslip and assigns its numbers; until then it is
   // still a draft that can be adjusted.
   const canFinalize = payslip.status === "draft"
-  const canMarkPaid = payslip.status === "finalized"
+  // Payslips may only be settled once the period's cash is disbursed.
+  const canMarkPaid =
+    payslip.status === "finalized" &&
+    !!period?.disbursement_request?.disbursed_at
   // The download unlocks on finalize; once the payslip is settled (paid) the
   // acknowledgement has been issued physically, so the button goes away.
   const canDownload = payslip.status === "finalized"

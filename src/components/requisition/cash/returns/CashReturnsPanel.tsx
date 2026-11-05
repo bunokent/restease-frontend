@@ -1,10 +1,27 @@
 import { useCallback, useEffect, useState } from "react"
-import { Banknote, CalendarRange, PhilippinePeso, RotateCcw } from "lucide-react"
+import {
+  Banknote,
+  CalendarRange,
+  CheckCircle2,
+  Loader2,
+  PhilippinePeso,
+  RotateCcw,
+} from "lucide-react"
 import { toast } from "sonner"
 
 import { Badge } from "@/components/ui/badge"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 
-import { fetchCashReturns } from "@/services/requisition.service"
+import { fetchCashReturns, receiveCashReturn } from "@/services/requisition.service"
 import type { CashReturn, CashReturnPagination } from "@/types/requisition.type"
 import { cn } from "@/lib/utils"
 
@@ -68,6 +85,8 @@ export default function CashReturnsPanel({
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(1)
   const [viewReturn, setViewReturn] = useState<CashReturn | null>(null)
+  const [confirmReceive, setConfirmReceive] = useState<CashReturn | null>(null)
+  const [receiving, setReceiving] = useState(false)
 
   // No synchronous state update here — the first paint already shows the
   // loading row, and later fetches keep the existing rows on screen.
@@ -92,6 +111,22 @@ export default function CashReturnsPanel({
     // eslint-disable-next-line react-hooks/set-state-in-effect
     load()
   }, [load])
+
+  const handleReceive = async () => {
+    if (!confirmReceive) return
+    setReceiving(true)
+    try {
+      await receiveCashReturn(confirmReceive.id)
+      toast.success("Cash return marked as received.")
+      setConfirmReceive(null)
+      load()
+    } catch (error) {
+      console.error(error)
+      toast.error("Failed to mark the cash return as received.")
+    } finally {
+      setReceiving(false)
+    }
+  }
 
   const stats = data?.stats
 
@@ -155,8 +190,59 @@ export default function CashReturnsPanel({
           setSearch(term)
         }}
         onView={setViewReturn}
+        onReceive={setConfirmReceive}
         onPageChange={setPage}
       />
+
+      <AlertDialog
+        open={confirmReceive !== null}
+        onOpenChange={(open) => {
+          if (!open && !receiving) setConfirmReceive(null)
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+              Confirm cash received?
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Mark{" "}
+              <strong className="font-mono">
+                {confirmReceive?.return_number}
+              </strong>{" "}
+              as received. This stamps you as the receiver and sets the received
+              date — it can't be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              className="cursor-pointer"
+              disabled={receiving}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault()
+                handleReceive()
+              }}
+              disabled={receiving}
+              className="cursor-pointer bg-emerald-600 text-white hover:bg-emerald-700"
+            >
+              {receiving ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Saving…
+                </>
+              ) : (
+                "Yes, received"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <CashReturnViewDialog
         open={viewReturn !== null}

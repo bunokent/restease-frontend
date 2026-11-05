@@ -65,6 +65,7 @@ export function PaymentBatchTable({
   onRecordPayment,
 }: PaymentBatchTableProps) {
   const { user } = useAuth()
+  const isAdmin = user?.active_role === "admin"
   const roleSegment =
     user?.active_role === "property_custodian" ? "pc" : user?.active_role
 
@@ -309,8 +310,12 @@ export function PaymentBatchTable({
                           </Button>
                         )}
 
-                        {batch.status === "closed" &&
+                        {isAdmin &&
+                          batch.status === "closed" &&
                           remaining > 0 &&
+                          !!batch.due_date &&
+                          batch.late_rate_percent !== null &&
+                          batch.late_rate_percent !== undefined &&
                           onRecordPayment && (
                             <Button
                               size="sm"

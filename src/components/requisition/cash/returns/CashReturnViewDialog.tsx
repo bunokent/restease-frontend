@@ -5,7 +5,6 @@ import {
   CalendarDays,
   CreditCard,
   Download,
-  Hash,
   Loader2,
   RotateCcw,
   Tag,
@@ -27,7 +26,7 @@ import { downloadCashReturnForm } from "@/services/requisition.service"
 import type { CashReturn } from "@/types/requisition.type"
 import { useAuth } from "@/contexts/AuthContext"
 
-import { cashStatusStyle, dateTime, employeeName, money, shortDate } from "../constants"
+import { employeeName, money, shortDate } from "../constants"
 import { cn } from "@/lib/utils"
 
 interface Props {
@@ -79,9 +78,7 @@ const CashReturnViewDialog = ({ open, onOpenChange, cashReturn }: Props) => {
 
   const disbursement = cashReturn.cash_disbursement ?? null
   const purchaseOrder = disbursement?.purchase_order ?? null
-  const status = disbursement
-    ? cashStatusStyle(disbursement.status, "disbursement")
-    : null
+  const isReceived = (cashReturn.status ?? "issued").toLowerCase() === "received"
 
   const isAdmin = user?.active_role === "admin"
   const parentHref = !disbursement
@@ -128,17 +125,18 @@ const CashReturnViewDialog = ({ open, onOpenChange, cashReturn }: Props) => {
               </div>
             </div>
 
-            {status && (
-              <Badge
-                variant="outline"
-                className={cn(
-                  "shrink-0 gap-1.5 rounded-full text-xs font-medium",
-                  status.className
-                )}
-              >
-                {status.label}
-              </Badge>
-            )}
+            <Badge
+              variant="outline"
+              className={cn(
+                "shrink-0 gap-1.5 rounded-full text-xs font-semibold capitalize",
+                isReceived
+                  ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                  : "border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+              )}
+            >
+              <span className="h-1.5 w-1.5 rounded-full bg-current" />
+              {isReceived ? "Received" : "Issued"}
+            </Badge>
           </div>
 
           {/* Amount hero */}
@@ -170,19 +168,23 @@ const CashReturnViewDialog = ({ open, onOpenChange, cashReturn }: Props) => {
                 value={
                   cashReturn.received_by
                     ? `${employeeName(cashReturn.received_by)} · Admin`
-                    : "—"
+                    : "Pending"
                 }
                 icon={User}
               />
               <Row
-                label="Date returned"
-                value={shortDate(cashReturn.returned_at)}
+                label="Issued on"
+                value={shortDate(cashReturn.issued_date)}
                 icon={CalendarDays}
               />
               <Row
-                label="Recorded"
-                value={dateTime(cashReturn.created_at)}
-                icon={Hash}
+                label="Received on"
+                value={
+                  cashReturn.returned_at
+                    ? shortDate(cashReturn.returned_at)
+                    : "—"
+                }
+                icon={CalendarDays}
               />
             </div>
           </section>

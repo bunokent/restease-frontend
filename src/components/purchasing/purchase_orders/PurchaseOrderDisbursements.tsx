@@ -75,7 +75,7 @@ export default function PurchaseOrderDisbursements({
     (request.status === "pending" || request.status === "returned")
 
   return (
-    <Card className="gap-0 overflow-hidden py-0">
+    <Card className="gap-0 overflow-hidden pt-4">
       <CardHeader className="border-b px-6">
         <CardTitle className="flex items-center gap-2 text-base font-semibold">
           <Banknote className="h-4 w-4 text-primary" />

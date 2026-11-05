@@ -152,7 +152,9 @@ export function RecordReturnDeliveryFormDialog({
           setDeliveryNumber(currentDelivery.delivery_number ?? "")
           setDeliveryPerson(currentDelivery.delivery_person ?? "")
           setDeliverySource(
-            (currentDelivery.delivery_source as DeliverySource) ?? "supplier"
+            currentDelivery.delivery_source === "in_house"
+              ? "in_house"
+              : "supplier"
           )
           setEmployeeId(currentDelivery.employee_id ?? "")
           setDeliveredAt(currentDelivery.delivered_at ?? null)
@@ -314,7 +316,7 @@ export function RecordReturnDeliveryFormDialog({
 
     const deliveryFields = {
       delivery_source: deliverySource,
-      employee_id: deliverySource === "internal" ? employeeId || null : null,
+      employee_id: deliverySource === "in_house" ? employeeId || null : null,
       delivery_number: deliverySource === "supplier" ? deliveryNumber : null,
       delivery_person: deliverySource === "supplier" ? deliveryPerson : null,
     }
@@ -376,9 +378,9 @@ export function RecordReturnDeliveryFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="max-h-[90vh] gap-0 overflow-hidden p-0 sm:max-w-3xl">
+      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
         {/* ─── Header ─── */}
-        <DialogHeader className="relative border-b bg-gradient-to-b from-muted/60 to-muted/20 px-6 py-5 text-left">
+        <DialogHeader className="relative shrink-0 border-b bg-gradient-to-b from-muted/60 to-muted/20 px-6 py-5 text-left">
           <div className="flex items-start gap-3">
             <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-sky-600/10">
               <Truck className="h-5 w-5 text-sky-600 dark:text-sky-400" />
@@ -442,7 +444,7 @@ export function RecordReturnDeliveryFormDialog({
         </DialogHeader>
 
         {/* ─── Body ─── */}
-        <div className="max-h-[60vh] space-y-5 overflow-y-auto px-6 py-5">
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-6 py-5">
           {loading && (
             <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
               <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
@@ -683,12 +685,11 @@ export function RecordReturnDeliveryFormDialog({
         </div>
 
         {/* ─── Footer ─── */}
-        <DialogFooter className="border-t bg-muted/30 px-6 py-4">
+        <DialogFooter className="shrink-0 border-t bg-muted/30 px-6 py-4">
           <Button
             variant="outline"
             onClick={() => close(false)}
             disabled={saving}
-            className="mb-4"
           >
             Cancel
           </Button>
@@ -701,7 +702,7 @@ export function RecordReturnDeliveryFormDialog({
               selectedCount === 0 ||
               hasInvalidQuantity
             }
-            className="mb-4 gap-2 bg-sky-600 text-white hover:bg-sky-700"
+            className="gap-2 bg-sky-600 text-white hover:bg-sky-700"
           >
             {saving && <Loader2 className="h-4 w-4 animate-spin" />}
             <Truck className="h-4 w-4" />

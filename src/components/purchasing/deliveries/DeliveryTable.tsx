@@ -17,6 +17,7 @@ import {
 import { Link, useNavigation } from "react-router-dom"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/contexts/AuthContext"
+import { PropertyCustodianPermission } from "@/constants/Permissions"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import {
   Table,
@@ -93,6 +94,10 @@ export function DeliveryTable({
   const lastSubmittedRef = useRef(initialSearch)
 
   const { user } = useAuth()
+  const canManageDeliveries =
+    user?.permissions?.some(
+      (p) => p.name === PropertyCustodianPermission.CAN_MANAGE_DELIVERIES
+    ) ?? false
   const rolePrefix =
     user?.active_role === "property_custodian"
       ? "pc"
@@ -339,7 +344,7 @@ export function DeliveryTable({
                         <div className="flex items-center gap-2 text-sm">
                           <User className="h-4 w-4 shrink-0 text-muted-foreground" />
                           <span>
-                            {delivery.delivery_source === "internal"
+                            {delivery.delivery_source === "in_house"
                               ? delivery.rider
                                 ? [
                                     delivery.rider.f_name,
@@ -347,7 +352,7 @@ export function DeliveryTable({
                                   ]
                                     .filter(Boolean)
                                     .join(" ")
-                                : "Internal"
+                                : "In-House"
                               : delivery.delivery_person || "—"}
                           </span>
                         </div>
@@ -393,20 +398,22 @@ export function DeliveryTable({
                             </Button>
                           </Link>
 
-                          <Button
-                            size="sm"
-                            className="cursor-pointer"
-                            onClick={() => handleOpenUpdate(delivery)}
-                            disabled={hasReturnSlips}
-                            title={
-                              hasReturnSlips
-                                ? "This delivery can no longer be updated because a return has been created for it."
-                                : undefined
-                            }
-                          >
-                            <Pencil className="mr-1 h-4 w-4" />
-                            Update
-                          </Button>
+                          {canManageDeliveries && (
+                            <Button
+                              size="sm"
+                              className="cursor-pointer"
+                              onClick={() => handleOpenUpdate(delivery)}
+                              disabled={hasReturnSlips}
+                              title={
+                                hasReturnSlips
+                                  ? "This delivery can no longer be updated because a return has been created for it."
+                                  : undefined
+                              }
+                            >
+                              <Pencil className="mr-1 h-4 w-4" />
+                              Update
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>

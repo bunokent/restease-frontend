@@ -119,6 +119,11 @@ export function CreateDeliveryFormDialog({
         if (cancelled) return
         const po = (response?.data ?? response) as PurchaseOrder
         setPurchaseOrder(po)
+        // Pay-on-purchase orders are typically collected by our own rider, so
+        // default the delivery source to In-House for them.
+        setDeliverySource(
+          po.payment_terms === "on_purchase" ? "in_house" : "supplier"
+        )
         setRows(
           (po.purchase_items ?? []).map((item) => ({
             purchase_item_id: item.id,
@@ -206,7 +211,7 @@ export function CreateDeliveryFormDialog({
     const payload: CreateDeliveryRequest = {
       ...data,
       delivery_source: deliverySource,
-      employee_id: deliverySource === "internal" ? employeeId || null : null,
+      employee_id: deliverySource === "in_house" ? employeeId || null : null,
       delivery_person:
         deliverySource === "supplier" ? data.delivery_person : null,
       delivery_number:
@@ -238,7 +243,7 @@ export function CreateDeliveryFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="max-h-[90vh] gap-0 overflow-hidden p-0 sm:max-w-6xl">
+      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-6xl">
         {loading || !purchaseOrder ? (
           <div className="flex h-64 flex-col items-center justify-center gap-3 text-center">
             {loadError ? (
@@ -267,7 +272,7 @@ export function CreateDeliveryFormDialog({
         ) : (
           <>
             {/* ─── Header ─── */}
-            <DialogHeader className="relative border-b bg-gradient-to-b from-muted/60 to-muted/20 px-6 py-5 text-left">
+            <DialogHeader className="relative shrink-0 border-b bg-gradient-to-b from-muted/60 to-muted/20 px-6 py-5 text-left">
               <div className="flex items-start gap-3">
                 <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary/10">
                   <Truck className="h-5 w-5 text-primary" />
@@ -328,7 +333,7 @@ export function CreateDeliveryFormDialog({
             </DialogHeader>
 
             {/* ─── Body ─── */}
-            <div className="max-h-[65vh] space-y-6 overflow-y-auto px-6 py-5">
+            <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-6 py-5">
               {/* Form fields */}
               <div className="rounded-xl border bg-muted/20 p-4">
                 <div className="mb-3 flex items-center gap-2">
@@ -534,13 +539,12 @@ export function CreateDeliveryFormDialog({
             </div>
 
             {/* ─── Footer ─── */}
-            <DialogFooter className="border-t bg-muted/30 px-6 py-4">
+            <DialogFooter className="shrink-0 border-t bg-muted/30 px-6 py-4 pb-6">
               <div className="flex gap-2">
                 <Button
                   variant="outline"
                   onClick={() => close(false)}
                   disabled={submitting}
-                  className="mb-4"
                 >
                   Cancel
                 </Button>

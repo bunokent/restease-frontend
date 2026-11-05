@@ -25,6 +25,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { UpdateReturnSlipFormDialog } from "./UpdateReturnSlipFormDialog"
+import { useAuth } from "@/contexts/AuthContext"
 
 interface ReturnSlipTableProps {
   returnSlips?: ReturnSlipPagination | null
@@ -49,6 +50,10 @@ export function ReturnSlipTable({
   onSearch,
   initialSearch = "",
 }: ReturnSlipTableProps) {
+  const { user } = useAuth()
+  // Administrators view returns read-only.
+  const canManage = user?.active_role === "property_custodian"
+
   const rows = returnSlips?.data ?? []
   const pagination = returnSlips ?? {
     current_page: 1,
@@ -242,6 +247,13 @@ export function ReturnSlipTable({
                       (item.delivery_items?.length ?? 0) > 0
                   )
 
+                  // At least one line is still awaiting resolution.
+                  const hasProcessing = (slip.return_items ?? []).some(
+                    (item) =>
+                      (item.resolution_status ?? "").toLowerCase() ===
+                      "processing"
+                  )
+
                   return (
                     <TableRow
                       key={slip.id}
@@ -293,28 +305,41 @@ export function ReturnSlipTable({
                               variant="ghost"
                               size="sm"
                               className="relative cursor-pointer border border-border/60 bg-muted/60 hover:bg-muted dark:border-border dark:bg-muted/40 dark:hover:bg-muted/70"
+                              title={
+                                hasProcessing
+                                  ? "This return slip has items still processing."
+                                  : undefined
+                              }
                             >
                               <span className="relative inline-flex items-center">
                                 <Eye className="mr-1 h-4 w-4" />
                                 View
                               </span>
+                              {hasProcessing && (
+                                <span
+                                  className="absolute -top-0.5 -right-0.5 h-2.5 w-2.5 rounded-full bg-red-500 ring-2 ring-background"
+                                  aria-hidden
+                                />
+                              )}
                             </Button>
                           </Link>
 
-                          <Button
-                            size="sm"
-                            className="cursor-pointer"
-                            onClick={() => handleOpenUpdate(slip)}
-                            disabled={isUpdateLocked}
-                            title={
-                              isUpdateLocked
-                                ? "This return slip can no longer be updated because a refund or replacement delivery has been recorded."
-                                : undefined
-                            }
-                          >
-                            <Pencil className="mr-1 h-4 w-4" />
-                            Update
-                          </Button>
+                          {canManage && (
+                            <Button
+                              size="sm"
+                              className="cursor-pointer"
+                              onClick={() => handleOpenUpdate(slip)}
+                              disabled={isUpdateLocked}
+                              title={
+                                isUpdateLocked
+                                  ? "This return slip can no longer be updated because a refund or replacement delivery has been recorded."
+                                  : undefined
+                              }
+                            >
+                              <Pencil className="mr-1 h-4 w-4" />
+                              Update
+                            </Button>
+                          )}
                         </div>
                       </TableCell>
                     </TableRow>

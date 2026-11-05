@@ -2,14 +2,7 @@ import { useState } from "react"
 import type { Dispatch, SetStateAction } from "react"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
-import {
-  Banknote,
-  CalendarIcon,
-  Info,
-  Loader2,
-  RotateCcw,
-  Wallet,
-} from "lucide-react"
+import { Banknote, Info, Loader2, RotateCcw, Wallet } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import {
@@ -36,8 +29,6 @@ interface Props {
   onSuccess?: () => void
 }
 
-const today = () => new Date().toISOString().split("T")[0]
-
 function FieldFeedback({ error, hint }: { error?: string; hint?: string }) {
   return (
     <p
@@ -59,7 +50,6 @@ const CashReturnForm = ({ open, setOpen, disbursement, onSuccess }: Props) => {
   const balance = Number(disbursement.balance ?? 0)
 
   const [amount, setAmount] = useState("")
-  const [returnedAt, setReturnedAt] = useState(today())
   const [remarks, setRemarks] = useState("")
   const [errors, setErrors] = useState<Record<string, string[]> | null>(null)
   const [loading, setLoading] = useState(false)
@@ -93,7 +83,6 @@ const CashReturnForm = ({ open, setOpen, disbursement, onSuccess }: Props) => {
     try {
       await createCashReturn(disbursement.id, {
         amount: value,
-        returned_at: returnedAt,
         remarks: remarks.trim() || null,
       })
 
@@ -204,24 +193,6 @@ const CashReturnForm = ({ open, setOpen, disbursement, onSuccess }: Props) => {
               error={errors?.amount?.[0]}
               hint={`Up to ${money(balance)}.`}
             />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="return-date">
-              Return date <span className="text-destructive">*</span>
-            </Label>
-            <div className="relative">
-              <CalendarIcon className="pointer-events-none absolute top-1/2 left-3.5 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                id="return-date"
-                type="date"
-                value={returnedAt}
-                onChange={(e) => setReturnedAt(e.target.value)}
-                disabled={loading}
-                className="h-11 rounded-xl pl-10"
-              />
-            </div>
-            <FieldFeedback error={errors?.returned_at?.[0]} />
           </div>
 
           <div className="space-y-1.5">

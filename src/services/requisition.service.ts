@@ -615,6 +615,14 @@ export async function createCashReturn(
     return response.data.data;
 }
 
+/** Administrator confirms a cash return was received (issued -> received). */
+export async function receiveCashReturn(id: string) {
+    const response = await api.post<{ data: CashReturn }>(
+        `/api/cash-returns/${id}/receive`
+    );
+    return response.data.data;
+}
+
 export async function downloadCashReturnForm(
     id: string,
     returnNumber?: string | null

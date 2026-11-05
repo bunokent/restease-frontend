@@ -9,10 +9,11 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
-import { Button, buttonVariants } from "@/components/ui/button"
+import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Building2,
   CalendarIcon,
@@ -41,7 +42,7 @@ import {
   MoreHorizontal,
 } from "lucide-react"
 import type {
-  PaymentBatch,
+  Invoice,
   PaymentPurchase,
   PurchaseOrder,
   PurchaseItem,
@@ -57,11 +58,13 @@ import { cn } from "@/lib/utils"
 import { Link, useRevalidator } from "react-router-dom"
 import PurchaseOrderUpdates from "./PurchaseOrderUpdates"
 import PurchaseOrderDisbursements from "./PurchaseOrderDisbursements"
+import PurchaseOrderDeliveriesTable from "./PurchaseOrderDeliveriesTable"
 import PurchaseOrderDisbursementViewDialog from "./PurchaseOrderDisbursementViewDialog"
 import PurchaseOrderDisbursementUpdateDialog from "./PurchaseOrderDisbursementUpdateDialog"
 import CreatePurchaseOrderDisbursementDialog from "./CreatePurchaseOrderDisbursementDialog"
 import CancelRemainingDialog from "./CancelRemainingDialog"
 import PurchasePaymentViewDialog from "@/components/purchasing/purchase_payments/PurchasePaymentViewDialog"
+import InvoiceViewDialog from "@/components/purchasing/purchase_payments/InvoiceViewDialog"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -151,6 +154,7 @@ export function PurchaseOrderDetails({
   const [openCreateDisbursement, setOpenCreateDisbursement] = useState(false)
 
   const [viewPayment, setViewPayment] = useState<PaymentPurchase | null>(null)
+  const [viewInvoiceId, setViewInvoiceId] = useState<string | null>(null)
 
   const revalidator = useRevalidator()
   const refresh = () => revalidator.revalidate()
@@ -307,7 +311,30 @@ export function PurchaseOrderDetails({
   const deliveries = PO.deliveries ?? []
   const paymentRecords = PO.payment_purchases ?? []
   const isCredit = PO.payment_terms === "credit"
-  const paymentBatch = PO.payment_batch ?? null
+  const isOnPurchase = PO.payment_terms === "on_purchase"
+
+  // Credit orders raise one invoice per delivery, so the two records are
+  // presented together in a single paginated table.
+  const showCombinedDeliveries = isCredit && deliveries.length > 0
+
+  // Pay-on-purchase orders are normally fulfilled by a single delivery, so it
+  // is surfaced in the hero banner instead of a separate list.
+  const onPurchaseDelivery =
+    isOnPurchase && deliveries.length === 1 ? deliveries[0] : null
+  const onPurchaseDeliveryLabel = onPurchaseDelivery
+    ? onPurchaseDelivery.delivery_source === "in_house"
+      ? [onPurchaseDelivery.rider?.f_name, onPurchaseDelivery.rider?.l_name]
+          .filter(Boolean)
+          .join(" ") || "In-House Delivery"
+      : (onPurchaseDelivery.delivery_number ?? "Delivery")
+    : null
+  const invoices = PO.invoices ?? []
+  const isFullyPaid =
+    isCredit &&
+    invoices.length > 0 &&
+    invoices.every(
+      (invoice: Invoice) => invoice.payment_status?.toLowerCase() === "paid"
+    )
 
   // A purchase order is globally "short" when any of its lines was closed with
   // a shortfall (fulfillment_status = cancelled_remaining).
@@ -318,9 +345,14 @@ export function PurchaseOrderDetails({
   const roleSegment =
     user?.active_role === "property_custodian" ? "pc" : user?.active_role
 
+  // An administrator reviews purchase orders but never mutates them; only the
+  // property custodian records deliveries, raises disbursements and closes
+  // lines short.
+  const isPropertyCustodian = user?.active_role === "property_custodian"
+
   const canCreateDelivery =
     (status === "approved" || status === "partially_delivered") &&
-    user?.active_role === "property_custodian"
+    isPropertyCustodian
 
   const canDownloadPdf = ["approved", "partially_delivered", "completed"].includes(
     status
@@ -332,7 +364,7 @@ export function PurchaseOrderDetails({
   const canCreateDisbursement =
     status === "approved" &&
     PO.payment_terms === "on_purchase" &&
-    user?.active_role === "property_custodian"
+    isPropertyCustodian
 
   return (
     <div className="space-y-6">
@@ -371,6 +403,13 @@ export function PurchaseOrderDetails({
                   Short
                 </Badge>
               )}
+
+              {isFullyPaid && (
+                <Badge className="gap-1.5 rounded-full border-emerald-500/30 bg-emerald-600 text-xs font-medium text-white">
+                  <CheckCircle2 className="h-3 w-3" />
+                  Paid
+                </Badge>
+              )}
             </div>
 
             <div>
@@ -394,6 +433,65 @@ export function PurchaseOrderDetails({
                 </span>
               )}
             </div>
+
+            {(onPurchaseDelivery ||
+              (isOnPurchase && paymentRecords.length > 0)) && (
+              <div className="flex flex-wrap gap-2.5 pt-1">
+                {onPurchaseDelivery && (
+                  <Link
+                    to={`/${roleSegment}/deliveries/${onPurchaseDelivery.id}`}
+                    className="group flex min-w-[210px] items-center gap-3 rounded-xl border border-sky-500/30 bg-gradient-to-r from-sky-500/10 via-sky-500/5 to-transparent px-4 py-3 shadow-sm transition-all hover:border-sky-500/50 hover:from-sky-500/20 hover:shadow-md active:scale-[0.99]"
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-600 ring-1 ring-sky-500/25 dark:text-sky-400">
+                      <Truck className="h-4 w-4" />
+                    </span>
+                    <span className="flex min-w-0 flex-col leading-tight">
+                      <span className="text-[10px] font-semibold tracking-wider text-sky-700/70 uppercase dark:text-sky-400/70">
+                        Delivery
+                      </span>
+                      <span className="truncate font-mono text-sm font-semibold">
+                        {onPurchaseDeliveryLabel}
+                      </span>
+                      <span className="truncate text-[11px] text-muted-foreground">
+                        {formatDateTime(onPurchaseDelivery.delivered_at)}
+                      </span>
+                    </span>
+                    <ChevronRight className="ml-1 h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-sky-600 dark:group-hover:text-sky-400" />
+                  </Link>
+                )}
+
+                {isOnPurchase && paymentRecords.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setViewPayment(paymentRecords[0])}
+                    className="group flex min-w-[210px] cursor-pointer items-center gap-3 rounded-xl border border-emerald-500/30 bg-gradient-to-r from-emerald-500/10 via-emerald-500/5 to-transparent px-4 py-3 text-left shadow-sm transition-all hover:border-emerald-500/50 hover:from-emerald-500/20 hover:shadow-md active:scale-[0.99]"
+                  >
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 ring-1 ring-emerald-500/25 dark:text-emerald-400">
+                      <Receipt className="h-4 w-4" />
+                    </span>
+                    <span className="flex min-w-0 flex-col leading-tight">
+                      <span className="text-[10px] font-semibold tracking-wider text-emerald-700/70 uppercase dark:text-emerald-400/70">
+                        Payment
+                      </span>
+                      <span className="text-sm font-semibold tabular-nums">
+                        {formatCurrency(
+                          Number(paymentRecords[0].amount_paid) || 0
+                        )}
+                      </span>
+                      <span className="truncate text-[11px] text-muted-foreground">
+                        {paymentRecords[0].paid_at
+                          ? format(
+                              new Date(paymentRecords[0].paid_at),
+                              "MMM d, yyyy"
+                            )
+                          : "Recorded"}
+                      </span>
+                    </span>
+                    <Eye className="ml-1 h-4 w-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-emerald-600 dark:group-hover:text-emerald-400" />
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="flex shrink-0 flex-col items-stretch gap-3 sm:flex-row sm:items-start lg:flex-col lg:items-end">
@@ -438,6 +536,7 @@ export function PurchaseOrderDetails({
                   Request Cash Disbursement
                 </Button>
               )}
+
             </div>
 
             <div className="flex w-full flex-col gap-2 sm:w-[300px]">
@@ -829,6 +928,7 @@ export function PurchaseOrderDetails({
                         : null
 
                       const canCancelRemaining =
+                        isPropertyCustodian &&
                         !item.fulfillment_status &&
                         (itemStatus === "approved" ||
                           itemStatus === "partially_delivered")
@@ -1020,17 +1120,30 @@ export function PurchaseOrderDetails({
           </Card>
         </div>
 
+        {!onPurchaseDelivery && (
         <div>
           <div className="mb-4 flex items-baseline justify-between">
             <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
               <Truck className="h-4 w-4 text-muted-foreground" />
-              Deliveries
+              {showCombinedDeliveries
+                ? "Deliveries & Invoices"
+                : isOnPurchase
+                  ? "Delivery"
+                  : "Deliveries"}
             </h2>
             <span className="text-xs text-muted-foreground">
               {deliveries.length}
             </span>
           </div>
 
+          {showCombinedDeliveries ? (
+            <PurchaseOrderDeliveriesTable
+              deliveries={deliveries}
+              invoices={invoices}
+              roleSegment={roleSegment}
+              onViewInvoice={setViewInvoiceId}
+            />
+          ) : (
           <Card className="gap-0 overflow-hidden py-0">
             <CardContent className="p-0">
               {deliveries.length === 0 ? (
@@ -1048,7 +1161,7 @@ export function PurchaseOrderDetails({
               ) : (
                 <div className="divide-y divide-border">
                   {deliveries.map((delivery) => {
-                    const isInternal = delivery.delivery_source === "internal"
+                    const isInHouse = delivery.delivery_source === "in_house"
                     const rider = delivery.rider
                     const riderName = rider
                       ? [rider.f_name, rider.l_name].filter(Boolean).join(" ")
@@ -1061,11 +1174,11 @@ export function PurchaseOrderDetails({
                         className="block px-4 py-3 transition-colors hover:bg-muted/40"
                       >
                         <div className="font-mono text-sm font-semibold">
-                          {isInternal
-                            ? (riderName ?? "Internal delivery")
+                          {isInHouse
+                            ? (riderName ?? "In-House Delivery")
                             : (delivery.delivery_number ?? "—")}
                         </div>
-                        {isInternal && rider?.code ? (
+                        {isInHouse && rider?.code ? (
                           <div className="mt-0.5 text-xs text-muted-foreground">
                             Rider Code: {rider.code}
                           </div>
@@ -1083,31 +1196,137 @@ export function PurchaseOrderDetails({
               )}
             </CardContent>
           </Card>
+          )}
         </div>
+        )}
       </div>
 
-      {/* ─── Payment Records ─── */}
+      {/* ─── Invoices / Payment Records ─── */}
+      {!isOnPurchase && !showCombinedDeliveries && (
       <div>
         <div className="mb-4 flex items-baseline justify-between">
           <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-            <CreditCard className="h-4 w-4 text-muted-foreground" />
-            {isCredit ? "Payment Batch" : "Payment Records"}
+            {isCredit ? (
+              <Receipt className="h-4 w-4 text-muted-foreground" />
+            ) : (
+              <CreditCard className="h-4 w-4 text-muted-foreground" />
+            )}
+            {isCredit ? "Invoices" : "Payment Records"}
           </h2>
-          {!isCredit && (
-            <span className="text-xs text-muted-foreground">
-              {paymentRecords.length} record
-              {paymentRecords.length !== 1 ? "s" : ""}
-            </span>
-          )}
+          <span className="text-xs text-muted-foreground">
+            {isCredit
+              ? `${invoices.length} invoice${invoices.length !== 1 ? "s" : ""}`
+              : `${paymentRecords.length} record${paymentRecords.length !== 1 ? "s" : ""}`}
+          </span>
         </div>
 
         {isCredit ? (
-          <PaymentBatchSummary
-            batch={paymentBatch}
-            roleSegment={roleSegment}
-            formatDate={formatDate}
-            formatCurrency={formatCurrency}
-          />
+          <Card className="gap-0 overflow-hidden py-0">
+            <CardContent className="p-0">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow className="bg-muted/50 hover:bg-muted/50">
+                      <TableHead className="pl-6">Invoice</TableHead>
+                      <TableHead>Delivery</TableHead>
+                      <TableHead>Payment Batch</TableHead>
+                      <TableHead className="text-right">Total</TableHead>
+                      <TableHead className="text-right">Remaining</TableHead>
+                      <TableHead>Status</TableHead>
+                      <TableHead className="pr-6 text-right">Actions</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {invoices.length === 0 ? (
+                      <TableRow>
+                        <TableCell
+                          colSpan={7}
+                          className="h-40 text-center text-muted-foreground"
+                        >
+                          <div className="flex flex-col items-center justify-center gap-3">
+                            <div className="rounded-full bg-muted p-3">
+                              <Receipt
+                                className="h-5 w-5 text-muted-foreground"
+                                strokeWidth={1.5}
+                              />
+                            </div>
+                            <div>
+                              <p className="text-sm font-medium text-foreground">
+                                No invoices yet
+                              </p>
+                              <p className="mt-0.5 text-xs text-muted-foreground">
+                                Record an invoice from each credit delivery.
+                              </p>
+                            </div>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      invoices.map((invoice: Invoice) => {
+                        const invoiceStatus =
+                          invoice.payment_status?.toLowerCase() || "pending"
+                        const isPaid = invoiceStatus === "paid"
+                        const isOngoing = invoiceStatus === "ongoing"
+
+                        return (
+                          <TableRow
+                            key={invoice.id}
+                            className="transition-colors hover:bg-muted/40"
+                          >
+                            <TableCell className="pl-6 font-mono text-xs font-semibold">
+                              {invoice.invoice_number}
+                            </TableCell>
+                            <TableCell className="text-muted-foreground">
+                              {invoice.delivery?.delivery_number ?? "—"}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs">
+                              {invoice.payment_batch?.code ?? "—"}
+                            </TableCell>
+                            <TableCell className="text-right font-medium tabular-nums">
+                              {formatCurrency(Number(invoice.total) || 0)}
+                            </TableCell>
+                            <TableCell className="text-right font-medium tabular-nums">
+                              {formatCurrency(
+                                Number(invoice.remaining_balance) || 0
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              <Badge
+                                variant={
+                                  isPaid
+                                    ? "default"
+                                    : isOngoing
+                                      ? "secondary"
+                                      : "outline"
+                                }
+                                className={cn(
+                                  "capitalize",
+                                  isPaid && "bg-emerald-600 text-white"
+                                )}
+                              >
+                                {invoiceStatus}
+                              </Badge>
+                            </TableCell>
+                            <TableCell className="pr-6 text-right">
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => setViewInvoiceId(invoice.id)}
+                                className="cursor-pointer gap-1.5"
+                              >
+                                <Eye className="h-3.5 w-3.5" />
+                                View
+                              </Button>
+                            </TableCell>
+                          </TableRow>
+                        )
+                      })
+                    )}
+                  </TableBody>
+                </Table>
+              </div>
+            </CardContent>
+          </Card>
         ) : (
         <Card className="gap-0 overflow-hidden py-0">
           <CardContent className="p-0">
@@ -1204,8 +1423,9 @@ export function PurchaseOrderDetails({
         </Card>
         )}
       </div>
+      )}
 
-      {PO.cash_disbursements && (
+      {!isCredit && PO.cash_disbursements && (
         <PurchaseOrderDisbursements
           data={PO.cash_disbursements}
           currentUserId={user?.id}
@@ -1279,120 +1499,17 @@ export function PurchaseOrderDetails({
         poNumber={PO.po_number}
         supplierName={PO.supplier?.name ?? null}
       />
+
+      <InvoiceViewDialog
+        key={viewInvoiceId ?? "none"}
+        open={viewInvoiceId !== null}
+        onOpenChange={(open) => {
+          if (!open) setViewInvoiceId(null)
+        }}
+        invoiceId={viewInvoiceId}
+        onSuccess={refresh}
+      />
     </div>
-  )
-}
-
-function PaymentBatchSummary({
-  batch,
-  roleSegment,
-  formatDate,
-  formatCurrency,
-}: {
-  batch: PaymentBatch | null
-  roleSegment: string | undefined
-  formatDate: (value?: string | null) => string
-  formatCurrency: (value: number) => string
-}) {
-  if (!batch) {
-    return (
-      <Card className="gap-0 overflow-hidden py-0">
-        <CardContent className="flex flex-col items-center justify-center gap-3 p-10 text-center">
-          <div className="rounded-full bg-muted p-3">
-            <CreditCard className="h-5 w-5 text-muted-foreground" strokeWidth={1.5} />
-          </div>
-          <div>
-            <p className="text-sm font-medium text-foreground">
-              Not part of a payment batch yet
-            </p>
-            <p className="mt-0.5 text-xs text-muted-foreground">
-              This credit order will appear here once it is grouped into a
-              payment batch.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
-    )
-  }
-
-  const status = batch.status?.toLowerCase() || "open"
-  const to = `/${roleSegment}/purchase-payments/payment-batches/${batch.id}`
-
-  return (
-    <Card className="gap-0 overflow-hidden py-0">
-      <CardContent className="space-y-5 p-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10">
-              <CreditCard className="h-5 w-5 text-primary" />
-            </div>
-            <div>
-              <p className="text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-                Batch Code
-              </p>
-              <Link
-                to={to}
-                className="font-mono text-lg font-semibold hover:text-primary hover:underline"
-              >
-                {batch.code}
-              </Link>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Badge
-              variant={
-                status === "paid"
-                  ? "default"
-                  : status === "closed"
-                    ? "secondary"
-                    : "outline"
-              }
-              className={cn(
-                "capitalize",
-                status === "paid" && "bg-emerald-600 text-white"
-              )}
-            >
-              {status}
-            </Badge>
-
-            <Link
-              to={to}
-              className={cn(
-                buttonVariants({ variant: "outline", size: "sm" }),
-                "cursor-pointer gap-1.5"
-              )}
-            >
-              <Eye className="h-3.5 w-3.5" />
-              View Batch
-            </Link>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
-          <Stat
-            label="Period"
-            value={`${formatDate(batch.start_date)} – ${formatDate(batch.end_date)}`}
-            icon={CalendarIcon}
-          />
-          <Stat
-            label="Cutoff"
-            value={(batch.cutoff_time ?? "").slice(0, 5) || "—"}
-            icon={ClockIcon}
-          />
-          <Stat
-            label="Total"
-            value={formatCurrency(Number(batch.total) || 0)}
-            icon={Receipt}
-          />
-          <Stat
-            label="Remaining"
-            value={formatCurrency(Number(batch.remaining_balance) || 0)}
-            icon={Wallet}
-          />
-        </div>
-      </CardContent>
-    </Card>
   )
 }
 
