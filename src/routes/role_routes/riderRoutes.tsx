@@ -1,17 +1,14 @@
 import { Navigate, type RouteObject } from "react-router-dom"
-
 import RoleGuard from "@/routes/RoleGuard"
-
 import { LoadingAnimation } from "@/components/LoadingAnimation"
-
 import RiderLayout from "@/layouts/RiderLayout"
-
 import RiderHome from "@/pages/roles/rider/Home"
+import RiderNotifications from "@/pages/roles/rider/Notifications"
 import RiderSettings from "@/pages/roles/rider/Settings"
 import RiderHistory from "@/pages/roles/rider/History"
-import RiderRequest from "@/pages/roles/rider/Request"
+import RiderTrip from "@/pages/roles/rider/Trip"
+import RiderRequest from "@/pages/roles/rider/Request" 
 import RiderAnnouncement from "@/pages/roles/rider/Announcement"
-
 import ErrorBoundary from "@/pages/errors/ErrorBoundary"
 
 export const riderRoutes: RouteObject = {
@@ -23,31 +20,14 @@ export const riderRoutes: RouteObject = {
       element: <RiderLayout />,
       errorElement: <ErrorBoundary />,
       children: [
-        {
-          index: true,
-          element: <Navigate to="home" replace />,
-        },
-
-        {
-          path: "home",
-          Component: RiderHome,
-        },
-        {
-          path: "settings",
-          Component: RiderSettings,
-        },
-        {
-          path: "history",
-          Component: RiderHistory,
-        },
-        {
-          path: "request",
-          Component: RiderRequest,
-        },
-        {
-          path: "announcement",
-          Component: RiderAnnouncement,
-        },
+        { index: true, element: <Navigate to="home" replace /> },
+        { path: "home", Component: RiderHome },
+        { path: "trip", Component: RiderTrip }, 
+        { path: "request", Component: RiderRequest },
+        { path: "announcement", Component: RiderAnnouncement }, 
+        { path: "notifications", Component: RiderNotifications },
+        { path: "history", Component: RiderHistory },
+        { path: "settings", Component: RiderSettings },
       ],
     },
   ],

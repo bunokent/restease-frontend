@@ -1,18 +1,25 @@
 import { Link, useLocation } from "react-router-dom"
 import { useAuth } from "@/contexts/AuthContext"
-import { Home, Truck, Settings, FilePlus2, Megaphone } from "lucide-react"
+import { 
+  Home, 
+  Truck, 
+  Settings, 
+  FilePlus2, 
+  History, 
+  Bell 
+} from "lucide-react"
 import { cn } from "@/lib/utils"
 
 export default function DriverNavbar() {
   const { pathname } = useLocation()
   const { user } = useAuth()
 
-  const role = user?.active_role?.toLowerCase()
+  const role = user?.active_role?.toLowerCase() || "driver"
 
   const navigations = [
     {
       name: "Home",
-      url: `/${role}/home`,
+      url: `/driver`,
       icon: Home,
     },
     {
@@ -26,9 +33,14 @@ export default function DriverNavbar() {
       icon: FilePlus2,
     },
     {
-      name: "Announcement",
-      url: `/${role}/announcement`,
-      icon: Megaphone,
+      name: "History",
+      url: `/${role}/history`,
+      icon: History,
+    },
+    {
+      name: "Notifications",
+      url: `/${role}/notifications`,
+      icon: Bell,
     },
     {
       name: "Settings",
@@ -39,27 +51,29 @@ export default function DriverNavbar() {
 
   return (
     <nav className="fixed right-0 bottom-0 left-0 z-40 border-t bg-background pb-[env(safe-area-inset-bottom)]">
-      <div className="grid h-16 grid-cols-5">
+      {/* ✅ Changed to grid-cols-6 since Announcement is removed */}
+      <div className="grid h-16 grid-cols-6">
         {navigations.map((nav) => {
           const Icon = nav.icon
 
           const active =
-            pathname === nav.url || pathname.startsWith(nav.url + "/")
+            pathname === nav.url ||
+            (nav.url !== `/driver` && pathname.startsWith(nav.url + "/"))
 
           return (
             <Link
               key={nav.name}
               to={nav.url}
               className={cn(
-                "mx-1 my-1.5 flex flex-col items-center justify-center gap-0.5 rounded-xl",
+                "mx-0.5 my-1.5 flex flex-col items-center justify-center gap-0.5 rounded-lg",
                 "transition-colors select-none",
                 "active:bg-muted",
-                active ? "bg-primary/10 text-primary" : "text-muted-foreground"
+                active ? "bg-teal-500/10 text-teal-600 dark:text-teal-400" : "text-muted-foreground hover:bg-muted/50 hover:text-foreground"
               )}
               aria-current={active ? "page" : undefined}
             >
-              <Icon className={cn("h-5 w-5", active && "stroke-[2.2]")} />
-              <span className="text-[10px] leading-none font-medium">
+              <Icon className={cn("h-5 w-5 sm:h-4.5 sm:w-4.5", active && "stroke-[2.2]")} />
+              <span className="text-[9px] leading-none font-medium truncate w-full text-center px-0.5">
                 {nav.name}
               </span>
             </Link>
