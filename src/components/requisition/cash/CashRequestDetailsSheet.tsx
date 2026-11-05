@@ -247,10 +247,11 @@ export default function CashRequestDetailsSheet({
                 category: null as string | null,
                 releaseAmount: request.actual_released_amount,
                 releaseDate: request.released_at,
-                releaseMethod:
-                    request.actual_payment_method as PaymentMethod | null,
-                reference: request.reference_number,
-                paymentMethod: request.payment_method,
+                // Advances are always cash — no payment method or reference
+                // number is recorded.
+                releaseMethod: null as PaymentMethod | null,
+                reference: null as string | null,
+                paymentMethod: null as PaymentMethod | null,
             }
           : {
                 number: request.reimbursement_number,
@@ -461,12 +462,14 @@ export default function CashRequestDetailsSheet({
                                             <CalendarDays className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                                         }
                                     />
-                                    <Row
-                                        label="Payment method"
-                                        value={paymentMethodLabel(
-                                            detail.paymentMethod,
-                                        )}
-                                    />
+                                    {!isAdvance && (
+                                        <Row
+                                            label="Payment method"
+                                            value={paymentMethodLabel(
+                                                detail.paymentMethod,
+                                            )}
+                                        />
+                                    )}
                                 </div>
                             </div>
 
@@ -666,12 +669,14 @@ export default function CashRequestDetailsSheet({
                                                     detail.releaseDate,
                                                 )}
                                             />
-                                            <Row
-                                                label="Reference"
-                                                value={
-                                                    detail.reference ?? "—"
-                                                }
-                                            />
+                                            {!isAdvance && (
+                                                <Row
+                                                    label="Reference"
+                                                    value={
+                                                        detail.reference ?? "—"
+                                                    }
+                                                />
+                                            )}
                                         </>
                                     )}
                                 </div>

@@ -5,23 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
 
 import {
     createCashAdvanceRequest,
     updateCashAdvanceRequest,
 } from "@/services/requisition.service";
-import type {
-    CashAdvanceRequest,
-    PaymentMethod,
-} from "@/types/requisition.type";
-import { PAYMENT_METHODS } from "./constants";
+import type { CashAdvanceRequest } from "@/types/requisition.type";
 
 import { toast } from "sonner";
 import type { AxiosError } from "axios";
@@ -87,7 +76,6 @@ export default function CashAdvanceForm({ onSuccess, request }: Props) {
                 ? String(request.advance_amount)
                 : "",
         required_date: request ? request.required_date.split("T")[0] : today(),
-        payment_method: (request?.payment_method ?? "cash") as PaymentMethod,
         remarks: request?.remarks ?? "",
     });
 
@@ -106,7 +94,6 @@ export default function CashAdvanceForm({ onSuccess, request }: Props) {
         setForm({
             advance_amount: "",
             required_date: today(),
-            payment_method: "cash",
             remarks: "",
         });
     }
@@ -119,7 +106,6 @@ export default function CashAdvanceForm({ onSuccess, request }: Props) {
         const payload = {
             advance_amount: Number(form.advance_amount),
             required_date: form.required_date,
-            payment_method: form.payment_method,
             remarks: form.remarks || null,
         };
 
@@ -233,42 +219,6 @@ export default function CashAdvanceForm({ onSuccess, request }: Props) {
                         </div>
                     </Field>
                 </div>
-
-                <Field
-                    label="Preferred payment method"
-                    required
-                    error={errors?.["payment_method"]?.[0]}
-                >
-                    <Select
-                        value={form.payment_method}
-                        onValueChange={(value) =>
-                            updateField("payment_method", value || "cash")
-                        }
-                        disabled={loading}
-                    >
-                        <SelectTrigger
-                            className="h-11 w-full rounded-xl"
-                            aria-invalid={!!errors?.["payment_method"]}
-                        >
-                            <SelectValue>
-                                {PAYMENT_METHODS.find(
-                                    (method) =>
-                                        method.value === form.payment_method
-                                )?.label || "Select payment method"}
-                            </SelectValue>
-                        </SelectTrigger>
-                        <SelectContent>
-                            {PAYMENT_METHODS.map((method) => (
-                                <SelectItem
-                                    key={method.value}
-                                    value={method.value}
-                                >
-                                    {method.label}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </Field>
 
                 <Field label="Remarks" error={errors?.["remarks"]?.[0]}>
                     <Textarea

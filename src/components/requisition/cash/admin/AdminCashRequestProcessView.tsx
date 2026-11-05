@@ -289,13 +289,14 @@ export default function AdminCashRequestProcessView({
                 description: null as string | null,
                 justification: null as string | null,
                 category: null as string | null,
-                preferredMethod: (request as CashAdvanceRequest).payment_method,
+                // Advances are always cash — no payment method or reference
+                // number is recorded.
+                preferredMethod: null as PaymentMethod | null,
                 releaseAmount: (request as CashAdvanceRequest)
                     .actual_released_amount,
                 releaseDate: (request as CashAdvanceRequest).released_at,
-                releaseMethod: (request as CashAdvanceRequest)
-                    .actual_payment_method as PaymentMethod | null,
-                reference: (request as CashAdvanceRequest).reference_number,
+                releaseMethod: null as PaymentMethod | null,
+                reference: null as string | null,
             }
           : {
               number: (request as CashReimbursementRequest).reimbursement_number,
@@ -509,8 +510,6 @@ export default function AdminCashRequestProcessView({
                       ? releaseCashAdvanceRequest(request.id, {
                             actual_released_amount: amount,
                             released_at: releaseDate,
-                            actual_payment_method: releaseMethod,
-                            reference_number: reference.trim(),
                             remarks: releaseRemarks || null,
                         })
                       : payCashReimbursementRequest(request.id, {
@@ -734,13 +733,15 @@ export default function AdminCashRequestProcessView({
                         }
                         icon={ReceiptText}
                     />
-                    <Stat
-                        label="Payment method"
-                        value={paymentMethodLabel(
-                            detail.releaseMethod ?? detail.preferredMethod
-                        )}
-                        icon={HashIcon}
-                    />
+                    {!isAdvance && (
+                        <Stat
+                            label="Payment method"
+                            value={paymentMethodLabel(
+                                detail.releaseMethod ?? detail.preferredMethod
+                            )}
+                            icon={HashIcon}
+                        />
+                    )}
                     <Stat
                         label={detail.dateLabel}
                         value={shortDate(detail.dateValue)}
@@ -917,47 +918,53 @@ export default function AdminCashRequestProcessView({
                         </div>
                     </div>
 
-                    <div className="space-y-2">
-                        <Label>Payment method *</Label>
-                        <Select
-                            value={releaseMethod}
-                            onValueChange={(value) =>
-                                setReleaseMethod(
-                                    (value as PaymentMethod) || "cash"
-                                )
-                            }
-                            disabled={loading}
-                        >
-                            <SelectTrigger className="w-full">
-                                <SelectValue>
-                                    {paymentMethodLabel(releaseMethod)}
-                                </SelectValue>
-                            </SelectTrigger>
-                            <SelectContent>
-                                {PAYMENT_METHODS.map((method) => (
-                                    <SelectItem
-                                        key={method.value}
-                                        value={method.value}
-                                    >
-                                        {method.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
-                    </div>
+                    {/* Advances are always released in cash. */}
+                    {!isAdvance && (
+                        <div className="space-y-2">
+                            <Label>Payment method *</Label>
+                            <Select
+                                value={releaseMethod}
+                                onValueChange={(value) =>
+                                    setReleaseMethod(
+                                        (value as PaymentMethod) || "cash"
+                                    )
+                                }
+                                disabled={loading}
+                            >
+                                <SelectTrigger className="w-full">
+                                    <SelectValue>
+                                        {paymentMethodLabel(releaseMethod)}
+                                    </SelectValue>
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {PAYMENT_METHODS.map((method) => (
+                                        <SelectItem
+                                            key={method.value}
+                                            value={method.value}
+                                        >
+                                            {method.label}
+                                        </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                    )}
 
-                    <div className="space-y-2">
-                        <Label htmlFor="release-reference">
-                            Reference number
-                        </Label>
-                        <Input
-                            id="release-reference"
-                            placeholder="e.g. Voucher / cheque / transaction no. (if applicable)"
-                            value={reference}
-                            onChange={(e) => setReference(e.target.value)}
-                            disabled={loading}
-                        />
-                    </div>
+                    {/* Advances are released in cash — no reference to record. */}
+                    {!isAdvance && (
+                        <div className="space-y-2">
+                            <Label htmlFor="release-reference">
+                                Reference number
+                            </Label>
+                            <Input
+                                id="release-reference"
+                                placeholder="e.g. Voucher / cheque / transaction no. (if applicable)"
+                                value={reference}
+                                onChange={(e) => setReference(e.target.value)}
+                                disabled={loading}
+                            />
+                        </div>
+                    )}
 
                     <div className="space-y-2">
                         <Label htmlFor="release-remarks">Remarks</Label>
@@ -1047,16 +1054,18 @@ export default function AdminCashRequestProcessView({
                                             {shortDate(detail.dateValue)}
                                         </dd>
                                     </div>
-                                    <div className="flex items-baseline justify-between gap-3">
-                                        <dt className="text-muted-foreground">
-                                            Payment method
-                                        </dt>
-                                        <dd className="truncate font-medium">
-                                            {paymentMethodLabel(
-                                                detail.preferredMethod
-                                            )}
-                                        </dd>
-                                    </div>
+                                    {!isAdvance && (
+                                        <div className="flex items-baseline justify-between gap-3">
+                                            <dt className="text-muted-foreground">
+                                                Payment method
+                                            </dt>
+                                            <dd className="truncate font-medium">
+                                                {paymentMethodLabel(
+                                                    detail.preferredMethod
+                                                )}
+                                            </dd>
+                                        </div>
+                                    )}
                                 </dl>
                             </CardContent>
                         </Card>
@@ -1147,12 +1156,14 @@ export default function AdminCashRequestProcessView({
                                 label={detail.dateLabel}
                                 value={shortDate(detail.dateValue)}
                             />
-                            <Detail
-                                label="Preferred payment method"
-                                value={paymentMethodLabel(
-                                    detail.preferredMethod
-                                )}
-                            />
+                            {!isAdvance && (
+                                <Detail
+                                    label="Preferred payment method"
+                                    value={paymentMethodLabel(
+                                        detail.preferredMethod
+                                    )}
+                                />
+                            )}
                             <Detail
                                 label="Submitted"
                                 value={dateTime(request.created_at)}
@@ -1309,10 +1320,12 @@ export default function AdminCashRequestProcessView({
                                             }
                                             value={shortDate(detail.releaseDate)}
                                         />
-                                        <Detail
-                                            label="Reference number"
-                                            value={detail.reference ?? "—"}
-                                        />
+                                        {!isAdvance && (
+                                            <Detail
+                                                label="Reference number"
+                                                value={detail.reference ?? "—"}
+                                            />
+                                        )}
                                     </>
                                 )}
                             </dl>
