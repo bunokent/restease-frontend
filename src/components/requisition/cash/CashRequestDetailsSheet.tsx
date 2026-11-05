@@ -612,12 +612,6 @@ export default function CashRequestDetailsSheet({
                                             }`}
                                         />
                                     )}
-                                    {request.signed_at && (
-                                        <Row
-                                            label="Form signed"
-                                            value={dateTime(request.signed_at)}
-                                        />
-                                    )}
                                     {request.completed_at && (
                                         <Row
                                             label={

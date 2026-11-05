@@ -47,8 +47,6 @@ export default function CashRequestList({ kind, currentUserId }: Props) {
             { value: "all", label: "All" },
             { value: "pending", label: "Pending" },
             awaitingStatus,
-            { value: "form_generated", label: "Form Generated" },
-            { value: "awaiting_signed_form", label: "Awaiting Signed Form" },
             { value: "completed", label: releaseStatusLabel(kind) },
             { value: "returned", label: "Returned" },
             { value: "rejected", label: "Rejected" },

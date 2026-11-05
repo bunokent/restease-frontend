@@ -38,12 +38,6 @@ import {
     approveCashAdvanceRequest,
     approveCashDisbursementRequest,
     approveCashReimbursementRequest,
-    awaitCashAdvanceSignature,
-    awaitCashDisbursementSignature,
-    awaitCashReimbursementSignature,
-    completeCashAdvanceRequest,
-    completeCashDisbursementRequest,
-    completeCashReimbursementRequest,
     disburseCashDisbursementRequest,
     downloadCashAdvanceForm,
     downloadCashDisbursementForm,
@@ -106,30 +100,9 @@ const today = () => new Date().toISOString().split("T")[0];
 
 /** The steps a cash request walks through, per kind. */
 const WORKFLOW_STEPS: Record<CashRequestKind, string[]> = {
-    disbursement: [
-        "Submitted",
-        "Approved",
-        "Release recorded",
-        "Form generated",
-        "Signed",
-        "Disbursed",
-    ],
-    reimbursement: [
-        "Submitted",
-        "Approved",
-        "Payment recorded",
-        "Form generated",
-        "Signed",
-        "Paid",
-    ],
-    advance: [
-        "Submitted",
-        "Approved",
-        "Release recorded",
-        "Form generated",
-        "Signed",
-        "Released",
-    ],
+    disbursement: ["Submitted", "Approved", "Release recorded", "Disbursed"],
+    reimbursement: ["Submitted", "Approved", "Payment recorded", "Paid"],
+    advance: ["Submitted", "Approved", "Release recorded", "Released"],
 };
 
 /** How many workflow steps are already done for a given status. */
@@ -140,15 +113,11 @@ function completedSteps(status: string): number {
         case "awaiting_payment":
         case "awaiting_release":
             return 2;
-        case "form_generated":
-            return 4;
-        case "awaiting_signed_form":
-            return 5;
         case "completed":
         case "disbursed":
         case "paid":
         case "released":
-            return 6;
+            return 4;
         default:
             return 1;
     }
@@ -250,11 +219,10 @@ function Section({
  * Full-page workspace for processing a single cash request (replaces the old
  * review modal).
  *
- *   pending              -> approve / reject / return for correction
- *   awaiting_*           -> record the release (disbursement / payment)
- *   form_generated       -> hand the form over for signature
- *   awaiting_signed_form -> mark the transaction complete
- *   completed            -> read-only summary + downloadable form
+ *   pending     -> approve / reject / return for correction
+ *   awaiting_*  -> record the release (disbursement / payment), which generates
+ *                  the employee-signed form and completes the request
+ *   completed   -> read-only summary + downloadable form
  */
 export default function AdminCashRequestProcessView({
     kind,
@@ -359,14 +327,11 @@ export default function AdminCashRequestProcessView({
     const isAwaiting =
         request.status === "approved" ||
         request.status === awaitingStatusForKind(kind);
-    const isFormGenerated = request.status === "form_generated";
-    const isAwaitingSignature = request.status === "awaiting_signed_form";
     const isCompleted =
         request.status === "completed" ||
         request.status === releaseStatusForKind(kind);
     const hasForm = !!request.form_generated_at;
     const canReturn = isPending || isAwaiting;
-    const hasRelease = detail.releaseAmount !== null;
     // Payroll-category disbursements settle a payroll period; link straight to it.
     const payrollPeriodId = isDisbursement
         ? ((request as CashDisbursementRequest).payroll_period_id ?? null)
@@ -379,14 +344,9 @@ export default function AdminCashRequestProcessView({
     const linkedPurchaseOrder = isDisbursement
         ? ((request as CashDisbursementRequest).purchase_order ?? null)
         : null;
-    // A release may be recorded while the request is approved, and corrected
-    // later on — but never once the transaction is closed.
-    const canRelease =
-        isAwaiting ||
-        (hasRelease &&
-            !isCompleted &&
-            request.status !== "rejected" &&
-            request.status !== "cancelled");
+    // Recording the release is the final step — it generates the form and
+    // completes the request.
+    const canRelease = isAwaiting;
 
     const steps = WORKFLOW_STEPS[kind];
     const done = completedSteps(request.status);
@@ -560,7 +520,7 @@ export default function AdminCashRequestProcessView({
                         payment_reference_number: reference.trim(),
                         remarks: releaseRemarks || null,
                     }),
-            "Release details recorded. The form is ready to download.",
+            "Release details recorded. The request is complete and the form is ready.",
             {
                 field: amountField,
                 onFieldError: (message) =>
@@ -568,32 +528,6 @@ export default function AdminCashRequestProcessView({
             }
         );
     };
-
-    const markAwaitingSignature = () =>
-        runAction(
-            () =>
-                isDisbursement
-                    ? awaitCashDisbursementSignature(request.id)
-                    : isAdvance
-                      ? awaitCashAdvanceSignature(request.id)
-                      : awaitCashReimbursementSignature(request.id),
-            "Form marked as awaiting signature."
-        );
-
-    const complete = () =>
-        runAction(
-            () =>
-                isDisbursement
-                    ? completeCashDisbursementRequest(request.id)
-                    : isAdvance
-                      ? completeCashAdvanceRequest(request.id)
-                      : completeCashReimbursementRequest(request.id),
-            isDisbursement
-                ? "Transaction marked as disbursed."
-                : isAdvance
-                  ? "Transaction marked as released."
-                  : "Transaction marked as paid."
-        );
 
     const downloadForm = async () => {
         setLoading(true);
@@ -733,35 +667,11 @@ export default function AdminCashRequestProcessView({
                                     disabled={loading}
                                 >
                                     <Wallet className="mr-1 h-4 w-4" />
-                                    {hasRelease
-                                        ? "Update release details"
-                                        : isDisbursement
-                                          ? "Record disbursement"
-                                          : isAdvance
-                                            ? "Record release"
-                                            : "Record payment"}
-                                </Button>
-                            )}
-
-                            {isFormGenerated && (
-                                <Button
-                                    onClick={markAwaitingSignature}
-                                    disabled={loading}
-                                >
-                                    <FileText className="mr-1 h-4 w-4" />
-                                    Awaiting Signature
-                                </Button>
-                            )}
-
-                            {isAwaitingSignature && (
-                                <Button onClick={complete} disabled={loading}>
-                                    <CheckCircle2 className="mr-1 h-4 w-4" />
-                                    Mark as{" "}
                                     {isDisbursement
-                                        ? "Disbursed"
+                                        ? "Record disbursement"
                                         : isAdvance
-                                          ? "Released"
-                                          : "Paid"}
+                                          ? "Record release"
+                                          : "Record payment"}
                                 </Button>
                             )}
 
@@ -1357,12 +1267,6 @@ export default function AdminCashRequestProcessView({
                                         }`}
                                     />
                                 )}
-                                {request.signed_at && (
-                                    <Detail
-                                        label="Form signed"
-                                        value={dateTime(request.signed_at)}
-                                    />
-                                )}
                                 {request.completed_at && (
                                     <Detail
                                         label={
@@ -1423,13 +1327,6 @@ export default function AdminCashRequestProcessView({
                                           ? "released"
                                           : "paid"}
                                     .
-                                </p>
-                            )}
-                            {isAwaitingSignature && (
-                                <p className="mt-3 text-xs text-muted-foreground">
-                                    The form is awaiting the employee&apos;s
-                                    signature. Mark the transaction complete
-                                    once the signed form is returned.
                                 </p>
                             )}
                         </Section>

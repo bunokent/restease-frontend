@@ -81,11 +81,14 @@ const ACTION_META: Record<CashRequestHistoryAction, ActionMeta> = {
     },
     released: {
         label: "Funds released",
-        description: "The release details were recorded and the form generated.",
+        description:
+            "The release details were recorded and the signed form generated.",
         icon: Banknote,
         className:
             "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
     },
+    // Legacy step of the removed signed-form hand-off, kept so old trails
+    // still render meaningfully.
     awaiting_signature: {
         label: "Awaiting signed form",
         description: "The form was handed over for the requester's signature.",
@@ -95,7 +98,7 @@ const ACTION_META: Record<CashRequestHistoryAction, ActionMeta> = {
     },
     completed: {
         label: "Completed",
-        description: "The signed form was returned and the transaction closed.",
+        description: "The transaction was closed.",
         icon: BadgeCheck,
         className:
             "border-green-500/30 bg-green-500/10 text-green-600 dark:text-green-500",

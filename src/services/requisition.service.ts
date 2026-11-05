@@ -555,24 +555,6 @@ export async function resubmitCashDisbursementRequest(id: string) {
     return response.data.data;
 }
 
-export async function awaitCashDisbursementSignature(id: string) {
-    const response = await api.patch<{ data: CashDisbursementRequest }>(
-        `/api/cash-disbursement-request/${id}/await-signature`
-    );
-    return response.data.data;
-}
-
-export async function completeCashDisbursementRequest(
-    id: string,
-    signed_at?: string
-) {
-    const response = await api.patch<{ data: CashDisbursementRequest }>(
-        `/api/cash-disbursement-request/${id}/complete`,
-        { signed_at }
-    );
-    return response.data.data;
-}
-
 /** Download the generated disbursement form as a PDF. */
 export async function downloadCashDisbursementForm(
     id: string,
@@ -746,24 +728,6 @@ export async function resubmitCashReimbursementRequest(id: string) {
     return response.data.data;
 }
 
-export async function awaitCashReimbursementSignature(id: string) {
-    const response = await api.patch<{ data: CashReimbursementRequest }>(
-        `/api/cash-reimbursement-request/${id}/await-signature`
-    );
-    return response.data.data;
-}
-
-export async function completeCashReimbursementRequest(
-    id: string,
-    signed_at?: string
-) {
-    const response = await api.patch<{ data: CashReimbursementRequest }>(
-        `/api/cash-reimbursement-request/${id}/complete`,
-        { signed_at }
-    );
-    return response.data.data;
-}
-
 /** Download the generated reimbursement form as a PDF. */
 export async function downloadCashReimbursementForm(
     id: string,
@@ -872,21 +836,6 @@ export async function returnCashAdvanceRequest(id: string, return_reason: string
 export async function resubmitCashAdvanceRequest(id: string) {
     const response = await api.patch<{ data: CashAdvanceRequest }>(
         `/api/cash-advance-request/${id}/resubmit`
-    );
-    return response.data.data;
-}
-
-export async function awaitCashAdvanceSignature(id: string) {
-    const response = await api.patch<{ data: CashAdvanceRequest }>(
-        `/api/cash-advance-request/${id}/await-signature`
-    );
-    return response.data.data;
-}
-
-export async function completeCashAdvanceRequest(id: string, signed_at?: string) {
-    const response = await api.patch<{ data: CashAdvanceRequest }>(
-        `/api/cash-advance-request/${id}/complete`,
-        { signed_at }
     );
     return response.data.data;
 }
