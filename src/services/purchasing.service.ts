@@ -843,6 +843,20 @@ export const updateReturnSlip = async (
   }
 }
 
+/** Builds the multipart body for a refund (receipt file + line items). */
+const buildRefundFormData = (data: CreateRefundRequest | UpdateRefundRequest) => {
+  const formData = new FormData()
+  formData.append("receipt_number", data.receipt_number)
+  data.refund_items.forEach((item, index) => {
+    formData.append(`refund_items[${index}][return_item_id]`, item.return_item_id)
+    formData.append(`refund_items[${index}][refunded_amount]`, String(item.refunded_amount))
+  })
+  if (data.receipt_file) {
+    formData.append("receipt_file", data.receipt_file)
+  }
+  return formData
+}
+
 export const createReturnSlipRefund = async (
   id: string,
   data: CreateRefundRequest
@@ -850,7 +864,8 @@ export const createReturnSlipRefund = async (
   try {
     const response = await api.post(
       `api/return-slips/${id}/refund/create`,
-      data
+      buildRefundFormData(data),
+      { headers: { "Content-Type": "multipart/form-data" } }
     )
     if (response.status === 200) return response.data
   } catch (error) {
@@ -863,9 +878,14 @@ export const updateReturnSlipRefund = async (
   data: UpdateRefundRequest
 ) => {
   try {
-    const response = await api.patch(
+    // PHP only parses multipart bodies on POST, so spoof PATCH.
+    const formData = buildRefundFormData(data)
+    formData.append("_method", "PATCH")
+
+    const response = await api.post(
       `api/return-slips/${id}/refund/update`,
-      data
+      formData,
+      { headers: { "Content-Type": "multipart/form-data" } }
     )
     if (response.status === 200) return response.data
   } catch (error) {
@@ -876,6 +896,19 @@ export const updateReturnSlipRefund = async (
 export const fetchPendingDeliveriesReturnCount = async () => {
   try {
     const response = await api.get("api/deliveries/pending-returns-count")
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+/** Number of return slips that still have items awaiting resolution. */
+export const fetchProcessingReturnsCount = async () => {
+  try {
+    const response = await api.get("api/return-slips/processing-count")
 
     if (response.status === 200) {
       return response.data
@@ -1085,18 +1118,6 @@ export const markPaymentBatchClosed = async (id: string) => {
   }
 }
 
-export const markPaymentBatchPaid = async (id: string) => {
-  try {
-    const response = await api.post(`api/payment-batches/${id}/mark-paid`)
-
-    if (response.status === 200) {
-      return response.data
-    }
-  } catch (error) {
-    throw error as AxiosError
-  }
-}
-
 // **********************************  CREDIT INVOICES ********************************
 
 export const fetchCreditDeliveries = async (params?: {
@@ -1178,8 +1199,11 @@ export const updateInvoice = async (
     formData.append("remove_invoice_file", "1")
   }
 
+  // PHP only parses multipart bodies on POST, so spoof PATCH.
+  formData.append("_method", "PATCH")
+
   try {
-    const response = await api.patch(
+    const response = await api.post(
       `api/credit/invoices/${id}`,
       formData,
       { headers: { "Content-Type": "multipart/form-data" } }

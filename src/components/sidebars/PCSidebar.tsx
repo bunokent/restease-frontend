@@ -41,8 +41,8 @@ import {
 } from "@/services/inventory.service"
 import {
   fetchApprovedPOCount,
-  fetchPendingDeliveriesReturnCount,
   fetchPendingRequestCount,
+  fetchProcessingReturnsCount,
 } from "@/services/purchasing.service"
 import { useAuth } from "@/contexts/AuthContext"
 import { PropertyCustodianPermission } from "@/constants/Permissions"
@@ -184,7 +184,7 @@ const PCSidebar = () => {
   const [casketNotif, setCasketNotif] = useState<number | null>(null)
   const [purchaseReqNotif, setPurchaseReqNotif] = useState<number | null>(null)
   const [pONotif, setPONotif] = useState<number | null>(null)
-  const [deliveryNotif, setDeliveryNotif] = useState<number | null>(null)
+  const [returnsNotif, setReturnsNotif] = useState<number | null>(null)
   const [now, setNow] = useState(new Date())
   const [openGroups, setOpenGroups] = useState<Record<string, boolean>>(() =>
     Object.fromEntries(sidebarGroups.map((group) => [group.label, true]))
@@ -263,19 +263,19 @@ const PCSidebar = () => {
   useEffect(() => {
     let isCancelled = false
 
-    async function getDeliveryCount() {
+    async function getProcessingReturnsCount() {
       try {
-        const response = await fetchPendingDeliveriesReturnCount()
+        const response = await fetchProcessingReturnsCount()
 
         if (!isCancelled) {
-          setDeliveryNotif(response.data)
+          setReturnsNotif(response.data)
         }
       } catch (error) {
         console.error(error)
       }
     }
 
-    getDeliveryCount()
+    getProcessingReturnsCount()
     return () => {
       isCancelled = true
     }
@@ -328,8 +328,8 @@ const PCSidebar = () => {
           ? purchaseReqNotif
           : data === "purchase-orders"
             ? pONotif
-            : data === "deliveries"
-              ? deliveryNotif
+            : data === "returns"
+              ? returnsNotif
               : null
 
   const badgeTitle = (data: string, notif: number) =>
@@ -339,8 +339,8 @@ const PCSidebar = () => {
         ? `${notif} out-of-stock casket${notif === 1 ? "" : "s"}`
         : data === "purchase-orders"
           ? `${notif} approved purchase order${notif === 1 ? "" : "s"}`
-          : data === "deliveries"
-            ? `${notif} delivery with pending return${notif === 1 ? "" : "s"}`
+          : data === "returns"
+            ? `${notif} return${notif === 1 ? "" : "s"} still processing`
             : `${notif} low stock item${notif === 1 ? "" : "s"}`
 
   const dateStr = now.toLocaleDateString("en-US", {

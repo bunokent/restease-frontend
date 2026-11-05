@@ -167,6 +167,9 @@ export function ReturnSlipDetails({
   const preparedBy = returnSlip.prepared_by
   const { user } = useAuth()
 
+  // Administrators have view-only access to returns.
+  const canManage = user?.active_role === "property_custodian"
+
   const [openUpdate, setOpenUpdate] = useState(false)
   const [openRefund, setOpenRefund] = useState(false)
   const [refundItemID, setRefundItemID] = useState<string | null>(null)
@@ -390,23 +393,25 @@ export function ReturnSlipDetails({
                 </span>
               </Button>
 
-              <Button
-                onClick={() => setOpenUpdate(true)}
-                disabled={isUpdateLocked}
-                title={
-                  isUpdateLocked
-                    ? "This return slip can no longer be updated because a refund or replacement delivery has been recorded."
-                    : undefined
-                }
-                className={cn(
-                  "group h-11 w-full gap-2 rounded-lg border-0 text-sm font-semibold shadow-md transition-all active:scale-[0.98]",
-                  "bg-gradient-to-br from-primary via-primary to-primary/90 text-primary-foreground",
-                  "hover:from-primary/95 hover:via-primary/90 hover:to-primary/80 hover:shadow-lg"
-                )}
-              >
-                <Pencil className="h-4 w-4 shrink-0 transition-transform group-hover:-rotate-12" />
-                <span className="truncate">Update Return Slip</span>
-              </Button>
+              {canManage && (
+                <Button
+                  onClick={() => setOpenUpdate(true)}
+                  disabled={isUpdateLocked}
+                  title={
+                    isUpdateLocked
+                      ? "This return slip can no longer be updated because a refund or replacement delivery has been recorded."
+                      : undefined
+                  }
+                  className={cn(
+                    "group h-11 w-full gap-2 rounded-lg border-0 text-sm font-semibold shadow-md transition-all active:scale-[0.98]",
+                    "bg-gradient-to-br from-primary via-primary to-primary/90 text-primary-foreground",
+                    "hover:from-primary/95 hover:via-primary/90 hover:to-primary/80 hover:shadow-lg"
+                  )}
+                >
+                  <Pencil className="h-4 w-4 shrink-0 transition-transform group-hover:-rotate-12" />
+                  <span className="truncate">Update Return Slip</span>
+                </Button>
+              )}
             </div>
           </div>
 
@@ -546,7 +551,7 @@ export function ReturnSlipDetails({
             </div>
 
             <div className="flex items-center gap-2">
-              {tab === "refund" && (
+              {canManage && tab === "refund" && (
                 <Button
                   onClick={() => openRefundFor(null)}
                   className={cn(
@@ -560,7 +565,7 @@ export function ReturnSlipDetails({
                 </Button>
               )}
 
-              {tab === "replace" && (
+              {canManage && tab === "replace" && (
                 <Button
                   onClick={() => openRecordDelivery(null)}
                   className={cn(
@@ -647,12 +652,24 @@ export function ReturnSlipDetails({
                             </TableCell>
 
                             <TableCell className="align-top">
-                              {item.receipt_number ? (
+                              {item.receipt_number || item.receipt_url ? (
                                 <span className="inline-flex items-center gap-1.5 font-mono text-sm text-muted-foreground">
                                   <Receipt className="h-3.5 w-3.5 shrink-0" />
-                                  <span className="break-all">
-                                    {item.receipt_number}
-                                  </span>
+                                  {item.receipt_url ? (
+                                    <a
+                                      href={item.receipt_url}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="inline-flex items-center gap-1 break-all text-primary hover:underline"
+                                    >
+                                      {item.receipt_number || "View receipt"}
+                                      <ExternalLink className="h-3 w-3 shrink-0" />
+                                    </a>
+                                  ) : (
+                                    <span className="break-all">
+                                      {item.receipt_number}
+                                    </span>
+                                  )}
                                 </span>
                               ) : (
                                 <span className="text-xs text-muted-foreground">
@@ -686,7 +703,11 @@ export function ReturnSlipDetails({
                             </TableCell>
 
                             <TableCell className="align-top">
-                              {isDone ? (
+                              {!canManage ? (
+                                <span className="text-xs text-muted-foreground">
+                                  —
+                                </span>
+                              ) : isDone ? (
                                 <Button
                                   variant="outline"
                                   size="sm"
@@ -841,18 +862,20 @@ export function ReturnSlipDetails({
                                           </p>
                                         </div>
 
-                                        <Button
-                                          variant="ghost"
-                                          size="sm"
-                                          aria-label="Edit replacement delivery"
-                                          title="Edit replacement delivery"
-                                          onClick={() =>
-                                            openEditDelivery(delivery.id)
-                                          }
-                                          className="h-7 shrink-0 px-2"
-                                        >
-                                          <Pencil className="h-3.5 w-3.5" />
-                                        </Button>
+                                        {canManage && (
+                                          <Button
+                                            variant="ghost"
+                                            size="sm"
+                                            aria-label="Edit replacement delivery"
+                                            title="Edit replacement delivery"
+                                            onClick={() =>
+                                              openEditDelivery(delivery.id)
+                                            }
+                                            className="h-7 shrink-0 px-2"
+                                          >
+                                            <Pencil className="h-3.5 w-3.5" />
+                                          </Button>
+                                        )}
                                       </div>
                                     )
                                   })}
@@ -873,7 +896,11 @@ export function ReturnSlipDetails({
                             </TableCell>
 
                             <TableCell className="align-top">
-                              {remainingQty > 0 ? (
+                              {!canManage ? (
+                                <span className="text-xs text-muted-foreground">
+                                  —
+                                </span>
+                              ) : remainingQty > 0 ? (
                                 <Button
                                   variant="outline"
                                   size="sm"

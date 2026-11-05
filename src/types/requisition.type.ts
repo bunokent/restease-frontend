@@ -672,9 +672,14 @@ export interface CashReturn {
     cash_disbursement_request_id: string;
     return_number: string;
     amount: number | string;
-    returned_at: string;
+    /** issued -> received (the admin confirms receipt). */
+    status: "issued" | "received" | string;
+    /** When the custodian issued the return. */
+    issued_date: string;
+    /** When the administrator received the cash. */
+    returned_at?: string | null;
     remarks: string | null;
-    created_at: string;
+    created_at?: string;
     /** Loaded relation — the employee who returned the cash. */
     returned_by?: CashRequestEmployee | null;
     /** Loaded relation — the administrator who received it. */
@@ -697,6 +702,5 @@ export interface CashReturnPagination extends Pagination {
 
 export interface CreateCashReturnRequest {
     amount: number;
-    returned_at: string;
     remarks?: string | null;
 }

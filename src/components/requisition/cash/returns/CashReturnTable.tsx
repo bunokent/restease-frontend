@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 import {
   Banknote,
+  CheckCircle2,
   Eye,
   RotateCcw,
   Search,
@@ -20,7 +21,9 @@ import {
 } from "@/components/ui/table"
 
 import type { CashReturn, CashReturnPagination } from "@/types/requisition.type"
+import { useAuth } from "@/contexts/AuthContext"
 import { employeeName, money, shortDate } from "../constants"
+import { cn } from "@/lib/utils"
 
 interface Props {
   data: CashReturnPagination | null
@@ -28,6 +31,7 @@ interface Props {
   search: string
   onSearchChange: (term: string) => void
   onView: (cashReturn: CashReturn) => void
+  onReceive?: (cashReturn: CashReturn) => void
   onPageChange: (page: number) => void
 }
 
@@ -37,8 +41,11 @@ export default function CashReturnTable({
   search,
   onSearchChange,
   onView,
+  onReceive,
   onPageChange,
 }: Props) {
+  const { user } = useAuth()
+  const isAdmin = user?.active_role === "admin"
   const [term, setTerm] = useState(search)
   const lastSubmittedRef = useRef(search)
   const inputRef = useRef<HTMLInputElement>(null)
@@ -59,7 +66,7 @@ export default function CashReturnTable({
 
   return (
     <Card className="gap-0 overflow-hidden py-0">
-      <CardHeader className="flex flex-col gap-4 border-b px-6 sm:flex-row sm:items-center sm:justify-between">
+      <CardHeader className="flex flex-col gap-4 border-b px-6 py-5 sm:flex-row sm:items-center sm:justify-between">
         <CardTitle className="flex items-center gap-2 text-base font-semibold">
           <RotateCcw className="h-4 w-4 text-amber-500" />
           Cash Returns
@@ -102,7 +109,7 @@ export default function CashReturnTable({
               </TableHead>
               <TableHead>
                 <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                  Date
+                  Issued
                 </span>
               </TableHead>
               <TableHead>
@@ -171,21 +178,38 @@ export default function CashReturnTable({
                 >
                   <TableCell className="pl-6">
                     <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground transition-colors group-hover:bg-amber-500/10 group-hover:text-amber-600">
+                      <div
+                        className={cn(
+                          "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition-colors",
+                          cashReturn.status === "received"
+                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                            : "bg-muted text-muted-foreground group-hover:bg-amber-500/10 group-hover:text-amber-600"
+                        )}
+                      >
                         <RotateCcw className="h-4 w-4" />
                       </div>
                       <div>
                         <span className="font-mono text-xs font-medium">
                           {cashReturn.return_number}
                         </span>
-                        <p className="mt-0.5 text-[11px] text-muted-foreground">
-                          {shortDate(cashReturn.created_at)}
+                        <p className="mt-0.5">
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-full px-1.5 py-0.5 text-[10px] font-semibold capitalize",
+                              cashReturn.status === "received"
+                                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                                : "bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                            )}
+                          >
+                            <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                            {cashReturn.status ?? "issued"}
+                          </span>
                         </p>
                       </div>
                     </div>
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
-                    {shortDate(cashReturn.returned_at)}
+                    {shortDate(cashReturn.issued_date)}
                   </TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground">
                     {cashReturn.cash_disbursement?.request_number ?? "—"}
@@ -194,23 +218,46 @@ export default function CashReturnTable({
                     {employeeName(cashReturn.returned_by)}
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
-                    {cashReturn.received_by
-                      ? employeeName(cashReturn.received_by)
-                      : "—"}
+                    {cashReturn.received_by ? (
+                      <div>
+                        <span>{employeeName(cashReturn.received_by)}</span>
+                        {cashReturn.returned_at && (
+                          <p className="mt-0.5 text-[11px] text-muted-foreground">
+                            {shortDate(cashReturn.returned_at)}
+                          </p>
+                        )}
+                      </div>
+                    ) : (
+                      "—"
+                    )}
                   </TableCell>
                   <TableCell className="text-right font-mono text-sm font-semibold tabular-nums">
                     {money(cashReturn.amount)}
                   </TableCell>
                   <TableCell className="pr-6 text-right">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      className="cursor-pointer"
-                      onClick={() => onView(cashReturn)}
-                    >
-                      <Eye className="mr-1 h-3.5 w-3.5" />
-                      View
-                    </Button>
+                    <div className="flex items-center justify-end gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="cursor-pointer"
+                        onClick={() => onView(cashReturn)}
+                      >
+                        <Eye className="mr-1 h-3.5 w-3.5" />
+                        View
+                      </Button>
+                      {isAdmin &&
+                        cashReturn.status !== "received" &&
+                        onReceive && (
+                          <Button
+                            size="sm"
+                            className="cursor-pointer gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
+                            onClick={() => onReceive(cashReturn)}
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Cash Received
+                          </Button>
+                        )}
+                    </div>
                   </TableCell>
                 </TableRow>
               ))

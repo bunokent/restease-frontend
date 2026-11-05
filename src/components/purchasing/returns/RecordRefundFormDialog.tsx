@@ -22,11 +22,14 @@ import {
 import {
   Building2,
   CheckCheck,
+  FileText,
   Loader2,
   Package,
   Receipt,
   RotateCcw,
+  Upload,
   Wallet,
+  X,
 } from "lucide-react"
 import { toast } from "sonner"
 import type { AxiosError } from "axios"
@@ -72,6 +75,7 @@ export function RecordRefundFormDialog({
   const [slip, setSlip] = useState<ReturnSlip | null>(null)
   const [lines, setLines] = useState<RefundLine[]>([])
   const [receiptNumber, setReceiptNumber] = useState("")
+  const [receiptFile, setReceiptFile] = useState<File | null>(null)
   const [errors, setErrors] = useState<Record<string, string[]> | null>(null)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -87,6 +91,7 @@ export function RecordRefundFormDialog({
       setSlip(null)
       setLines([])
       setReceiptNumber("")
+      setReceiptFile(null)
       setErrors(null)
 
       try {
@@ -191,6 +196,10 @@ export function RecordRefundFormDialog({
       localErrors.receipt_number = ["Reference number is required."]
     }
 
+    if (!editing && !receiptFile) {
+      localErrors.receipt_file = ["A refund receipt upload is required."]
+    }
+
     if (!selected.length) {
       localErrors.refund_items = ["Select at least one item to refund."]
     }
@@ -211,6 +220,7 @@ export function RecordRefundFormDialog({
 
     const payload: CreateRefundRequest | UpdateRefundRequest = {
       receipt_number: receiptNumber.trim(),
+      receipt_file: receiptFile,
       refund_items: selected.map((line) => ({
         return_item_id: line.returnItemID,
         refunded_amount: Number(line.refundedAmount),
@@ -304,6 +314,70 @@ export function RecordRefundFormDialog({
                 )}
               </div>
             </div>
+          </div>
+
+          {/* Refund receipt upload */}
+          <div className="mt-3 space-y-1.5">
+            <p className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+              Refund Receipt{" "}
+              {!editing && <span className="text-destructive">*</span>}
+              {editing && (
+                <span className="ml-1 font-normal normal-case">
+                  (optional — keep the current one if none is chosen)
+                </span>
+              )}
+            </p>
+            <div className="rounded-xl border border-dashed p-3">
+              {receiptFile ? (
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex min-w-0 items-center gap-2">
+                    <FileText className="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">
+                        {receiptFile.name}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {(receiptFile.size / 1024).toFixed(1)} KB
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setReceiptFile(null)}
+                    className="rounded-full p-1.5 text-muted-foreground hover:bg-muted"
+                    aria-label="Remove receipt"
+                  >
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+              ) : (
+                <label className="flex cursor-pointer items-center justify-center gap-2 text-sm text-muted-foreground">
+                  <Upload className="h-4 w-4" />
+                  <span>
+                    Click to upload refund receipt (PDF, JPG, PNG, WEBP · max 5
+                    MB)
+                  </span>
+                  <input
+                    type="file"
+                    accept=".pdf,.jpg,.jpeg,.png,.webp"
+                    className="hidden"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0]
+                      if (file) {
+                        setErrors(null)
+                        setReceiptFile(file)
+                      }
+                      e.target.value = ""
+                    }}
+                  />
+                </label>
+              )}
+            </div>
+            {errors?.receipt_file && (
+              <p className="text-xs text-destructive">
+                {errors.receipt_file[0]}
+              </p>
+            )}
           </div>
         </DialogHeader>
 

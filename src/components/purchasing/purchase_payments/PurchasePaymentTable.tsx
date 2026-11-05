@@ -175,11 +175,6 @@ export function PurchasePaymentTable({
               </TableHead>
               <TableHead>
                 <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                  Remaining Balance
-                </span>
-              </TableHead>
-              <TableHead>
-                <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                   Paid At
                 </span>
               </TableHead>
@@ -193,7 +188,7 @@ export function PurchasePaymentTable({
           <TableBody>
             {isEmpty ? (
               <TableRow>
-                <TableCell colSpan={7} className="h-64 text-center">
+                <TableCell colSpan={6} className="h-64 text-center">
                   <div className="flex flex-col items-center justify-center gap-3">
                     <div className="rounded-full bg-muted p-3">
                       <CreditCard
@@ -216,8 +211,9 @@ export function PurchasePaymentTable({
               </TableRow>
             ) : (
               purchaseOrders.map((po) => {
-                const remaining = Number(po.remaining_balance ?? 0)
                 const availableBalance = Number(po.available_balance ?? 0)
+                // A pay-on-purchase order gets exactly one payment record.
+                const hasPayment = (po.payment_purchases ?? []).length > 0
                 // The most recent payment recorded against this order.
                 const paidAt =
                   (po.payment_purchases ?? [])
@@ -255,12 +251,6 @@ export function PurchasePaymentTable({
                         minimumFractionDigits: 2,
                       })}
                     </TableCell>
-                    <TableCell className="font-medium">
-                      ₱
-                      {remaining.toLocaleString("en-US", {
-                        minimumFractionDigits: 2,
-                      })}
-                    </TableCell>
                     <TableCell className="text-muted-foreground">
                       {formatDate(paidAt)}
                     </TableCell>
@@ -279,7 +269,7 @@ export function PurchasePaymentTable({
                           </Button>
                         </Link>
 
-                        {remaining > 0 && availableBalance > 0 && (
+                        {!hasPayment && availableBalance > 0 && (
                           <Button
                             size="sm"
                             onClick={() => onOpenModal(po)}

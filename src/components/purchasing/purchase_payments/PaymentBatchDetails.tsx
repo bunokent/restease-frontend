@@ -41,19 +41,21 @@ import {
   Loader2,
   PhilippinePeso,
 } from "lucide-react"
-import type { Invoice, PaymentBatch } from "@/types/purchasing.type"
+import type {
+  Invoice,
+  PaymentBatch,
+  PaymentPurchase,
+} from "@/types/purchasing.type"
 import { useAuth } from "@/contexts/AuthContext.tsx"
 import { Link, useRevalidator } from "react-router-dom"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
-import {
-  markPaymentBatchClosed,
-  markPaymentBatchPaid,
-} from "@/services/purchasing.service"
+import { markPaymentBatchClosed } from "@/services/purchasing.service"
 import { toast } from "sonner"
 import type { AxiosError } from "axios"
 import { EditPaymentBatchDialog } from "@/components/purchasing/purchase_payments/EditPaymentBatchDialog"
 import { RecordPaymentDialog } from "@/components/purchasing/purchase_payments/RecordPaymentDialog"
+import PaymentRecordViewDialog from "@/components/purchasing/purchase_payments/PaymentRecordViewDialog"
 import InvoiceViewDialog from "@/components/purchasing/purchase_payments/InvoiceViewDialog"
 
 interface PaymentBatchDetailsProps {
@@ -120,10 +122,9 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
   const [openEdit, setOpenEdit] = useState(false)
   const [openPayment, setOpenPayment] = useState(false)
   const [openConfirmClose, setOpenConfirmClose] = useState(false)
-  const [openConfirmPaid, setOpenConfirmPaid] = useState(false)
   const [isClosing, setIsClosing] = useState(false)
-  const [isMarkingPaid, setIsMarkingPaid] = useState(false)
   const [viewInvoiceId, setViewInvoiceId] = useState<string | null>(null)
+  const [viewPayment, setViewPayment] = useState<PaymentPurchase | null>(null)
 
   const refresh = () => revalidator.revalidate()
 
@@ -149,13 +150,14 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
 
   // Recording a payment and settling a batch are administrator-only.
   const isAdmin = user?.active_role === "admin"
+  const isPropertyCustodian = user?.active_role === "property_custodian"
 
   const canEdit = status === "open"
-  const canClose = status === "open"
+  // Closing a period is the custodian's call; admins only review.
+  const canClose = isPropertyCustodian && status === "open"
   // Payments can only be recorded once the billing terms are agreed.
   const canRecordPayment =
     isAdmin && status === "closed" && remaining > 0 && hasTerms
-  const canMarkPaid = isAdmin && status !== "paid" && invoices.length > 0
   const needsTermsForPayment =
     isAdmin && status === "closed" && remaining > 0 && !hasTerms
 
@@ -174,24 +176,6 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
       )
     } finally {
       setIsClosing(false)
-    }
-  }
-
-  const handleMarkPaid = async () => {
-    setIsMarkingPaid(true)
-    try {
-      const response = await markPaymentBatchPaid(batch.id)
-      toast.success(response?.message ?? "Payment batch marked as paid.")
-      setOpenConfirmPaid(false)
-      refresh()
-    } catch (error) {
-      const axiosError = error as AxiosError<{ message?: string }>
-      toast.error(
-        axiosError.response?.data?.message ??
-          "Failed to mark the payment batch as paid."
-      )
-    } finally {
-      setIsMarkingPaid(false)
     }
   }
 
@@ -262,7 +246,7 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
           </div>
 
           <div className="flex w-full shrink-0 flex-col gap-2 sm:w-[300px]">
-            {(canEdit || canClose || canRecordPayment || canMarkPaid) && (
+            {(canEdit || canClose || canRecordPayment) && (
               <div className="flex flex-wrap items-center gap-2 sm:justify-end">
                 {canEdit && (
                   <Button
@@ -302,17 +286,6 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
                   </Button>
                 )}
 
-                {canMarkPaid && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => setOpenConfirmPaid(true)}
-                    className="cursor-pointer gap-1.5 bg-emerald-600 text-white hover:bg-emerald-700"
-                  >
-                    <CheckCircle2 className="h-4 w-4" />
-                    Mark as Paid
-                  </Button>
-                )}
               </div>
             )}
 
@@ -569,14 +542,15 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
                     <TableHead>Receipt</TableHead>
                     <TableHead>Bank / Check</TableHead>
                     <TableHead>Recorded By</TableHead>
-                    <TableHead className="pr-6">Notes</TableHead>
+                    <TableHead>Notes</TableHead>
+                    <TableHead className="pr-6 text-right">Actions</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {paymentRecords.length === 0 ? (
                     <TableRow>
                       <TableCell
-                        colSpan={8}
+                        colSpan={9}
                         className="h-40 text-center text-muted-foreground"
                       >
                         <div className="flex flex-col items-center justify-center gap-3">
@@ -655,8 +629,19 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
                             {bankCheck || "—"}
                           </TableCell>
                           <TableCell>{recordedName}</TableCell>
-                          <TableCell className="pr-6 text-muted-foreground">
+                          <TableCell className="text-muted-foreground">
                             {payment.notes || "—"}
+                          </TableCell>
+                          <TableCell className="pr-6 text-right">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="cursor-pointer gap-1.5"
+                              onClick={() => setViewPayment(payment)}
+                            >
+                              <Eye className="h-3.5 w-3.5" />
+                              View
+                            </Button>
                           </TableCell>
                         </TableRow>
                       )
@@ -738,54 +723,6 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* ─── Mark as paid confirmation ─── */}
-      <AlertDialog open={openConfirmPaid} onOpenChange={setOpenConfirmPaid}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Mark batch as paid?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This settles <strong>{batch.code}</strong> and marks all{" "}
-              {invoices.length} invoice{invoices.length !== 1 ? "s" : ""} in it
-              as paid. Use this when the supplier is paid outside the recorded
-              payments.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-
-          <div className="rounded-lg border bg-muted/30 p-4 text-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">Supplier</span>
-              <span className="font-medium">{supplier?.name || "—"}</span>
-            </div>
-            <div className="mt-2 flex items-center justify-between">
-              <span className="text-muted-foreground">Outstanding</span>
-              <span className="font-semibold">
-                {formatCurrency(remaining)}
-              </span>
-            </div>
-          </div>
-
-          <AlertDialogFooter>
-            <AlertDialogCancel className="cursor-pointer">
-              Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleMarkPaid}
-              disabled={isMarkingPaid}
-              className="cursor-pointer bg-emerald-600 text-white hover:bg-emerald-700"
-            >
-              {isMarkingPaid ? (
-                <>
-                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-                  Saving...
-                </>
-              ) : (
-                "Mark as Paid"
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
       <InvoiceViewDialog
         key={viewInvoiceId ?? "none"}
         open={viewInvoiceId !== null}
@@ -794,6 +731,15 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
         }}
         invoiceId={viewInvoiceId}
         onSuccess={refresh}
+      />
+
+      <PaymentRecordViewDialog
+        open={viewPayment !== null}
+        onOpenChange={(open) => {
+          if (!open) setViewPayment(null)
+        }}
+        payment={viewPayment}
+        batchCode={batch.code}
       />
     </div>
   )

@@ -142,6 +142,13 @@ const InvoiceViewDialog = ({
         <DialogContent className="flex max-h-[92vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
           {/* ── Hero banner ── */}
           <div className="relative shrink-0 overflow-hidden border-b bg-gradient-to-br from-muted/60 via-background to-background px-6 pt-6 pb-5">
+            {/* Diagonal PAID ribbon */}
+            {isPaid && (
+              <div className="pointer-events-none absolute top-[18px] -right-[52px] z-20 w-[200px] rotate-45 bg-emerald-600 py-1.5 text-center text-[11px] font-extrabold tracking-[0.25em] text-white uppercase shadow-lg">
+                Paid
+              </div>
+            )}
+
             <div
               aria-hidden
               className="pointer-events-none absolute -top-20 -right-16 h-44 w-44 rounded-full bg-violet-500 opacity-20 blur-3xl"
@@ -161,7 +168,7 @@ const InvoiceViewDialog = ({
                 </div>
               </div>
 
-              {invoice && (
+              {invoice && !isPaid && (
                 <Badge
                   variant="outline"
                   className={cn(

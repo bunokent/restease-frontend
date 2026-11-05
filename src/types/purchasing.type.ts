@@ -208,6 +208,8 @@ export interface UpdateReturnSlipRequest {
 
 export interface CreateRefundRequest {
   receipt_number: string
+  /** Uploaded refund receipt — required when recording a refund. */
+  receipt_file?: File | null
   refund_items: {
     return_item_id: ReturnItem["id"]
     refunded_amount: number
@@ -216,6 +218,8 @@ export interface CreateRefundRequest {
 
 export interface UpdateRefundRequest {
   receipt_number: string
+  /** Optional on edit — the existing receipt is kept when omitted. */
+  receipt_file?: File | null
   refund_items: {
     return_item_id: ReturnItem["id"]
     refunded_amount: number
@@ -427,6 +431,8 @@ export interface PurchasePaymentForm {
     remaining_balance: number
     /** Spendable balance of the order's disbursed cash disbursements. */
     available_balance: number
+    /** Latest inbound delivery date — the payment date may not exceed it. */
+    delivery_date?: string | null
     supplier: { id: string; name: string } | null
   }
   items: PurchasePaymentFormItem[]
@@ -753,6 +759,9 @@ export interface ReturnItem {
   quantity: number
   resolution?: string
   receipt_number?: string
+  receipt_file?: string | null
+  receipt_url?: string | null
+  receipt_file_name?: string | null
   refunded_amount?: number
   refunded_at?: string
   reason?: string

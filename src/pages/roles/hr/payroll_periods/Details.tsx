@@ -30,6 +30,7 @@ import { formatPeriodRange } from "@/lib/week.ts"
 import { cn } from "@/lib/utils"
 import {
   fetchPayrollPeriod,
+  finalizeAllPayslips,
   finalizePayslip,
   unfinalizePayslip,
   markPayslipPaid,
@@ -202,6 +203,7 @@ const PayrollPeriodDetails = () => {
   const [openAdjustment, setOpenAdjustment] = useState(false)
   const [editingPayslip, setEditingPayslip] = useState<Payslip | null>(null)
   const [confirmFinalize, setConfirmFinalize] = useState<Payslip | null>(null)
+  const [finalizingAll, setFinalizingAll] = useState(false)
   const [confirmMarkPaid, setConfirmMarkPaid] = useState<Payslip | null>(null)
   const [markingId, setMarkingId] = useState<string | null>(null)
   const [paidDate, setPaidDate] = useState<string>(() => formatDateInput(new Date()))
@@ -276,6 +278,12 @@ const PayrollPeriodDetails = () => {
   const disbursementStatus = disbursement
     ? cashStatusStyle(disbursement.status, "disbursement")
     : null
+  // Payslips may only be marked paid once the period's cash is actually
+  // disbursed (the admin releases the funds).
+  const disbursementDisbursed = !!disbursement?.disbursed_at
+  const payslipsToFinalize = nonVoidPayslips.filter(
+    (payslip) => payslip.status !== "finalized"
+  )
 
   // Client-side search + role filter for the payslips table — kept local so
   // narrowing the list never refetches the period.
@@ -367,6 +375,22 @@ const PayrollPeriodDetails = () => {
       toast.error(resolveErrorMessage(error, "Failed to close period"))
     } finally {
       setClosing(false)
+    }
+  }
+
+  const handleFinalizeAll = async () => {
+    if (payslipsToFinalize.length === 0) return
+
+    setFinalizingAll(true)
+    try {
+      const response = await finalizeAllPayslips(period.id)
+      toast.success(response?.message ?? "All payslips finalized.")
+      revalidator.revalidate()
+    } catch (error) {
+      toast.error(resolveErrorMessage(error, "Failed to finalize all payslips"))
+      revalidator.revalidate()
+    } finally {
+      setFinalizingAll(false)
     }
   }
 
@@ -482,6 +506,19 @@ const PayrollPeriodDetails = () => {
                   >
                     <Send className="mr-2 h-4 w-4" />
                     Request Cash Disbursement
+                  </Button>
+                )}
+                {payslipsToFinalize.length > 0 && (
+                  <Button
+                    variant="outline"
+                    className="cursor-pointer"
+                    disabled={finalizingAll}
+                    onClick={handleFinalizeAll}
+                  >
+                    <Lock className="mr-2 h-4 w-4" />
+                    {finalizingAll
+                      ? "Finalizing…"
+                      : `Finalize All (${payslipsToFinalize.length})`}
                   </Button>
                 )}
                 <Button
@@ -733,7 +770,7 @@ const PayrollPeriodDetails = () => {
                             </>
                           )}
 
-                          {isFinalized && (
+                          {isFinalized && disbursementDisbursed && (
                             <>
                               <Button
                                 size="icon"

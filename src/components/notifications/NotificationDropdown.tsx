@@ -13,6 +13,7 @@ import {
   ClipboardList,
   ThumbsUp,
   ThumbsDown,
+  RotateCcw,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -40,6 +41,7 @@ const ICONS: Record<string, React.ReactNode> = {
   employee_added: <UserPlus className="h-4 w-4" />,
   employee_status_changed: <UserMinus className="h-4 w-4" />,
   cash_disbursement: <Banknote className="h-4 w-4" />,
+  cash_return: <RotateCcw className="h-4 w-4" />,
   announcement: <Bell className="h-4 w-4" />,
   purchase_order_pending: <ClipboardList className="h-4 w-4" />,
   purchase_order_approved: <ThumbsUp className="h-4 w-4" />,
@@ -63,6 +65,7 @@ const COLORS: Record<string, string> = {
   employee_added: "bg-teal-500/10 text-teal-500",
   employee_status_changed: "bg-orange-500/10 text-orange-500",
   cash_disbursement: "bg-cyan-500/10 text-cyan-500",
+  cash_return: "bg-amber-500/10 text-amber-600",
   announcement: "bg-blue-500/10 text-blue-500",
   purchase_order_pending: "bg-amber-500/10 text-amber-500",
   purchase_order_approved: "bg-green-500/10 text-green-500",

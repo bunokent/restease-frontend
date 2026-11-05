@@ -108,6 +108,12 @@ import BodyRetrievalIndex, {
 import { PODetailLoader } from "@/pages/roles/pc/purchase_orders/Details"
 import CashRequestsIndex from "@/pages/roles/admin/requisition/cash_requests/Index.tsx"
 import AdminCashReturnsIndex from "@/pages/roles/admin/requisition/cash_returns/Index.tsx"
+import ReturnSlipIndex, {
+  returnSlipIndexLoader,
+} from "@/pages/roles/pc/returns/Index"
+import ReturnSlipDetails, {
+  returnSlipDetailsLoader,
+} from "@/pages/roles/pc/returns/Details"
 import CashRequestProcess, {
   cashRequestProcessLoader,
 } from "@/pages/roles/admin/requisition/cash_requests/Process.tsx"
@@ -579,6 +585,25 @@ export const adminRoutes: RouteObject = {
             />
           ),
           children: [{ index: true, Component: AdminCashReturnsIndex }],
+        },
+        {
+          // Administrators review returns read-only.
+          path: "returns",
+          element: (
+            <PermissionRoute permission={AdminPermission.CAN_VIEW_RETURNS} />
+          ),
+          children: [
+            {
+              index: true,
+              Component: ReturnSlipIndex,
+              loader: returnSlipIndexLoader,
+            },
+            {
+              path: ":id",
+              Component: ReturnSlipDetails,
+              loader: returnSlipDetailsLoader,
+            },
+          ],
         },
         {
           path: "job-requests",
