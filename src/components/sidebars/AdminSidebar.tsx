@@ -189,6 +189,13 @@ const sidebarGroups: SidebarNavGroup[] = [
         permission: AdminPermission.CAN_MANAGE_PURCHASE_PAYMENTS,
       },
       {
+        name: "Deliveries",
+        url: "/admin/deliveries",
+        icon: <Truck />,
+        data: "deliveries",
+        permission: AdminPermission.CAN_VIEW_DELIVERIES,
+      },
+      {
         name: "Returns",
         url: "/admin/returns",
         icon: <RotateCcw />,

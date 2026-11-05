@@ -12,6 +12,7 @@ export const AdminPermission = {
   CAN_MANAGE_INCLUSIONS: "can.manage.inclusions",
   CAN_MANAGE_CASES: "can.manage.cases",
   CAN_MANAGE_PURCHASE_PAYMENTS: "can.manage.purchase.payments",
+  CAN_VIEW_DELIVERIES: "can.view.deliveries",
   CAN_VIEW_RETURNS: "can.view.returns",
   CAN_MANAGE_CASH_RETURNS: "can.manage.cash.returns",
   CAN_MANAGE_ANNOUNCEMENTS: "can.manage.announcements",

@@ -26,6 +26,12 @@ import PurchasePaymentsIndex, {
 import PaymentBatchDetailsPage, {
   paymentBatchDetailsLoader,
 } from "@/pages/roles/pc/purchase_payments/Details"
+import DeliveryIndex, {
+  deliveryIndexLoader,
+} from "@/pages/roles/pc/deliveries/Index"
+import DeliveryDetails, {
+  deliveryDetailsLoader,
+} from "@/pages/roles/pc/deliveries/Details"
 import ClientIndex from "@/pages/roles/admin/plan/client/Index"
 // Admin reuses the PC/HR pages directly (no redundant re-export files).
 import ItemsInventoryIndex, {
@@ -317,6 +323,27 @@ export const adminRoutes: RouteObject = {
               path: "payment-batches/:id",
               Component: PaymentBatchDetailsPage,
               loader: paymentBatchDetailsLoader,
+            },
+          ],
+        },
+        {
+          // Administrators review deliveries read-only.
+          path: "deliveries",
+          element: (
+            <PermissionRoute
+              permission={AdminPermission.CAN_VIEW_DELIVERIES}
+            />
+          ),
+          children: [
+            {
+              index: true,
+              Component: DeliveryIndex,
+              loader: deliveryIndexLoader,
+            },
+            {
+              path: ":id",
+              Component: DeliveryDetails,
+              loader: deliveryDetailsLoader,
             },
           ],
         },

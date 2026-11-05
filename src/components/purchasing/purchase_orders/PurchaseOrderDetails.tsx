@@ -58,6 +58,7 @@ import { cn } from "@/lib/utils"
 import { Link, useRevalidator } from "react-router-dom"
 import PurchaseOrderUpdates from "./PurchaseOrderUpdates"
 import PurchaseOrderDisbursements from "./PurchaseOrderDisbursements"
+import PurchaseOrderDeliveriesTable from "./PurchaseOrderDeliveriesTable"
 import PurchaseOrderDisbursementViewDialog from "./PurchaseOrderDisbursementViewDialog"
 import PurchaseOrderDisbursementUpdateDialog from "./PurchaseOrderDisbursementUpdateDialog"
 import CreatePurchaseOrderDisbursementDialog from "./CreatePurchaseOrderDisbursementDialog"
@@ -311,6 +312,10 @@ export function PurchaseOrderDetails({
   const paymentRecords = PO.payment_purchases ?? []
   const isCredit = PO.payment_terms === "credit"
   const isOnPurchase = PO.payment_terms === "on_purchase"
+
+  // Credit orders raise one invoice per delivery, so the two records are
+  // presented together in a single paginated table.
+  const showCombinedDeliveries = isCredit && deliveries.length > 0
 
   // Pay-on-purchase orders are normally fulfilled by a single delivery, so it
   // is surfaced in the hero banner instead of a separate list.
@@ -1120,13 +1125,25 @@ export function PurchaseOrderDetails({
           <div className="mb-4 flex items-baseline justify-between">
             <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
               <Truck className="h-4 w-4 text-muted-foreground" />
-              {isOnPurchase ? "Delivery" : "Deliveries"}
+              {showCombinedDeliveries
+                ? "Deliveries & Invoices"
+                : isOnPurchase
+                  ? "Delivery"
+                  : "Deliveries"}
             </h2>
             <span className="text-xs text-muted-foreground">
               {deliveries.length}
             </span>
           </div>
 
+          {showCombinedDeliveries ? (
+            <PurchaseOrderDeliveriesTable
+              deliveries={deliveries}
+              invoices={invoices}
+              roleSegment={roleSegment}
+              onViewInvoice={setViewInvoiceId}
+            />
+          ) : (
           <Card className="gap-0 overflow-hidden py-0">
             <CardContent className="p-0">
               {deliveries.length === 0 ? (
@@ -1179,12 +1196,13 @@ export function PurchaseOrderDetails({
               )}
             </CardContent>
           </Card>
+          )}
         </div>
         )}
       </div>
 
       {/* ─── Invoices / Payment Records ─── */}
-      {!isOnPurchase && (
+      {!isOnPurchase && !showCombinedDeliveries && (
       <div>
         <div className="mb-4 flex items-baseline justify-between">
           <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">

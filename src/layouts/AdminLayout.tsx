@@ -78,6 +78,10 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     title: "Purchase Payments",
     subtitle: "Record & track pay-on-purchase and credit payments",
   },
+  deliveries: {
+    title: "Deliveries",
+    subtitle: "Review incoming deliveries and returns",
+  },
   "pay-rates": {
     title: "Pay Rates",
     subtitle: "Day & night rates per role",
