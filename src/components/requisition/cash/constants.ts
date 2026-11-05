@@ -83,18 +83,6 @@ const STATUS_STYLES: Record<string, StatusStyle> = {
             "bg-amber-500/10 text-amber-600 dark:text-amber-500 border-amber-500/20",
         accent: "bg-amber-500",
     },
-    form_generated: {
-        label: "Form Generated",
-        className:
-            "bg-indigo-500/10 text-indigo-600 dark:text-indigo-400 border-indigo-500/20",
-        accent: "bg-indigo-500",
-    },
-    awaiting_signed_form: {
-        label: "Awaiting Signed Form",
-        className:
-            "bg-violet-500/10 text-violet-600 dark:text-violet-400 border-violet-500/20",
-        accent: "bg-violet-500",
-    },
     completed: {
         label: "Completed",
         className:

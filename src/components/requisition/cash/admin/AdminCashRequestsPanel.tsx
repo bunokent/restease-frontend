@@ -97,8 +97,6 @@ export default function AdminCashRequestsPanel({
             { value: "all", label: "All" },
             { value: "pending", label: "Pending" },
             { value: awaitingStatus, label: awaitingLabel },
-            { value: "form_generated", label: "Form Generated" },
-            { value: "awaiting_signed_form", label: "Awaiting Signed Form" },
             { value: "completed", label: completedLabel },
             { value: "returned", label: "Returned" },
             { value: "rejected", label: "Rejected" },

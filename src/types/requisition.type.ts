@@ -346,8 +346,10 @@ export type PaymentMethod = "cash" | "cheque" | "bank_transfer" | "online";
 
 /**
  * Shared approval/release workflow:
- * pending -> awaiting_* -> form_generated -> awaiting_signed_form -> completed
- * A request may also be rejected, returned for correction, or cancelled.
+ * pending -> awaiting_* -> completed
+ * Recording the release generates the employee-signed form and closes the
+ * request. A request may also be rejected, returned for correction, or
+ * cancelled.
  */
 export type CashRequestWorkflowStatus =
     | "pending"
@@ -355,8 +357,6 @@ export type CashRequestWorkflowStatus =
     | "awaiting_disbursement"
     | "awaiting_payment"
     | "awaiting_release"
-    | "form_generated"
-    | "awaiting_signed_form"
     | "completed"
     | "returned"
     | "rejected"
@@ -388,6 +388,7 @@ export type CashRequestHistoryAction =
     | "approved"
     | "rejected"
     | "released"
+    /** Legacy step of the removed signed-form hand-off. */
     | "awaiting_signature"
     | "completed";
 
@@ -457,8 +458,6 @@ export interface CashDisbursementRequest {
     actual_payment_method: PaymentMethod | null;
     reference_number: string | null;
     form_generated_at: string | null;
-    awaiting_signature_at: string | null;
-    signed_at: string | null;
     completed_at: string | null;
     remarks: string | null;
     created_at: string;
@@ -495,8 +494,6 @@ export interface CashReimbursementRequest {
     actual_payment_method: PaymentMethod | null;
     payment_reference_number: string | null;
     form_generated_at: string | null;
-    awaiting_signature_at: string | null;
-    signed_at: string | null;
     completed_at: string | null;
     remarks: string | null;
     created_at: string;
@@ -526,8 +523,6 @@ export interface CashAdvanceRequest {
     actual_payment_method: PaymentMethod | null;
     reference_number: string | null;
     form_generated_at: string | null;
-    awaiting_signature_at: string | null;
-    signed_at: string | null;
     completed_at: string | null;
     payment_status?: CashAdvancePaymentStatus | null;
     remarks: string | null;
@@ -641,8 +636,6 @@ export interface CashRequestStats {
     awaiting_disbursement?: number;
     awaiting_payment?: number;
     awaiting_release?: number;
-    form_generated?: number;
-    awaiting_signed_form?: number;
     completed?: number;
     returned?: number;
     rejected: number;
