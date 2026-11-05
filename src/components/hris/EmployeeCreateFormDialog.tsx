@@ -1080,8 +1080,9 @@ const EmployeeCreateFormDialog = ({ open, setOpen }: Props) => {
                         <div
                           key={rp.id}
                           className={cn(
-                            "flex items-start gap-3 rounded-lg border bg-background p-3 transition-colors",
-                            isChecked && "border-primary/40 bg-primary/5",
+                            "flex items-start gap-3 rounded-lg border bg-muted/40 p-3 transition-colors dark:bg-muted/40",
+                            isChecked &&
+                              "border-emerald-500/40 bg-emerald-500/10 dark:bg-emerald-500/15",
                             isDisabled && "opacity-50"
                           )}
                         >
@@ -1158,6 +1159,8 @@ const EmployeeCreateFormDialog = ({ open, setOpen }: Props) => {
                               htmlFor={`role-${rp.id}`}
                               className={cn(
                                 "text-sm font-medium",
+                                isChecked &&
+                                  "font-medium text-emerald-700 dark:text-emerald-400",
                                 isDisabled
                                   ? "cursor-not-allowed"
                                   : "cursor-pointer"
@@ -1205,8 +1208,9 @@ const EmployeeCreateFormDialog = ({ open, setOpen }: Props) => {
                         <div
                           key={p.id}
                           className={cn(
-                            "flex items-center gap-3 rounded-lg border bg-background p-3 transition-colors",
-                            isChecked && "border-primary/40 bg-primary/5"
+                            "flex items-center gap-3 rounded-lg border bg-muted/40 p-3 transition-colors dark:bg-muted/40",
+                            isChecked &&
+                              "border-emerald-500/40 bg-emerald-500/10 dark:bg-emerald-500/15"
                           )}
                         >
                           <Checkbox
@@ -1229,7 +1233,11 @@ const EmployeeCreateFormDialog = ({ open, setOpen }: Props) => {
                           />
                           <Label
                             htmlFor={`perm-${p.id}`}
-                            className="cursor-pointer text-sm"
+                            className={cn(
+                              "cursor-pointer text-sm",
+                              isChecked &&
+                                "font-medium text-emerald-700 dark:text-emerald-400"
+                            )}
                           >
                             {p.name}
                           </Label>

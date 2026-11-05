@@ -298,22 +298,9 @@ const RolesTable = ({
 
                   {/* Permissions */}
                   <TableCell>
-                    {permissions.length > 0 ? (
-                      <ul className="m-0 flex list-none flex-wrap gap-1.5 p-0">
-                        {permissions.map((permission, idx) => (
-                          <li
-                            key={idx}
-                            className="inline-flex items-center rounded-full bg-muted px-2.5 py-0.5 text-xs font-medium text-muted-foreground ring-1 ring-border ring-inset"
-                          >
-                            {permission.name}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <span className="text-xs text-muted-foreground">
-                        No permissions
-                      </span>
-                    )}
+                    <span className="font-mono text-sm font-medium text-foreground tabular-nums">
+                      {permissions.length}
+                    </span>
                   </TableCell>
 
                   {/* Actions */}
