@@ -506,13 +506,13 @@ export interface CashReimbursementRequest {
     updates?: CashRequestUpdate[];
 }
 
+/** Cash advances are always paid in cash — no payment method is stored. */
 export interface CashAdvanceRequest {
     id: string;
     advance_number: string;
     employee_id: string;
     advance_amount: number;
     required_date: string;
-    payment_method: PaymentMethod;
     status: CashAdvanceStatus;
     reviewed_at: string | null;
     rejection_reason: string | null;
@@ -520,8 +520,6 @@ export interface CashAdvanceRequest {
     returned_at: string | null;
     actual_released_amount: number | null;
     released_at: string | null;
-    actual_payment_method: PaymentMethod | null;
-    reference_number: string | null;
     form_generated_at: string | null;
     completed_at: string | null;
     payment_status?: CashAdvancePaymentStatus | null;
@@ -565,7 +563,6 @@ export interface CreateCashReimbursementRequest {
 export interface CreateCashAdvanceRequest {
     advance_amount: number;
     required_date: string;
-    payment_method: PaymentMethod;
     remarks?: string | null;
 }
 
@@ -601,7 +598,6 @@ export interface UpdateCashReimbursementRequest {
 export interface UpdateCashAdvanceRequest {
     advance_amount?: number;
     required_date?: string;
-    payment_method?: PaymentMethod;
     remarks?: string | null;
 }
 
@@ -624,8 +620,6 @@ export interface ReleaseCashReimbursementPayload {
 export interface ReleaseCashAdvancePayload {
     actual_released_amount: number;
     released_at: string;
-    actual_payment_method: PaymentMethod;
-    reference_number: string;
     remarks?: string | null;
 }
 

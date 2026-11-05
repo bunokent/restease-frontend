@@ -791,8 +791,9 @@ export async function cancelCashAdvanceRequest(id: string) {
 
 /**
  * Owner: edit an advance request while it is still `pending` or was
- * `returned` for correction. Cash advances carry no documents — the editable
- * fields are the amount, required date, payment method and remarks.
+ * `returned` for correction. Cash advances carry no documents and are always
+ * released in cash — the editable fields are the amount, required date and
+ * remarks.
  */
 export async function updateCashAdvanceRequest(
     id: string,
