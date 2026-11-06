@@ -126,6 +126,11 @@ import JobRequestsIndex from "@/pages/roles/admin/requisition/job_requests/Index
 import JobRequestDetails, {
   jobRequestLoader,
 } from "@/pages/roles/admin/requisition/job_requests/Details.tsx"
+import AdminJobRequestCreate from "@/pages/roles/admin/requisition/job_requests/Create.tsx"
+import CremationRecordsIndex from "@/pages/roles/admin/cremation/Index.tsx"
+import CremationRecordDetails, {
+  cremationRecordLoader,
+} from "@/pages/roles/admin/cremation/Details.tsx"
 import {
   CasketDetails,
   casketDetailsLoader,
@@ -636,9 +641,33 @@ export const adminRoutes: RouteObject = {
           Component: JobRequestsIndex,
         },
         {
+          // Admins create requests with the same form employees use.
+          path: "job-requests/new",
+          Component: AdminJobRequestCreate,
+        },
+        {
           path: "job-requests/:id",
           Component: JobRequestDetails,
           loader: jobRequestLoader,
+        },
+        {
+          // Cremation records are job requests with the "Cremation" job type,
+          // processed through the standard job request workflow.
+          path: "cremation-records",
+          element: (
+            <PermissionRoute permission={AdminPermission.CAN_MANAGE_CASES} />
+          ),
+          children: [
+            {
+              index: true,
+              Component: CremationRecordsIndex,
+            },
+            {
+              path: ":id",
+              Component: CremationRecordDetails,
+              loader: cremationRecordLoader,
+            },
+          ],
         },
       ],
     },

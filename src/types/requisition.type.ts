@@ -1,6 +1,7 @@
 import type { Pagination } from "@/types/shared.types";
 import type { Transport } from "@/types/transport.type";
 import type { JobOrderSummary } from "@/types/manufacturing.type";
+import type { FuneralCase } from "@/types/case.type";
 
 export interface Item {
     id: string;
@@ -126,12 +127,32 @@ export interface Request {
  * Job request types 
  * ============================================================ */
 
+/** Fulfillment record an admin captures while creating the request. */
+export interface CreateJobRequestFulfillment {
+    service_description: string;
+    provider_type: ServiceProviderType;
+    provider_employee_id?: string | null;
+    service_provider?: string | null;
+    provider_contact?: string | null;
+    service_date?: string | null;
+    estimated_cost?: number | null;
+    total_cost: number;
+    remarks?: string | null;
+}
+
 export interface CreateJobRequest {
     user_id: string;
     job_type: string;
     emp_role: string;
     description: string;
     needed_at?: string | null;
+    /** Required when `job_type` is "Cremation" — the case being processed. */
+    funeral_case_id?: string | null;
+    /**
+     * Admin-created requests record the fulfillment up front; the request then
+     * starts as ongoing and is closed with a single "Mark as Done" action.
+     */
+    fulfillment?: CreateJobRequestFulfillment | null;
 }
 
 export type JobRequestStatus =
@@ -164,6 +185,8 @@ export interface JobRequest {
     reviewed_by?: JobRequestEmployee | null;
     verified_by?: JobRequestEmployee | null;
     job_fulfillment?: JobFulfillment | null;
+    /** The linked funeral case; set on Cremation requests. */
+    funeral_case?: FuneralCase | null;
 }
 
 /** Minimal shape returned by the backend `EmployeeResource`. */
@@ -210,6 +233,8 @@ export interface JobFulfillment {
     provider_employee?: JobRequestEmployee | null;
     /** External provider name (company or individual). */
     service_provider?: string | null;
+    /** External provider contact information. */
+    provider_contact?: string | null;
     service_date?: string | null;
     quantity: number;
     unit_price: number;
@@ -234,6 +259,7 @@ export interface CreateJobFulfillmentPayload {
     provider_type: ServiceProviderType;
     provider_employee_id?: string | null;
     service_provider?: string | null;
+    provider_contact?: string | null;
     service_date?: string | null;
     /** Optional — defaults to 1 when omitted. */
     quantity?: number;
@@ -249,6 +275,7 @@ export interface UpdateJobFulfillmentPayload {
     provider_type?: ServiceProviderType;
     provider_employee_id?: string | null;
     service_provider?: string | null;
+    provider_contact?: string | null;
     service_date?: string | null;
     quantity?: number;
     unit_price?: number;

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Briefcase, CheckCircle2, Clock, PackageCheck } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 import RequestProcessingHeader from "@/components/requisition/RequestProcessingHeader";
 import StatusTabs from "@/components/requisition/StatusTabs";
@@ -24,6 +25,7 @@ const PAGE_SIZE = 10;
  *   pending_verification -> verify & complete, or return for correction
  */
 export default function AdminJobRequestsPanel() {
+    const navigate = useNavigate();
     const [status, setStatus] = useState("all");
     const [search, setSearch] = useState("");
     const [query, setQuery] = useState("");
@@ -160,6 +162,7 @@ export default function AdminJobRequestsPanel() {
                     onRefresh={load}
                     meta={meta}
                     onPageChange={setPage}
+                    onCreate={() => navigate("/admin/job-requests/new")}
                 />
             </div>
         </div>

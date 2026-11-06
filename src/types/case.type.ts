@@ -53,6 +53,8 @@ export interface FuneralCase {
   deceased_profile_id: string
   /** The body retrieval record the case was filed from. */
   body_retrieval_record_id: string | null
+  /** The job request linked to this case, e.g. a Cremation request. */
+  job_request_id: string | null
   case_number: string
   /** Chapel reserved for the wake, or null when the wake is elsewhere. */
   chapel_id: string | null
