@@ -222,7 +222,7 @@ export function PaymentBatchTable({
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         {search
                           ? `Nothing matches "${search}".`
-                          : "Create a payment batch to group credit purchases."}
+                          : "Create a payment batch to group net 15 purchases."}
                       </p>
                     </div>
                   </div>

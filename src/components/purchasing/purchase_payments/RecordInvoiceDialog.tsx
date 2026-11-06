@@ -65,7 +65,7 @@ const formatFileSize = (bytes: number) => {
 }
 
 /**
- * Records the invoice for a single credit delivery. The quantities and unit
+ * Records the invoice for a single net 15 delivery. The quantities and unit
  * prices come straight from the delivery and are read-only — only the tax and
  * shipping adjustments are editable.
  */

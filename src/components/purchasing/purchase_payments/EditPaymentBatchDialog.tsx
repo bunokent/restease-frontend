@@ -107,7 +107,7 @@ export function EditPaymentBatchDialog({
           <DialogTitle>Edit Payment Batch</DialogTitle>
           <DialogDescription>
             Edit the period, cutoff time and payment terms. Changing the period
-            re-evaluates which credit orders belong to this batch.
+            re-evaluates which net 15 orders belong to this batch.
           </DialogDescription>
         </DialogHeader>
 

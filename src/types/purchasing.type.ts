@@ -466,7 +466,7 @@ export interface RecordPurchasePaymentRequest {
   paid_at: string
 }
 
-/** A credit invoice raised against a single delivery. */
+/** A net_15 invoice raised against a single delivery. */
 export interface Invoice {
   id: string
   invoice_number: string
@@ -507,7 +507,7 @@ export interface InvoiceFormItem {
   total: number
 }
 
-/** Data for the record-invoice dialog of a credit delivery. */
+/** Data for the record-invoice dialog of a net_15 delivery. */
 export interface InvoiceForm {
   delivery: {
     id: string
@@ -563,7 +563,7 @@ export interface InvoiceUpdate {
   edited_by?: Employee | null
 }
 
-/** A payment recorded against a credit invoice. */
+/** A payment recorded against a net_15 invoice. */
 export interface InvoicePayment {
   id: number
   invoice_id: string
@@ -611,7 +611,7 @@ export interface PaymentBatch {
   late_interest_applied_at?: string | null
 
   supplier?: Supplier
-  /** The credit invoices grouped into this batch. */
+  /** The net_15 invoices grouped into this batch. */
   invoices?: Invoice[]
   payment_purchases?: PaymentPurchase[]
   invoices_count?: number
@@ -650,7 +650,7 @@ export interface PurchaseOrder {
   purchase_items?: PurchaseItem[]
   deliveries?: Delivery[]
   payment_purchases?: PaymentPurchase[]
-  /** Credit invoices raised against this order's deliveries. */
+  /** Net 15 invoices raised against this order's deliveries. */
   invoices?: Invoice[]
   updates?: PurchaseOrderUpdate[]
   /** Cash disbursement requests raised to pay for this order (paginated). */
@@ -733,7 +733,7 @@ export interface Delivery {
   origin_return_slip?: ReturnSlip
   delivery_items?: DeliveryItem[]
   return_slips?: ReturnSlip[]
-  /** The invoice raised for this delivery (credit orders). */
+  /** The invoice raised for this delivery (net_15 orders). */
   invoice?: Invoice | null
 }
 
@@ -870,7 +870,7 @@ export interface PaymentBatchPagination extends Pagination {
   }
 }
 
-/** Paginated credit invoices (unbatched list). */
+/** Paginated net_15 invoices (unbatched list). */
 export interface InvoicePagination extends Pagination {
   data: Invoice[]
 }
@@ -937,7 +937,7 @@ export interface RejectedItem {
 
 export type PoStatus = "draft" | "pending"
 export type PaymentMethod = "cash" | "cheque"
-export type PaymentTerms = "on_purchase" | "credit"
+export type PaymentTerms = "on_purchase" | "net_15"
 export type PaymentBatchStatus = "open" | "closed" | "paid"
 
 // Lightweight supplier option returned by GET /suppliers/names

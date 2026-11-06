@@ -215,7 +215,9 @@ export default function ConvertToPOUnattachedCard({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="cash">Cash</SelectItem>
-                <SelectItem value="cheque">Cheque</SelectItem>
+                {paymentTerms === "net_15" && (
+                  <SelectItem value="cheque">Cheque</SelectItem>
+                )}
               </SelectContent>
             </Select>
           </div>
@@ -234,11 +236,11 @@ export default function ConvertToPOUnattachedCard({
               }
             >
               <SelectTrigger className="h-8 w-full">
-                <span>{paymentTerms === "on_purchase" ? "Pay on Purchase" : "Credit"}</span>
+                <span>{paymentTerms === "on_purchase" ? "Pay on Purchase" : "Net 15"}</span>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="on_purchase">Pay on Purchase</SelectItem>
-                <SelectItem value="credit">Credit</SelectItem>
+                <SelectItem value="net_15">Net 15</SelectItem>
               </SelectContent>
             </Select>
           </div>

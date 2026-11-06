@@ -783,7 +783,9 @@ export function PurchaseOrderUpdateForm({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="cash">Cash</SelectItem>
-                  <SelectItem value="cheque">Cheque</SelectItem>
+                  {formData.payment_terms === "net_15" && (
+                    <SelectItem value="cheque">Cheque</SelectItem>
+                  )}
                 </SelectContent>
               </Select>
             </MetaCard>
@@ -791,22 +793,25 @@ export function PurchaseOrderUpdateForm({
             <MetaCard icon={Wallet} label="Payment Terms" accent="violet">
               <Select
                 value={formData.payment_terms}
-                onValueChange={(val) => updateHeader("payment_terms", val)}
+                onValueChange={(val) => {
+                  updateHeader("payment_terms", val)
+                  if (val === "on_purchase") updateHeader("payment_method", "cash")
+                }}
               >
                 <SelectTrigger id="payment_terms" className="h-8 w-full">
                   <SelectValue>
                     {(value) =>
                       value === "on_purchase"
                         ? "Pay on Purchase"
-                        : value === "credit"
-                          ? "Credit"
+                        : value === "net_15"
+                          ? "Net 15"
                           : "Select payment terms"
                     }
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="on_purchase">Pay on Purchase</SelectItem>
-                  <SelectItem value="credit">Credit</SelectItem>
+                  <SelectItem value="net_15">Net 15</SelectItem>
                 </SelectContent>
               </Select>
             </MetaCard>

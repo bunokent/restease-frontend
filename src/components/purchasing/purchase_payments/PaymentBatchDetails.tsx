@@ -433,7 +433,7 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
                               No invoices yet
                             </p>
                             <p className="mt-0.5 text-xs text-muted-foreground">
-                              Credit invoices assigned to this batch will show up
+                              Net 15 invoices assigned to this batch will show up
                               here.
                             </p>
                           </div>

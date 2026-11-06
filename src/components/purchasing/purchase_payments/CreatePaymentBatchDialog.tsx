@@ -123,7 +123,7 @@ export function CreatePaymentBatchDialog({
         <DialogHeader className="shrink-0 border-b bg-gradient-to-b from-muted/60 to-muted/20 px-6 py-5 text-left">
           <DialogTitle>Create Batch Period</DialogTitle>
           <DialogDescription>
-            Group a supplier's credit purchases into a cutoff period and set the
+            Group a supplier's net 15 purchases into a cutoff period and set the
             payment terms. Late interest is charged daily on the outstanding
             balance from the day after the due date.
           </DialogDescription>

@@ -310,12 +310,12 @@ export function PurchaseOrderDetails({
   const sortedItems = [...(PO.purchase_items ?? [])]
   const deliveries = PO.deliveries ?? []
   const paymentRecords = PO.payment_purchases ?? []
-  const isCredit = PO.payment_terms === "credit"
+  const isNet = PO.payment_terms === "net_15"
   const isOnPurchase = PO.payment_terms === "on_purchase"
 
-  // Credit orders raise one invoice per delivery, so the two records are
+  // Net 15 orders raise one invoice per delivery, so the two records are
   // presented together in a single paginated table.
-  const showCombinedDeliveries = isCredit && deliveries.length > 0
+  const showCombinedDeliveries = isNet && deliveries.length > 0
 
   // Pay-on-purchase orders are normally fulfilled by a single delivery, so it
   // is surfaced in the hero banner instead of a separate list.
@@ -330,7 +330,7 @@ export function PurchaseOrderDetails({
     : null
   const invoices = PO.invoices ?? []
   const isFullyPaid =
-    isCredit &&
+    isNet &&
     invoices.length > 0 &&
     invoices.every(
       (invoice: Invoice) => invoice.payment_status?.toLowerCase() === "paid"
@@ -678,7 +678,7 @@ export function PurchaseOrderDetails({
               PO.payment_terms
                 ? PO.payment_terms === "on_purchase"
                   ? "Pay on Purchase"
-                  : "Credit"
+                  : "Net 15"
                 : "—"
             }
             icon={Receipt}
@@ -1206,21 +1206,21 @@ export function PurchaseOrderDetails({
       <div>
         <div className="mb-4 flex items-baseline justify-between">
           <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
-            {isCredit ? (
+            {isNet ? (
               <Receipt className="h-4 w-4 text-muted-foreground" />
             ) : (
               <CreditCard className="h-4 w-4 text-muted-foreground" />
             )}
-            {isCredit ? "Invoices" : "Payment Records"}
+            {isNet ? "Invoices" : "Payment Records"}
           </h2>
           <span className="text-xs text-muted-foreground">
-            {isCredit
+            {isNet
               ? `${invoices.length} invoice${invoices.length !== 1 ? "s" : ""}`
               : `${paymentRecords.length} record${paymentRecords.length !== 1 ? "s" : ""}`}
           </span>
         </div>
 
-        {isCredit ? (
+        {isNet ? (
           <Card className="gap-0 overflow-hidden py-0">
             <CardContent className="p-0">
               <div className="overflow-x-auto">
@@ -1255,7 +1255,7 @@ export function PurchaseOrderDetails({
                                 No invoices yet
                               </p>
                               <p className="mt-0.5 text-xs text-muted-foreground">
-                                Record an invoice from each credit delivery.
+                                Record an invoice from each net 15 delivery.
                               </p>
                             </div>
                           </div>
@@ -1425,7 +1425,7 @@ export function PurchaseOrderDetails({
       </div>
       )}
 
-      {!isCredit && PO.cash_disbursements && (
+      {!isNet && PO.cash_disbursements && (
         <PurchaseOrderDisbursements
           data={PO.cash_disbursements}
           currentUserId={user?.id}

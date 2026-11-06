@@ -687,7 +687,7 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
     if (payment === "cash" || payment === "cheque")
       setPaymentMethods((previous) => ({ ...previous, [supplierId]: payment }))
     const terms = po.payment_terms
-    if (terms === "on_purchase" || terms === "credit")
+    if (terms === "on_purchase" || terms === "net_15")
       setPaymentTerms((previous) => ({ ...previous, [supplierId]: terms }))
     setShippingCharges((previous) => ({
       ...previous,
@@ -1007,12 +1007,19 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
                       [supplierId]: value,
                     }))
                   }
-                  onPaymentTermsChange={(value) =>
+                  onPaymentTermsChange={(value) => {
                     setPaymentTerms((previous) => ({
                       ...previous,
                       [supplierId]: value,
                     }))
-                  }
+                    // Pay-on-purchase orders are settled in cash.
+                    if (value === "on_purchase") {
+                      setPaymentMethods((previous) => ({
+                        ...previous,
+                        [supplierId]: "cash",
+                      }))
+                    }
+                  }}
                   onAttach={() => setAttachDialogSupplierId(supplierId)}
                 />
               ))}

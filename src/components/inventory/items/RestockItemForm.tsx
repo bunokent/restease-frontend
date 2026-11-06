@@ -387,6 +387,11 @@ export function RestockItemForm({
 
   function handlePaymentTermsChange(supplierId: string, value: PaymentTerms) {
     setPaymentTerms((prev) => ({ ...prev, [supplierId]: value }))
+
+    // Pay-on-purchase orders are settled in cash, so drop any cheque method.
+    if (value === "on_purchase") {
+      setPaymentMethods((prev) => ({ ...prev, [supplierId]: "cash" }))
+    }
   }
 
   // ── Attach / detach ─────────────────────────────────────────────
@@ -414,7 +419,7 @@ export function RestockItemForm({
     }
 
     const poTerms = po.payment_terms
-    if (poTerms === "on_purchase" || poTerms === "credit") {
+    if (poTerms === "on_purchase" || poTerms === "net_15") {
       setPaymentTerms((prev) => ({ ...prev, [supplierId]: poTerms }))
     }
 

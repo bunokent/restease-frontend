@@ -240,8 +240,8 @@ export function PurchasePaymentTable({
                       <Badge variant="outline" className="capitalize">
                         {po.payment_terms === "on_purchase"
                           ? "Pay on Purchase"
-                          : po.payment_terms === "credit"
-                            ? "Credit"
+                          : po.payment_terms === "net_15"
+                            ? "Net 15"
                             : (po.payment_terms ?? "—")}
                       </Badge>
                     </TableCell>

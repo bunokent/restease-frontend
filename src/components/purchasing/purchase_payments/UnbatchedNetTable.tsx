@@ -10,38 +10,17 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
-import type { Delivery, DeliveryPagination, Invoice } from "@/types/purchasing.type.ts"
-import {
-  Eye,
-  FileText,
-  Receipt,
-  Search,
-  Truck,
-  X,
-} from "lucide-react"
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
-import { Link } from "react-router-dom"
-import { useAuth } from "@/contexts/AuthContext.tsx"
+import type { Invoice, InvoicePagination } from "@/types/purchasing.type.ts"
+import { Boxes, Eye, Search, X } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
-interface CreditDeliveriesTableProps {
-  data: DeliveryPagination | null
+interface UnbatchedNetTableProps {
+  data: InvoicePagination | null
   onPageChange: (pageUrl: string | null) => void
   onSearch?: (term: string) => void
   initialSearch?: string
-  onRecordInvoice: (delivery: Delivery) => void
   onViewInvoice: (invoice: Invoice) => void
-}
-
-function formatDate(value?: string | null) {
-  if (!value) return "—"
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return value
-  return date.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  })
 }
 
 const money = (value?: string | number | null) =>
@@ -58,22 +37,14 @@ const statusClasses: Record<string, string> = {
     "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
 }
 
-export function CreditDeliveriesTable({
+export function UnbatchedNetTable({
   data,
   onPageChange,
   onSearch,
   initialSearch = "",
-  onRecordInvoice,
   onViewInvoice,
-}: CreditDeliveriesTableProps) {
-  const { user } = useAuth()
-  const roleSegment =
-    user?.active_role === "property_custodian" ? "pc" : user?.active_role
-  // Administrators do not have a delivery detail route, so their View action
-  // opens the parent purchase order instead.
-  const isPropertyCustodian = user?.active_role === "property_custodian"
-
-  const deliveries = data?.data ?? []
+}: UnbatchedNetTableProps) {
+  const invoices = data?.data ?? []
 
   const [search, setSearch] = useState(initialSearch)
   const lastSubmittedRef = useRef(initialSearch)
@@ -129,13 +100,13 @@ export function CreditDeliveriesTable({
     inputRef.current?.focus()
   }
 
-  const isEmpty = deliveries.length === 0
+  const isEmpty = invoices.length === 0
 
   return (
     <Card className="gap-0 overflow-hidden py-4">
       <CardHeader className="flex flex-col gap-4 border-b px-6 sm:flex-row sm:items-center sm:justify-between">
         <CardTitle className="text-base font-semibold">
-          Credit Deliveries
+          Unbatched Invoices
         </CardTitle>
 
         <div className="relative mt-4 w-full sm:mt-0 sm:max-w-xs">
@@ -147,7 +118,7 @@ export function CreditDeliveriesTable({
             onChange={(e) => setSearch(e.target.value)}
             onFocus={handleFocus}
             onBlur={handleBlur}
-            placeholder="Search by delivery or PO number..."
+            placeholder="Search by invoice, PO or supplier..."
             className="h-9 pr-9 pl-9"
           />
 
@@ -168,11 +139,11 @@ export function CreditDeliveriesTable({
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/50 hover:bg-muted/50">
-              <TableHead className="pl-6">Delivery</TableHead>
+              <TableHead className="pl-6">Invoice</TableHead>
               <TableHead>PO Number</TableHead>
               <TableHead>Supplier</TableHead>
-              <TableHead>Delivered At</TableHead>
-              <TableHead className="text-right">Invoice</TableHead>
+              <TableHead className="text-right">Total</TableHead>
+              <TableHead className="text-right">Remaining</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="pr-6 text-right">Actions</TableHead>
             </TableRow>
@@ -183,114 +154,67 @@ export function CreditDeliveriesTable({
                 <TableCell colSpan={7} className="h-64 text-center">
                   <div className="flex flex-col items-center justify-center gap-3">
                     <div className="rounded-full bg-muted p-3">
-                      <Truck
+                      <Boxes
                         className="h-6 w-6 text-muted-foreground"
                         strokeWidth={1.5}
                       />
                     </div>
                     <div>
                       <p className="text-sm font-medium text-foreground">
-                        No Credit Deliveries Found
+                        No Unbatched Invoices
                       </p>
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         {search
                           ? `Nothing matches "${search}".`
-                          : "Deliveries for credit purchase orders will show up here."}
+                          : "Every net 15 invoice is already part of a batch."}
                       </p>
                     </div>
                   </div>
                 </TableCell>
               </TableRow>
             ) : (
-              deliveries.map((delivery) => {
-                const invoice = delivery.invoice ?? null
-                const status = invoice?.payment_status ?? "pending"
+              invoices.map((invoice) => {
+                const status = invoice.payment_status?.toLowerCase() || "pending"
+                const remaining = Number(invoice.remaining_balance ?? 0)
 
                 return (
                   <TableRow
-                    key={delivery.id}
+                    key={invoice.id}
                     className="transition-colors hover:bg-muted/40"
                   >
-                    <TableCell className="pl-6 font-semibold">
-                      <Link
-                        to={
-                          isPropertyCustodian
-                            ? `/${roleSegment}/deliveries/${delivery.id}`
-                            : `/${roleSegment}/purchase-orders/${delivery.purchase_order_id}`
-                        }
-                        className="font-mono hover:text-primary hover:underline"
-                      >
-                        {delivery.delivery_number ?? "—"}
-                      </Link>
+                    <TableCell className="pl-6 font-mono text-xs font-semibold">
+                      {invoice.invoice_number}
                     </TableCell>
                     <TableCell className="font-mono text-xs">
-                      {delivery.purchase_order?.po_number ?? "—"}
+                      {invoice.purchase_order?.po_number ?? "—"}
                     </TableCell>
                     <TableCell>
-                      {delivery.purchase_order?.supplier?.name ?? "—"}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {formatDate(delivery.delivered_at)}
+                      {invoice.purchase_order?.supplier?.name ?? "—"}
                     </TableCell>
                     <TableCell className="text-right font-medium tabular-nums">
-                      {invoice ? money(invoice.total) : "—"}
+                      {money(invoice.total)}
+                    </TableCell>
+                    <TableCell className="text-right font-medium tabular-nums">
+                      {money(remaining)}
                     </TableCell>
                     <TableCell>
-                      {invoice ? (
-                        <Badge
-                          variant="outline"
-                          className={cn("capitalize", statusClasses[status])}
-                        >
-                          {status}
-                        </Badge>
-                      ) : (
-                        <Badge variant="outline" className="text-muted-foreground">
-                          Not invoiced
-                        </Badge>
-                      )}
+                      <Badge
+                        variant="outline"
+                        className={cn("capitalize", statusClasses[status])}
+                      >
+                        {status}
+                      </Badge>
                     </TableCell>
-                    <TableCell className="pr-6">
-                      <div className="flex items-center justify-end gap-2">
-                        <Link
-                          to={
-                            isPropertyCustodian
-                              ? `/${roleSegment}/deliveries/${delivery.id}`
-                              : `/${roleSegment}/purchase-orders/${delivery.purchase_order_id}`
-                          }
-                        >
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            className="cursor-pointer gap-1.5"
-                          >
-                            <Eye className="h-3.5 w-3.5" />
-                            View
-                          </Button>
-                        </Link>
-
-                        {invoice ? (
-                          <>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() => onViewInvoice(invoice)}
-                              className="cursor-pointer gap-1.5"
-                            >
-                              <FileText className="h-3.5 w-3.5" />
-                              Invoice
-                            </Button>
-                          </>
-                        ) : (
-                          <Button
-                            size="sm"
-                            onClick={() => onRecordInvoice(delivery)}
-                            className="cursor-pointer gap-1.5 bg-violet-600 text-white hover:bg-violet-700"
-                          >
-                            <Receipt className="h-3.5 w-3.5" />
-                            Record Invoice
-                          </Button>
-                        )}
-                      </div>
+                    <TableCell className="pr-6 text-right">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => onViewInvoice(invoice)}
+                        className="cursor-pointer gap-1.5"
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                        View
+                      </Button>
                     </TableCell>
                   </TableRow>
                 )

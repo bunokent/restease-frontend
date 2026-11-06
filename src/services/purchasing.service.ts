@@ -1047,7 +1047,7 @@ export const fetchPaymentBatches = async (params?: {
   }
 }
 
-export const fetchUnbatchedCredits = async (params?: {
+export const fetchUnbatchedNet = async (params?: {
   search?: string
   page?: string | number
 }) => {
@@ -1118,15 +1118,15 @@ export const markPaymentBatchClosed = async (id: string) => {
   }
 }
 
-// **********************************  CREDIT INVOICES ********************************
+// **********************************  NET 15 INVOICES ********************************
 
-export const fetchCreditDeliveries = async (params?: {
+export const fetchNetDeliveries = async (params?: {
   search?: string
   filter?: string
   page?: string | number
 }) => {
   try {
-    const response = await api.get("api/credit/deliveries", {
+    const response = await api.get("api/net-15/deliveries", {
       params: {
         search: params?.search ?? "",
         filter: params?.filter ?? "all",
@@ -1145,7 +1145,7 @@ export const fetchCreditDeliveries = async (params?: {
 export const fetchInvoiceForm = async (deliveryId: string) => {
   try {
     const response = await api.get(
-      `api/credit/deliveries/${deliveryId}/invoice-form`
+      `api/net-15/deliveries/${deliveryId}/invoice-form`
     )
 
     if (response.status === 200) {
@@ -1170,7 +1170,7 @@ export const recordInvoice = async (
 
   try {
     const response = await api.post(
-      `api/credit/deliveries/${deliveryId}/invoice`,
+      `api/net-15/deliveries/${deliveryId}/invoice`,
       formData,
       { headers: { "Content-Type": "multipart/form-data" } }
     )
@@ -1204,7 +1204,7 @@ export const updateInvoice = async (
 
   try {
     const response = await api.post(
-      `api/credit/invoices/${id}`,
+      `api/net-15/invoices/${id}`,
       formData,
       { headers: { "Content-Type": "multipart/form-data" } }
     )
@@ -1219,7 +1219,7 @@ export const updateInvoice = async (
 
 export const fetchInvoice = async (id: string) => {
   try {
-    const response = await api.get(`api/credit/invoices/${id}`)
+    const response = await api.get(`api/net-15/invoices/${id}`)
 
     if (response.status === 200) {
       return response.data
@@ -1278,7 +1278,7 @@ export const recordBatchPayment = async (
   }
 }
 
-/** Record a payment against a credit invoice with receipt file. */
+/** Record a payment against a net 15 invoice with receipt file. */
 export const recordInvoicePayment = async (
   invoiceId: string,
   data: RecordInvoicePaymentRequest
@@ -1301,7 +1301,7 @@ export const recordInvoicePayment = async (
 
   try {
     const response = await api.post(
-      `api/credit/invoices/${invoiceId}/payments`,
+      `api/net-15/invoices/${invoiceId}/payments`,
       formData,
       { headers: { "Content-Type": "multipart/form-data" } }
     )

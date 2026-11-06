@@ -92,7 +92,7 @@ function Row({
 }
 
 /**
- * Read-only view of a credit invoice: the delivery it bills, the itemised
+ * Read-only view of a net 15 invoice: the delivery it bills, the itemised
  * lines, the charge breakdown and its payment state. Includes edit button,
  * invoice file preview, recorded-by info and a collapsible update history.
  */
