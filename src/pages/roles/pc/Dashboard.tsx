@@ -29,7 +29,6 @@ import {
   ArrowRight,
   RotateCcw,
   PackageSearch,
-  Loader2,
   Megaphone,
   Pin,
   Gift,
@@ -38,10 +37,11 @@ import {
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
-// Services
-import { fetchAllPO, fetchPendingPOCount, fetchPendingDeliveriesReturnCount } from "@/services/purchasing.service"
+// ── STATIC SERVICES ──
+import { fetchAllPO, fetchPendingPOCount, fetchPendingDeliveriesReturnCount, fetchPendingPurchaseRequest } from "@/services/purchasing.service"
 import { fetchItemsLowStockCount } from "@/services/inventory.service"
 import { getActiveAnnouncements } from "@/services/announcement.service"
+import { suppliersLoader } from "@/pages/roles/pc/supplier/Index"
 
 // ── SAFE DATA EXTRACTION HELPERS ──
 const extractNumber = (res: any): number => {
@@ -65,17 +65,18 @@ const extractList = (res: any): any[] => {
   if (!res) return [];
   if (Array.isArray(res)) return res;
   
-  const body = res.data !== undefined ? res.data : res;
-  if (Array.isArray(body)) return body;
-  if (Array.isArray(body?.data)) return body.data;
-  if (Array.isArray(body?.data?.data)) return body.data.data;
-  if (Array.isArray(body?.requests)) return body.requests;
-  if (Array.isArray(body?.data?.requests)) return body.data.requests;
-  
+  let current = res;
+  for (let i = 0; i < 5; i++) {
+    if (!current) break;
+    if (Array.isArray(current)) return current;
+    if (Array.isArray(current.data)) return current.data;
+    if (Array.isArray(current.suppliers)) return current.suppliers;
+    if (Array.isArray(current.requests)) return current.requests;
+    current = current.data;
+  }
   return [];
 }
 
-// Custom Amber/Orange Themes for PC
 const TYPE_ICONS = {
   general: Megaphone,
   special_offer: Gift,
@@ -100,7 +101,13 @@ const AVATAR_THEMES = [
 export default function PcDashboard() {
   const navigate = useNavigate()
   
-  const [loading, setLoading] = useState(true)
+  const [isLoading, setIsLoading] = useState({
+    stats: true,
+    suppliers: true,
+    pos: true,
+    announcements: true
+  })
+
   const [stats, setStats] = useState({
     pendingPRs: 0,
     pendingPOs: 0,
@@ -113,96 +120,77 @@ export default function PcDashboard() {
   const [chartData, setChartData] = useState<any[]>([])
 
   useEffect(() => {
-    let isMounted = true
+    let isMounted = true;
 
-    const loadData = async () => {
-      try {
-        let supplierRes = null;
-        try {
-          const { suppliersLoader } = await import("@/pages/roles/pc/supplier/Index.tsx")
-          if (suppliersLoader) {
-            const request = new Request("http://localhost")
-            supplierRes = await suppliersLoader({
-              request,
-              url: new URL(request.url),
-              pattern: "/",
-              params: {},
-              context: undefined,
-            })
-          }
-        } catch (e) {
-          console.warn("Could not load suppliers", e)
-        }
+    const updateStat = (key: keyof typeof stats, res: any) => {
+      if (isMounted) {
+        setStats((prev) => ({ ...prev, [key]: extractNumber(res) }));
+      }
+    };
 
-        let prCountRes = null;
-        try {
-          const svc = await import("@/services/purchasing.service")
-          const fn = (svc as any).fetchPendingPurchaseRequest
-          if (fn) prCountRes = await fn()
-        } catch (e) {
-          console.warn("Could not load PR count", e)
-        }
+    // 1. Fast counters
+    fetchPendingPOCount().then((res) => updateStat("pendingPOs", res)).catch(console.error);
+    fetchItemsLowStockCount().then((res) => updateStat("lowStockItems", res)).catch(console.error);
+    fetchPendingDeliveriesReturnCount().then((res) => updateStat("pendingReturns", res)).catch(console.error);
+    
+    fetchPendingPurchaseRequest().then((res) => updateStat("pendingPRs", res)).catch(console.error).finally(() => {
+        if (isMounted) setIsLoading(prev => ({...prev, stats: false}))
+    });
 
-        const [
-          poCountRes,
-          lowStockRes,
-          returnsRes,
-          poListRes,
-          annData
-        ] = await Promise.all([
-          fetchPendingPOCount().catch(() => 0),
-          fetchItemsLowStockCount().catch(() => 0),
-          fetchPendingDeliveriesReturnCount().catch(() => 0),
-          fetchAllPO({ status: "all", page: "1", search: "" }).catch(() => null),
-          getActiveAnnouncements().catch(() => null)
-        ])
+    // 2. Suppliers
+    // FIXED: Pass the full LoaderFunctionArgs object to satisfy TypeScript
+    const mockReq = new Request("http://localhost");
+    suppliersLoader({ 
+      request: mockReq, 
+      url: new URL(mockReq.url), 
+      pattern: "/", 
+      params: {}, 
+      context: undefined 
+    })
+      .then((res) => {
+        if (!isMounted) return;
+        setSuppliers(extractList(res).slice(0, 4));
+      })
+      .catch(console.error)
+      .finally(() => {
+        if (isMounted) setIsLoading(prev => ({...prev, suppliers: false}))
+      });
 
-        if (!isMounted) return
-
-        const pendingPRs = extractNumber(prCountRes);
-        const pendingPOs = extractNumber(poCountRes);
-        const lowStockItems = extractNumber(lowStockRes);
-        const pendingReturns = extractNumber(returnsRes);
+    // 3. Purchase Orders
+    fetchAllPO({ status: "all", page: "1", search: "" })
+      .then((res) => {
+        if (!isMounted) return;
+        const list = extractList(res);
+        setRecentPOs(list.slice(0, 5));
         
-        const safePOList = extractList(poListRes);
-        const safeSuppliers = extractList(supplierRes);
-
-        setStats({
-          pendingPRs,
-          pendingPOs,
-          lowStockItems,
-          pendingReturns,
-        })
-
-        setRecentPOs(safePOList.slice(0, 5))
-        setSuppliers(safeSuppliers.slice(0, 4))
-
-        const chart = [...safePOList]
+        const chart = [...list]
           .reverse()
           .slice(-6)
-          .map((po: any) => ({
-            name: po.po_number ? po.po_number.slice(-6) : "PO",
+          .map((po: any, index: number) => ({
+            name: `PO ${index + 1}`, // Cleaned up X-Axis label
             total: Number(po.total) || 0
-          }))
-        setChartData(chart)
+          }));
+        setChartData(chart);
+      })
+      .catch(console.error)
+      .finally(() => {
+        if (isMounted) setIsLoading(prev => ({...prev, pos: false}))
+      });
 
-        const annArray = 
-          (annData as any)?.announcements || 
-          (annData as any)?.data?.announcements || 
-          (annData as any)?.data?.data?.announcements || 
-          []
-        setAnnouncements(Array.isArray(annArray) ? annArray.slice(0, 3) : [])
+    // 4. Announcements
+    getActiveAnnouncements()
+      .then((res) => {
+        if (!isMounted) return;
+        const annArray = (res as any)?.announcements || (res as any)?.data?.announcements || (res as any)?.data?.data?.announcements || [];
+        setAnnouncements(Array.isArray(annArray) ? annArray.slice(0, 3) : []);
+      })
+      .catch(console.error)
+      .finally(() => {
+        if (isMounted) setIsLoading(prev => ({...prev, announcements: false}))
+      });
 
-      } catch (error) {
-        console.error("❌ PC Dashboard Fetch Error:", error)
-      } finally {
-        if (isMounted) setLoading(false)
-      }
-    }
-
-    loadData()
-    return () => { isMounted = false }
-  }, [])
+    return () => { isMounted = false; };
+  }, []);
 
   const CustomAreaTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
@@ -220,18 +208,10 @@ export default function PcDashboard() {
     return null
   }
 
-  if (loading) {
-    return (
-      <div className="flex h-[80vh] items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-amber-600" />
-      </div>
-    )
-  }
-
   return (
-    <div className="container mx-auto max-w-7xl p-6 space-y-6">
+    <div className="container mx-auto max-w-7xl p-6 space-y-6 pt-8">
       
-      {/* 1. Hero Header (Amber/Orange) */}
+      {/* 1. Hero Header */}
       <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-amber-500/10 via-background to-background p-6 sm:p-8">
         <div aria-hidden className="pointer-events-none absolute -top-16 -right-16 h-64 w-64 rounded-full bg-amber-500 opacity-20 blur-3xl" />
         <div aria-hidden className="pointer-events-none absolute -bottom-16 -left-16 h-64 w-64 rounded-full bg-orange-500 opacity-10 blur-3xl" />
@@ -254,31 +234,34 @@ export default function PcDashboard() {
         </div>
       </div>
 
-      {/* 2. Stats Grid (Amber/Orange/Yellow/Rose) */}
+      {/* 2. Stats Grid */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Pending Requests" value={String(stats.pendingPRs)} icon={PackageSearch} iconColorClass="bg-amber-500/15 text-amber-600" onClick={() => navigate("/pc/purchase-requests")} />
-        <StatCard label="Pending POs" value={String(stats.pendingPOs)} icon={ClipboardList} iconColorClass="bg-orange-500/15 text-orange-600" valueClassName="text-orange-600" onClick={() => navigate("/pc/purchase-orders")} />
-        <StatCard label="Low-Stock Items" value={String(stats.lowStockItems)} icon={AlertTriangle} iconColorClass="bg-yellow-500/15 text-yellow-600" valueClassName="text-yellow-600" onClick={() => navigate("/pc/inventory/items")} />
-        <StatCard label="Pending Returns" value={String(stats.pendingReturns)} icon={RotateCcw} iconColorClass="bg-rose-500/15 text-rose-600" valueClassName="text-rose-600" onClick={() => navigate("/pc/deliveries")} />
+        <StatCard label="Pending Requests" value={String(stats.pendingPRs)} loading={isLoading.stats} icon={PackageSearch} iconColorClass="bg-amber-500/15 text-amber-600" onClick={() => navigate("/pc/purchase-requests")} />
+        <StatCard label="Pending POs" value={String(stats.pendingPOs)} loading={isLoading.stats} icon={ClipboardList} iconColorClass="bg-orange-500/15 text-orange-600" valueClassName="text-orange-600" onClick={() => navigate("/pc/purchase-orders")} />
+        <StatCard label="Low-Stock Items" value={String(stats.lowStockItems)} loading={isLoading.stats} icon={AlertTriangle} iconColorClass="bg-yellow-500/15 text-yellow-600" valueClassName="text-yellow-600" onClick={() => navigate("/pc/inventory/items")} />
+        <StatCard label="Pending Returns" value={String(stats.pendingReturns)} loading={isLoading.stats} icon={RotateCcw} iconColorClass="bg-rose-500/15 text-rose-600" valueClassName="text-rose-600" onClick={() => navigate("/pc/deliveries")} />
       </div>
 
       {/* 3. Charts & Recent Suppliers Grid */}
       <div className="grid gap-6 lg:grid-cols-7">
         
-        {/* PO Trend Area Chart (Amber) */}
-        <Card className="lg:col-span-4 shadow-sm border-amber-500/20 bg-gradient-to-b from-amber-500/[0.02] to-transparent">
+        <Card className="lg:col-span-4 shadow-sm border-amber-500/20 bg-gradient-to-b from-amber-500/[0.02] to-transparent flex flex-col">
           <CardHeader className="pb-2">
             <CardTitle className="text-base font-semibold">Purchase Order Trend</CardTitle>
             <CardDescription>Recent order amounts from suppliers</CardDescription>
           </CardHeader>
-          <CardContent className="h-[280px] pt-4 outline-none">
-            {chartData.length === 0 ? (
+          <CardContent className="flex-1 pt-4 outline-none min-h-[280px]">
+            {isLoading.pos ? (
+              <div className="flex h-full items-center justify-center text-sm text-muted-foreground animate-pulse">
+                Loading chart data...
+              </div>
+            ) : chartData.length === 0 ? (
               <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
                 No purchase order data available yet.
               </div>
             ) : (
               <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }} style={{ outline: 'none' }}>
+                <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }} style={{ outline: 'none' }}>
                   <defs>
                     <linearGradient id="colorPO" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.5}/>
@@ -287,7 +270,7 @@ export default function PcDashboard() {
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
                   <XAxis dataKey="name" fontSize={12} tickLine={false} axisLine={false} tickMargin={10} tick={{ fill: 'currentColor', fontWeight: 600 }} className="text-muted-foreground" />
-                  <YAxis fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => value === 0 ? '0' : `₱${(value / 1000).toFixed(0)}k`} tick={{ fill: 'currentColor', fontWeight: 600 }} className="text-muted-foreground" />
+                  <YAxis width={60} fontSize={12} tickLine={false} axisLine={false} tickFormatter={(value) => value === 0 ? '0' : `₱${(value / 1000).toFixed(0)}k`} tick={{ fill: 'currentColor', fontWeight: 600 }} className="text-muted-foreground" />
                   <RechartsTooltip content={<CustomAreaTooltip />} cursor={{ stroke: '#f59e0b', strokeWidth: 1, strokeDasharray: '4 4' }} />
                   <Area type="monotone" dataKey="total" stroke="#f59e0b" strokeWidth={3} fillOpacity={1} fill="url(#colorPO)" activeDot={{ r: 6, fill: "#f59e0b", stroke: "#fff", strokeWidth: 2 }} />
                 </AreaChart>
@@ -296,7 +279,6 @@ export default function PcDashboard() {
           </CardContent>
         </Card>
 
-        {/* Recent Suppliers List (Amber/Orange) */}
         <Card className="lg:col-span-3 shadow-sm flex flex-col bg-gradient-to-b from-amber-500/[0.02] to-transparent">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <div>
@@ -309,7 +291,11 @@ export default function PcDashboard() {
             </Button>
           </CardHeader>
           <CardContent className="flex-1 space-y-2">
-            {suppliers.length === 0 ? (
+            {isLoading.suppliers ? (
+               [1, 2, 3, 4].map((i) => (
+                 <div key={i} className="flex items-center gap-3 rounded-lg border p-3 h-[66px] animate-pulse bg-muted/20" />
+               ))
+            ) : suppliers.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-4">No suppliers found.</p>
             ) : (
               suppliers.map((supplier: any, index: number) => {
@@ -317,7 +303,7 @@ export default function PcDashboard() {
                 const theme = AVATAR_THEMES[index % AVATAR_THEMES.length]
                 return (
                   <div 
-                    key={supplier.id} 
+                    key={supplier.id || index} 
                     className={cn("flex items-center gap-3 rounded-lg border border-l-4 p-3 transition-all hover:bg-muted/40 cursor-pointer group", theme.border)}
                     onClick={() => navigate("/pc/suppliers")}
                   >
@@ -326,7 +312,7 @@ export default function PcDashboard() {
                     </div>
                     <div className="flex-1 min-w-0">
                       <h4 className="text-sm font-semibold text-foreground truncate group-hover:text-primary transition-colors">
-                        {supplier.name}
+                        {supplier.name || "Unknown"}
                       </h4>
                       <p className="text-xs text-muted-foreground truncate mt-0.5">
                         {supplier.contact_person || "Supplier"}
@@ -343,10 +329,9 @@ export default function PcDashboard() {
         </Card>
       </div>
 
-      {/* 4. Bottom Grid: Announcements & Recent POs */}
+      {/* 4. Bottom Grid */}
       <div className="grid gap-6 lg:grid-cols-7">
         
-        {/* Announcements */}
         <Card className="lg:col-span-3 shadow-sm flex flex-col">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <div>
@@ -359,16 +344,18 @@ export default function PcDashboard() {
             </Button>
           </CardHeader>
           <CardContent className="flex-1 space-y-3">
-            {announcements.length === 0 ? (
+            {isLoading.announcements ? (
+               <div className="text-sm text-muted-foreground text-center py-4 animate-pulse">Loading...</div>
+            ) : announcements.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-4">No active announcements.</p>
             ) : (
-              announcements.map((announcement: any) => {
+              announcements.map((announcement: any, index: number) => {
                 const Icon = TYPE_ICONS[announcement.type as keyof typeof TYPE_ICONS] ?? Megaphone
                 const theme = TYPE_THEMES[announcement.type as keyof typeof TYPE_THEMES] ?? TYPE_THEMES.general
 
                 return (
                   <div 
-                    key={announcement.id} 
+                    key={announcement.id || index} 
                     className={cn(
                       "flex items-start gap-3 rounded-lg border p-3 transition-all hover:shadow-sm hover:-translate-y-0.5 cursor-pointer group",
                       announcement.type === 'general' ? "bg-gradient-to-r from-amber-500/5 to-transparent hover:border-amber-500/30" :
@@ -393,7 +380,7 @@ export default function PcDashboard() {
                       </p>
                       <div className="mt-2 flex items-center text-[10px] text-muted-foreground">
                         <CalendarDays className="mr-1 h-3 w-3" />
-                        {format(parseISO(announcement.publish_date), "MMM d, yyyy")}
+                        {announcement.publish_date ? format(parseISO(announcement.publish_date), "MMM d, yyyy") : "Recent"}
                       </div>
                     </div>
                   </div>
@@ -403,7 +390,6 @@ export default function PcDashboard() {
           </CardContent>
         </Card>
 
-        {/* Recent Purchase Orders */}
         <Card className="lg:col-span-4 shadow-sm flex flex-col">
           <CardHeader className="flex flex-row items-center justify-between pb-3">
             <div>
@@ -426,17 +412,25 @@ export default function PcDashboard() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {recentPOs.length === 0 ? (
+                {isLoading.pos ? (
+                   [1, 2, 3, 4].map((i) => (
+                     <TableRow key={i}>
+                       <TableCell colSpan={4} className="py-3 h-12">
+                          <div className="w-full h-4 animate-pulse bg-muted/40 rounded" />
+                       </TableCell>
+                     </TableRow>
+                   ))
+                ) : recentPOs.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={4} className="text-center py-6 text-muted-foreground">
                       No recent purchase orders.
                     </TableCell>
                   </TableRow>
                 ) : (
-                  recentPOs.map((po: any) => (
-                    <TableRow key={po.id} className="cursor-pointer hover:bg-amber-500/5 transition-colors" onClick={() => navigate(`/pc/purchase-orders`)}>
+                  recentPOs.map((po: any, index: number) => (
+                    <TableRow key={po.id || index} className="cursor-pointer hover:bg-amber-500/5 transition-colors" onClick={() => navigate(`/pc/purchase-orders`)}>
                       <TableCell className="py-3 text-sm font-medium font-mono text-amber-600 dark:text-amber-400">
-                        {po.po_number}
+                        {po.po_number || "N/A"}
                       </TableCell>
                       <TableCell className="py-3 text-sm">
                         {po.supplier?.name || "Unknown"}
@@ -450,7 +444,7 @@ export default function PcDashboard() {
                           po.status === "approved" ? "text-emerald-600 border-emerald-600/30 bg-emerald-500/10" : 
                           "text-orange-600 border-orange-600/30 bg-orange-500/10"
                         )}>
-                          {po.status}
+                          {po.status || "Pending"}
                         </Badge>
                       </TableCell>
                     </TableRow>
@@ -466,7 +460,7 @@ export default function PcDashboard() {
   )
 }
 
-function StatCard({ label, value, icon: Icon, iconColorClass, valueClassName, onClick }: { label: string; value: string; icon: ComponentType<{ className?: string }>; iconColorClass?: string; valueClassName?: string; onClick?: () => void }) {
+function StatCard({ label, value, icon: Icon, iconColorClass, valueClassName, onClick, loading }: { label: string; value: string; icon: ComponentType<{ className?: string }>; iconColorClass?: string; valueClassName?: string; onClick?: () => void; loading?: boolean }) {
   return (
     <Card className={cn("transition-all hover:shadow-md cursor-pointer hover:-translate-y-0.5 hover:border-primary/30 relative overflow-hidden group", valueClassName)} onClick={onClick}>
       <div className={cn("absolute inset-0 opacity-0 group-hover:opacity-10 transition-opacity duration-500 bg-gradient-to-br", iconColorClass?.split(' ')[0])} />
@@ -475,9 +469,13 @@ function StatCard({ label, value, icon: Icon, iconColorClass, valueClassName, on
         <div className={cn("flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-transform group-hover:scale-110 shadow-sm", iconColorClass)}>
           <Icon className="h-5 w-5" />
         </div>
-        <div>
-          <p className={cn("text-2xl font-bold leading-none tracking-tight", valueClassName)}>{value}</p>
-          <p className="mt-1 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">{label}</p>
+        <div className="flex flex-col min-w-0">
+          {loading ? (
+             <div className="h-7 w-12 animate-pulse bg-muted rounded my-0.5" />
+          ) : (
+             <p className={cn("text-2xl font-bold leading-none tracking-tight", valueClassName)}>{value}</p>
+          )}
+          <p className="mt-1.5 text-[10px] font-semibold text-muted-foreground uppercase tracking-wider truncate">{label}</p>
         </div>
       </CardContent>
     </Card>
