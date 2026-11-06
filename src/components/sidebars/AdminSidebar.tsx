@@ -34,6 +34,7 @@ import {
   AlertTriangle,
   Church,
   Truck,
+  Flame,
   ChevronDown,
   Coins,
   History,
@@ -99,6 +100,13 @@ const sidebarGroups: SidebarNavGroup[] = [
         url: "/admin/cases",
         icon: <ShieldCheck />,
         data: "cases",
+        permission: AdminPermission.CAN_MANAGE_CASES,
+      },
+      {
+        name: "Cremation Records",
+        url: "/admin/cremation-records",
+        icon: <Flame />,
+        data: "cremation-records",
         permission: AdminPermission.CAN_MANAGE_CASES,
       },
       {

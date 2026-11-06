@@ -13,16 +13,42 @@ import {
     SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { JOB_TYPE_OPTIONS, OTHER_JOB_TYPE } from "./jobTypes";
+import {
+    CREMATION_JOB_TYPE,
+    JOB_TYPE_OPTIONS,
+    OTHER_JOB_TYPE,
+} from "./jobTypes";
+import CremationCasePicker from "./CremationCasePicker";
+import FulfillmentFields from "./admin/FulfillmentFields";
+import {
+    EMPTY_FULFILLMENT,
+    fulfillmentToPayload,
+    validateFulfillment,
+    type FulfillmentFieldsValue,
+} from "./admin/fulfillmentForm";
 import { createJobRequest } from "@/services/requisition.service";
-import type { CreateJobRequest } from "@/types/requisition.type";
+import type { CreateJobRequest, JobRequest } from "@/types/requisition.type";
+import type { FuneralCase } from "@/types/case.type";
 
 import { useAuth } from "@/contexts/AuthContext";
 import { toast } from "sonner";
 import type { AxiosError } from "axios";
+import { cn } from "@/lib/utils";
 
 interface Props {
-    onSuccess?: () => void;
+    onSuccess?: (created?: JobRequest) => void;
+    /** Pre-selects the job type, e.g. "Cremation" from the cremation page. */
+    defaultJobType?: string;
+    /**
+     * "modal" keeps the fixed bottom submit bar used inside request dialogs;
+     * "page" renders the submit button inline for full-page usage.
+     */
+    variant?: "modal" | "page";
+    /**
+     * Admin-created requests capture the fulfillment record up front; the
+     * request then starts as ongoing and is closed with "Mark as Done".
+     */
+    includeFulfillment?: boolean;
 }
 
 /** Small reusable inline error text — same as ItemRequestForm */
@@ -35,11 +61,36 @@ function FieldError({ message }: { message?: string }) {
     );
 }
 
-export default function JobRequestForm({ onSuccess } : Props) {
+/** First server-side error raised for a `fulfillment.*` field. */
+function firstFulfillmentError(
+    errors: Record<string, string[]> | null
+): string | undefined {
+    if (!errors) return undefined;
+
+    const key = Object.keys(errors).find((field) =>
+        field.startsWith("fulfillment.")
+    );
+
+    return key ? errors[key]?.[0] : undefined;
+}
+
+export default function JobRequestForm({
+    onSuccess,
+    defaultJobType = "",
+    variant = "modal",
+    includeFulfillment = false,
+}: Props) {
     const { user } = useAuth();
 
     const [loading, setLoading] = useState(false);
     const [errors, setErrors] = useState<Record<string, string[]> | null>(null);
+
+    // The case being processed, shown only when the job type is Cremation.
+    const [selectedCase, setSelectedCase] = useState<FuneralCase | null>(null);
+
+    // Fulfillment details captured with the request (admin creation only).
+    const [fulfillment, setFulfillment] =
+        useState<FulfillmentFieldsValue>(EMPTY_FULFILLMENT);
 
     const getDefaultNeededDate = () => {
         const date = new Date();
@@ -48,13 +99,21 @@ export default function JobRequestForm({ onSuccess } : Props) {
     };
 
     const [form, setForm] = useState({
-        job_type: "",
+        job_type: defaultJobType,
         custom_job_type: "",
         needed_at: getDefaultNeededDate(),
         description: "",
     });
 
     const isOtherJobType = form.job_type === OTHER_JOB_TYPE;
+    const isCremation = form.job_type === CREMATION_JOB_TYPE;
+
+    // Cremation requests select a case from the case registry, which only the
+    // admin role can list, so the option is offered to admins only.
+    const jobTypeOptions =
+        user?.active_role === "admin"
+            ? JOB_TYPE_OPTIONS
+            : JOB_TYPE_OPTIONS.filter((type) => type !== CREMATION_JOB_TYPE);
 
     function updateField(field: keyof typeof form, value: string) {
         // Clear the error for this field when the user edits it
@@ -65,14 +124,47 @@ export default function JobRequestForm({ onSuccess } : Props) {
             return Object.keys(next).length ? next : null;
         });
 
+        // Switching away from Cremation detaches the selected case.
+        if (field === "job_type" && value !== CREMATION_JOB_TYPE) {
+            setSelectedCase(null);
+        }
+
         setForm((prev) => ({
             ...prev,
             [field]: value,
         }));
     }
 
+    function handleCaseChange(funeralCase: FuneralCase | null) {
+        setErrors((prev) => {
+            if (!prev?.["funeral_case_id"]) return prev;
+            const next = { ...prev };
+            delete next["funeral_case_id"];
+            return Object.keys(next).length ? next : null;
+        });
+        setSelectedCase(funeralCase);
+    }
+
     async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
         e.preventDefault();
+
+        if (isCremation && !selectedCase) {
+            setErrors({
+                funeral_case_id: [
+                    "Please select the case this cremation request is for.",
+                ],
+            });
+            return;
+        }
+
+        if (includeFulfillment) {
+            const fulfillmentError = validateFulfillment(fulfillment);
+            if (fulfillmentError) {
+                setErrors({ fulfillment: [fulfillmentError] });
+                return;
+            }
+        }
+
         setLoading(true);
         setErrors(null);
 
@@ -87,22 +179,30 @@ export default function JobRequestForm({ onSuccess } : Props) {
                 emp_role: user!.active_role,
                 description: form.description,
                 needed_at: form.needed_at, // always send (default = today)
+                ...(isCremation && selectedCase
+                    ? { funeral_case_id: selectedCase.id }
+                    : {}),
+                ...(includeFulfillment
+                    ? { fulfillment: fulfillmentToPayload(fulfillment) }
+                    : {}),
             };
 
             const response = await createJobRequest(requestData);
 
             toast.success(
-                response.message || "Job request created successfully!"
+                response?.message || "Job request created successfully!"
             );
 
-            // Reset form (keep today as default urgency)
+            // Reset form (keep the default job type when one was provided)
             setForm({
-                job_type: "",
+                job_type: defaultJobType,
                 custom_job_type: "",
-                needed_at: "",
+                needed_at: getDefaultNeededDate(),
                 description: "",
             });
-            onSuccess?.(); 
+            setSelectedCase(null);
+            setFulfillment(EMPTY_FULFILLMENT);
+            onSuccess?.(response);
         } catch (error) {
             const axiosError = error as AxiosError;
 
@@ -124,8 +224,8 @@ export default function JobRequestForm({ onSuccess } : Props) {
                 }
             } else {
                 const errorMessage =
-                    (axiosError.response?.data as { message?: string })?.message ||
-                    "An error occurred";
+                    (axiosError.response?.data as { message?: string })
+                        ?.message || "An error occurred";
                 toast.error(errorMessage);
             }
         } finally {
@@ -134,11 +234,18 @@ export default function JobRequestForm({ onSuccess } : Props) {
     }
 
     return (
-        <div className="mx-auto max-w-md pb-24">
+        <div
+            className={cn(
+                variant === "modal"
+                    ? "mx-auto max-w-md pb-24"
+                    : "mx-auto w-full max-w-xl"
+            )}
+        >
             <div className="mb-6">
                 <h1 className="text-2xl font-bold">Job Request</h1>
                 <p className="text-sm text-muted-foreground">
-                    Submit a maintenance or service request.
+                    Submit a maintenance or service request. Choose Cremation
+                    to process a funeral case.
                 </p>
             </div>
 
@@ -177,7 +284,7 @@ export default function JobRequestForm({ onSuccess } : Props) {
                                 <SelectContent
                                     className="max-h-60 overflow-y-auto"
                                 >
-                                    {JOB_TYPE_OPTIONS.map((type) => (
+                                    {jobTypeOptions.map((type) => (
                                         <SelectItem key={type} value={type}>
                                             {type}
                                         </SelectItem>
@@ -220,6 +327,16 @@ export default function JobRequestForm({ onSuccess } : Props) {
                             </div>
                         )}
 
+                        {/* Case selection — Cremation requests only */}
+                        {isCremation && (
+                            <CremationCasePicker
+                                value={selectedCase}
+                                onChange={handleCaseChange}
+                                disabled={loading}
+                                error={errors?.["funeral_case_id"]?.[0]}
+                            />
+                        )}
+
                         {/* Urgency Date */}
                         <div className="space-y-2">
                             <Label>Needed At</Label>
@@ -258,15 +375,65 @@ export default function JobRequestForm({ onSuccess } : Props) {
                             />
                             <FieldError message={errors?.["description"]?.[0]} />
                         </div>
+
+                        {/* Fulfillment record — captured with the request */}
+                        {includeFulfillment && (
+                            <div className="space-y-3 rounded-xl border p-3">
+                                <div>
+                                    <h2 className="text-sm font-semibold">
+                                        Fulfillment record
+                                    </h2>
+                                    <p className="text-xs text-muted-foreground">
+                                        Recorded together with the request.
+                                        The request starts as ongoing and can
+                                        be marked as done once the service is
+                                        completed.
+                                    </p>
+                                </div>
+
+                                <FulfillmentFields
+                                    value={fulfillment}
+                                    onChange={(patch) =>
+                                        setFulfillment((prev) => ({
+                                            ...prev,
+                                            ...patch,
+                                        }))
+                                    }
+                                    disabled={loading}
+                                />
+
+                                <FieldError
+                                    message={
+                                        errors?.["fulfillment"]?.[0] ??
+                                        firstFulfillmentError(errors)
+                                    }
+                                />
+                            </div>
+                        )}
                     </CardContent>
                 </Card>
 
-                {/* Sticky Submit Button */}
-                <div className="fixed bottom-0 left-0 right-0 border-t p-4">
-                    <div className="mx-auto max-w-md">
+                {variant === "modal" ? (
+                    /* Sticky Submit Button */
+                    <div className="fixed right-0 bottom-0 left-0 border-t p-4">
+                        <div className="mx-auto max-w-md">
+                            <Button
+                                type="submit"
+                                className="w-full"
+                                disabled={loading}
+                            >
+                                {loading && (
+                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                )}
+                                Submit Job Request
+                            </Button>
+                        </div>
+                    </div>
+                ) : (
+                    <div className="mt-4 flex justify-end gap-2">
                         <Button
                             type="submit"
-                            className="w-full"
+                            className="min-w-40"
                             disabled={loading}
                         >
                             {loading && (
@@ -275,7 +442,7 @@ export default function JobRequestForm({ onSuccess } : Props) {
                             Submit Job Request
                         </Button>
                     </div>
-                </div>
+                )}
             </form>
         </div>
     );

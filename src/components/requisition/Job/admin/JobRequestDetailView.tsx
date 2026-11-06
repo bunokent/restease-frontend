@@ -32,6 +32,7 @@ import { Textarea } from "@/components/ui/textarea";
 
 import {
     approveJobRequest,
+    completeJobRequest,
     createJobFulfillment,
     downloadFulfillmentPdf,
     fetchJobRequest,
@@ -65,6 +66,8 @@ import {
 interface Props {
     /** Initial record from the route loader; refreshed in place after each action. */
     request: JobRequest;
+    /** Drops the outer page container when embedded in another detail page. */
+    embedded?: boolean;
 }
 
 type Mode = null | "disapprove" | "create" | "edit" | "return";
@@ -163,7 +166,10 @@ function Section({
  *   pending_verification  -> verify & complete, or return for correction
  *   completed/cancelled   -> read-only summary + PDF
  */
-export default function JobRequestDetailView({ request: initial }: Props) {
+export default function JobRequestDetailView({
+    request: initial,
+    embedded = false,
+}: Props) {
     const [request, setRequest] = useState<JobRequest>(initial);
     const [loading, setLoading] = useState(false);
     const [mode, setMode] = useState<Mode>(null);
@@ -188,6 +194,12 @@ export default function JobRequestDetailView({ request: initial }: Props) {
     const canVerify = isPendingVerification && Boolean(fulfillment?.id);
     const canEditFulfillment =
         Boolean(fulfillment?.id) && (isInProgress || isPendingVerification);
+
+    // Admin-created requests carry their fulfillment from the start, so they
+    // are closed with a single "Mark as Done" action — no proof submission or
+    // verification step.
+    const isAdminCreated = request.emp_role === "admin";
+    const canMarkDone = isAdminCreated && (isApproved || isInProgress);
 
     // The hero accent follows the request status, mirroring the reference page.
     const accentColor = isPending
@@ -245,6 +257,12 @@ export default function JobRequestDetailView({ request: initial }: Props) {
         runAction(
             () => verifyJobRequest(request.id),
             "Submission verified. Job request completed."
+        );
+
+    const markDone = () =>
+        runAction(
+            () => completeJobRequest(request.id),
+            "Job request marked as done. The linked case is completed."
         );
 
     const returnForCorrection = () => {
@@ -310,7 +328,7 @@ export default function JobRequestDetailView({ request: initial }: Props) {
     };
 
     return (
-        <div className="container mx-auto max-w-6xl px-4 py-8">
+        <div className={embedded ? "w-full" : "container mx-auto max-w-6xl px-4 py-8"}>
             {/* Hero header */}
             <div className="relative mb-8 overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 via-background to-background p-6 sm:p-8">
                 <div
@@ -403,6 +421,17 @@ export default function JobRequestDetailView({ request: initial }: Props) {
                             >
                                 <Paperclip className="mr-1 h-4 w-4" />
                                 Create Fulfillment Record
+                            </Button>
+                        )}
+
+                        {canMarkDone && (
+                            <Button onClick={markDone} disabled={loading}>
+                                {loading ? (
+                                    <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                                ) : (
+                                    <CheckCircle2 className="mr-1 h-4 w-4" />
+                                )}
+                                Mark as Done
                             </Button>
                         )}
 
@@ -904,7 +933,9 @@ export default function JobRequestDetailView({ request: initial }: Props) {
                             </div>
                         ) : (
                             <p className="mt-3 text-sm text-muted-foreground">
-                                No completion proof has been submitted yet.
+                                {isAdminCreated
+                                    ? "No proof of completion is required for this request."
+                                    : "No completion proof has been submitted yet."}
                             </p>
                         )}
                     </Section>

@@ -227,6 +227,11 @@ export async function updateJobRequest(id: string, data: Partial<UpdateJobReques
 interface JobRequestQuery {
     status?: string;
     search?: string;
+    /** Restrict to one job type, e.g. "Cremation" for the cremation queue. */
+    job_type?: string;
+    /** "Date requested" range filters. */
+    date_from?: string;
+    date_to?: string;
     page?: number;
     per_page?: number;
 }
@@ -282,6 +287,17 @@ export async function returnJobRequest(id: string, correction_reason: string) {
     const response = await api.patch<{ data: JobRequest }>(
         `/api/job-request/${id}/return`,
         { correction_reason }
+    );
+    return response.data.data;
+}
+
+/**
+ * Admin: mark a request (created together with its fulfillment record) as
+ * done. Completing a cremation request also completes the linked case.
+ */
+export async function completeJobRequest(id: string) {
+    const response = await api.patch<{ data: JobRequest }>(
+        `/api/job-request/${id}/complete`
     );
     return response.data.data;
 }

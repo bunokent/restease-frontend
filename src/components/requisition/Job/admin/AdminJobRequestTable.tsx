@@ -4,6 +4,7 @@ import {
     RefreshCw,
     Search,
     ClipboardList,
+    Plus,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 
@@ -35,6 +36,7 @@ interface Props {
     onRefresh: () => void;
     meta: JobRequestPagination | null;
     onPageChange: (page: number) => void;
+    onCreate: () => void;
 }
 
 /**
@@ -51,6 +53,7 @@ export default function AdminJobRequestTable({
     onRefresh,
     meta,
     onPageChange,
+    onCreate,
 }: Props) {
     const navigate = useNavigate();
     const showFooter = !loading && meta !== null && meta.total > 0;
@@ -82,6 +85,11 @@ export default function AdminJobRequestTable({
                         <RefreshCw
                             className={loading ? "animate-spin" : undefined}
                         />
+                    </Button>
+
+                    <Button className="h-9" onClick={onCreate}>
+                        <Plus className="mr-1 h-4 w-4" />
+                        Create Job Request
                     </Button>
                 </div>
             </CardHeader>

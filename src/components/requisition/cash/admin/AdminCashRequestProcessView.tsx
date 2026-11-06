@@ -705,7 +705,7 @@ export default function AdminCashRequestProcessView({
                 </div>
 
                 {/* Stat strip */}
-                <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
+                <div className={`relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border ${isAdvance ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
                     <Stat
                         label={
                             isDisbursement
