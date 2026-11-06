@@ -123,6 +123,16 @@ const formatPeso = (value: number): string =>
     maximumFractionDigits: 2,
   }).format(value)
 
+/** "Wood (Brown, Medium)" — the casket's type with its color and size. */
+const casketTypeLabel = (
+  type: string,
+  color?: string | null,
+  size?: string | null
+): string => {
+  const parts = [color, size].filter(Boolean).join(", ")
+  return parts ? `${type} (${parts})` : type
+}
+
 const EMPTY_BENEFICIARY: BeneficiaryInput = {
   name: "",
   beneficiary_birthdate: "",
@@ -328,21 +338,47 @@ const EditPackageModal = ({
   }, [selectedPackage, availableFrequencies, formData.payment_frequency])
 
   /* ---------- Casket upgrade computation ---------- */
-  const includedCasket =
-    clientPackage?.casket ?? clientPackage?.service_package?.casket ?? null
+  // Moving to a different service package re-prices the whole package, so the
+  // comparison base becomes the new package instead of the current one.
+  // Mirrors ClientPlanController::updateClientPackage().
+  const servicePackageChanged =
+    formData.service_package_id !== 0 &&
+    formData.service_package_id !== (clientPackage?.service_package_id ?? 0)
+
+  const carriedCasket = clientPackage?.casket ?? null
+  const servicePackageCasket = clientPackage?.service_package?.casket ?? null
+
+  /** The casket the selected package carries before the upgrade. */
+  const includedCasket = servicePackageChanged
+    ? selectedPackage?.casket ?? null
+    : carriedCasket ?? servicePackageCasket
   const includedCasketPrice = toNumber(includedCasket?.price)
+
+  /** True when this client package already carries a better casket. */
+  const hasUpgradedCasket = Boolean(
+    !servicePackageChanged &&
+      carriedCasket &&
+      carriedCasket.id !== servicePackageCasket?.id
+  )
+
   const upgradeOptions = casketOptions.filter(
     (c) => toNumber(c.price) > includedCasketPrice
   )
   const selectedUpgrade =
     upgradeOptions.find((c) => c.value === selectedCasketId) ?? null
+
   const firstDetail = clientPackage?.details?.[0]
-  const currentPackageTotal = toNumber(
-    firstDetail?.total_amount ?? selectedPackage?.price ?? 0
-  )
-  const projectedTotal = selectedUpgrade
-    ? currentPackageTotal - includedCasketPrice + toNumber(selectedUpgrade.price)
-    : currentPackageTotal
+  // Package Total — the package's actual current amount, which already
+  // includes any earlier casket upgrade.
+  const currentPackageTotal = servicePackageChanged
+    ? toNumber(selectedPackage?.price)
+    : toNumber(firstDetail?.total_amount ?? selectedPackage?.price ?? 0)
+
+  // Additional Package Cost = Upgraded Package Total − Package Total.
+  const additionalPackageCost = selectedUpgrade
+    ? toNumber(selectedUpgrade.price) - includedCasketPrice
+    : 0
+  const projectedTotal = currentPackageTotal + additionalPackageCost
 
   // ---- Field handlers ----
   // Keyed generic so the value type matches the field type.
@@ -849,15 +885,22 @@ const EditPackageModal = ({
                 badge="Optional"
               >
                 {includedCasket && (
-                  <p className="mb-3 text-xs text-muted-foreground">
-                    Included:{" "}
+                  <p className="mb-3 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
+                    <span>
+                      {hasUpgradedCasket ? "Current casket:" : "Included:"}
+                    </span>
                     <span className="font-medium text-foreground">
                       {[includedCasket.color, includedCasket.type]
                         .filter(Boolean)
                         .join(" ")}{" "}
                       Casket
-                    </span>{" "}
-                    • {formatPeso(includedCasketPrice)}
+                    </span>
+                    <span>• {formatPeso(includedCasketPrice)}</span>
+                    {hasUpgradedCasket && (
+                      <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10px] font-medium">
+                        upgraded
+                      </span>
+                    )}
                   </p>
                 )}
 
@@ -872,6 +915,11 @@ const EditPackageModal = ({
                   </p>
                 ) : (
                   <div className="space-y-3">
+                    <p className="text-[10px] text-muted-foreground">
+                      Each option shows the casket, its price, and the
+                      additional cost it adds to this package.
+                    </p>
+
                     <Select
                       value={
                         selectedUpgrade
@@ -893,28 +941,55 @@ const EditPackageModal = ({
                         <SelectItem value="included">
                           Keep the included casket
                         </SelectItem>
-                        {upgradeOptions.map((c) => (
-                          <SelectItem key={c.value} value={String(c.value)}>
-                            {c.label}
-                          </SelectItem>
-                        ))}
+                        {upgradeOptions.map((c) => {
+                          const optionPrice = toNumber(c.price)
+                          const optionAdditional =
+                            optionPrice - includedCasketPrice
+
+                          return (
+                            <SelectItem key={c.value} value={String(c.value)}>
+                              <div className="flex w-full items-center justify-between gap-3">
+                                <span
+                                  className="min-w-0 flex-1 truncate"
+                                  title={`${c.type} (${c.color}, ${c.size})`}
+                                >
+                                  {casketTypeLabel(c.type, c.color, c.size)}
+                                </span>
+                                <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
+                                  {formatPeso(optionPrice)}
+                                </span>
+                                <span className="shrink-0 text-xs font-medium tabular-nums text-amber-600 dark:text-amber-400">
+                                  +{formatPeso(optionAdditional)}
+                                </span>
+                              </div>
+                            </SelectItem>
+                          )
+                        })}
                       </SelectContent>
                     </Select>
 
-                    <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                      <div className="flex items-center justify-between rounded-lg border bg-muted/30 px-3 py-2 text-xs text-muted-foreground">
-                        <span>Package Total (before upgrade)</span>
-                        <span className="font-medium tabular-nums text-foreground">
+                    <div className="grid grid-cols-1 divide-y overflow-hidden rounded-lg border text-xs sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                      <div className="px-3 py-2">
+                        <p className="text-muted-foreground">Package Total</p>
+                        <p className="mt-0.5 font-semibold tabular-nums">
                           {formatPeso(currentPackageTotal)}
-                        </span>
+                        </p>
                       </div>
-                      <div className="flex items-center justify-between rounded-lg border px-3 py-2 text-xs font-semibold">
-                        <span className="text-muted-foreground">
-                          Upgraded package total
-                        </span>
-                        <span className="tabular-nums">
+                      <div className="bg-amber-50/60 px-3 py-2 dark:bg-amber-950/20">
+                        <p className="text-muted-foreground">
+                          Additional Package Cost
+                        </p>
+                        <p className="mt-0.5 font-semibold tabular-nums text-amber-600 dark:text-amber-400">
+                          +{formatPeso(additionalPackageCost)}
+                        </p>
+                      </div>
+                      <div className="px-3 py-2">
+                        <p className="text-muted-foreground">
+                          Upgraded Package Total
+                        </p>
+                        <p className="mt-0.5 font-semibold tabular-nums">
                           {formatPeso(projectedTotal)}
-                        </span>
+                        </p>
                       </div>
                     </div>
                   </div>

@@ -779,7 +779,7 @@ const CreateCaseForm = ({
       <form onSubmit={handleSubmit} className="flex min-h-0 flex-1 flex-col">
         <div className="flex min-h-0 flex-1 overflow-hidden">
           {/* ---------- LEFT ---------- */}
-          <aside className="flex w-full max-w-sm shrink-0 flex-col overflow-y-auto border-r bg-muted/10 p-6 sm:max-w-md">
+          <aside className="flex w-full max-w-sm shrink-0 flex-col overflow-y-auto border-r bg-muted/10 p-6 sm:max-w-md md:w-3/5 md:max-w-none">
             {/* ---------- Body retrieval record ---------- */}
             <Collapsible defaultOpen={true}>
               <CollapsibleTrigger
@@ -895,27 +895,24 @@ const CreateCaseForm = ({
           </aside>
 
           {/* ---------- RIGHT ---------- */}
-          <section className="flex min-w-0 flex-1 flex-col overflow-y-auto p-6">
-            <div className="space-y-6">
-              <div>
-                <div className="mb-3 flex items-center gap-2">
-                  <div className="flex h-7 w-7 items-center justify-center rounded-md bg-primary/10">
-                    <User className="h-3.5 w-3.5 text-primary" />
-                  </div>
-                  <h3 className="text-sm font-semibold">
-                    Deceased Information
-                  </h3>
-                </div>
+          <section className="flex min-w-0 flex-1 flex-col overflow-y-auto px-6 py-5 md:w-2/5 md:flex-none">
+            <div className="mx-auto w-full max-w-3xl">
+              <div className="mb-2.5 flex items-center gap-2">
+                <User className="h-3.5 w-3.5 text-muted-foreground" />
+                <h3 className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+                  Deceased Information
+                </h3>
+              </div>
 
-                {/* ---------- Plan holder flag ---------- */}
-                <label
-                  className={
-                    "mb-4 flex items-start gap-2.5 rounded-lg border bg-muted/20 p-3 " +
-                    (planHolderStatus === "mismatch"
-                      ? "opacity-60"
-                      : "cursor-pointer")
-                  }
-                >
+              {/* ---------- Plan holder flag ---------- */}
+              <label
+                className={
+                  "mb-3 flex items-start gap-2.5 rounded-md border border-dashed bg-muted/10 px-3 py-2.5 " +
+                  (planHolderStatus === "mismatch"
+                    ? "opacity-60"
+                    : "cursor-pointer")
+                }
+              >
                   <Checkbox
                     checked={isPlanHolderDeceased}
                     disabled={planHolderStatus === "mismatch"}
@@ -944,7 +941,6 @@ const CreateCaseForm = ({
                   errors={errors}
                   locked={Boolean(retrievalRecord)}
                 />
-              </div>
             </div>
           </section>
         </div>
