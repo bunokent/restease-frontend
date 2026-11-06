@@ -21,6 +21,16 @@ import {
   SelectItem,
   SelectTrigger,
 } from "@/components/ui/select"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { toast } from "sonner"
 import { AlertCircle } from "lucide-react"
 import type { AxiosError } from "axios"
@@ -37,7 +47,7 @@ const emptyForm: CreatePaymentBatchRequest = {
   start_date: "",
   end_date: "",
   cutoff_time: "12:00",
-  due_date: "",
+  interest_start_date: "",
   late_rate_percent: 0,
 }
 
@@ -50,16 +60,21 @@ export function CreatePaymentBatchDialog({
   const [form, setForm] = useState<CreatePaymentBatchRequest>(emptyForm)
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
   const [errors, setErrors] = useState<Record<string, string[]>>({})
+  const [confirmOpen, setConfirmOpen] = useState<boolean>(false)
+
+  const supplierName =
+    suppliers.find((supplier) => supplier.id === form.supplier_id)?.name ?? ""
 
   const handleOpenChange = (next: boolean) => {
     if (next) {
       setForm(emptyForm)
       setErrors({})
+      setConfirmOpen(false)
     }
     onOpenChange(next)
   }
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault()
     setErrors({})
 
@@ -75,11 +90,14 @@ export function CreatePaymentBatchDialog({
       localErrors.end_date = ["The end date must not be before the start date."]
     }
 
-    if (!form.due_date) {
-      localErrors.due_date = ["The payment due date is required."]
-    } else if (form.end_date && form.due_date < form.end_date) {
-      localErrors.due_date = [
-        "The due date cannot be earlier than the batch period's end date.",
+    if (!form.interest_start_date) {
+      localErrors.interest_start_date = ["The interest start date is required."]
+    } else if (
+      form.end_date &&
+      form.interest_start_date < form.end_date
+    ) {
+      localErrors.interest_start_date = [
+        "The interest start date cannot be earlier than the batch period's end date.",
       ]
     }
 
@@ -94,10 +112,17 @@ export function CreatePaymentBatchDialog({
       return
     }
 
+    // Everything checks out — confirm before committing, since the batch is
+    // locked once created.
+    setConfirmOpen(true)
+  }
+
+  const confirmCreate = async () => {
     setIsSubmitting(true)
     try {
       const response = await createPaymentBatch(form)
       toast.success(response?.message ?? "Payment batch created successfully.")
+      setConfirmOpen(false)
       onOpenChange(false)
       onSuccess()
     } catch (error) {
@@ -105,6 +130,7 @@ export function CreatePaymentBatchDialog({
         message?: string
         errors?: Record<string, string[]>
       }>
+      setConfirmOpen(false)
       if (axiosError.response?.status === 422 && axiosError.response?.data?.errors) {
         setErrors(axiosError.response.data.errors)
       } else {
@@ -118,14 +144,15 @@ export function CreatePaymentBatchDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
+    <>
+      <Dialog open={open} onOpenChange={handleOpenChange}>
+        <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-md">
         <DialogHeader className="shrink-0 border-b bg-gradient-to-b from-muted/60 to-muted/20 px-6 py-5 text-left">
           <DialogTitle>Create Batch Period</DialogTitle>
           <DialogDescription>
             Group a supplier's net 15 purchases into a cutoff period and set the
-            payment terms. Late interest is charged daily on the outstanding
-            balance from the day after the due date.
+            interest terms. Interest is charged once a month, starting on the
+            interest start date, on the outstanding balance.
           </DialogDescription>
         </DialogHeader>
 
@@ -201,11 +228,8 @@ export function CreatePaymentBatchDialog({
                     setForm((prev) => ({
                       ...prev,
                       end_date: endDate,
-                      // Keep the due date on or after the cutoff date.
-                      due_date:
-                        prev.due_date && endDate && prev.due_date < endDate
-                          ? endDate
-                          : prev.due_date,
+                      // Default the interest to start on the cutoff date.
+                      interest_start_date: endDate,
                     }))
                   }}
                   aria-invalid={!!errors?.end_date}
@@ -239,21 +263,29 @@ export function CreatePaymentBatchDialog({
             {/* Payment terms — captured with the period */}
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-2">
-                <Label htmlFor="due_date">Payment Due Date</Label>
+                <Label htmlFor="interest_start_date">
+                  Interest Start Date
+                </Label>
                 <Input
-                  id="due_date"
+                  id="interest_start_date"
                   type="date"
                   min={form.end_date || undefined}
-                  value={form.due_date}
+                  value={form.interest_start_date}
                   onChange={(e) =>
-                    setForm((prev) => ({ ...prev, due_date: e.target.value }))
+                    setForm((prev) => ({
+                      ...prev,
+                      interest_start_date: e.target.value,
+                    }))
                   }
-                  aria-invalid={!!errors?.due_date}
+                  aria-invalid={!!errors?.interest_start_date}
                 />
+                <p className="text-xs text-muted-foreground">
+                  Defaults to the cutoff date; cannot be earlier.
+                </p>
               </div>
               <div className="space-y-2">
                 <Label htmlFor="late_rate_percent">
-                  Late Interest (% / day)
+                  Late Interest (% / month)
                 </Label>
                 <Input
                   id="late_rate_percent"
@@ -274,14 +306,25 @@ export function CreatePaymentBatchDialog({
               </div>
             </div>
 
-            {(errors?.due_date || errors?.late_rate_percent) && (
+            {(errors?.interest_start_date || errors?.late_rate_percent) && (
               <div className="flex items-start gap-2 rounded-md border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-600 dark:text-red-500">
                 <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                 <span>
-                  {errors.due_date?.[0] ?? errors.late_rate_percent?.[0]}
+                  {errors.interest_start_date?.[0] ??
+                    errors.late_rate_percent?.[0]}
                 </span>
               </div>
             )}
+
+            {/* These terms are fixed once the batch exists. */}
+            <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400">
+              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>
+                The interest start date and interest rate are locked once the
+                batch is created and cannot be edited — please review them
+                carefully before saving.
+              </span>
+            </div>
           </div>
 
           <DialogFooter className="mx-0 mb-0 shrink-0 border-t bg-muted/30 px-6 py-4">
@@ -302,7 +345,61 @@ export function CreatePaymentBatchDialog({
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
+        </DialogContent>
+      </Dialog>
+
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Create this payment batch?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Please review the details below. Once created, the batch and its
+              interest terms cannot be edited.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <div className="rounded-lg border bg-muted/30 p-4 text-sm">
+            <div className="flex items-center justify-between gap-4">
+              <span className="text-muted-foreground">Supplier</span>
+              <span className="font-medium">{supplierName || "—"}</span>
+            </div>
+            <div className="mt-2 flex items-center justify-between gap-4">
+              <span className="text-muted-foreground">Period</span>
+              <span className="font-medium">
+                {form.start_date || "—"} – {form.end_date || "—"}
+              </span>
+            </div>
+            <div className="mt-2 flex items-center justify-between gap-4">
+              <span className="text-muted-foreground">Interest Start Date</span>
+              <span className="font-medium">
+                {form.interest_start_date || "—"}
+              </span>
+            </div>
+            <div className="mt-2 flex items-center justify-between gap-4">
+              <span className="text-muted-foreground">Late Interest</span>
+              <span className="font-medium">
+                {form.late_rate_percent}% / month
+              </span>
+            </div>
+          </div>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              className="cursor-pointer"
+              disabled={isSubmitting}
+            >
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmCreate}
+              disabled={isSubmitting}
+              className="cursor-pointer bg-blue-600 text-white hover:bg-blue-700"
+            >
+              {isSubmitting ? "Creating..." : "Create Batch Period"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   )
 }

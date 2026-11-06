@@ -41,6 +41,8 @@ import {
 } from "@/types/purchasing.type"
 
 import { createPO } from "@/services/purchasing.service"
+import { cn } from "@/lib/utils"
+import { isDiscreteUnit, quantityError } from "@/lib/quantity"
 import AttachPODialog from "../purchase_requests/AttachPODialog"
 import ConvertToPOUnattachedCard from "../purchase_requests/ConvertToPOUnattachedCard"
 import ConvertToPOAttachedCard from "../purchase_requests/ConvertToPOAttachedCard"
@@ -473,6 +475,17 @@ export function CreatePOForm({
 
     try {
       const payload = buildPayload()
+
+      if (payload.purchase_orders.some((po) => !po.needed_at)) {
+        toast.error("Set a Needed At date for every purchase order.")
+        return
+      }
+
+      if (computedRows.some((row) => quantityError(row.unit, row.quantity))) {
+        toast.error("Some quantities must be whole numbers for their unit.")
+        return
+      }
+
       const response = await createPO(payload)
 
       setRows([])
@@ -584,6 +597,9 @@ export function CreatePOForm({
                       row.itemId,
                       row.key
                     )
+
+                    // Whole-number units cannot take a fractional quantity.
+                    const qtyError = quantityError(row.unit, row.quantity)
 
                     // Item dropdown: hide items where every detail is taken
                     // by another row. Always keep the row's current item.
@@ -709,17 +725,40 @@ export function CreatePOForm({
                           )}
                         </TableCell>
 
-                        <TableCell className="text-center">
-                          <Input
-                            type="number"
-                            min={0.01}
-                            step="1"
-                            value={row.quantity === 0 ? "" : row.quantity}
-                            onChange={(e) =>
-                              handleQuantityChange(row.key, e.target.value)
-                            }
-                            className="mx-auto h-8 w-20 text-center"
-                          />
+                        <TableCell className="text-center align-middle">
+                          <div className="flex flex-col items-center">
+                            <Input
+                              type="number"
+                              min={0.01}
+                              step={isDiscreteUnit(row.unit) ? "1" : "0.01"}
+                              inputMode={
+                                isDiscreteUnit(row.unit) ? "numeric" : "decimal"
+                              }
+                              value={row.quantity === 0 ? "" : row.quantity}
+                              onChange={(e) =>
+                                handleQuantityChange(row.key, e.target.value)
+                              }
+                              title={qtyError ?? undefined}
+                              aria-invalid={qtyError ? true : undefined}
+                              className={cn(
+                                "mx-auto h-8 w-20 text-center",
+                                qtyError &&
+                                  "border-red-500 focus-visible:ring-red-500"
+                              )}
+                            />
+                            {/* Height is always reserved so an error never
+                                shifts the row. */}
+                            <span
+                              className={cn(
+                                "w-20 text-[10px] leading-[0.875rem]",
+                                qtyError
+                                  ? "text-red-500"
+                                  : "invisible"
+                              )}
+                            >
+                              Whole number
+                            </span>
+                          </div>
                         </TableCell>
 
                         <TableCell className="text-center">

@@ -18,6 +18,7 @@ import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
 import { AlertCircle, RefreshCw, Trash2 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { isDiscreteUnit, quantityError } from "@/lib/quantity"
 import type { ItemDetail, ItemOption, Supplier } from "@/types/purchasing.type"
 
 interface ConvertToPOTableProps {
@@ -119,6 +120,9 @@ export default function ConvertToPOTable({
             const currentItem = item.itemOptions.find(
               (option) => option.id === item.selectedItem
             )
+            // Whole-number units cannot take a fractional quantity.
+            const unit = currentItem?.unit ?? item.unit
+            const qtyError = quantityError(unit, quantity)
             const details = currentItem?.details || []
             const supplierOptions =
               details.find((option) => option.id === item.selectedDetail)
@@ -198,18 +202,36 @@ export default function ConvertToPOTable({
                     {formatNumber(item.totalQuantity)}
                   </span>
                 </TableCell>
-                <TableCell className="text-center">
-                  <Input
-                    type="number"
-                    min={1}
-                    step="1"
-                    value={quantities[idx] ?? item.totalQuantity}
-                    onChange={(event) =>
-                      onQuantityChange(idx, event.target.value)
-                    }
-                    disabled={isRejected}
-                    className="h-8 w-20 text-center"
-                  />
+                <TableCell className="text-center align-middle">
+                  <div className="flex flex-col items-center">
+                    <Input
+                      type="number"
+                      min={1}
+                      step={isDiscreteUnit(unit) ? "1" : "0.01"}
+                      inputMode={isDiscreteUnit(unit) ? "numeric" : "decimal"}
+                      value={quantities[idx] ?? item.totalQuantity}
+                      onChange={(event) =>
+                        onQuantityChange(idx, event.target.value)
+                      }
+                      disabled={isRejected}
+                      title={qtyError ?? undefined}
+                      aria-invalid={qtyError ? true : undefined}
+                      className={cn(
+                        "h-8 w-20 text-center",
+                        qtyError && "border-red-500 focus-visible:ring-red-500"
+                      )}
+                    />
+                    {/* Height is always reserved so an error never shifts the
+                        row. */}
+                    <span
+                      className={cn(
+                        "w-20 text-[10px] leading-[0.875rem]",
+                        qtyError ? "text-red-500" : "invisible"
+                      )}
+                    >
+                      Whole number
+                    </span>
+                  </div>
                 </TableCell>
                 <TableCell>
                   <Select

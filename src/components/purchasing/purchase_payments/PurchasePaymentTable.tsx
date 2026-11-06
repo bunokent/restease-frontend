@@ -214,6 +214,15 @@ export function PurchasePaymentTable({
                 const availableBalance = Number(po.available_balance ?? 0)
                 // A pay-on-purchase order gets exactly one payment record.
                 const hasPayment = (po.payment_purchases ?? []).length > 0
+                // A completed order whose lines were all closed short (zero
+                // delivered quantity) had no deliveries, so there is nothing to
+                // pay for — hide the action.
+                const deliveredTotal = (po.purchase_items ?? []).reduce(
+                  (sum, item) => sum + Number(item.number_of_deliveries ?? 0),
+                  0
+                )
+                const noDeliveries =
+                  po.status === "completed" && deliveredTotal <= 0
                 // The most recent payment recorded against this order.
                 const paidAt =
                   (po.payment_purchases ?? [])
@@ -269,7 +278,7 @@ export function PurchasePaymentTable({
                           </Button>
                         </Link>
 
-                        {!hasPayment && availableBalance > 0 && (
+                        {!hasPayment && availableBalance > 0 && !noDeliveries && (
                           <Button
                             size="sm"
                             onClick={() => onOpenModal(po)}

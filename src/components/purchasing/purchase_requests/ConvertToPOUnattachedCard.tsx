@@ -150,7 +150,7 @@ export default function ConvertToPOUnattachedCard({
               htmlFor={`needed-${supplierId}`}
               className="text-xs text-muted-foreground"
             >
-              Needed At
+              Needed At <span className="text-destructive">*</span>
             </Label>
             <Input
               id={`needed-${supplierId}`}

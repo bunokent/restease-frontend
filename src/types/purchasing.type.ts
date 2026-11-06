@@ -231,9 +231,9 @@ export interface CreatePaymentBatchRequest {
   start_date: string
   end_date: string
   cutoff_time: string
-  /** Payment due date for the batch (YYYY-MM-DD). */
-  due_date: string
-  /** Per-day late-interest percentage charged on the outstanding balance. */
+  /** Interest start date for the batch (YYYY-MM-DD). */
+  interest_start_date: string
+  /** Per-month late-interest percentage charged on the outstanding balance. */
   late_rate_percent: number
 }
 
@@ -241,10 +241,6 @@ export interface UpdatePaymentBatchRequest {
   start_date: string
   end_date: string
   cutoff_time: string
-  /** Payment due date for the batch (YYYY-MM-DD). */
-  due_date?: string | null
-  /** Per-day late-interest percentage charged on the outstanding balance. */
-  late_rate_percent?: number | null
 }
 
 /**
@@ -602,9 +598,9 @@ export interface PaymentBatch {
   paid_at?: string | null
   created_at: string
 
-  /** Payment terms for the whole batch. */
-  due_date?: string | null
-  /** Per-day late-interest percentage charged on the outstanding balance. */
+  /** Interest terms for the whole batch. */
+  interest_start_date?: string | null
+  /** Per-month late-interest percentage charged on the outstanding balance. */
   late_rate_percent?: string | number | null
   late_interest_date?: string | null
   late_interest_amount?: string | number
@@ -862,8 +858,8 @@ export interface PaymentBatchPagination extends Pagination {
   data: PaymentBatch[]
   stats?: {
     total: number
-    open: number
-    closed: number
+    pending: number
+    partially_paid: number
     paid: number
     total_remaining: number
     unbatched_invoices: number
@@ -938,7 +934,7 @@ export interface RejectedItem {
 export type PoStatus = "draft" | "pending"
 export type PaymentMethod = "cash" | "cheque"
 export type PaymentTerms = "on_purchase" | "net_15"
-export type PaymentBatchStatus = "open" | "closed" | "paid"
+export type PaymentBatchStatus = "pending" | "partially_paid" | "paid"
 
 // Lightweight supplier option returned by GET /suppliers/names
 export type SupplierOption = Pick<Supplier, "id" | "name" | "status">

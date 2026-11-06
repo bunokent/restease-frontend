@@ -20,7 +20,6 @@ import {
   Search,
   X,
   Eye,
-  Lock,
   PhilippinePeso,
 } from "lucide-react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
@@ -32,7 +31,6 @@ interface PaymentBatchTableProps {
   onPageChange: (pageUrl: string | null) => void
   onSearch?: (term: string) => void
   initialSearch?: string
-  onMarkClosed?: (batch: PaymentBatch) => void
   onRecordPayment?: (batch: PaymentBatch) => void
 }
 
@@ -61,7 +59,6 @@ export function PaymentBatchTable({
   onPageChange,
   onSearch,
   initialSearch = "",
-  onMarkClosed,
   onRecordPayment,
 }: PaymentBatchTableProps) {
   const { user } = useAuth()
@@ -231,7 +228,7 @@ export function PaymentBatchTable({
             ) : (
               batches.map((batch) => {
                 const isPaid = batch.status === "paid"
-                const isClosed = batch.status === "closed"
+                const isPartiallyPaid = batch.status === "partially_paid"
                 const remaining = Number(batch.remaining_balance ?? 0)
 
                 return (
@@ -272,7 +269,11 @@ export function PaymentBatchTable({
                     <TableCell>
                       <Badge
                         variant={
-                          isPaid ? "default" : isClosed ? "secondary" : "outline"
+                          isPaid
+                            ? "default"
+                            : isPartiallyPaid
+                              ? "secondary"
+                              : "outline"
                         }
                         className={
                           isPaid
@@ -280,7 +281,7 @@ export function PaymentBatchTable({
                             : "capitalize"
                         }
                       >
-                        {batch.status}
+                        {(batch.status ?? "").replace("_", " ")}
                       </Badge>
                     </TableCell>
                     <TableCell className="pr-6">
@@ -298,22 +299,10 @@ export function PaymentBatchTable({
                           </Button>
                         </Link>
 
-                        {batch.status === "open" && onMarkClosed && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => onMarkClosed(batch)}
-                            className="cursor-pointer"
-                          >
-                            <Lock className="mr-1 h-3.5 w-3.5" />
-                            Mark as Closed
-                          </Button>
-                        )}
-
                         {isAdmin &&
-                          batch.status === "closed" &&
+                          batch.status !== "paid" &&
                           remaining > 0 &&
-                          !!batch.due_date &&
+                          !!batch.interest_start_date &&
                           batch.late_rate_percent !== null &&
                           batch.late_rate_percent !== undefined &&
                           onRecordPayment && (

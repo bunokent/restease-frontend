@@ -23,7 +23,6 @@ import type {
   ReturnSlip,
   RecordPurchasePaymentRequest,
   CreatePaymentBatchRequest,
-  UpdatePaymentBatchRequest,
   CreatePurchaseOrderDisbursementRequest,
   RecordPurchaseOrderPaymentRequest,
   RecordInvoiceRequest,
@@ -1082,33 +1081,6 @@ export const createPaymentBatch = async (data: CreatePaymentBatchRequest) => {
 export const fetchPaymentBatch = async (id: string) => {
   try {
     const response = await api.get(`api/payment-batches/${id}`)
-
-    if (response.status === 200) {
-      return response.data
-    }
-  } catch (error) {
-    throw error as AxiosError
-  }
-}
-
-export const updatePaymentBatch = async (
-  id: string,
-  data: UpdatePaymentBatchRequest
-) => {
-  try {
-    const response = await api.patch(`api/payment-batches/${id}`, data)
-
-    if (response.status === 200) {
-      return response.data
-    }
-  } catch (error) {
-    throw error as AxiosError
-  }
-}
-
-export const markPaymentBatchClosed = async (id: string) => {
-  try {
-    const response = await api.post(`api/payment-batches/${id}/mark-closed`)
 
     if (response.status === 200) {
       return response.data

@@ -31,6 +31,7 @@ import { Textarea } from "@/components/ui/textarea"
 import { toast } from "sonner"
 import type { AxiosError } from "axios"
 import { convertToPO } from "@/services/purchasing.service.ts"
+import { quantityError } from "@/lib/quantity"
 import type {
   ItemDetail,
   ItemOption,
@@ -757,6 +758,27 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
   async function handleSubmit() {
     try {
       const payload = buildPayload()
+
+      if (payload.purchase_orders.some((po) => !po.needed_at)) {
+        toast.error("Set a Needed At date for every purchase order.")
+        return
+      }
+
+      if (
+        itemsWithOptions.some((item) => {
+          const quantity = quantities[item.index] ?? item.totalQuantity
+          const selected =
+            selectedItemId[item.index] ?? item.selectedItem
+          const current = item.itemOptions.find(
+            (option) => option.id === selected
+          )
+          return quantityError(current?.unit ?? item.unit, quantity)
+        })
+      ) {
+        toast.error("Some quantities must be whole numbers for their unit.")
+        return
+      }
+
       const response = await convertToPO(payload)
 
       setIncluded({})

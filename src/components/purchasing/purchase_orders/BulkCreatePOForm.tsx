@@ -706,7 +706,11 @@ export function BulkCreatePOForm({
     try {
       const payload = buildPayload()
 
-      console.log(payload)
+      if (payload.purchase_orders.some((po) => !po.needed_at)) {
+        toast.error("Set a Needed At date for every purchase order.")
+        return
+      }
+
       const response = await createBulkPO(payload)
 
       // ✅ 1. Collect all request item IDs that were processed
@@ -744,7 +748,6 @@ export function BulkCreatePOForm({
       setRejectReason("")
 
       toast.success(response?.message)
-      console.log(response)
     } catch (error) {
       const axiosError = error as AxiosError
 
@@ -1201,7 +1204,7 @@ export function BulkCreatePOForm({
                           htmlFor={`needed-${supplierId}`}
                           className="text-xs text-muted-foreground"
                         >
-                          Needed At
+                          Needed At <span className="text-destructive">*</span>
                         </Label>
                         <Input
                           id={`needed-${supplierId}`}
