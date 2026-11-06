@@ -116,12 +116,12 @@ const toNumber = (value: unknown): number => {
   return Number(String(value ?? "").replace(/,/g, "")) || 0
 }
 
-const formatPeso = (value: number): string =>
+const formatPeso = (value: number | string): string =>
   new Intl.NumberFormat("en-PH", {
     style: "currency",
     currency: "PHP",
     maximumFractionDigits: 2,
-  }).format(value)
+  }).format(toNumber(value))
 
 /** "Wood (Brown, Medium)" — the casket's type with its color and size. */
 const casketTypeLabel = (
