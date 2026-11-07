@@ -102,7 +102,17 @@ export function RecordPaymentDialog({
       return
     }
 
-    if (numAmount > numRemaining || numAmount > totalAmount) {
+    // A batch's remaining balance already includes accrued late interest, so
+    // the amount due can be higher than the original invoice total. Only cap
+    // batch payments at the remaining balance.
+    if (isBatch) {
+      if (numAmount > numRemaining) {
+        setErrors({
+          amount_paid: ["Amount paid cannot exceed the remaining balance."],
+        })
+        return
+      }
+    } else if (numAmount > numRemaining || numAmount > totalAmount) {
       setErrors({
         amount_paid: [
           "Amount paid cannot exceed remaining balance or total amount.",
@@ -111,15 +121,13 @@ export function RecordPaymentDialog({
       return
     }
 
-    if (paymentMethod === "cash") {
-      if (!referenceNumber) {
-        setErrors({
-          reference_number: ["Reference number is required for cash payments."],
-        })
-        return
-      }
-    } else if (paymentMethod === "cheque") {
+    if (paymentMethod === "cheque") {
       const newErrors: Record<string, string[]> = {}
+      if (!referenceNumber) {
+        newErrors.reference_number = [
+          "Reference number is required for cheque payments.",
+        ]
+      }
       if (!bankName) newErrors.bank_name = ["Bank name is required."]
       if (!checkNumber) newErrors.check_number = ["Check number is required."]
       if (!checkDate) newErrors.check_date = ["Check date is required."]
@@ -156,7 +164,8 @@ export function RecordPaymentDialog({
         bank_name: paymentMethod === "cheque" ? bankName : null,
         check_number: paymentMethod === "cheque" ? checkNumber : null,
         check_date: paymentMethod === "cheque" ? checkDate : null,
-        reference_number: referenceNumber || null,
+        reference_number:
+          paymentMethod === "cheque" ? referenceNumber || null : null,
         receipt_number: receiptNumber.trim(),
         receipt_file: receiptFile,
         paid_at: paidAt,
@@ -312,30 +321,26 @@ export function RecordPaymentDialog({
                   )}
                 </div>
               </div>
+              <div className="space-y-2">
+                <Label htmlFor="reference_number">
+                  Reference Number <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  id="reference_number"
+                  value={referenceNumber}
+                  onChange={(e) => setReferenceNumber(e.target.value)}
+                  placeholder="Cheque / reference no."
+                  required
+                  aria-invalid={!!errors?.reference_number}
+                />
+                {errors?.reference_number && (
+                  <p className="mt-1 text-xs text-red-500">
+                    {errors.reference_number[0]}
+                  </p>
+                )}
+              </div>
             </>
           )}
-
-          <div className="space-y-2">
-            <Label htmlFor="reference_number">
-              Reference Number{" "}
-              {paymentMethod === "cash" && (
-                <span className="text-red-500">*</span>
-              )}
-            </Label>
-            <Input
-              id="reference_number"
-              value={referenceNumber}
-              onChange={(e) => setReferenceNumber(e.target.value)}
-              placeholder="Receipt / Reference No."
-              required={paymentMethod === "cash"}
-              aria-invalid={!!errors?.reference_number}
-            />
-            {errors?.reference_number && (
-              <p className="mt-1 text-xs text-red-500">
-                {errors.reference_number[0]}
-              </p>
-            )}
-          </div>
 
           {/* Receipt — required */}
           <div className="space-y-2">

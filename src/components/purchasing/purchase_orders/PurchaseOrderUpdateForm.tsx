@@ -48,6 +48,7 @@ import {
   Wallet,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { isDiscreteUnit, quantityError } from "@/lib/quantity"
 import { toast } from "sonner"
 import type {
   PurchaseOrder,
@@ -516,6 +517,18 @@ export function PurchaseOrderUpdateForm({
       return
     }
 
+    const invalidQuantity = formData.purchase_items.some((item) => {
+      if (item.rejected) return false
+      const original = purchaseOrder?.purchase_items?.find(
+        (i) => i.id === item.id
+      )
+      return quantityError(original?.item_detail?.item?.unit, item.quantity)
+    })
+    if (invalidQuantity) {
+      toast.error("Some quantities must be whole numbers for their unit.")
+      return
+    }
+
     try {
       // request_items is the only source of truth — no request_item_ids.
       const payload: UpdatePurchaseOrderRequest = {
@@ -555,7 +568,6 @@ export function PurchaseOrderUpdateForm({
       toast.success(response.message)
     } catch (error) {
       const axiosError = error as AxiosError
-      console.log(axiosError.response?.data)
       if (axiosError.response && axiosError.response.status >= 400) {
         toast.error((axiosError.response.data as { message?: string })?.message)
       }
@@ -783,7 +795,9 @@ export function PurchaseOrderUpdateForm({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="cash">Cash</SelectItem>
-                  <SelectItem value="cheque">Cheque</SelectItem>
+                  {formData.payment_terms === "net_15" && (
+                    <SelectItem value="cheque">Cheque</SelectItem>
+                  )}
                 </SelectContent>
               </Select>
             </MetaCard>
@@ -791,22 +805,25 @@ export function PurchaseOrderUpdateForm({
             <MetaCard icon={Wallet} label="Payment Terms" accent="violet">
               <Select
                 value={formData.payment_terms}
-                onValueChange={(val) => updateHeader("payment_terms", val)}
+                onValueChange={(val) => {
+                  updateHeader("payment_terms", val)
+                  if (val === "on_purchase") updateHeader("payment_method", "cash")
+                }}
               >
                 <SelectTrigger id="payment_terms" className="h-8 w-full">
                   <SelectValue>
                     {(value) =>
                       value === "on_purchase"
                         ? "Pay on Purchase"
-                        : value === "credit"
-                          ? "Credit"
+                        : value === "net_15"
+                          ? "Net 15"
                           : "Select payment terms"
                     }
                   </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="on_purchase">Pay on Purchase</SelectItem>
-                  <SelectItem value="credit">Credit</SelectItem>
+                  <SelectItem value="net_15">Net 15</SelectItem>
                 </SelectContent>
               </Select>
             </MetaCard>
@@ -873,6 +890,10 @@ export function PurchaseOrderUpdateForm({
                   const showUnattached =
                     requestItems.length === 0 || bd.unattached > 0
 
+                  // Whole-number units cannot take a fractional quantity.
+                  const unit = itemDetail?.item?.unit
+                  const qtyError = quantityError(unit, item.quantity)
+
                   return (
                     <TableRow
                       key={item.id}
@@ -931,7 +952,10 @@ export function PurchaseOrderUpdateForm({
                                 <Input
                                   type="number"
                                   min={0}
-                                  step="1"
+                                  step={isDiscreteUnit(unit) ? "1" : "0.01"}
+                                  inputMode={
+                                    isDiscreteUnit(unit) ? "numeric" : "decimal"
+                                  }
                                   value={qty === 0 ? "" : qty}
                                   placeholder="0"
                                   onChange={(e) =>
@@ -963,7 +987,10 @@ export function PurchaseOrderUpdateForm({
                               <Input
                                 type="number"
                                 min={0}
-                                step="1"
+                                step={isDiscreteUnit(unit) ? "1" : "0.01"}
+                                inputMode={
+                                  isDiscreteUnit(unit) ? "numeric" : "decimal"
+                                }
                                 value={bd.unattached === 0 ? "" : bd.unattached}
                                 placeholder="0"
                                 onChange={(e) =>
@@ -978,11 +1005,24 @@ export function PurchaseOrderUpdateForm({
                             </div>
                           )}
 
+                          {/* Height is always reserved so an error never
+                              shifts the row. */}
+                          <span
+                            className={cn(
+                              "text-right text-[10px] leading-[0.875rem]",
+                              qtyError ? "text-red-500" : "invisible"
+                            )}
+                            title={qtyError ?? undefined}
+                          >
+                            Whole number
+                          </span>
+
                           <div className="mt-0.5 flex items-center justify-end border-t pt-1 text-[11px] text-muted-foreground">
                             <span className="mr-1">Total:</span>
                             <span
                               className={cn(
                                 "font-semibold text-foreground",
+                                qtyError && !isRejected && "text-red-500",
                                 isRejected && "line-through"
                               )}
                             >

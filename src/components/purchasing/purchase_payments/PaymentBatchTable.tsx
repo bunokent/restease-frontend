@@ -15,12 +15,10 @@ import type {
   PaymentBatchPagination,
 } from "@/types/purchasing.type.ts"
 import {
-  CalendarClock,
   CalendarRange,
   Search,
   X,
   Eye,
-  Lock,
   PhilippinePeso,
 } from "lucide-react"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
@@ -32,7 +30,6 @@ interface PaymentBatchTableProps {
   onPageChange: (pageUrl: string | null) => void
   onSearch?: (term: string) => void
   initialSearch?: string
-  onMarkClosed?: (batch: PaymentBatch) => void
   onRecordPayment?: (batch: PaymentBatch) => void
 }
 
@@ -46,22 +43,11 @@ function formatDate(value?: string | null) {
   )
 }
 
-function formatTime(value?: string | null) {
-  if (!value) return "—"
-  const [hourStr, minute] = value.split(":")
-  const hour = Number(hourStr)
-  if (Number.isNaN(hour)) return value
-  const suffix = hour >= 12 ? "PM" : "AM"
-  const normalized = hour % 12 === 0 ? 12 : hour % 12
-  return `${normalized}:${minute ?? "00"} ${suffix}`
-}
-
 export function PaymentBatchTable({
   data,
   onPageChange,
   onSearch,
   initialSearch = "",
-  onMarkClosed,
   onRecordPayment,
 }: PaymentBatchTableProps) {
   const { user } = useAuth()
@@ -179,11 +165,6 @@ export function PaymentBatchTable({
               </TableHead>
               <TableHead>
                 <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                  Cutoff
-                </span>
-              </TableHead>
-              <TableHead>
-                <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                   Total
                 </span>
               </TableHead>
@@ -207,7 +188,7 @@ export function PaymentBatchTable({
           <TableBody>
             {isEmpty ? (
               <TableRow>
-                <TableCell colSpan={8} className="h-64 text-center">
+                <TableCell colSpan={7} className="h-64 text-center">
                   <div className="flex flex-col items-center justify-center gap-3">
                     <div className="rounded-full bg-muted p-3">
                       <CalendarRange
@@ -222,7 +203,7 @@ export function PaymentBatchTable({
                       <p className="mt-0.5 text-xs text-muted-foreground">
                         {search
                           ? `Nothing matches "${search}".`
-                          : "Create a payment batch to group credit purchases."}
+                          : "Create a payment batch to group net 15 purchases."}
                       </p>
                     </div>
                   </div>
@@ -231,7 +212,7 @@ export function PaymentBatchTable({
             ) : (
               batches.map((batch) => {
                 const isPaid = batch.status === "paid"
-                const isClosed = batch.status === "closed"
+                const isPartiallyPaid = batch.status === "partially_paid"
                 const remaining = Number(batch.remaining_balance ?? 0)
 
                 return (
@@ -251,12 +232,6 @@ export function PaymentBatchTable({
                     <TableCell className="text-muted-foreground">
                       {formatDate(batch.start_date)} – {formatDate(batch.end_date)}
                     </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      <span className="inline-flex items-center gap-1">
-                        <CalendarClock className="h-3.5 w-3.5" />
-                        {formatTime(batch.cutoff_time)}
-                      </span>
-                    </TableCell>
                     <TableCell className="font-medium">
                       ₱
                       {Number(batch.total).toLocaleString("en-US", {
@@ -272,7 +247,11 @@ export function PaymentBatchTable({
                     <TableCell>
                       <Badge
                         variant={
-                          isPaid ? "default" : isClosed ? "secondary" : "outline"
+                          isPaid
+                            ? "default"
+                            : isPartiallyPaid
+                              ? "secondary"
+                              : "outline"
                         }
                         className={
                           isPaid
@@ -280,7 +259,7 @@ export function PaymentBatchTable({
                             : "capitalize"
                         }
                       >
-                        {batch.status}
+                        {(batch.status ?? "").replace("_", " ")}
                       </Badge>
                     </TableCell>
                     <TableCell className="pr-6">
@@ -298,22 +277,10 @@ export function PaymentBatchTable({
                           </Button>
                         </Link>
 
-                        {batch.status === "open" && onMarkClosed && (
-                          <Button
-                            variant="outline"
-                            size="sm"
-                            onClick={() => onMarkClosed(batch)}
-                            className="cursor-pointer"
-                          >
-                            <Lock className="mr-1 h-3.5 w-3.5" />
-                            Mark as Closed
-                          </Button>
-                        )}
-
                         {isAdmin &&
-                          batch.status === "closed" &&
+                          batch.status !== "paid" &&
                           remaining > 0 &&
-                          !!batch.due_date &&
+                          !!batch.interest_start_date &&
                           batch.late_rate_percent !== null &&
                           batch.late_rate_percent !== undefined &&
                           onRecordPayment && (

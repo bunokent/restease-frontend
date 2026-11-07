@@ -686,12 +686,12 @@ export interface CashReturn {
     cash_disbursement_request_id: string;
     return_number: string;
     amount: number | string;
-    /** issued -> received (the admin confirms receipt). */
-    status: "issued" | "received" | string;
-    /** When the custodian issued the return. */
-    issued_date: string;
+    /** returned -> received (the admin confirms receipt). */
+    status: "returned" | "received" | string;
+    /** When the custodian returned the cash. */
+    returned_at: string;
     /** When the administrator received the cash. */
-    returned_at?: string | null;
+    received_at?: string | null;
     remarks: string | null;
     created_at?: string;
     /** Loaded relation — the employee who returned the cash. */

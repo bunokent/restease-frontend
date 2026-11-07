@@ -14,6 +14,7 @@ import {
   ThumbsUp,
   ThumbsDown,
   RotateCcw,
+  Percent,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -46,6 +47,7 @@ const ICONS: Record<string, React.ReactNode> = {
   purchase_order_pending: <ClipboardList className="h-4 w-4" />,
   purchase_order_approved: <ThumbsUp className="h-4 w-4" />,
   purchase_order_declined: <ThumbsDown className="h-4 w-4" />,
+  late_interest: <Percent className="h-4 w-4" />,
   request_item_approved: <CheckCircle2 className="h-4 w-4" />,
   request_item_declined: <XCircle className="h-4 w-4" />,
   request_item_changed: <Info className="h-4 w-4" />,
@@ -70,6 +72,7 @@ const COLORS: Record<string, string> = {
   purchase_order_pending: "bg-amber-500/10 text-amber-500",
   purchase_order_approved: "bg-green-500/10 text-green-500",
   purchase_order_declined: "bg-red-500/10 text-red-500",
+  late_interest: "bg-red-500/10 text-red-500",
   request_item_approved: "bg-green-500/10 text-green-500",
   request_item_declined: "bg-red-500/10 text-red-500",
   request_item_changed: "bg-amber-500/10 text-amber-500",

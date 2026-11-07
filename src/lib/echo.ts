@@ -21,7 +21,9 @@ export const echo =
         window.Pusher = Pusher
 
         const scheme = import.meta.env.VITE_REVERB_SCHEME ?? "https"
-        const port = Number(import.meta.env.VITE_REVERB_PORT ?? (scheme === "https" ? 443 : 80))
+        const port = Number(
+          import.meta.env.VITE_REVERB_PORT ?? (scheme === "https" ? 443 : 80)
+        )
 
         return new Echo({
           broadcaster: "reverb",

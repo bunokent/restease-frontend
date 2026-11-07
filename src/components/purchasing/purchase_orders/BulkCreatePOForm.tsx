@@ -631,6 +631,11 @@ export function BulkCreatePOForm({
       ...prev,
       [supplierId]: value as PaymentTerms,
     }))
+
+    // Pay-on-purchase orders are settled in cash, so drop any cheque method.
+    if (value === "on_purchase") {
+      setPaymentMethods((prev) => ({ ...prev, [supplierId]: "cash" }))
+    }
   }
 
   function buildPayload(): CreatePurchaseOrderRequest {
@@ -701,7 +706,11 @@ export function BulkCreatePOForm({
     try {
       const payload = buildPayload()
 
-      console.log(payload)
+      if (payload.purchase_orders.some((po) => !po.needed_at)) {
+        toast.error("Set a Needed At date for every purchase order.")
+        return
+      }
+
       const response = await createBulkPO(payload)
 
       // ✅ 1. Collect all request item IDs that were processed
@@ -739,7 +748,6 @@ export function BulkCreatePOForm({
       setRejectReason("")
 
       toast.success(response?.message)
-      console.log(response)
     } catch (error) {
       const axiosError = error as AxiosError
 
@@ -1196,7 +1204,7 @@ export function BulkCreatePOForm({
                           htmlFor={`needed-${supplierId}`}
                           className="text-xs text-muted-foreground"
                         >
-                          Needed At
+                          Needed At <span className="text-destructive">*</span>
                         </Label>
                         <Input
                           id={`needed-${supplierId}`}
@@ -1269,7 +1277,9 @@ export function BulkCreatePOForm({
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="cash">Cash</SelectItem>
-                            <SelectItem value="cheque">Cheque</SelectItem>
+                            {paymentTerm === "net_15" && (
+                              <SelectItem value="cheque">Cheque</SelectItem>
+                            )}
                           </SelectContent>
                         </Select>
                       </div>
@@ -1288,12 +1298,12 @@ export function BulkCreatePOForm({
                         >
                           <SelectTrigger className="h-8 w-full">
                             <span>
-                              {paymentTerm === "on_purchase" ? "Pay on Purchase" : "Credit"}
+                              {paymentTerm === "on_purchase" ? "Pay on Purchase" : "Net 15"}
                             </span>
                           </SelectTrigger>
                           <SelectContent>
                             <SelectItem value="on_purchase">Pay on Purchase</SelectItem>
-                            <SelectItem value="credit">Credit</SelectItem>
+                            <SelectItem value="net_15">Net 15</SelectItem>
                           </SelectContent>
                         </Select>
                       </div>

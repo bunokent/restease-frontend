@@ -9,15 +9,8 @@ import type {
 } from "@/types/hris.type.ts"
 import { Input } from "@/components/ui/input.tsx"
 import { Label } from "@/components/ui/label.tsx"
-import { Calendar } from "@/components/ui/calendar.tsx"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover.tsx"
 import { Button } from "../ui/button"
-import { CalendarIcon, Plus, Trash2, UserCog } from "lucide-react"
-import { format, parse } from "date-fns"
+import { Plus, Trash2, UserCog } from "lucide-react"
 import {
   Select,
   SelectContent,
@@ -146,8 +139,7 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
   const [oldData, setOldData] = useState<EditEmployeeRequest | null>(null)
   const [data, setData] = useState<EditEmployeeRequest | null>(null)
 
-  const [date, setDate] = useState<Date | undefined>()
-  const [openDate, setOpenDate] = useState<boolean>(false)
+
   const [errors, setErrors] = useState<Record<string, string[]> | null>()
   const [loading, setLoading] = useState<boolean>(false)
   const [loadingEmployee, setLoadingEmployee] = useState<boolean>(false)
@@ -175,7 +167,6 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
         if (isMounted) {
           setOldData(mapped)
           setData(mapped)
-          setDate(parse(employee.dob, "yyyy-MM-dd", new Date()))
         }
       } catch (error) {
         const axiosError = error as AxiosError
@@ -395,7 +386,6 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
       setErrors(null)
       setOldData(null)
       setData(null)
-      setDate(undefined)
     }
   }
 
@@ -416,7 +406,6 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
       setOldData(updated)
       setData(updated)
       setErrors(null)
-      setDate(parse(response.data?.dob, "yyyy-MM-dd", new Date()))
       setOpen(false)
       revalidator.revalidate()
     } catch (error) {
@@ -545,51 +534,15 @@ const EmployeeEditFormDialog = ({ employeeId, open, setOpen }: Props) => {
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                   <div className="space-y-2" data-field="dob">
                     <Label htmlFor="dob">Date of Birth</Label>
-                    <Popover open={openDate} onOpenChange={setOpenDate}>
-                      <PopoverTrigger
-                        render={
-                          <Button
-                            type="button"
-                            id="dob"
-                            variant="outline"
-                            className={cn(
-                              "w-full justify-start text-left font-normal",
-                              !date && "text-muted-foreground",
-                              errors?.dob && "border-red-400"
-                            )}
-                            aria-invalid={!!errors?.dob}
-                          >
-                            <CalendarIcon className="mr-2 h-4 w-4" />
-                            {date ? (
-                              <span>{format(date, "MMMM d, yyyy")}</span>
-                            ) : (
-                              <span>Pick a date</span>
-                            )}
-                          </Button>
-                        }
-                      />
-                      <PopoverContent className="w-auto p-0" align="start">
-                        <Calendar
-                          mode="single"
-                          captionLayout="dropdown"
-                          selected={date}
-                          onSelect={(value) => {
-                            if (value) {
-                              setDate(value)
-                              setData((prev) =>
-                                prev
-                                  ? {
-                                      ...prev,
-                                      dob: format(value, "yyyy-MM-dd"),
-                                    }
-                                  : prev
-                              )
-                            }
-                            setOpenDate(false)
-                          }}
-                        />
-                      </PopoverContent>
-                    </Popover>
+                    <Input
+                      id="dob"
+                      name="dob"
+                      type="date"
+                      value={data?.dob ?? ""}
+                      onChange={handleChange}
+                      aria-invalid={!!errors?.dob}
+                      className={cn(errors?.dob && "border-red-400")}
+                    />
                     <FieldError message={errors?.dob} />
                   </div>
 

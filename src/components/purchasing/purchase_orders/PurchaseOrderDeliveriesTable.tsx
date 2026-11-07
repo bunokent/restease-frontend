@@ -70,7 +70,7 @@ const statusStyles = (status: string) => {
 }
 
 /**
- * Credit purchase orders raise one invoice per delivery, so the two are shown
+ * Net 15 purchase orders raise one invoice per delivery, so the two are shown
  * together: each row is a delivery with its invoice status and quick actions
  * to open either record. Paginated client-side at 8 rows per page.
  */

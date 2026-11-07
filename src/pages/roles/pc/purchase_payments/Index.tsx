@@ -7,12 +7,11 @@ import {
   type LoaderFunctionArgs,
 } from "react-router-dom"
 import {
-  fetchCreditDeliveries,
+  fetchNetDeliveries,
   fetchPaymentBatches,
   fetchPurchasePayments,
   fetchSupplierNames,
-  fetchUnbatchedCredits,
-  markPaymentBatchClosed,
+  fetchUnbatchedNet,
 } from "@/services/purchasing.service.ts"
 import type {
   Delivery,
@@ -28,16 +27,6 @@ import type {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
 import {
   Select,
   SelectContent,
@@ -57,28 +46,24 @@ import {
   Wallet,
   Boxes,
   Layers,
-  Loader2,
-  Truck,
 } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { toast } from "sonner"
-import type { AxiosError } from "axios"
 import { useAuth } from "@/contexts/AuthContext.tsx"
 import { PurchasePaymentTable } from "@/components/purchasing/purchase_payments/PurchasePaymentTable"
 import { RecordPaymentDialog } from "@/components/purchasing/purchase_payments/RecordPaymentDialog"
 import RecordPurchaseOrderPaymentDialog from "@/components/purchasing/purchase_payments/RecordPurchaseOrderPaymentDialog"
 import RecordInvoiceDialog from "@/components/purchasing/purchase_payments/RecordInvoiceDialog"
 import InvoiceViewDialog from "@/components/purchasing/purchase_payments/InvoiceViewDialog"
-import { CreditDeliveriesTable } from "@/components/purchasing/purchase_payments/CreditDeliveriesTable"
+import { NetDeliveriesTable } from "@/components/purchasing/purchase_payments/NetDeliveriesTable"
 import { PaymentBatchTable } from "@/components/purchasing/purchase_payments/PaymentBatchTable"
-import { UnbatchedCreditTable } from "@/components/purchasing/purchase_payments/UnbatchedCreditTable"
+import { UnbatchedNetTable } from "@/components/purchasing/purchase_payments/UnbatchedNetTable"
 import { CreatePaymentBatchDialog } from "@/components/purchasing/purchase_payments/CreatePaymentBatchDialog"
 
 interface PurchasePaymentsLoaderData {
   payments: PurchasePaymentPagination | null
   batches: PaymentBatchPagination | null
   unbatched: InvoicePagination | null
-  creditDeliveries: DeliveryPagination | null
+  netDeliveries: DeliveryPagination | null
   suppliers: SupplierOption[]
 }
 
@@ -96,15 +81,15 @@ export const purchasePaymentsLoader = async ({ request }: LoaderFunctionArgs) =>
     const batchPage = url.searchParams.get("batch_page") ?? "1"
     const unbatchedSearch = url.searchParams.get("unbatched_search") ?? ""
     const unbatchedPage = url.searchParams.get("unbatched_page") ?? "1"
-    const creditSearch = url.searchParams.get("credit_search") ?? ""
-    const creditFilter = url.searchParams.get("credit_filter") ?? "all"
-    const creditPage = url.searchParams.get("credit_page") ?? "1"
+    const netSearch = url.searchParams.get("net_search") ?? ""
+    const netFilter = url.searchParams.get("net_filter") ?? "all"
+    const netPage = url.searchParams.get("net_page") ?? "1"
 
     const [
       paymentsResponse,
       batchesResponse,
       unbatchedResponse,
-      creditDeliveriesResponse,
+      netDeliveriesResponse,
       suppliersResponse,
     ] = await Promise.all([
       fetchPurchasePayments({
@@ -120,14 +105,14 @@ export const purchasePaymentsLoader = async ({ request }: LoaderFunctionArgs) =>
         status: batchStatus,
         page: batchPage,
       }),
-      fetchUnbatchedCredits({
+      fetchUnbatchedNet({
         search: unbatchedSearch,
         page: unbatchedPage,
       }),
-      fetchCreditDeliveries({
-        search: creditSearch,
-        filter: creditFilter,
-        page: creditPage,
+      fetchNetDeliveries({
+        search: netSearch,
+        filter: netFilter,
+        page: netPage,
       }),
       fetchSupplierNames(),
     ])
@@ -136,8 +121,11 @@ export const purchasePaymentsLoader = async ({ request }: LoaderFunctionArgs) =>
       payments: (paymentsResponse?.data ?? null) as PurchasePaymentPagination | null,
       batches: (batchesResponse?.data ?? null) as PaymentBatchPagination | null,
       unbatched: (unbatchedResponse?.data ?? null) as InvoicePagination | null,
-      creditDeliveries: (creditDeliveriesResponse?.data ?? null) as DeliveryPagination | null,
-      suppliers: (suppliersResponse?.data ?? []) as SupplierOption[],
+      netDeliveries: (netDeliveriesResponse?.data ?? null) as DeliveryPagination | null,
+      // Only active suppliers can be picked when creating a batch.
+      suppliers: ((suppliersResponse?.data ?? []) as SupplierOption[]).filter(
+        (supplier) => supplier.status === "active"
+      ),
     } satisfies PurchasePaymentsLoaderData
   } catch (error) {
     console.error(error)
@@ -152,14 +140,14 @@ const PurchasePaymentsIndex = () => {
   const [searchParams] = useSearchParams()
   const { user } = useAuth()
 
-  // Credit invoices are now handled by both the property custodian and the
-  // administrator, so the credit workspace is visible to every purchaser.
-  const canSeeCredit = !!user
+  // Net 15 invoices are now handled by both the property custodian and the
+  // administrator, so the net 15 workspace is visible to every purchaser.
+  const canSeeNet = !!user
   const isAdmin = user?.active_role === "admin"
-  // Administrators land straight on the credit batches they settle; the
+  // Administrators land straight on the net 15 batches they settle; the
   // property custodian keeps the pay-on-purchase landing they are used to.
-  const activeTab = canSeeCredit
-    ? (searchParams.get("tab") ?? (isAdmin ? "credit" : "on_purchase"))
+  const activeTab = canSeeNet
+    ? (searchParams.get("tab") ?? (isAdmin ? "net_15" : "on_purchase"))
     : "on_purchase"
   const activeStatus = searchParams.get("status") ?? "all"
   const searchParam = searchParams.get("search") ?? ""
@@ -167,14 +155,14 @@ const PurchasePaymentsIndex = () => {
   const activeMonth = searchParams.get("month") ?? "all"
   const activeBatchStatus = searchParams.get("batch_status") ?? "all"
   const batchSearchParam = searchParams.get("batch_search") ?? ""
-  // The credit workspace is batches-only for administrators; the custodian
-  // still gets the deliveries / batches / unbatched switcher.
-  const activeCreditView = isAdmin
-    ? "batches"
-    : (searchParams.get("credit_view") ?? "deliveries")
+  // Only the administrator sees and manages batches / unbatched invoices; the
+  // property custodian only records invoices from the deliveries table.
+  const activeNetView = isAdmin
+    ? (searchParams.get("net_view") ?? "batches")
+    : "deliveries"
   const unbatchedSearchParam = searchParams.get("unbatched_search") ?? ""
-  const creditSearchParam = searchParams.get("credit_search") ?? ""
-  const activeCreditFilter = searchParams.get("credit_filter") ?? "all"
+  const netSearchParam = searchParams.get("net_search") ?? ""
+  const activeNetFilter = searchParams.get("net_filter") ?? "all"
 
   const [selectedPO, setSelectedPO] = useState<PurchaseOrder | null>(null)
   const [openPaymentDialog, setOpenPaymentDialog] = useState<boolean>(false)
@@ -182,10 +170,8 @@ const PurchasePaymentsIndex = () => {
 
   const [selectedBatch, setSelectedBatch] = useState<PaymentBatch | null>(null)
   const [openBatchPayment, setOpenBatchPayment] = useState<boolean>(false)
-  const [confirmBatch, setConfirmBatch] = useState<PaymentBatch | null>(null)
-  const [isClosingBatch, setIsClosingBatch] = useState<boolean>(false)
 
-  const [creditDelivery, setCreditDelivery] = useState<Delivery | null>(null)
+  const [netDelivery, setNetDelivery] = useState<Delivery | null>(null)
   const [openInvoiceDialog, setOpenInvoiceDialog] = useState<boolean>(false)
   const [viewInvoiceId, setViewInvoiceId] = useState<string | null>(null)
 
@@ -248,30 +234,30 @@ const PurchasePaymentsIndex = () => {
     updateSearchParams({ batch_page: pageNum })
   }
 
-  const handleCreditViewChange = (view: string) => {
-    updateSearchParams({ credit_view: view === "deliveries" ? null : view })
+  const handleNetViewChange = (view: string) => {
+    updateSearchParams({ net_view: view === "batches" ? null : view })
   }
 
-  const handleCreditSearch = (term: string) => {
-    updateSearchParams({ credit_search: term || null, credit_page: null })
+  const handleNetSearch = (term: string) => {
+    updateSearchParams({ net_search: term || null, net_page: null })
   }
 
-  const handleCreditPageChange = (pageUrl: string | null) => {
+  const handleNetPageChange = (pageUrl: string | null) => {
     if (!pageUrl) return
     const url = new URL(pageUrl, window.location.origin)
     const pageNum = url.searchParams.get("page")
-    updateSearchParams({ credit_page: pageNum })
+    updateSearchParams({ net_page: pageNum })
   }
 
-  const handleCreditFilterChange = (filter: string | null) => {
+  const handleNetFilterChange = (filter: string | null) => {
     updateSearchParams({
-      credit_filter: filter === "all" ? null : filter,
-      credit_page: null,
+      net_filter: filter === "all" ? null : filter,
+      net_page: null,
     })
   }
 
   const handleRecordInvoice = (delivery: Delivery) => {
-    setCreditDelivery(delivery)
+    setNetDelivery(delivery)
     setOpenInvoiceDialog(true)
   }
 
@@ -295,29 +281,10 @@ const PurchasePaymentsIndex = () => {
     setOpenPaymentDialog(true)
   }
 
-  const handleMarkBatchClosed = async () => {
-    if (!confirmBatch) return
-    setIsClosingBatch(true)
-    try {
-      const response = await markPaymentBatchClosed(confirmBatch.id)
-      toast.success(response?.message ?? "Payment batch marked as closed.")
-      setConfirmBatch(null)
-      refresh()
-    } catch (error) {
-      const axiosError = error as AxiosError<{ message?: string }>
-      toast.error(
-        axiosError.response?.data?.message ??
-          "Failed to mark the payment batch as closed."
-      )
-    } finally {
-      setIsClosingBatch(false)
-    }
-  }
-
   const payments = data?.payments
   const batches = data?.batches
   const unbatched = data?.unbatched
-  const creditDeliveries = data?.creditDeliveries
+  const netDeliveries = data?.netDeliveries
   const suppliers = data?.suppliers ?? []
 
   const stats = payments?.stats
@@ -329,7 +296,8 @@ const PurchasePaymentsIndex = () => {
 
   const batchStats = batches?.stats
   const batchTotal = batchStats?.total ?? 0
-  const batchOpen = batchStats?.open ?? 0
+  const batchPending = batchStats?.pending ?? 0
+  const batchPartiallyPaid = batchStats?.partially_paid ?? 0
   const batchPaid = batchStats?.paid ?? 0
   const batchRemaining = batchStats?.total_remaining ?? 0
   const batchUnbatched = batchStats?.unbatched_invoices ?? 0
@@ -359,24 +327,25 @@ const PurchasePaymentsIndex = () => {
               </h1>
             </div>
             <p className="max-w-xl text-sm text-muted-foreground">
-              Settle pay-on-purchase orders instantly or group credit purchases into
+              Settle pay-on-purchase orders instantly or group net 15 purchases into
               supplier payment batches with a shared cutoff period.
             </p>
           </div>
         </div>
 
         {/* Stat strip */}
-        {activeTab === "credit" ? (
-          <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3 lg:grid-cols-5">
+        {activeTab === "net_15" ? (
+          <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3 lg:grid-cols-6">
             <Stat label="Total Batches" value={String(batchTotal)} icon={CalendarRange} valueClassName="text-foreground" />
-            <Stat label="Open" value={String(batchOpen)} icon={Clock} valueClassName="text-amber-600 dark:text-amber-500" dot="bg-amber-500" />
+            <Stat label="Pending" value={String(batchPending)} icon={Clock} valueClassName="text-amber-600 dark:text-amber-500" dot="bg-amber-500" />
+            <Stat label="Partially Paid" value={String(batchPartiallyPaid)} icon={CircleDollarSign} valueClassName="text-blue-600 dark:text-blue-500" dot="bg-blue-500" />
             <Stat label="Paid" value={String(batchPaid)} icon={CheckCircle2} valueClassName="text-emerald-600 dark:text-emerald-500" dot="bg-emerald-500" />
             <Stat
               label="Outstanding"
               value={`₱${Number(batchRemaining).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}
               icon={Wallet}
-              valueClassName="text-blue-600 dark:text-blue-500"
-              dot="bg-blue-500"
+              valueClassName="text-indigo-600 dark:text-indigo-500"
+              dot="bg-indigo-500"
             />
             <Stat
               label="Unbatched Invoices"
@@ -409,10 +378,10 @@ const PurchasePaymentsIndex = () => {
             <ShoppingCart className="h-4 w-4" />
             Pay on Purchase
           </TabsTrigger>
-          {canSeeCredit && (
-            <TabsTrigger value="credit" className="gap-1.5">
+          {canSeeNet && (
+            <TabsTrigger value="net_15" className="gap-1.5">
               <CalendarRange className="h-4 w-4" />
-              Credit
+              Net 15
               {isAdmin && unpaidBatches > 0 && (
                 <Badge
                   className="ml-1 h-5 min-w-5 justify-center rounded-full border-transparent bg-destructive px-1.5 text-[10px] font-semibold text-white tabular-nums"
@@ -487,23 +456,18 @@ const PurchasePaymentsIndex = () => {
           )}
         </TabsContent>
 
-        {/* ── Credit tab ── */}
-        <TabsContent value="credit" className="space-y-6">
+        {/* ── Net 15 tab ── */}
+        <TabsContent value="net_15" className="space-y-6">
           <div
             className={cn(
               "flex flex-wrap items-center gap-3",
-              isAdmin ? "justify-end" : "justify-between"
+              isAdmin ? "justify-between" : "justify-end"
             )}
           >
-            {/* Administrators go straight to the batches table, so the
-                deliveries / batches / unbatched switcher is custodian-only. */}
-            {!isAdmin && (
-              <Tabs value={activeCreditView} onValueChange={handleCreditViewChange}>
+            {/* Only the administrator manages batches / unbatched invoices. */}
+            {isAdmin && (
+              <Tabs value={activeNetView} onValueChange={handleNetViewChange}>
                 <TabsList>
-                  <TabsTrigger value="deliveries" className="gap-1.5">
-                    <Truck className="h-4 w-4" />
-                    Deliveries
-                  </TabsTrigger>
                   <TabsTrigger value="batches" className="gap-1.5">
                     <Layers className="h-4 w-4" />
                     Batches
@@ -516,7 +480,7 @@ const PurchasePaymentsIndex = () => {
               </Tabs>
             )}
 
-            {activeCreditView === "batches" ? (
+            {activeNetView === "batches" ? (
               <div className="flex items-center gap-3">
                 <Select value={activeBatchStatus} onValueChange={handleBatchStatusChange}>
                   <SelectTrigger className="w-[140px]">
@@ -524,14 +488,14 @@ const PurchasePaymentsIndex = () => {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="all">All Status</SelectItem>
-                    <SelectItem value="open">Open</SelectItem>
-                    <SelectItem value="closed">Closed</SelectItem>
+                    <SelectItem value="pending">Pending</SelectItem>
+                    <SelectItem value="partially_paid">Partially Paid</SelectItem>
                     <SelectItem value="paid">Paid</SelectItem>
                   </SelectContent>
                 </Select>
 
-                {/* Creating a batch is the custodian's job; admins only review. */}
-                {!isAdmin && (
+                {/* Only the administrator can raise a batch. */}
+                {isAdmin && (
                   <Button
                     onClick={() => setOpenBatchDialog(true)}
                     className="cursor-pointer gap-1.5 bg-blue-600 text-white hover:bg-blue-700"
@@ -541,16 +505,16 @@ const PurchasePaymentsIndex = () => {
                   </Button>
                 )}
               </div>
-            ) : activeCreditView === "unbatched" ? (
+            ) : activeNetView === "unbatched" ? (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <CircleDollarSign className="h-4 w-4" />
-                <span>Credit invoices not yet grouped into a batch.</span>
+                <span>Net 15 invoices not yet grouped into a batch.</span>
               </div>
             ) : (
               <div className="flex items-center gap-3">
                 <Select
-                  value={activeCreditFilter}
-                  onValueChange={handleCreditFilterChange}
+                  value={activeNetFilter}
+                  onValueChange={handleNetFilterChange}
                 >
                   <SelectTrigger className="w-[150px]">
                     <SelectValue placeholder="Filter" />
@@ -565,29 +529,28 @@ const PurchasePaymentsIndex = () => {
             )}
           </div>
 
-          {activeCreditView === "deliveries" ? (
-            <CreditDeliveriesTable
-              data={creditDeliveries ?? null}
-              onPageChange={handleCreditPageChange}
-              onSearch={handleCreditSearch}
-              initialSearch={creditSearchParam}
+          {activeNetView === "deliveries" ? (
+            <NetDeliveriesTable
+              data={netDeliveries ?? null}
+              onPageChange={handleNetPageChange}
+              onSearch={handleNetSearch}
+              initialSearch={netSearchParam}
               onRecordInvoice={handleRecordInvoice}
               onViewInvoice={handleViewInvoice}
             />
-          ) : activeCreditView === "batches" ? (
+          ) : activeNetView === "batches" ? (
             <PaymentBatchTable
               data={batches ?? null}
               onPageChange={handleBatchPageChange}
               onSearch={handleBatchSearch}
               initialSearch={batchSearchParam}
-              onMarkClosed={(batch) => setConfirmBatch(batch)}
               onRecordPayment={(batch) => {
                 setSelectedBatch(batch)
                 setOpenBatchPayment(true)
               }}
             />
           ) : (
-            <UnbatchedCreditTable
+            <UnbatchedNetTable
               data={unbatched ?? null}
               onPageChange={handleUnbatchedPageChange}
               onSearch={handleUnbatchedSearch}
@@ -627,52 +590,13 @@ const PurchasePaymentsIndex = () => {
         />
       )}
 
-      {/* Mark batch as closed confirmation */}
-      <AlertDialog
-        open={!!confirmBatch}
-        onOpenChange={(open) => {
-          if (!open) setConfirmBatch(null)
-        }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Mark batch as closed?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Closing <strong>{confirmBatch?.code}</strong> locks the period and
-              its invoices. You'll then be able to record payments against this
-              batch.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-
-          <AlertDialogFooter>
-            <AlertDialogCancel className="cursor-pointer">
-              Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleMarkBatchClosed}
-              disabled={isClosingBatch}
-              className="cursor-pointer bg-blue-600 text-white hover:bg-blue-700"
-            >
-              {isClosingBatch ? (
-                <>
-                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-                  Closing...
-                </>
-              ) : (
-                "Mark as Closed"
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {/* Record Invoice for a credit delivery */}
-      {openInvoiceDialog && creditDelivery && (
+      {/* Record Invoice for a net 15 delivery */}
+      {openInvoiceDialog && netDelivery && (
         <RecordInvoiceDialog
-          key={creditDelivery.id}
+          key={netDelivery.id}
           open={openInvoiceDialog}
           setOpen={setOpenInvoiceDialog}
-          deliveryId={creditDelivery.id}
+          deliveryId={netDelivery.id}
           onSuccess={() => {
             setOpenInvoiceDialog(false)
             refresh()

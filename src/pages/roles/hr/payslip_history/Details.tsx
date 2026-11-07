@@ -22,7 +22,7 @@ import {
   downloadPayslipPdf,
   fetchPayslip,
   finalizePayslip,
-  markPayslipPaid,
+  markPayslipReceived,
 } from "@/services/hris.service.ts"
 import type { Payslip } from "@/types/hris.type.ts"
 import type { AxiosError } from "axios"
@@ -67,19 +67,20 @@ export const payslipDetailsLoader = async ({ params }: LoaderFunctionArgs) => {
   }
 }
 
-type PayslipStatus = "draft" | "finalized" | "paid" | "void"
+type PayslipStatus = "draft" | "finalized" | "received" | "void"
 
 const STATUS_STYLES: Record<PayslipStatus, string> = {
   draft: "bg-amber-500/10 text-amber-700 ring-amber-500/20 dark:text-amber-400",
   finalized: "bg-blue-500/10 text-blue-700 ring-blue-500/20 dark:text-blue-400",
-  paid: "bg-green-500/10 text-green-700 ring-green-500/20 dark:text-green-400",
+  received:
+    "bg-green-500/10 text-green-700 ring-green-500/20 dark:text-green-400",
   void: "bg-muted text-muted-foreground ring-border",
 }
 
 const STATUS_LABELS: Record<PayslipStatus, string> = {
   draft: "Draft",
   finalized: "Finalized",
-  paid: "Paid",
+  received: "Received",
   void: "Void",
 }
 
@@ -91,7 +92,7 @@ const statusLabel = (status: string) =>
 
 const renderStatusIcon = (status: string) => {
   switch (status) {
-    case "paid":
+    case "received":
       return <BadgeCheck />
     case "void":
       return <ArchiveX />
@@ -142,8 +143,9 @@ const PayslipDetails = () => {
   const [openAdjustment, setOpenAdjustment] = useState<boolean>(false)
   const [confirmFinalize, setConfirmFinalize] = useState<boolean>(false)
   const [finalizing, setFinalizing] = useState<boolean>(false)
-  const [confirmMarkPaid, setConfirmMarkPaid] = useState<boolean>(false)
-  const [paidDate, setPaidDate] = useState<string>(() =>
+  const [confirmMarkReceived, setConfirmMarkReceived] =
+    useState<boolean>(false)
+  const [receivedDate, setReceivedDate] = useState<string>(() =>
     formatDateInput(new Date())
   )
   const [marking, setMarking] = useState<boolean>(false)
@@ -173,11 +175,11 @@ const PayslipDetails = () => {
   // still a draft that can be adjusted.
   const canFinalize = payslip.status === "draft"
   // Payslips may only be settled once the period's cash is disbursed.
-  const canMarkPaid =
+  const canMarkReceived =
     payslip.status === "finalized" &&
     !!period?.disbursement_request?.disbursed_at
-  // The download unlocks on finalize; once the payslip is settled (paid) the
-  // acknowledgement has been issued physically, so the button goes away.
+  // The download unlocks on finalize; once the payslip is settled (received)
+  // the acknowledgement has been issued physically, so the button goes away.
   const canDownload = payslip.status === "finalized"
 
   const employeeName = payslip.employee
@@ -199,18 +201,21 @@ const PayslipDetails = () => {
     }
   }
 
-  const handleMarkPaid = async () => {
+  const handleMarkReceived = async () => {
     setMarking(true)
 
     try {
-      const response = await markPayslipPaid(payslip.id, paidDate || undefined)
+      const response = await markPayslipReceived(
+        payslip.id,
+        receivedDate || undefined
+      )
       toast.success(response?.message)
       revalidator.revalidate()
     } catch (error) {
-      toast.error(resolveErrorMessage(error, "Failed to mark as paid"))
+      toast.error(resolveErrorMessage(error, "Failed to mark as received"))
     } finally {
       setMarking(false)
-      setConfirmMarkPaid(false)
+      setConfirmMarkReceived(false)
     }
   }
 
@@ -287,7 +292,10 @@ const PayslipDetails = () => {
             </div>
 
             {/* Actions — a draft can be adjusted and finalized, a finalized payslip can be settled and downloaded. */}
-            {(canAdjust || canFinalize || canMarkPaid || canDownload) && (
+            {(canAdjust ||
+              canFinalize ||
+              canMarkReceived ||
+              canDownload) && (
               <div className="flex flex-wrap gap-2">
                 {canAdjust && (
                   <Button
@@ -317,17 +325,17 @@ const PayslipDetails = () => {
                   </Button>
                 )}
 
-                {canMarkPaid && (
+                {canMarkReceived && (
                   <Button
                     size="sm"
                     className="cursor-pointer"
                     onClick={() => {
-                      setPaidDate(formatDateInput(new Date()))
-                      setConfirmMarkPaid(true)
+                      setReceivedDate(formatDateInput(new Date()))
+                      setConfirmMarkReceived(true)
                     }}
                   >
                     <Banknote className="mr-1 h-3.5 w-3.5" />
-                    Mark as Paid
+                    Mark as Received
                   </Button>
                 )}
 
@@ -458,12 +466,12 @@ const PayslipDetails = () => {
               label="Payslip Status"
               value={statusLabel(payslip.status)}
             />
-            {payslip.status === "paid" && (
+            {payslip.status === "received" && (
               <InfoRow
-                label="Date Paid"
+                label="Date Received"
                 value={
-                  payslip.date_paid
-                    ? format(parseISO(payslip.date_paid), "MMM d, yyyy")
+                  payslip.received_at
+                    ? format(parseISO(payslip.received_at), "MMM d, yyyy")
                     : "—"
                 }
               />
@@ -515,29 +523,29 @@ const PayslipDetails = () => {
       </AlertDialog>
 
       <AlertDialog
-        open={confirmMarkPaid}
+        open={confirmMarkReceived}
         onOpenChange={(open) => {
-          if (!open) setConfirmMarkPaid(false)
+          if (!open) setConfirmMarkReceived(false)
         }}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Mark this payslip as paid?</AlertDialogTitle>
+            <AlertDialogTitle>Mark this payslip as received?</AlertDialogTitle>
             <AlertDialogDescription>
               {employeeName !== "Unknown employee"
-                ? `${employeeName}'s payslip will be settled and recorded as paid on the date below.`
-                : "This payslip will be settled and recorded as paid on the date below."}
+                ? `${employeeName}'s payslip will be settled and recorded as received on the date below.`
+                : "This payslip will be settled and recorded as received on the date below."}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
           <div className="space-y-2">
-            <Label htmlFor="details-date-paid">Date paid</Label>
+            <Label htmlFor="details-date-received">Date received</Label>
             <Input
-              id="details-date-paid"
+              id="details-date-received"
               type="date"
-              value={paidDate}
+              value={receivedDate}
               disabled={marking}
-              onChange={(event) => setPaidDate(event.target.value)}
+              onChange={(event) => setReceivedDate(event.target.value)}
             />
           </div>
 
@@ -548,9 +556,9 @@ const PayslipDetails = () => {
             <AlertDialogAction
               className="cursor-pointer"
               disabled={marking}
-              onClick={handleMarkPaid}
+              onClick={handleMarkReceived}
             >
-              {marking ? "Marking…" : "Mark as Paid"}
+              {marking ? "Marking…" : "Mark as Received"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

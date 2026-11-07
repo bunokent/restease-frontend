@@ -286,7 +286,7 @@ export default function HRCashAdvanceDetails() {
                                                 <TableCell className="text-right">{formatCurrency(ps.total_deductions)}</TableCell>
                                                 <TableCell className="text-right">{formatCurrency(ps.net_amount)}</TableCell>
                                                 <TableCell className="text-right">{formatCurrency(ps.amount_deducted)}</TableCell>
-                                                <TableCell>{formatDate(ps.date_paid)}</TableCell>
+                                                <TableCell>{formatDate(ps.received_at)}</TableCell>
                                                 <TableCell className="pr-6 text-right">
                                                     <Button
                                                         size="sm"

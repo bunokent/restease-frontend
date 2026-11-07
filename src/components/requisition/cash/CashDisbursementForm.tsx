@@ -23,8 +23,8 @@ import {
 } from "@/components/ui/select";
 
 import { createCashDisbursementRequest, updateCashDisbursementRequest } from "@/services/requisition.service";
-import type { CashDisbursementRequest, PaymentMethod } from "@/types/requisition.type";
-import { EXPENSE_CATEGORIES, PAYMENT_METHODS, isPredefinedExpenseCategory } from "./constants";
+import type { CashDisbursementRequest } from "@/types/requisition.type";
+import { EXPENSE_CATEGORIES, isPredefinedExpenseCategory } from "./constants";
 
 import { toast } from "sonner";
 import type { AxiosError } from "axios";
@@ -215,7 +215,6 @@ export default function CashDisbursementForm({
         required_disbursement_date: request
             ? request.required_disbursement_date.split("T")[0]
             : getDefaultDate(),
-        payment_method: (request?.payment_method ?? "cash") as PaymentMethod,
         remarks: request?.remarks ?? "",
     });
     const [supportingDocument, setSupportingDocument] = useState<File | null>(
@@ -286,7 +285,6 @@ export default function CashDisbursementForm({
             custom_expense_category: "",
             requested_amount: "",
             required_disbursement_date: getDefaultDate(),
-            payment_method: "cash",
             remarks: "",
         });
         handleFileChange(null);
@@ -311,7 +309,8 @@ export default function CashDisbursementForm({
             expense_category: resolvedCategory,
             requested_amount: Number(form.requested_amount),
             required_disbursement_date: form.required_disbursement_date,
-            payment_method: form.payment_method,
+            // Cash disbursement requests are cash only.
+            payment_method: "cash",
             remarks: form.remarks || null,
         };
 
@@ -573,40 +572,14 @@ export default function CashDisbursementForm({
                     </div>
 
                     <Field
-                        label="Preferred payment method"
+                        label="Payment method"
                         required
                         error={errors?.["payment_method"]?.[0]}
+                        hint="Cash disbursements are released in cash only."
                     >
-                        <Select
-                            value={form.payment_method}
-                            onValueChange={(value) =>
-                                updateField("payment_method", value || "cash")
-                            }
-                            disabled={loading}
-                        >
-                            <SelectTrigger
-                                className="h-11 w-full rounded-xl"
-                                aria-invalid={!!errors?.["payment_method"]}
-                            >
-                                <SelectValue>
-                                    {PAYMENT_METHODS.find(
-                                        (method) =>
-                                            method.value ===
-                                            form.payment_method,
-                                    )?.label || "Select payment method"}
-                                </SelectValue>
-                            </SelectTrigger>
-                            <SelectContent>
-                                {PAYMENT_METHODS.map((method) => (
-                                    <SelectItem
-                                        key={method.value}
-                                        value={method.value}
-                                    >
-                                        {method.label}
-                                    </SelectItem>
-                                ))}
-                            </SelectContent>
-                        </Select>
+                        <div className="flex min-h-11 items-center rounded-xl border border-dashed bg-muted/40 px-3.5 py-2 text-sm font-medium text-muted-foreground">
+                            Cash
+                        </div>
                     </Field>
 
                     {/* Supporting document — custom upload UI with image preview */}

@@ -12,33 +12,20 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog"
-import {
   Building2,
   CalendarClock,
   CalendarIcon,
   CalendarRange,
-  ClockIcon,
   CreditCard,
   ExternalLink,
   Eye,
+  Info,
   Mail,
   Percent,
   PhoneIcon,
   Receipt,
   Wallet,
   CheckCircle2,
-  Pencil,
-  Lock,
-  Loader2,
   PhilippinePeso,
 } from "lucide-react"
 import type {
@@ -50,10 +37,6 @@ import { useAuth } from "@/contexts/AuthContext.tsx"
 import { Link, useRevalidator } from "react-router-dom"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
-import { markPaymentBatchClosed } from "@/services/purchasing.service"
-import { toast } from "sonner"
-import type { AxiosError } from "axios"
-import { EditPaymentBatchDialog } from "@/components/purchasing/purchase_payments/EditPaymentBatchDialog"
 import { RecordPaymentDialog } from "@/components/purchasing/purchase_payments/RecordPaymentDialog"
 import PaymentRecordViewDialog from "@/components/purchasing/purchase_payments/PaymentRecordViewDialog"
 import InvoiceViewDialog from "@/components/purchasing/purchase_payments/InvoiceViewDialog"
@@ -66,8 +49,8 @@ const statusVariant: Record<
   string,
   "default" | "secondary" | "destructive" | "outline"
 > = {
-  open: "secondary",
-  closed: "outline",
+  pending: "outline",
+  partially_paid: "secondary",
   paid: "default",
 }
 
@@ -95,16 +78,6 @@ function formatDateTime(value?: string | null) {
   }
 }
 
-function formatTime(value?: string | null) {
-  if (!value) return "—"
-  const [hourStr, minute] = value.split(":")
-  const hour = Number(hourStr)
-  if (Number.isNaN(hour)) return value
-  const suffix = hour >= 12 ? "PM" : "AM"
-  const normalized = hour % 12 === 0 ? 12 : hour % 12
-  return `${normalized}:${minute ?? "00"} ${suffix}`
-}
-
 function initials(value?: string) {
   if (!value) return "?"
   return value
@@ -119,10 +92,7 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
   const { user } = useAuth()
   const revalidator = useRevalidator()
 
-  const [openEdit, setOpenEdit] = useState(false)
   const [openPayment, setOpenPayment] = useState(false)
-  const [openConfirmClose, setOpenConfirmClose] = useState(false)
-  const [isClosing, setIsClosing] = useState(false)
   const [viewInvoiceId, setViewInvoiceId] = useState<string | null>(null)
   const [viewPayment, setViewPayment] = useState<PaymentPurchase | null>(null)
 
@@ -136,48 +106,33 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
   const invoices = batch.invoices ?? []
   const paymentRecords = batch.payment_purchases ?? []
 
-  const status = batch.status?.toLowerCase() || "open"
+  const status = batch.status?.toLowerCase() || "pending"
   const statusBadgeVariant = statusVariant[status] || "outline"
+  const statusLabel = status.replace("_", " ")
 
   const total = Number(batch.total) || 0
   const remaining = Number(batch.remaining_balance) || 0
-  const paid = total - remaining
+  // Amount settled so far: the owed total (invoices + accrued interest) less
+  // whatever is still outstanding.
+  const paid = Math.max(
+    0,
+    total + Number(batch.late_interest_amount ?? 0) - remaining
+  )
 
   const hasTerms =
-    !!batch.due_date &&
+    !!batch.interest_start_date &&
     batch.late_rate_percent !== null &&
     batch.late_rate_percent !== undefined
 
-  // Recording a payment and settling a batch are administrator-only.
+  // Recording a payment is administrator-only; a fully paid batch is locked.
   const isAdmin = user?.active_role === "admin"
-  const isPropertyCustodian = user?.active_role === "property_custodian"
 
-  const canEdit = status === "open"
-  // Closing a period is the custodian's call; admins only review.
-  const canClose = isPropertyCustodian && status === "open"
-  // Payments can only be recorded once the billing terms are agreed.
+  // Payments can be recorded as soon as the batch exists (pending or partial),
+  // provided the interest terms are set.
   const canRecordPayment =
-    isAdmin && status === "closed" && remaining > 0 && hasTerms
+    isAdmin && status !== "paid" && remaining > 0 && hasTerms
   const needsTermsForPayment =
-    isAdmin && status === "closed" && remaining > 0 && !hasTerms
-
-  const handleMarkClosed = async () => {
-    setIsClosing(true)
-    try {
-      const response = await markPaymentBatchClosed(batch.id)
-      toast.success(response?.message ?? "Payment batch marked as closed.")
-      setOpenConfirmClose(false)
-      refresh()
-    } catch (error) {
-      const axiosError = error as AxiosError<{ message?: string }>
-      toast.error(
-        axiosError.response?.data?.message ??
-          "Failed to mark the payment batch as closed."
-      )
-    } finally {
-      setIsClosing(false)
-    }
-  }
+    isAdmin && status !== "paid" && remaining > 0 && !hasTerms
 
   const formatCurrency = (value: number) =>
     new Intl.NumberFormat("en-PH", {
@@ -213,10 +168,10 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
                 <span
                   className={cn(
                     "h-1.5 w-1.5 rounded-full bg-current",
-                    status === "open" && "animate-pulse"
+                    status === "pending" && "animate-pulse"
                   )}
                 />
-                {status}
+                {statusLabel}
               </Badge>
             </div>
 
@@ -235,63 +190,39 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
                 {formatDate(batch.start_date)} – {formatDate(batch.end_date)}
               </span>
               <span className="flex items-center gap-1.5">
-                <ClockIcon className="h-3.5 w-3.5" />
-                Cutoff {formatTime(batch.cutoff_time)}
-              </span>
-              <span className="flex items-center gap-1.5">
                 <CalendarIcon className="h-3.5 w-3.5" />
                 Created {formatDateTime(batch.created_at)}
+              </span>
+            </div>
+
+            <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-400">
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>
+                This batch is locked after creation — its period and interest
+                terms cannot be edited. Review it carefully before recording
+                payments.
               </span>
             </div>
           </div>
 
           <div className="flex w-full shrink-0 flex-col gap-2 sm:w-[300px]">
-            {(canEdit || canClose || canRecordPayment) && (
+            {canRecordPayment && (
               <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                {canEdit && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setOpenEdit(true)}
-                    className="cursor-pointer gap-1.5"
-                  >
-                    <Pencil className="h-4 w-4" />
-                    Edit
-                  </Button>
-                )}
-
-                {canClose && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => setOpenConfirmClose(true)}
-                    className="cursor-pointer gap-1.5"
-                  >
-                    <Lock className="h-4 w-4" />
-                    Mark as Closed
-                  </Button>
-                )}
-
-                {canRecordPayment && (
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => setOpenPayment(true)}
-                    className="cursor-pointer gap-1.5 bg-blue-600 text-white hover:bg-blue-700"
-                  >
-                    <PhilippinePeso className="h-4 w-4" />
-                    Record Payment
-                  </Button>
-                )}
-
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setOpenPayment(true)}
+                  className="cursor-pointer gap-1.5 bg-blue-600 text-white hover:bg-blue-700"
+                >
+                  <PhilippinePeso className="h-4 w-4" />
+                  Record Payment
+                </Button>
               </div>
             )}
 
             {needsTermsForPayment && (
               <p className="text-right text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                Set the due date &amp; late interest before recording payments.
+                Set the interest start date &amp; late interest before recording payments.
               </p>
             )}
 
@@ -330,7 +261,7 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
           </div>
         </div>
 
-        <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-5">
+        <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-3">
           <Stat
             label="Invoices"
             value={String(batch.invoices_count ?? invoices.length)}
@@ -348,15 +279,19 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
             icon={Receipt}
           />
           <Stat
-            label="Due Date"
-            value={batch.due_date ? formatDate(batch.due_date) : "Not set"}
+            label="Interest Start Date"
+            value={
+              batch.interest_start_date
+                ? formatDate(batch.interest_start_date)
+                : "Not set"
+            }
             icon={CalendarIcon}
           />
           <Stat
             label="Late Interest"
             value={
               batch.late_rate_percent
-                ? `${Number(batch.late_rate_percent)}% / day`
+                ? `${Number(batch.late_rate_percent)}% / month`
                 : "—"
             }
             icon={Percent}
@@ -367,13 +302,8 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
             icon={CalendarClock}
           />
           <Stat
-            label="Cutoff Time"
-            value={formatTime(batch.cutoff_time)}
-            icon={ClockIcon}
-          />
-          <Stat
             label="Status"
-            value={status.charAt(0).toUpperCase() + status.slice(1)}
+            value={statusLabel.charAt(0).toUpperCase() + statusLabel.slice(1)}
             icon={CheckCircle2}
           />
           <Stat
@@ -433,7 +363,7 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
                               No invoices yet
                             </p>
                             <p className="mt-0.5 text-xs text-muted-foreground">
-                              Credit invoices assigned to this batch will show up
+                              Net 15 invoices assigned to this batch will show up
                               here.
                             </p>
                           </div>
@@ -469,7 +399,7 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
                           </TableCell>
                           <TableCell className="text-muted-foreground">
                             {invoice.delivery?.delivery_number ??
-                              formatDate(invoice.created_at)}
+                              formatDate(invoice.issued_at)}
                           </TableCell>
                           <TableCell className="text-right font-medium tabular-nums">
                             {formatCurrency(Number(invoice.total) || 0)}
@@ -654,15 +584,6 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
         </Card>
       </div>
 
-      {openEdit && (
-        <EditPaymentBatchDialog
-          open={openEdit}
-          onOpenChange={setOpenEdit}
-          batch={batch}
-          onSuccess={refresh}
-        />
-      )}
-
       {openPayment && (
         <RecordPaymentDialog
           open={openPayment}
@@ -671,57 +592,6 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
           onSuccess={refresh}
         />
       )}
-
-      {/* ─── Mark as closed confirmation ─── */}
-      <AlertDialog open={openConfirmClose} onOpenChange={setOpenConfirmClose}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Mark batch as closed?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Closing <strong>{batch.code}</strong> locks the period and its
-              invoices. You'll then be able to record payments against this
-              batch.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-
-          <div className="rounded-lg border bg-muted/30 p-4 text-sm">
-            <div className="flex items-center justify-between">
-              <span className="text-muted-foreground">Supplier</span>
-              <span className="font-medium">{supplier?.name || "—"}</span>
-            </div>
-            <div className="mt-2 flex items-center justify-between">
-              <span className="text-muted-foreground">Period</span>
-              <span className="font-medium">
-                {formatDate(batch.start_date)} – {formatDate(batch.end_date)}
-              </span>
-            </div>
-            <div className="mt-2 flex items-center justify-between">
-              <span className="text-muted-foreground">Total</span>
-              <span className="font-semibold">{formatCurrency(total)}</span>
-            </div>
-          </div>
-
-          <AlertDialogFooter>
-            <AlertDialogCancel className="cursor-pointer">
-              Cancel
-            </AlertDialogCancel>
-            <AlertDialogAction
-              onClick={handleMarkClosed}
-              disabled={isClosing}
-              className="cursor-pointer bg-blue-600 text-white hover:bg-blue-700"
-            >
-              {isClosing ? (
-                <>
-                  <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-                  Closing...
-                </>
-              ) : (
-                "Mark as Closed"
-              )}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
 
       <InvoiceViewDialog
         key={viewInvoiceId ?? "none"}

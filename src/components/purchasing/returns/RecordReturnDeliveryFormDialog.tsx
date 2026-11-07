@@ -19,7 +19,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { DateTimePicker } from "@/components/ui/datetime-picker"
+import {
+  isFutureDateTimeInput,
+  nowLocalDateTimeInput,
+  toLocalDateTimeInput,
+} from "@/lib/datetime"
 import { Badge } from "@/components/ui/badge"
 import {
   AlertCircle,
@@ -157,7 +161,11 @@ export function RecordReturnDeliveryFormDialog({
               : "supplier"
           )
           setEmployeeId(currentDelivery.employee_id ?? "")
-          setDeliveredAt(currentDelivery.delivered_at ?? null)
+          setDeliveredAt(
+            currentDelivery.delivered_at
+              ? toLocalDateTimeInput(currentDelivery.delivered_at)
+              : null
+          )
           setLines(
             (currentSlip.return_items ?? [])
               .filter((item) => isReplaceResolution(item))
@@ -296,6 +304,11 @@ export function RecordReturnDeliveryFormDialog({
       return
     }
     const localErrors: Record<string, string[]> = {}
+    if (!deliveredAt) {
+      localErrors.delivered_at = ["Delivered at is required."]
+    } else if (isFutureDateTimeInput(deliveredAt)) {
+      localErrors.delivered_at = ["Delivered at cannot be in the future."]
+    }
     if (deliverySource === "supplier") {
       if (!deliveryNumber.trim())
         localErrors.delivery_number = ["The delivery number field is required."]
@@ -366,7 +379,11 @@ export function RecordReturnDeliveryFormDialog({
     }
   }
 
-  const fieldError = (name: string) => errors?.[name]?.[0]
+  const deliveredAtError =
+    errors?.delivered_at ??
+    (isFutureDateTimeInput(deliveredAt)
+      ? ["Delivered at cannot be in the future."]
+      : undefined)
   const lineError = (index: number) =>
     errors?.[`delivery_items.${index}.quantity`]?.[0]
 
@@ -512,13 +529,15 @@ export function RecordReturnDeliveryFormDialog({
                       <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
                       Delivered At
                     </Label>
-                    <DateTimePicker
+                    <Input
+                      type="datetime-local"
                       value={deliveredAt ?? ""}
-                      onChange={setDeliveredAt}
-                      invalid={!!fieldError("delivered_at")}
-                      className="w-full"
+                      max={nowLocalDateTimeInput()}
+                      onChange={(e) => setDeliveredAt(e.target.value)}
+                      aria-invalid={!!deliveredAtError}
+                      className="h-9 w-full"
                     />
-                    <FieldError message={errors?.delivered_at} />
+                    <FieldError message={deliveredAtError} />
                   </div>
                 </div>
               </div>

@@ -426,6 +426,11 @@ export interface PayslipItemSource {
   retrieved_at?: string | null
   arrived_at?: string | null
 
+  // Interment assignment tasks (driver)
+  picked_up_at?: string | null
+  completed_at?: string | null
+  funeral_case?: { id?: string; case_number?: string } | null
+
   // Manufactured casket tasks (carpenter, painter, designer)
   serial_num?: string
   carpented?: string | null
@@ -443,9 +448,9 @@ export interface Payslip {
   gross_amount: string
   total_deductions: string
   net_amount: string
-  status: string // draft, finalized, paid, void
+  status: string // draft, finalized, received, void
   payslip_number: string | null // PYN-YYYY-000001, assigned on finalize
-  date_paid: string | null // YYYY-MM-DD, set when marked as paid
+  received_at: string | null // YYYY-MM-DD, set when marked as received
   created_at?: string
   updated_at?: string
 

@@ -230,21 +230,15 @@ export interface CreatePaymentBatchRequest {
   supplier_id: Supplier["id"]
   start_date: string
   end_date: string
-  cutoff_time: string
-  /** Payment due date for the batch (YYYY-MM-DD). */
-  due_date: string
-  /** Per-day late-interest percentage charged on the outstanding balance. */
+  /** Interest start date for the batch (YYYY-MM-DD). */
+  interest_start_date: string
+  /** Per-month late-interest percentage charged on the outstanding balance. */
   late_rate_percent: number
 }
 
 export interface UpdatePaymentBatchRequest {
   start_date: string
   end_date: string
-  cutoff_time: string
-  /** Payment due date for the batch (YYYY-MM-DD). */
-  due_date?: string | null
-  /** Per-day late-interest percentage charged on the outstanding balance. */
-  late_rate_percent?: number | null
 }
 
 /**
@@ -466,7 +460,7 @@ export interface RecordPurchasePaymentRequest {
   paid_at: string
 }
 
-/** A credit invoice raised against a single delivery. */
+/** A net_15 invoice raised against a single delivery. */
 export interface Invoice {
   id: string
   invoice_number: string
@@ -486,7 +480,8 @@ export interface Invoice {
   /** pending -> ongoing -> paid */
   payment_status: "pending" | "ongoing" | "paid" | string
   paid_at?: string | null
-  created_at: string
+  /** When the invoice was issued — mirrors its delivery's delivered_at. */
+  issued_at: string
 
   delivery?: Delivery
   purchase_order?: PurchaseOrder
@@ -507,7 +502,7 @@ export interface InvoiceFormItem {
   total: number
 }
 
-/** Data for the record-invoice dialog of a credit delivery. */
+/** Data for the record-invoice dialog of a net_15 delivery. */
 export interface InvoiceForm {
   delivery: {
     id: string
@@ -526,6 +521,8 @@ export interface InvoiceForm {
 }
 
 export interface RecordInvoiceRequest {
+  /** Supplier-issued invoice number — unique per supplier. */
+  invoice_number: string
   tax_amount: number
   shipping_cost: number
   /** The uploaded invoice copy — required. */
@@ -563,7 +560,7 @@ export interface InvoiceUpdate {
   edited_by?: Employee | null
 }
 
-/** A payment recorded against a credit invoice. */
+/** A payment recorded against a net_15 invoice. */
 export interface InvoicePayment {
   id: number
   invoice_id: string
@@ -595,23 +592,22 @@ export interface PaymentBatch {
   code: string
   start_date: string
   end_date: string
-  cutoff_time: string
   total: string | number
   remaining_balance: string | number
   status: PaymentBatchStatus | string
   paid_at?: string | null
   created_at: string
 
-  /** Payment terms for the whole batch. */
-  due_date?: string | null
-  /** Per-day late-interest percentage charged on the outstanding balance. */
+  /** Interest terms for the whole batch. */
+  interest_start_date?: string | null
+  /** Per-month late-interest percentage charged on the outstanding balance. */
   late_rate_percent?: string | number | null
   late_interest_date?: string | null
   late_interest_amount?: string | number
   late_interest_applied_at?: string | null
 
   supplier?: Supplier
-  /** The credit invoices grouped into this batch. */
+  /** The net_15 invoices grouped into this batch. */
   invoices?: Invoice[]
   payment_purchases?: PaymentPurchase[]
   invoices_count?: number
@@ -650,7 +646,7 @@ export interface PurchaseOrder {
   purchase_items?: PurchaseItem[]
   deliveries?: Delivery[]
   payment_purchases?: PaymentPurchase[]
-  /** Credit invoices raised against this order's deliveries. */
+  /** Net 15 invoices raised against this order's deliveries. */
   invoices?: Invoice[]
   updates?: PurchaseOrderUpdate[]
   /** Cash disbursement requests raised to pay for this order (paginated). */
@@ -733,7 +729,7 @@ export interface Delivery {
   origin_return_slip?: ReturnSlip
   delivery_items?: DeliveryItem[]
   return_slips?: ReturnSlip[]
-  /** The invoice raised for this delivery (credit orders). */
+  /** The invoice raised for this delivery (net_15 orders). */
   invoice?: Invoice | null
 }
 
@@ -862,15 +858,15 @@ export interface PaymentBatchPagination extends Pagination {
   data: PaymentBatch[]
   stats?: {
     total: number
-    open: number
-    closed: number
+    pending: number
+    partially_paid: number
     paid: number
     total_remaining: number
     unbatched_invoices: number
   }
 }
 
-/** Paginated credit invoices (unbatched list). */
+/** Paginated net_15 invoices (unbatched list). */
 export interface InvoicePagination extends Pagination {
   data: Invoice[]
 }
@@ -937,8 +933,8 @@ export interface RejectedItem {
 
 export type PoStatus = "draft" | "pending"
 export type PaymentMethod = "cash" | "cheque"
-export type PaymentTerms = "on_purchase" | "credit"
-export type PaymentBatchStatus = "open" | "closed" | "paid"
+export type PaymentTerms = "on_purchase" | "net_15"
+export type PaymentBatchStatus = "pending" | "partially_paid" | "paid"
 
 // Lightweight supplier option returned by GET /suppliers/names
 export type SupplierOption = Pick<Supplier, "id" | "name" | "status">
