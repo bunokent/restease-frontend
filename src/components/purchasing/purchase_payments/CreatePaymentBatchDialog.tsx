@@ -46,7 +46,6 @@ const emptyForm: CreatePaymentBatchRequest = {
   supplier_id: "",
   start_date: "",
   end_date: "",
-  cutoff_time: "12:00",
   interest_start_date: "",
   late_rate_percent: 0,
 }
@@ -243,22 +242,6 @@ export function CreatePaymentBatchDialog({
                 <span>{errors.start_date?.[0] ?? errors.end_date?.[0]}</span>
               </div>
             )}
-
-            <div className="space-y-2">
-              <Label htmlFor="cutoff_time">Cutoff Time</Label>
-              <Input
-                id="cutoff_time"
-                type="time"
-                value={form.cutoff_time}
-                onChange={(e) =>
-                  setForm((prev) => ({ ...prev, cutoff_time: e.target.value }))
-                }
-                aria-invalid={!!errors?.cutoff_time}
-              />
-              {errors?.cutoff_time && (
-                <p className="mt-1 text-xs text-red-500">{errors.cutoff_time[0]}</p>
-              )}
-            </div>
 
             {/* Payment terms — captured with the period */}
             <div className="grid grid-cols-2 gap-3">

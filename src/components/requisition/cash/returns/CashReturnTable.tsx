@@ -109,7 +109,7 @@ export default function CashReturnTable({
               </TableHead>
               <TableHead>
                 <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                  Issued
+                  Returned
                 </span>
               </TableHead>
               <TableHead>
@@ -202,14 +202,14 @@ export default function CashReturnTable({
                             )}
                           >
                             <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                            {cashReturn.status ?? "issued"}
+                            {cashReturn.status ?? "returned"}
                           </span>
                         </p>
                       </div>
                     </div>
                   </TableCell>
                   <TableCell className="text-sm text-muted-foreground">
-                    {shortDate(cashReturn.issued_date)}
+                    {shortDate(cashReturn.returned_at)}
                   </TableCell>
                   <TableCell className="font-mono text-xs text-muted-foreground">
                     {cashReturn.cash_disbursement?.request_number ?? "—"}
@@ -221,9 +221,9 @@ export default function CashReturnTable({
                     {cashReturn.received_by ? (
                       <div>
                         <span>{employeeName(cashReturn.received_by)}</span>
-                        {cashReturn.returned_at && (
+                        {cashReturn.received_at && (
                           <p className="mt-0.5 text-[11px] text-muted-foreground">
-                            {shortDate(cashReturn.returned_at)}
+                            {shortDate(cashReturn.received_at)}
                           </p>
                         )}
                       </div>

@@ -230,7 +230,6 @@ export interface CreatePaymentBatchRequest {
   supplier_id: Supplier["id"]
   start_date: string
   end_date: string
-  cutoff_time: string
   /** Interest start date for the batch (YYYY-MM-DD). */
   interest_start_date: string
   /** Per-month late-interest percentage charged on the outstanding balance. */
@@ -240,7 +239,6 @@ export interface CreatePaymentBatchRequest {
 export interface UpdatePaymentBatchRequest {
   start_date: string
   end_date: string
-  cutoff_time: string
 }
 
 /**
@@ -594,7 +592,6 @@ export interface PaymentBatch {
   code: string
   start_date: string
   end_date: string
-  cutoff_time: string
   total: string | number
   remaining_balance: string | number
   status: PaymentBatchStatus | string

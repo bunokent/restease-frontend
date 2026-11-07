@@ -16,7 +16,6 @@ import {
   CalendarClock,
   CalendarIcon,
   CalendarRange,
-  ClockIcon,
   CreditCard,
   ExternalLink,
   Eye,
@@ -77,16 +76,6 @@ function formatDateTime(value?: string | null) {
   } catch {
     return value
   }
-}
-
-function formatTime(value?: string | null) {
-  if (!value) return "—"
-  const [hourStr, minute] = value.split(":")
-  const hour = Number(hourStr)
-  if (Number.isNaN(hour)) return value
-  const suffix = hour >= 12 ? "PM" : "AM"
-  const normalized = hour % 12 === 0 ? 12 : hour % 12
-  return `${normalized}:${minute ?? "00"} ${suffix}`
 }
 
 function initials(value?: string) {
@@ -201,10 +190,6 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
                 {formatDate(batch.start_date)} – {formatDate(batch.end_date)}
               </span>
               <span className="flex items-center gap-1.5">
-                <ClockIcon className="h-3.5 w-3.5" />
-                Cutoff {formatTime(batch.cutoff_time)}
-              </span>
-              <span className="flex items-center gap-1.5">
                 <CalendarIcon className="h-3.5 w-3.5" />
                 Created {formatDateTime(batch.created_at)}
               </span>
@@ -276,7 +261,7 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
           </div>
         </div>
 
-        <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-5">
+        <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border lg:grid-cols-3">
           <Stat
             label="Invoices"
             value={String(batch.invoices_count ?? invoices.length)}
@@ -315,11 +300,6 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
             label="Interest Charged"
             value={formatCurrency(Number(batch.late_interest_amount) || 0)}
             icon={CalendarClock}
-          />
-          <Stat
-            label="Cutoff Time"
-            value={formatTime(batch.cutoff_time)}
-            icon={ClockIcon}
           />
           <Stat
             label="Status"

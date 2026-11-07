@@ -78,7 +78,7 @@ const CashReturnViewDialog = ({ open, onOpenChange, cashReturn }: Props) => {
 
   const disbursement = cashReturn.cash_disbursement ?? null
   const purchaseOrder = disbursement?.purchase_order ?? null
-  const isReceived = (cashReturn.status ?? "issued").toLowerCase() === "received"
+  const isReceived = (cashReturn.status ?? "returned").toLowerCase() === "received"
 
   const isAdmin = user?.active_role === "admin"
   const parentHref = !disbursement
@@ -135,7 +135,7 @@ const CashReturnViewDialog = ({ open, onOpenChange, cashReturn }: Props) => {
               )}
             >
               <span className="h-1.5 w-1.5 rounded-full bg-current" />
-              {isReceived ? "Received" : "Issued"}
+              {isReceived ? "Received" : "Returned"}
             </Badge>
           </div>
 
@@ -173,15 +173,15 @@ const CashReturnViewDialog = ({ open, onOpenChange, cashReturn }: Props) => {
                 icon={User}
               />
               <Row
-                label="Issued on"
-                value={shortDate(cashReturn.issued_date)}
+                label="Returned on"
+                value={shortDate(cashReturn.returned_at)}
                 icon={CalendarDays}
               />
               <Row
                 label="Received on"
                 value={
-                  cashReturn.returned_at
-                    ? shortDate(cashReturn.returned_at)
+                  cashReturn.received_at
+                    ? shortDate(cashReturn.received_at)
                     : "—"
                 }
                 icon={CalendarDays}

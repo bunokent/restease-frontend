@@ -15,7 +15,6 @@ import type {
   PaymentBatchPagination,
 } from "@/types/purchasing.type.ts"
 import {
-  CalendarClock,
   CalendarRange,
   Search,
   X,
@@ -42,16 +41,6 @@ function formatDate(value?: string | null) {
     "en-US",
     { month: "short", day: "numeric", year: "numeric" }
   )
-}
-
-function formatTime(value?: string | null) {
-  if (!value) return "—"
-  const [hourStr, minute] = value.split(":")
-  const hour = Number(hourStr)
-  if (Number.isNaN(hour)) return value
-  const suffix = hour >= 12 ? "PM" : "AM"
-  const normalized = hour % 12 === 0 ? 12 : hour % 12
-  return `${normalized}:${minute ?? "00"} ${suffix}`
 }
 
 export function PaymentBatchTable({
@@ -176,11 +165,6 @@ export function PaymentBatchTable({
               </TableHead>
               <TableHead>
                 <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                  Cutoff
-                </span>
-              </TableHead>
-              <TableHead>
-                <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                   Total
                 </span>
               </TableHead>
@@ -204,7 +188,7 @@ export function PaymentBatchTable({
           <TableBody>
             {isEmpty ? (
               <TableRow>
-                <TableCell colSpan={8} className="h-64 text-center">
+                <TableCell colSpan={7} className="h-64 text-center">
                   <div className="flex flex-col items-center justify-center gap-3">
                     <div className="rounded-full bg-muted p-3">
                       <CalendarRange
@@ -247,12 +231,6 @@ export function PaymentBatchTable({
                     <TableCell>{batch.supplier?.name ?? "—"}</TableCell>
                     <TableCell className="text-muted-foreground">
                       {formatDate(batch.start_date)} – {formatDate(batch.end_date)}
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      <span className="inline-flex items-center gap-1">
-                        <CalendarClock className="h-3.5 w-3.5" />
-                        {formatTime(batch.cutoff_time)}
-                      </span>
                     </TableCell>
                     <TableCell className="font-medium">
                       ₱

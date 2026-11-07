@@ -585,7 +585,7 @@ export async function fetchCashReturn(id: string) {
     return response.data.data;
 }
 
-/** Issue a cash return against a disbursement's remaining balance. */
+/** Create a cash return against a disbursement's remaining balance. */
 export async function createCashReturn(
     disbursementId: string,
     payload: CreateCashReturnRequest
@@ -597,7 +597,7 @@ export async function createCashReturn(
     return response.data.data;
 }
 
-/** Administrator confirms a cash return was received (issued -> received). */
+/** Administrator confirms a cash return was received (returned -> received). */
 export async function receiveCashReturn(id: string) {
     const response = await api.post<{ data: CashReturn }>(
         `/api/cash-returns/${id}/receive`

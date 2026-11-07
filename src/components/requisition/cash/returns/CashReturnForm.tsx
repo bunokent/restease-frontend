@@ -43,7 +43,7 @@ function FieldFeedback({ error, hint }: { error?: string; hint?: string }) {
 }
 
 /**
- * Issue a cash return: the unused cash left on a disbursement, handed back to
+ * Create a cash return: the unused cash left on a disbursement, handed back to
  * the administrator. The amount may not exceed the disbursement's balance.
  */
 const CashReturnForm = ({ open, setOpen, disbursement, onSuccess }: Props) => {
@@ -86,7 +86,7 @@ const CashReturnForm = ({ open, setOpen, disbursement, onSuccess }: Props) => {
         remarks: remarks.trim() || null,
       })
 
-      toast.success("Cash return issued successfully.")
+      toast.success("Cash return created successfully.")
       setOpen(false)
       onSuccess?.()
     } catch (error) {
@@ -99,7 +99,7 @@ const CashReturnForm = ({ open, setOpen, disbursement, onSuccess }: Props) => {
       } else {
         toast.error(
           axiosError.response?.data?.message ??
-            "Failed to issue the cash return."
+            "Failed to create the cash return."
         )
       }
     } finally {
@@ -128,7 +128,7 @@ const CashReturnForm = ({ open, setOpen, disbursement, onSuccess }: Props) => {
               </span>
               <div className="min-w-0">
                 <DialogTitle className="text-base leading-tight font-semibold">
-                  Issue Cash Return
+                  Create Cash Return
                 </DialogTitle>
                 <DialogDescription className="mt-0.5 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
                   {disbursement.request_number}
@@ -236,12 +236,12 @@ const CashReturnForm = ({ open, setOpen, disbursement, onSuccess }: Props) => {
               {loading ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Issuing…
+                  Creating…
                 </>
               ) : (
                 <>
                   <Wallet className="mr-2 h-4 w-4" />
-                  Issue Cash Return
+                  Create Cash Return
                 </>
               )}
             </Button>
