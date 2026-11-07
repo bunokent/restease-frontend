@@ -20,7 +20,12 @@ export const echo =
     ? (() => {
         window.Pusher = Pusher
 
-        const scheme = import.meta.env.VITE_REVERB_SCHEME ?? "https"
+        // Fall back to the page's own protocol instead of assuming https:
+        // a dev page served over http must talk to Reverb over plain ws,
+        // otherwise the browser is pointed at wss://<host>:8080 and refuses.
+        const scheme =
+          import.meta.env.VITE_REVERB_SCHEME ??
+          (window.location.protocol === "https:" ? "https" : "http")
         const port = Number(
           import.meta.env.VITE_REVERB_PORT ?? (scheme === "https" ? 443 : 80)
         )
@@ -32,7 +37,9 @@ export const echo =
           wsPort: port,
           wssPort: port,
           forceTLS: scheme === "https",
-          enabledTransports: ["ws", "wss"],
+          // "ws" is pusher-js' websocket transport; it picks ws:// or wss://
+          // from useTLS, so listing a separate "wss" transport is invalid.
+          enabledTransports: ["ws"],
           authEndpoint: `${import.meta.env.VITE_API_URL ?? ""}/broadcasting/auth`,
           withCredentials: true,
         })
