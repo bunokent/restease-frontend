@@ -10,7 +10,6 @@ import {
   Cross,
   Users,
   ChevronRight,
-  Calendar,
   Star,
   Shield,
   Award,
@@ -48,8 +47,10 @@ import { useAuth } from "@/contexts/AuthContext"
 import { ROLE_ROUTES } from "@/routes/roleroutes"
 import ServicePackageSection from "@/components/plan/service_packages/ServicePackageSection"
 import { fetchServicePackages } from "@/services/service-package.service"
+import { getReviews } from "@/services/review.service"
 import { logout } from "@/services/auth.service"
 import type { ServicePackage } from "@/types/plan.type"
+import type { Review } from "@/types/review.type"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
 
@@ -69,6 +70,8 @@ const Index = () => {
   const { user, setUser, loading: authLoading } = useAuth()
   const [servicePackages, setServicePackages] = useState<ServicePackage[]>([])
   const [servicesLoading, setServicesLoading] = useState(true)
+  const [reviews, setReviews] = useState<Review[]>([])
+  const [reviewsLoading, setReviewsLoading] = useState(true)
   const [loggingOut, setLoggingOut] = useState(false)
 
   const location = useLocation()
@@ -124,6 +127,20 @@ const Index = () => {
   }, [])
 
   useEffect(() => {
+    const loadReviews = async () => {
+      try {
+        const data = await getReviews()
+        setReviews(data)
+      } catch (err) {
+        console.error("Failed to load reviews:", err)
+      } finally {
+        setReviewsLoading(false)
+      }
+    }
+    loadReviews()
+  }, [])
+
+  useEffect(() => {
     setMounted(true)
   }, [])
 
@@ -153,54 +170,11 @@ const Index = () => {
     { number: "24/7", label: "Support Available", icon: Shield },
   ]
 
-  const services = [
-    {
-      icon: Cross,
-      title: "Traditional Funeral",
-      description:
-        "Complete funeral services including viewing, ceremony, and burial arrangements with professional guidance.",
-      features: [
-        "Planning & Coordination",
-        "Casket Selection",
-        "Viewing Service",
-      ],
-    },
-    {
-      icon: Heart,
-      title: "Cremation Services",
-      description:
-        "Dignified cremation options with memorial services to celebrate your loved one's life and legacy.",
-      features: ["Private Cremation", "Urn Selection", "Memorial Service"],
-    },
-    {
-      icon: Calendar,
-      title: "Pre-Planning",
-      description:
-        "Peace of mind through advanced funeral planning, ensuring your wishes are respected and financial concerns addressed.",
-      features: ["Financial Planning", "Wish Documentation", "Family Support"],
-    },
-  ]
-
-  const testimonials = [
-    {
-      quote:
-        "The compassion and professionalism shown by St. William's staff during our difficult time was truly remarkable. They guided us through every step with grace.",
-      name: "Maria Rodriguez",
-      relation: "Daughter of deceased",
-    },
-    {
-      quote:
-        "St. William went above and beyond to create a beautiful memorial that truly captured my husband's spirit. We are forever grateful.",
-      name: "Robert Thompson",
-      relation: "Spouse of deceased",
-    },
-    {
-      quote:
-        "Their attention to detail and genuine care made a difficult process manageable. I highly recommend their services to any family.",
-      name: "Jennifer Lee",
-      relation: "Sister of deceased",
-    },
-  ]
+  const testimonials = reviews.slice(0, 3).map((review) => ({
+    quote: review.comment ?? "",
+    name: review.client.full_name,
+    rating: review.rating,
+  }))
 
   const contactInfo = [
     {
@@ -644,7 +618,7 @@ const Index = () => {
                   </div>
                 ))}
               </div>
-              <Button size="lg">Our History</Button>
+              {/* <Button size="lg">Our History</Button> */}
             </motion.div>
           </div>
         </div>
@@ -673,44 +647,48 @@ const Index = () => {
             </p>
           </motion.div>
 
-          <div className="grid grid-cols-1 gap-6 sm:gap-8 md:grid-cols-2 lg:grid-cols-3">
-            {testimonials.map((testimonial, index) => (
-              <motion.div
-                key={index}
-                initial={{ opacity: 0, y: 30 }}
-                whileInView={{ opacity: 1, y: 0 }}
-                viewport={{ once: true }}
-                transition={{ delay: index * 0.1 }}
-              >
-                <Card className="h-full transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
-                  <CardContent className="pt-6">
-                    <div className="mb-4 flex justify-center">
-                      <div className="flex space-x-1">
-                        {[...Array(5)].map((_, i) => (
-                          <Star
-                            key={i}
-                            className="h-4 w-4 fill-yellow-400 text-yellow-400 sm:h-5 sm:w-5"
-                          />
-                        ))}
+          {testimonials.length > 0 && (
+            <div className="grid grid-cols-1 gap-6 sm:gap-8 md:grid-cols-2 lg:grid-cols-3">
+              {testimonials.map((testimonial, index) => (
+                <motion.div
+                  key={index}
+                  initial={{ opacity: 0, y: 30 }}
+                  whileInView={{ opacity: 1, y: 0 }}
+                  viewport={{ once: true }}
+                  transition={{ delay: index * 0.1 }}
+                >
+                  <Card className="h-full transition-all duration-300 hover:-translate-y-1 hover:shadow-xl">
+                    <CardContent className="pt-6">
+                      <div className="mb-4 flex justify-center">
+                        <div className="flex space-x-1">
+                          {[...Array(5)].map((_, i) => (
+                            <Star
+                              key={i}
+                              className={cn(
+                                "h-4 w-4 sm:h-5 sm:w-5",
+                                i < testimonial.rating
+                                  ? "fill-yellow-400 text-yellow-400"
+                                  : "text-gray-400"
+                              )}
+                            />
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                    <p className="mb-4 text-center text-sm text-muted-foreground italic sm:mb-6 sm:text-base">
-                      "{testimonial.quote}"
-                    </p>
-                    <Separator className="mb-4" />
-                    <div className="text-center">
-                      <p className="font-bold text-foreground">
-                        {testimonial.name}
+                      <p className="mb-4 text-center text-sm text-muted-foreground italic sm:mb-6 sm:text-base">
+                        "{testimonial.quote}"
                       </p>
-                      <p className="text-xs text-muted-foreground sm:text-sm">
-                        {testimonial.relation}
-                      </p>
-                    </div>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            ))}
-          </div>
+                      <Separator className="mb-4" />
+                      <div className="text-center">
+                        <p className="font-bold text-foreground">
+                          {testimonial.name}
+                        </p>
+                      </div>
+                    </CardContent>
+                  </Card>
+                </motion.div>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
@@ -857,9 +835,9 @@ const Index = () => {
             <div>
               <h4 className="mb-4 text-lg font-bold">Services</h4>
               <ul className="space-y-2">
-                {services.map((service, index) => (
+                {servicePackages.map((service, index) => (
                   <li key={index} className="text-muted-foreground">
-                    {service.title}
+                    {service.name}
                   </li>
                 ))}
               </ul>
