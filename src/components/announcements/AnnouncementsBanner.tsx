@@ -172,7 +172,7 @@ export default function AnnouncementsBanner({ limit = 3, className }: Props) {
 
   return (
     <>
-      <section className={cn("relative bg-muted/30 py-16 sm:py-20", className)}>
+      <section id="announcement" className={cn("relative bg-muted/30 py-16 sm:py-20", className)}>
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           {/* Section Header */}
           <motion.div

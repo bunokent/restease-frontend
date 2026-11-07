@@ -139,6 +139,7 @@ const Index = () => {
 
   const navLinks = [
     { href: "#", label: "Home" },
+    { href: "#announcement", label: "Announcements" },
     { href: "#services", label: "Services" },
     { href: "#about", label: "About" },
     { href: "#testimonials", label: "Testimonials" },
@@ -303,7 +304,9 @@ const Index = () => {
                 <DropdownMenuContent align="end" className="w-64">
                   <div className="flex flex-col px-2 py-1.5">
                     <span className="truncate text-sm font-semibold">
-                      {[user?.client?.f_name, user?.client?.l_name].filter(Boolean).join(" ") || "Client"}
+                      {[user?.client?.f_name, user?.client?.l_name]
+                        .filter(Boolean)
+                        .join(" ") || "Client"}
                     </span>
                     <span className="truncate text-xs font-normal text-muted-foreground">
                       {user?.email}
@@ -312,7 +315,10 @@ const Index = () => {
                   <DropdownMenuSeparator />
                   <div className="flex items-start gap-2 px-2 py-2 text-xs leading-5 text-muted-foreground">
                     <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                    <span>Your Client Dashboard is available in the RestEase mobile app.</span>
+                    <span>
+                      Your Client Dashboard is available in the RestEase mobile
+                      app.
+                    </span>
                   </div>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
@@ -324,7 +330,9 @@ const Index = () => {
                     Download App
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    onClick={() => { if (!loggingOut) handleLogout() }}
+                    onClick={() => {
+                      if (!loggingOut) handleLogout()
+                    }}
                     disabled={loggingOut}
                   >
                     <LogOut className="mr-2 h-4 w-4" />
@@ -407,15 +415,22 @@ const Index = () => {
                     </div>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-semibold text-foreground">
-                        {[user?.client?.f_name, user?.client?.l_name].filter(Boolean).join(" ") || "Client"}
+                        {[user?.client?.f_name, user?.client?.l_name]
+                          .filter(Boolean)
+                          .join(" ") || "Client"}
                       </p>
-                      <p className="truncate text-xs text-muted-foreground">{user?.email}</p>
+                      <p className="truncate text-xs text-muted-foreground">
+                        {user?.email}
+                      </p>
                     </div>
                   </div>
 
                   <div className="flex items-start gap-2 rounded-lg bg-muted p-3 text-xs leading-5 text-muted-foreground">
                     <Smartphone className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
-                    <span>Your Client Dashboard is available in the RestEase mobile app.</span>
+                    <span>
+                      Your Client Dashboard is available in the RestEase mobile
+                      app.
+                    </span>
                   </div>
 
                   <Button
