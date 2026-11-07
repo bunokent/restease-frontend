@@ -9,15 +9,8 @@ import type {
 } from "@/types/hris.type.ts"
 import { Input } from "@/components/ui/input.tsx"
 import { Label } from "@/components/ui/label.tsx"
-import { Calendar } from "@/components/ui/calendar.tsx"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover.tsx"
 import { Button } from "../ui/button"
-import { CalendarIcon, Plus, ShieldCheck, Trash2 } from "lucide-react"
-import { format } from "date-fns"
+import { Plus, ShieldCheck, Trash2 } from "lucide-react"
 import {
   Select,
   SelectContent,
@@ -94,8 +87,6 @@ const EmployeeCreateFormDialog = ({ open, setOpen }: Props) => {
 
   const [data, setData] = useState<CreateEmployeeRequest>(emptyForm)
 
-  const [date, setDate] = useState<Date>()
-  const [openDate, setOpenDate] = useState<boolean>(false)
   const [errors, setErrors] = useState<Record<string, string[]> | null>()
   const [loading, setLoading] = useState<boolean>(false)
   const revalidator = useRevalidator()
@@ -354,7 +345,6 @@ const EmployeeCreateFormDialog = ({ open, setOpen }: Props) => {
   const resetForm = useCallback(() => {
     setData(emptyForm)
     setErrors(null)
-    setDate(undefined)
   }, [])
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
@@ -503,46 +493,15 @@ const EmployeeCreateFormDialog = ({ open, setOpen }: Props) => {
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div className="space-y-2" data-field="dob">
                   <Label htmlFor="dob">Date of Birth</Label>
-                  <Popover open={openDate} onOpenChange={setOpenDate}>
-                    <PopoverTrigger
-                      render={
-                        <Button
-                          type="button"
-                          id="dob"
-                          variant="outline"
-                          className={cn(
-                            "w-full justify-start text-left font-normal",
-                            !date && "text-muted-foreground",
-                            errors?.dob && "border-red-400"
-                          )}
-                          aria-invalid={!!errors?.dob}
-                        >
-                          <CalendarIcon className="mr-2 h-4 w-4" />
-                          {date ? (
-                            <span>{format(date, "MMMM d, yyyy")}</span>
-                          ) : (
-                            <span>Pick a date</span>
-                          )}
-                        </Button>
-                      }
-                    />
-                    <PopoverContent className="w-auto p-0" align="start">
-                      <Calendar
-                        mode="single"
-                        captionLayout="dropdown"
-                        selected={date}
-                        onSelect={(value) => {
-                          if (!value) return
-                          setDate(value)
-                          setOpenDate(false)
-                          setData((prev) => ({
-                            ...prev,
-                            dob: format(value, "yyyy-MM-dd"),
-                          }))
-                        }}
-                      />
-                    </PopoverContent>
-                  </Popover>
+                  <Input
+                    id="dob"
+                    name="dob"
+                    type="date"
+                    value={data.dob ?? ""}
+                    onChange={handleChange}
+                    aria-invalid={!!errors?.dob}
+                    className={cn(errors?.dob && "border-red-400")}
+                  />
                   <FieldError message={errors?.dob} />
                 </div>
 

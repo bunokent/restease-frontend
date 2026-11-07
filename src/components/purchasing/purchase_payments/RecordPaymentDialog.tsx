@@ -111,15 +111,13 @@ export function RecordPaymentDialog({
       return
     }
 
-    if (paymentMethod === "cash") {
-      if (!referenceNumber) {
-        setErrors({
-          reference_number: ["Reference number is required for cash payments."],
-        })
-        return
-      }
-    } else if (paymentMethod === "cheque") {
+    if (paymentMethod === "cheque") {
       const newErrors: Record<string, string[]> = {}
+      if (!referenceNumber) {
+        newErrors.reference_number = [
+          "Reference number is required for cheque payments.",
+        ]
+      }
       if (!bankName) newErrors.bank_name = ["Bank name is required."]
       if (!checkNumber) newErrors.check_number = ["Check number is required."]
       if (!checkDate) newErrors.check_date = ["Check date is required."]
@@ -318,7 +316,7 @@ export function RecordPaymentDialog({
           <div className="space-y-2">
             <Label htmlFor="reference_number">
               Reference Number{" "}
-              {paymentMethod === "cash" && (
+              {paymentMethod === "cheque" && (
                 <span className="text-red-500">*</span>
               )}
             </Label>
@@ -327,7 +325,7 @@ export function RecordPaymentDialog({
               value={referenceNumber}
               onChange={(e) => setReferenceNumber(e.target.value)}
               placeholder="Receipt / Reference No."
-              required={paymentMethod === "cash"}
+              required={paymentMethod === "cheque"}
               aria-invalid={!!errors?.reference_number}
             />
             {errors?.reference_number && (

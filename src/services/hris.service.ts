@@ -391,13 +391,13 @@ export const unfinalizePayslip = async (id: string) => {
 }
 
 /**
- * Flip a finalized payslip to "paid", recording the date it was settled
+ * Flip a finalized payslip to "received", recording the date it was received
  * (defaults to today on the server when none is given).
  */
-export const markPayslipPaid = async (id: string, datePaid?: string) => {
+export const markPayslipReceived = async (id: string, receivedAt?: string) => {
   try {
-    const response = await api.patch(`/api/payrolls/${id}/mark-paid`, {
-      date_paid: datePaid,
+    const response = await api.patch(`/api/payrolls/${id}/mark-received`, {
+      received_at: receivedAt,
     })
 
     if (response.status === 200) {

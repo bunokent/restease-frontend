@@ -402,7 +402,7 @@ const HRDashboard = () => {
                       ₱{Number(slip.net_amount).toLocaleString("en-PH", { minimumFractionDigits: 2 })}
                     </TableCell>
                     <TableCell className="py-3 text-right">
-                        <Badge variant="outline" className={cn("text-[10px] capitalize", slip.status === "paid" ? "text-green-600 border-green-600/30 bg-green-500/10" : slip.status === "finalized" ? "text-blue-600 border-blue-600/30 bg-blue-500/10" : "text-amber-600 border-amber-600/30 bg-amber-500/10")}>
+                        <Badge variant="outline" className={cn("text-[10px] capitalize", slip.status === "received" ? "text-green-600 border-green-600/30 bg-green-500/10" : slip.status === "finalized" ? "text-blue-600 border-blue-600/30 bg-blue-500/10" : "text-amber-600 border-amber-600/30 bg-amber-500/10")}>
                         {slip.status}
                       </Badge>
                     </TableCell>

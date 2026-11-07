@@ -24,9 +24,12 @@ const formatPeso = (value: string | number) =>
     maximumFractionDigits: 2,
   })}`
 
-/** Body retrieval tasks belong to drivers; everything else is a casket. */
+/** Driver tasks are body retrievals or interment assignments; the rest are caskets. */
 const isBodyRetrieval = (item: PayslipItem) =>
   item.source_type?.endsWith("BodyRetrievalRecord") ?? false
+
+const isInterment = (item: PayslipItem) =>
+  item.source_type?.endsWith("IntermentAssignment") ?? false
 
 /** The casket a manufacturing task produced — its rate is per casket. */
 const casketType = (item: PayslipItem) =>
@@ -35,12 +38,16 @@ const casketType = (item: PayslipItem) =>
 const taskName = (item: PayslipItem) =>
   isBodyRetrieval(item)
     ? "Body Retrieval"
-    : (casketType(item) ?? "Manufactured Casket")
+    : isInterment(item)
+      ? "Interment Assignment"
+      : (casketType(item) ?? "Manufactured Casket")
 
 const taskReference = (item: PayslipItem) =>
   isBodyRetrieval(item)
     ? item.source?.hospital_or_morgue
-    : item.source?.serial_num
+    : isInterment(item)
+      ? item.source?.funeral_case?.case_number
+      : item.source?.serial_num
 
 /**
  * The completion timestamp for a task lives on the source model, on a different
@@ -49,7 +56,9 @@ const taskReference = (item: PayslipItem) =>
 const taskDate = (payslip: Payslip, item: PayslipItem) => {
   switch (payslip.role?.name ?? payslip.payroll_period?.role?.name) {
     case "driver":
-      return item.source?.arrived_at
+      return isInterment(item)
+        ? item.source?.completed_at
+        : item.source?.arrived_at
     case "carpenter":
       return item.source?.carpented
     case "painter":

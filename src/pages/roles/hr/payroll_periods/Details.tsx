@@ -33,7 +33,7 @@ import {
   finalizeAllPayslips,
   finalizePayslip,
   unfinalizePayslip,
-  markPayslipPaid,
+  markPayslipReceived,
   syncPayroll,
   downloadPayslipPdf,
   updatePayrollPeriod,
@@ -121,21 +121,21 @@ const formatPeso = (value: string | number) =>
   })}`
 
 const statusStyle = (status: string) => {
-  if (status === "paid") return "bg-green-500/10 text-green-700 ring-green-500/20 dark:text-green-400"
+  if (status === "received") return "bg-green-500/10 text-green-700 ring-green-500/20 dark:text-green-400"
   if (status === "finalized") return "bg-blue-500/10 text-blue-700 ring-blue-500/20 dark:text-blue-400"
   if (status === "draft") return "bg-amber-500/10 text-amber-700 ring-amber-500/20 dark:text-amber-400"
   return "bg-muted text-muted-foreground ring-border"
 }
 
 const statusLabel = (status: string) => {
-  if (status === "paid") return "Paid"
+  if (status === "received") return "Received"
   if (status === "finalized") return "Finalized"
   if (status === "draft") return "Draft"
   return status
 }
 
 const renderStatusIcon = (status: string) => {
-  if (status === "paid") return <BadgeCheck className="h-3 w-3" />
+  if (status === "received") return <BadgeCheck className="h-3 w-3" />
   if (status === "draft") return <PencilLine className="h-3 w-3" />
   return <Lock className="h-3 w-3" />
 }
@@ -204,9 +204,9 @@ const PayrollPeriodDetails = () => {
   const [editingPayslip, setEditingPayslip] = useState<Payslip | null>(null)
   const [confirmFinalize, setConfirmFinalize] = useState<Payslip | null>(null)
   const [finalizingAll, setFinalizingAll] = useState(false)
-  const [confirmMarkPaid, setConfirmMarkPaid] = useState<Payslip | null>(null)
+  const [confirmMarkReceived, setConfirmMarkReceived] = useState<Payslip | null>(null)
   const [markingId, setMarkingId] = useState<string | null>(null)
-  const [paidDate, setPaidDate] = useState<string>(() => formatDateInput(new Date()))
+  const [receivedDate, setReceivedDate] = useState<string>(() => formatDateInput(new Date()))
   const [openUpdatePeriod, setOpenUpdatePeriod] = useState(false)
   const [updateStartDate, setUpdateStartDate] = useState<string>("")
   const [updateEndDate, setUpdateEndDate] = useState<string>("")
@@ -249,12 +249,12 @@ const PayrollPeriodDetails = () => {
       roleSortIndex(b.role?.name ?? b.role?.display_name)
   )
 
-  // A period can only be closed once every payslip has been paid. Voided
+  // A period can only be closed once every payslip has been received. Voided
   // payslips are ignored since they no longer represent an obligation.
-  const unpaidPayslips = payslips.filter(
-    (payslip) => payslip.status !== "paid" && payslip.status !== "void"
+  const unsettledPayslips = payslips.filter(
+    (payslip) => payslip.status !== "received" && payslip.status !== "void"
   )
-  const canClosePeriod = unpaidPayslips.length === 0
+  const canClosePeriod = unsettledPayslips.length === 0
 
   // Roles with no active pay rate for this period produce no payslip.
   const rolesWithoutPayRate = [...(data.roles_without_pay_rate ?? [])].sort(
@@ -271,21 +271,22 @@ const PayrollPeriodDetails = () => {
   // payslip is finalized and no active request has been raised yet.
   const disbursement = data.disbursement_request ?? null
   const nonVoidPayslips = payslips.filter((payslip) => payslip.status !== "void")
-  // A paid payslip is already locked, so "all finalized" also covers fully
+  // A received payslip is already locked, so "all finalized" also covers fully
   // settled periods.
   const allFinalized =
     nonVoidPayslips.length > 0 &&
     nonVoidPayslips.every(
-      (payslip) => payslip.status === "finalized" || payslip.status === "paid"
+      (payslip) =>
+        payslip.status === "finalized" || payslip.status === "received"
     )
   const canRequestDisbursement = !isClosed && allFinalized && !disbursement
   const disbursementStatus = disbursement
     ? cashStatusStyle(disbursement.status, "disbursement")
     : null
-  // Payslips may only be marked paid once the period's cash is actually
+  // Payslips may only be marked received once the period's cash is actually
   // disbursed (the admin releases the funds).
   const disbursementDisbursed = !!disbursement?.disbursed_at
-  // Only drafts can be finalized; paid/finalized payslips must not be
+  // Only drafts can be finalized; received/finalized payslips must not be
   // re-processed (and keep the button hidden once everything is locked).
   const payslipsToFinalize = nonVoidPayslips.filter(
     (payslip) => payslip.status === "draft"
@@ -361,12 +362,12 @@ const PayrollPeriodDetails = () => {
   }
 
   const handleClosePeriod = async () => {
-    const hasUnpaid = (data?.payslips ?? []).some(
-      (payslip) => payslip.status !== "paid" && payslip.status !== "void"
+    const hasUnsettled = (data?.payslips ?? []).some(
+      (payslip) => payslip.status !== "received" && payslip.status !== "void"
     )
 
-    if (hasUnpaid) {
-      toast.error("All payslips must be paid before closing this period")
+    if (hasUnsettled) {
+      toast.error("All payslips must be received before closing this period")
       setConfirmClose(false)
       return
     }
@@ -414,17 +415,20 @@ const PayrollPeriodDetails = () => {
     }
   }
 
-  const handleMarkPaid = async (target: Payslip) => {
+  const handleMarkReceived = async (target: Payslip) => {
     setMarkingId(target.id)
     try {
-      const response = await markPayslipPaid(target.id, paidDate || undefined)
+      const response = await markPayslipReceived(
+        target.id,
+        receivedDate || undefined
+      )
       toast.success(response?.message)
       revalidator.revalidate()
     } catch (error) {
-      toast.error(resolveErrorMessage(error, "Failed to mark as paid"))
+      toast.error(resolveErrorMessage(error, "Failed to mark as received"))
     } finally {
       setMarkingId(null)
-      setConfirmMarkPaid(null)
+      setConfirmMarkReceived(null)
     }
   }
 
@@ -546,7 +550,7 @@ const PayrollPeriodDetails = () => {
                   title={
                     canClosePeriod
                       ? undefined
-                      : "All payslips must be paid before closing this period"
+                      : "All payslips must be received before closing this period"
                   }
                   onClick={() => setConfirmClose(true)}
                 >
@@ -556,10 +560,12 @@ const PayrollPeriodDetails = () => {
               </div>
               {!canClosePeriod && (
                 <p className="text-right text-xs text-muted-foreground">
-                  {unpaidPayslips.length}{" "}
-                  {unpaidPayslips.length === 1 ? "payslip is" : "payslips are"}{" "}
-                  not yet paid. All payslips must be paid before closing this
-                  period.
+                  {unsettledPayslips.length}{" "}
+                  {unsettledPayslips.length === 1
+                    ? "payslip is"
+                    : "payslips are"}{" "}
+                  not yet received. All payslips must be received before closing
+                  this period.
                 </p>
               )}
               {!disbursement && !allFinalized && (
@@ -781,14 +787,14 @@ const PayrollPeriodDetails = () => {
                               <Button
                                 size="icon"
                                 className="h-8 w-8 cursor-pointer"
-                                title="Mark as paid"
+                                title="Mark as received"
                                 onClick={() => {
-                                  setPaidDate(formatDateInput(new Date()))
-                                  setConfirmMarkPaid(payslip)
+                                  setReceivedDate(formatDateInput(new Date()))
+                                  setConfirmMarkReceived(payslip)
                                 }}
                               >
                                 <Banknote className="h-4 w-4" />
-                                <span className="sr-only">Mark as paid</span>
+                                <span className="sr-only">Mark as received</span>
                               </Button>
                               <Button
                                 size="sm"
@@ -930,28 +936,28 @@ const PayrollPeriodDetails = () => {
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={confirmMarkPaid !== null} onOpenChange={(open) => !open && setConfirmMarkPaid(null)}>
+      <AlertDialog open={confirmMarkReceived !== null} onOpenChange={(open) => !open && setConfirmMarkReceived(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Mark this payslip as paid?</AlertDialogTitle>
+            <AlertDialogTitle>Mark this payslip as received?</AlertDialogTitle>
             <AlertDialogDescription>
-              This payslip will be settled and recorded as paid on the date below.
+              This payslip will be settled and recorded as received on the date below.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="space-y-2">
-            <Label htmlFor="date-paid">Date paid</Label>
+            <Label htmlFor="date-received">Date received</Label>
             <Input
-              id="date-paid"
+              id="date-received"
               type="date"
-              value={paidDate}
+              value={receivedDate}
               disabled={markingId !== null}
-              onChange={(e) => setPaidDate(e.target.value)}
+              onChange={(e) => setReceivedDate(e.target.value)}
             />
           </div>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
-            <AlertDialogAction disabled={markingId !== null} onClick={() => confirmMarkPaid && handleMarkPaid(confirmMarkPaid)}>
-              {markingId !== null ? "Marking…" : "Mark as Paid"}
+            <AlertDialogAction disabled={markingId !== null} onClick={() => confirmMarkReceived && handleMarkReceived(confirmMarkReceived)}>
+              {markingId !== null ? "Marking…" : "Mark as Received"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -963,7 +969,8 @@ const PayrollPeriodDetails = () => {
             <AlertDialogTitle>Close this payroll period?</AlertDialogTitle>
             <AlertDialogDescription>
               Once closed, this period will be marked as closed and can no
-              longer be edited. All payslips in this period are already paid.
+              longer be edited. All payslips in this period are already
+              received.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

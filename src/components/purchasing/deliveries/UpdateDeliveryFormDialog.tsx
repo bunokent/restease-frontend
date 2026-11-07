@@ -19,7 +19,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { DateTimePicker } from "@/components/ui/datetime-picker"
+import {
+  isFutureDateTimeInput,
+  nowLocalDateTimeInput,
+  toLocalDateTimeInput,
+} from "@/lib/datetime"
 import { Badge } from "@/components/ui/badge"
 import {
   AlertCircle,
@@ -113,7 +117,11 @@ export function UpdateDeliveryFormDialog({
         setDelivery(currentDelivery)
         setPurchaseOrder(currentPurchaseOrder)
         setDeliveryPerson(currentDelivery.delivery_person ?? "")
-        setDeliveredAt(currentDelivery.delivered_at ?? null)
+        setDeliveredAt(
+          currentDelivery.delivered_at
+            ? toLocalDateTimeInput(currentDelivery.delivered_at)
+            : null
+        )
         setDeliveryNumber(currentDelivery.delivery_number ?? "")
         setDeliverySource(
           currentDelivery.delivery_source === "in_house"
@@ -162,6 +170,12 @@ export function UpdateDeliveryFormDialog({
     (row) => row.quantity < 1 || row.quantity < row.quantityReturned
   )
 
+  const deliveredAtError =
+    errors?.delivered_at ??
+    (isFutureDateTimeInput(deliveredAt)
+      ? ["Delivered at cannot be in the future."]
+      : undefined)
+
   const handleSubmit = async () => {
     if (!includedRows.length)
       return toast.error("Include at least one delivery item.")
@@ -169,6 +183,11 @@ export function UpdateDeliveryFormDialog({
       return toast.error("Delivery quantities must be at least 1 and not below the returned quantity.")
 
     const localErrors: Record<string, string[]> = {}
+    if (!deliveredAt) {
+      localErrors.delivered_at = ["Delivered at is required."]
+    } else if (isFutureDateTimeInput(deliveredAt)) {
+      localErrors.delivered_at = ["Delivered at cannot be in the future."]
+    }
     if (deliverySource === "supplier") {
       if (!deliveryNumber.trim())
         localErrors.delivery_number = ["The delivery number field is required."]
@@ -349,12 +368,15 @@ export function UpdateDeliveryFormDialog({
                       <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
                       Delivered At
                     </Label>
-                    <DateTimePicker
+                    <Input
+                      type="datetime-local"
                       value={deliveredAt ?? ""}
-                      onChange={setDeliveredAt}
-                      invalid={!!errors?.delivered_at}
+                      max={nowLocalDateTimeInput()}
+                      onChange={(e) => setDeliveredAt(e.target.value)}
+                      aria-invalid={!!deliveredAtError}
+                      className="h-9"
                     />
-                    <FieldError message={errors?.delivered_at} />
+                    <FieldError message={deliveredAtError} />
                   </div>
                 </div>
               </div>

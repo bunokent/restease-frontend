@@ -29,7 +29,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { DateTimePicker } from "@/components/ui/datetime-picker"
+import {
+  isFutureDateTimeInput,
+  nowLocalDateTimeInput,
+  toLocalDateTimeInput,
+} from "@/lib/datetime"
+import { FieldError } from "@/components/hris/EmployeeFormFields.tsx"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -128,7 +133,7 @@ export function CreateReturnSlipFormDialog({
         setDelivery(loaded)
         setData({
           delivery_id: loaded.id,
-          returned_at: new Date().toISOString(),
+          returned_at: nowLocalDateTimeInput(),
           note: "",
           return_items: (loaded.delivery_items ?? []).map((item) => ({
             delivery_item_id: item.id,
@@ -156,6 +161,12 @@ export function CreateReturnSlipFormDialog({
   }, [open, deliveryId])
 
   const included = data?.return_items.filter((item) => item.include) ?? []
+
+  const returnedAtError =
+    errors?.returned_at ??
+    (isFutureDateTimeInput(data?.returned_at)
+      ? ["Returned at cannot be in the future."]
+      : undefined)
 
   const deliveryLabel =
     delivery?.delivery_number ||
@@ -203,6 +214,12 @@ export function CreateReturnSlipFormDialog({
     if (!data || !delivery) return
 
     const localErrors: Record<string, string[]> = {}
+
+    if (!data.returned_at) {
+      localErrors.returned_at = ["Returned at is required."]
+    } else if (isFutureDateTimeInput(data.returned_at)) {
+      localErrors.returned_at = ["Returned at cannot be in the future."]
+    }
 
     if (!included.length) {
       localErrors.return_items = ["Select at least one item to return."]
@@ -395,16 +412,21 @@ export function CreateReturnSlipFormDialog({
                           <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
                           Returned At
                         </Label>
-                        <DateTimePicker
-                          value={data.returned_at}
-                          onChange={(value) =>
+                        <Input
+                          type="datetime-local"
+                          value={toLocalDateTimeInput(data.returned_at)}
+                          max={nowLocalDateTimeInput()}
+                          onChange={(e) =>
                             setData((previous) =>
                               previous
-                                ? { ...previous, returned_at: value }
+                                ? { ...previous, returned_at: e.target.value }
                                 : previous
                             )
                           }
+                          aria-invalid={!!returnedAtError}
+                          className="h-9"
                         />
+                        <FieldError message={returnedAtError} />
                       </div>
                       <div className="space-y-2">
                         <Label>Note</Label>

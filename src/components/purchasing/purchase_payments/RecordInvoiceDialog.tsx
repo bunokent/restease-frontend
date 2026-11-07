@@ -80,6 +80,7 @@ const RecordInvoiceDialog = ({
   const [submitting, setSubmitting] = useState(false)
   const [errors, setErrors] = useState<Record<string, string[]> | null>(null)
 
+  const [invoiceNumber, setInvoiceNumber] = useState("")
   const [taxAmount, setTaxAmount] = useState("0")
   const [shippingCost, setShippingCost] = useState("0")
   const [invoiceFile, setInvoiceFile] = useState<File | null>(null)
@@ -100,6 +101,7 @@ const RecordInvoiceDialog = ({
         }
 
         setForm(data)
+        setInvoiceNumber("")
         setTaxAmount("0")
         setShippingCost("0")
         setInvoiceFile(null)
@@ -132,6 +134,11 @@ const RecordInvoiceDialog = ({
     e.preventDefault()
     if (!form) return
 
+    if (!invoiceNumber.trim()) {
+      setErrors({ invoice_number: ["The invoice number is required."] })
+      return
+    }
+
     if (tax < 0 || shipping < 0) {
       setErrors({
         amount: ["Tax and shipping cannot be negative."],
@@ -149,6 +156,7 @@ const RecordInvoiceDialog = ({
 
     try {
       const response = await recordInvoice(deliveryId, {
+        invoice_number: invoiceNumber.trim(),
         tax_amount: tax,
         shipping_cost: shipping,
         invoice_file: invoiceFile,
@@ -316,6 +324,32 @@ const RecordInvoiceDialog = ({
                 </div>
               </section>
 
+              {/* Invoice number */}
+              <section className="space-y-1.5">
+                <Label htmlFor="invoice_number">
+                  Invoice Number{" "}
+                  <span className="text-destructive" aria-hidden>
+                    *
+                  </span>
+                </Label>
+                <Input
+                  id="invoice_number"
+                  value={invoiceNumber}
+                  onChange={(e) => setInvoiceNumber(e.target.value)}
+                  placeholder="e.g. INV-2026-0001"
+                  disabled={submitting}
+                  aria-invalid={!!errors?.invoice_number}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Must be unique per supplier.
+                </p>
+                {errors?.invoice_number && (
+                  <p className="text-xs text-red-500">
+                    {errors.invoice_number[0]}
+                  </p>
+                )}
+              </section>
+
               {/* Adjustments */}
               <section className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-1.5">
@@ -465,7 +499,7 @@ const RecordInvoiceDialog = ({
             <Button
               type="submit"
               form="record-invoice-form"
-              disabled={submitting || fetching || !invoiceFile}
+              disabled={submitting || fetching}
               className="cursor-pointer bg-violet-600 text-white hover:bg-violet-700"
             >
               {submitting ? (

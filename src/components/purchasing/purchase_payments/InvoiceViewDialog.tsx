@@ -230,7 +230,7 @@ const InvoiceViewDialog = ({
                   />
                   <Row
                     label="Issued"
-                    value={fmtDate(invoice.created_at)}
+                    value={fmtDate(invoice.issued_at)}
                     icon={CalendarIcon}
                   />
                   <Row

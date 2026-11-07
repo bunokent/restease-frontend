@@ -482,7 +482,8 @@ export interface Invoice {
   /** pending -> ongoing -> paid */
   payment_status: "pending" | "ongoing" | "paid" | string
   paid_at?: string | null
-  created_at: string
+  /** When the invoice was issued — mirrors its delivery's delivered_at. */
+  issued_at: string
 
   delivery?: Delivery
   purchase_order?: PurchaseOrder
@@ -522,6 +523,8 @@ export interface InvoiceForm {
 }
 
 export interface RecordInvoiceRequest {
+  /** Supplier-issued invoice number — unique per supplier. */
+  invoice_number: string
   tax_amount: number
   shipping_cost: number
   /** The uploaded invoice copy — required. */

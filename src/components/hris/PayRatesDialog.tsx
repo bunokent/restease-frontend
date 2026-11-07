@@ -6,15 +6,7 @@ import type {
 } from "@/types/hris.type.ts"
 import { Input } from "@/components/ui/input.tsx"
 import { Label } from "@/components/ui/label.tsx"
-import { Calendar } from "@/components/ui/calendar.tsx"
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover.tsx"
 import { Button } from "@/components/ui/button.tsx"
-import { CalendarIcon } from "lucide-react"
-import { format, parseISO } from "date-fns"
 import { cn } from "@/lib/utils.ts"
 import * as React from "react"
 import type { AxiosError } from "axios"
@@ -77,15 +69,6 @@ const PayRatesDialog = ({ open, setOpen, role, payRate }: Props) => {
         }
       : emptyForm(role?.id ?? 0)
   )
-  const [fromDate, setFromDate] = useState<Date | undefined>(() =>
-    payRate?.effective_from ? parseISO(payRate.effective_from) : undefined
-  )
-  const [toDate, setToDate] = useState<Date | undefined>(() =>
-    payRate?.effective_to ? parseISO(payRate.effective_to) : undefined
-  )
-  const [openFrom, setOpenFrom] = useState(false)
-  const [openTo, setOpenTo] = useState(false)
-
   const [errors, setErrors] = useState<Record<string, string[]> | null>(null)
   const [loading, setLoading] = useState<boolean>(false)
   const revalidator = useRevalidator()
@@ -99,8 +82,6 @@ const PayRatesDialog = ({ open, setOpen, role, payRate }: Props) => {
 
   function resetForm() {
     setData(emptyForm(role?.id ?? 0))
-    setFromDate(undefined)
-    setToDate(undefined)
     setErrors(null)
   }
 
@@ -233,90 +214,30 @@ const PayRatesDialog = ({ open, setOpen, role, payRate }: Props) => {
               {/* Effective From */}
               <div className="space-y-2">
                 <Label htmlFor="effective_from">Effective From</Label>
-                <Popover open={openFrom} onOpenChange={setOpenFrom}>
-                  <PopoverTrigger
-                    render={
-                      <Button
-                        type="button"
-                        id="effective_from"
-                        variant="outline"
-                        className={cn(
-                          "w-full justify-start text-left font-normal",
-                          !fromDate && "text-muted-foreground",
-                          errors?.effective_from && "border-red-400"
-                        )}
-                        aria-invalid={!!errors?.effective_from}
-                      >
-                        <CalendarIcon className="mr-2 h-4 w-4" />
-                        {fromDate ? (
-                          <span>{format(fromDate, "MMMM d, yyyy")}</span>
-                        ) : (
-                          <span>Pick a date</span>
-                        )}
-                      </Button>
-                    }
-                  />
-                  <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar
-                      mode="single"
-                      selected={fromDate}
-                      onSelect={(value) => {
-                        if (!value) return
-                        setFromDate(value)
-                        setOpenFrom(false)
-                        setData((prev) => ({
-                          ...prev,
-                          effective_from: format(value, "yyyy-MM-dd"),
-                        }))
-                      }}
-                    />
-                  </PopoverContent>
-                </Popover>
+                <Input
+                  id="effective_from"
+                  name="effective_from"
+                  type="date"
+                  value={data.effective_from ?? ""}
+                  onChange={handleChange}
+                  aria-invalid={!!errors?.effective_from}
+                  className={cn(errors?.effective_from && "border-red-400")}
+                />
                 <FieldFeedback error={errors?.effective_from?.[0]} />
               </div>
 
               {/* Effective To */}
               <div className="space-y-2">
                 <Label htmlFor="effective_to">Effective To</Label>
-                <Popover open={openTo} onOpenChange={setOpenTo}>
-                  <PopoverTrigger
-                    render={
-                      <Button
-                        type="button"
-                        id="effective_to"
-                        variant="outline"
-                        className={cn(
-                          "w-full justify-start text-left font-normal",
-                          !toDate && "text-muted-foreground",
-                          errors?.effective_to && "border-red-400"
-                        )}
-                        aria-invalid={!!errors?.effective_to}
-                      >
-                        <CalendarIcon className="mr-2 h-4 w-4" />
-                        {toDate ? (
-                          <span>{format(toDate, "MMMM d, yyyy")}</span>
-                        ) : (
-                          <span>Open-ended</span>
-                        )}
-                      </Button>
-                    }
-                  />
-                  <PopoverContent className="w-auto p-0" align="start">
-                    <Calendar
-                      mode="single"
-                      selected={toDate}
-                      onSelect={(value) => {
-                        if (!value) return
-                        setToDate(value)
-                        setOpenTo(false)
-                        setData((prev) => ({
-                          ...prev,
-                          effective_to: format(value, "yyyy-MM-dd"),
-                        }))
-                      }}
-                    />
-                  </PopoverContent>
-                </Popover>
+                <Input
+                  id="effective_to"
+                  name="effective_to"
+                  type="date"
+                  value={data.effective_to ?? ""}
+                  onChange={handleChange}
+                  aria-invalid={!!errors?.effective_to}
+                  className={cn(errors?.effective_to && "border-red-400")}
+                />
                 <FieldFeedback
                   error={errors?.effective_to?.[0]}
                   hint="Leave blank for the current/ongoing rate."

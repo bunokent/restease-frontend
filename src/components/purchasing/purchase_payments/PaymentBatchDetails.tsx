@@ -419,7 +419,7 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
                           </TableCell>
                           <TableCell className="text-muted-foreground">
                             {invoice.delivery?.delivery_number ??
-                              formatDate(invoice.created_at)}
+                              formatDate(invoice.issued_at)}
                           </TableCell>
                           <TableCell className="text-right font-medium tabular-nums">
                             {formatCurrency(Number(invoice.total) || 0)}

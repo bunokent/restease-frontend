@@ -49,19 +49,20 @@ interface Props {
   onPageChange: (page: number) => void
 }
 
-type PayslipStatus = "draft" | "finalized" | "paid" | "void"
+type PayslipStatus = "draft" | "finalized" | "received" | "void"
 
 const STATUS_STYLES: Record<PayslipStatus, string> = {
   draft: "bg-amber-500/10 text-amber-700 ring-amber-500/20 dark:text-amber-400",
   finalized: "bg-blue-500/10 text-blue-700 ring-blue-500/20 dark:text-blue-400",
-  paid: "bg-green-500/10 text-green-700 ring-green-500/20 dark:text-green-400",
+  received:
+    "bg-green-500/10 text-green-700 ring-green-500/20 dark:text-green-400",
   void: "bg-muted text-muted-foreground ring-border",
 }
 
 const STATUS_LABELS: Record<PayslipStatus, string> = {
   draft: "Draft",
   finalized: "Finalized",
-  paid: "Paid",
+  received: "Received",
   void: "Void",
 }
 
@@ -73,7 +74,7 @@ const statusLabel = (status: string) =>
 
 const renderStatusIcon = (status: string) => {
   switch (status) {
-    case "paid":
+    case "received":
       return <BadgeCheck className="h-3 w-3" />
     case "void":
       return <ArchiveX className="h-3 w-3" />

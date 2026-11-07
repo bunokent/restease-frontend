@@ -19,7 +19,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { DateTimePicker } from "@/components/ui/datetime-picker"
+import {
+  isFutureDateTimeInput,
+  nowLocalDateTimeInput,
+  toLocalDateTimeInput,
+} from "@/lib/datetime"
 import { Badge } from "@/components/ui/badge"
 import {
   AlertCircle,
@@ -185,6 +189,12 @@ export function CreateDeliveryFormDialog({
   const includedRows = rows.filter((row) => row.include)
   const hasInvalidQuantity = includedRows.some((row) => row.quantity < 1)
 
+  const deliveredAtError =
+    errors?.delivered_at ??
+    (isFutureDateTimeInput(data.delivered_at)
+      ? ["Delivered at cannot be in the future."]
+      : undefined)
+
   const handleSubmit = async () => {
     if (!includedRows.length) {
       toast.error("Include at least one delivery item.")
@@ -195,6 +205,11 @@ export function CreateDeliveryFormDialog({
       return
     }
     const localErrors: Record<string, string[]> = {}
+    if (!data.delivered_at) {
+      localErrors.delivered_at = ["Delivered at is required."]
+    } else if (isFutureDateTimeInput(data.delivered_at)) {
+      localErrors.delivered_at = ["Delivered at cannot be in the future."]
+    }
     if (deliverySource === "supplier") {
       if (!data.delivery_number?.trim())
         localErrors.delivery_number = ["The delivery number field is required."]
@@ -375,17 +390,20 @@ export function CreateDeliveryFormDialog({
                       <CalendarIcon className="h-3.5 w-3.5 text-muted-foreground" />
                       Delivered At
                     </Label>
-                    <DateTimePicker
-                      value={data.delivered_at}
-                      onChange={(value) =>
+                    <Input
+                      type="datetime-local"
+                      value={toLocalDateTimeInput(data.delivered_at)}
+                      max={nowLocalDateTimeInput()}
+                      onChange={(e) =>
                         setData((previous) => ({
                           ...previous,
-                          delivered_at: value,
+                          delivered_at: e.target.value,
                         }))
                       }
-                      invalid={!!errors?.delivered_at}
+                      aria-invalid={!!deliveredAtError}
+                      className="h-9"
                     />
-                    <FieldError message={errors?.delivered_at} />
+                    <FieldError message={deliveredAtError} />
                   </div>
                 </div>
               </div>

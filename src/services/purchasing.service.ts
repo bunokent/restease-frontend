@@ -1133,6 +1133,7 @@ export const recordInvoice = async (
   data: RecordInvoiceRequest
 ) => {
   const formData = new FormData()
+  formData.append("invoice_number", data.invoice_number)
   formData.append("tax_amount", String(data.tax_amount))
   formData.append("shipping_cost", String(data.shipping_cost))
 
