@@ -32,7 +32,6 @@ import {
   fetchPayrollPeriod,
   finalizeAllPayslips,
   finalizePayslip,
-  unfinalizePayslip,
   markPayslipReceived,
   syncPayroll,
   downloadPayslipPdf,
@@ -62,7 +61,6 @@ import {
   RefreshCw,
   Search,
   Send,
-  Unlock,
   User,
   Wallet,
   X,
@@ -197,13 +195,12 @@ const PayrollPeriodDetails = () => {
   const [searchInput, setSearchInput] = useState("")
   const [roleFilter, setRoleFilter] = useState("all")
   const [finalizingId, setFinalizingId] = useState<string | null>(null)
-  const [unfinalizingId, setUnfinalizingId] = useState<string | null>(null)
-  const [confirmUnfinalize, setConfirmUnfinalize] = useState<Payslip | null>(null)
   const [downloadingId, setDownloadingId] = useState<string | null>(null)
   const [openAdjustment, setOpenAdjustment] = useState(false)
   const [editingPayslip, setEditingPayslip] = useState<Payslip | null>(null)
   const [confirmFinalize, setConfirmFinalize] = useState<Payslip | null>(null)
   const [finalizingAll, setFinalizingAll] = useState(false)
+  const [confirmFinalizeAll, setConfirmFinalizeAll] = useState(false)
   const [confirmMarkReceived, setConfirmMarkReceived] = useState<Payslip | null>(null)
   const [markingId, setMarkingId] = useState<string | null>(null)
   const [receivedDate, setReceivedDate] = useState<string>(() => formatDateInput(new Date()))
@@ -291,6 +288,11 @@ const PayrollPeriodDetails = () => {
   const payslipsToFinalize = nonVoidPayslips.filter(
     (payslip) => payslip.status === "draft"
   )
+  // Once any payslip in the period has been finalized it is locked, so the
+  // period's dates can no longer move — the Update Period action is hidden.
+  const hasFinalizedPayslip = payslips.some(
+    (payslip) => payslip.status === "finalized" || payslip.status === "received"
+  )
 
   // Client-side search + role filter for the payslips table — kept local so
   // narrowing the list never refetches the period.
@@ -323,20 +325,6 @@ const PayrollPeriodDetails = () => {
       toast.error(resolveErrorMessage(error, "Failed to sync"))
     } finally {
       setSyncing(false)
-    }
-  }
-
-  const handleUnfinalize = async (target: Payslip) => {
-    setUnfinalizingId(target.id)
-    try {
-      const response = await unfinalizePayslip(target.id)
-      toast.success(response?.message)
-      revalidator.revalidate()
-    } catch (error) {
-      toast.error(resolveErrorMessage(error, "Failed to unlock payslip"))
-    } finally {
-      setUnfinalizingId(null)
-      setConfirmUnfinalize(null)
     }
   }
 
@@ -386,7 +374,10 @@ const PayrollPeriodDetails = () => {
   }
 
   const handleFinalizeAll = async () => {
-    if (payslipsToFinalize.length === 0) return
+    if (payslipsToFinalize.length === 0) {
+      setConfirmFinalizeAll(false)
+      return
+    }
 
     setFinalizingAll(true)
     try {
@@ -398,6 +389,7 @@ const PayrollPeriodDetails = () => {
       revalidator.revalidate()
     } finally {
       setFinalizingAll(false)
+      setConfirmFinalizeAll(false)
     }
   }
 
@@ -523,7 +515,7 @@ const PayrollPeriodDetails = () => {
                     variant="outline"
                     className="cursor-pointer"
                     disabled={finalizingAll}
-                    onClick={handleFinalizeAll}
+                    onClick={() => setConfirmFinalizeAll(true)}
                   >
                     <Lock className="mr-2 h-4 w-4" />
                     {finalizingAll
@@ -531,18 +523,20 @@ const PayrollPeriodDetails = () => {
                       : `Finalize All (${payslipsToFinalize.length})`}
                   </Button>
                 )}
-                <Button
-                  variant="outline"
-                  className="cursor-pointer"
-                  onClick={() => {
-                    setUpdateStartDate(period.start_date)
-                    setUpdateEndDate(period.end_date)
-                    setOpenUpdatePeriod(true)
-                  }}
-                >
-                  <Edit className="mr-2 h-4 w-4" />
-                  Update Period
-                </Button>
+                {!hasFinalizedPayslip && (
+                  <Button
+                    variant="outline"
+                    className="cursor-pointer"
+                    onClick={() => {
+                      setUpdateStartDate(period.start_date)
+                      setUpdateEndDate(period.end_date)
+                      setOpenUpdatePeriod(true)
+                    }}
+                  >
+                    <Edit className="mr-2 h-4 w-4" />
+                    Update Period
+                  </Button>
+                )}
                 <Button
                   variant="destructive"
                   className="cursor-pointer"
@@ -570,8 +564,8 @@ const PayrollPeriodDetails = () => {
               )}
               {!disbursement && !allFinalized && (
                 <p className="text-right text-xs text-muted-foreground">
-                  Finalize all payslips to request a cash disbursement for this
-                  period.
+                  Finalize all payslips and a cash disbursement request is
+                  raised automatically for this period.
                 </p>
               )}
             </div>
@@ -705,7 +699,6 @@ const PayrollPeriodDetails = () => {
                   const isDraft = payslip.status === "draft"
                   const isFinalized = payslip.status === "finalized"
                   const isFinalizing = finalizingId === payslip.id
-                  const isUnfinalizing = unfinalizingId === payslip.id
                   const isDownloading = downloadingId === payslip.id
                   const empName = payslip.employee
                     ? `${payslip.employee.f_name} ${payslip.employee.l_name}`.trim()
@@ -811,21 +804,6 @@ const PayrollPeriodDetails = () => {
                                 )}
                                 Form
                               </Button>
-                              <Button
-                                size="icon"
-                                variant="outline"
-                                className="h-8 w-8 cursor-pointer border-amber-500/40 text-amber-600 hover:bg-amber-50 hover:text-amber-700 dark:text-amber-400 dark:hover:bg-amber-950/30"
-                                title="Unlock (revert to draft)"
-                                disabled={isUnfinalizing}
-                                onClick={() => setConfirmUnfinalize(payslip)}
-                              >
-                                {isUnfinalizing ? (
-                                  <Spinner className="h-4 w-4" />
-                                ) : (
-                                  <Unlock className="h-4 w-4" />
-                                )}
-                                <span className="sr-only">Unlock</span>
-                              </Button>
                             </>
                           )}
                         </div>
@@ -896,9 +874,18 @@ const PayrollPeriodDetails = () => {
       <AlertDialog open={confirmFinalize !== null} onOpenChange={(open) => !open && setConfirmFinalize(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Finalize this payslip?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {confirmFinalize?.employee
+                ? `Are you sure you want to finalize ${confirmFinalize.employee.f_name} ${confirmFinalize.employee.l_name}'s payslip?`
+                : "Are you sure you want to finalize this payslip?"}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              This payslip will be locked, assigned a payslip number, and can no longer be edited.
+              {confirmFinalize?.employee?.code
+                ? `Employee #${confirmFinalize.employee.code}. `
+                : ""}
+              This payslip will be locked and can no longer be edited. You
+              cannot unfinalize it afterwards, so make sure to review it
+              carefully before continuing.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -911,26 +898,28 @@ const PayrollPeriodDetails = () => {
       </AlertDialog>
 
       <AlertDialog
-        open={confirmUnfinalize !== null}
-        onOpenChange={(open) => !open && setConfirmUnfinalize(null)}
+        open={confirmFinalizeAll}
+        onOpenChange={(open) => !finalizingAll && setConfirmFinalizeAll(open)}
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Unlock this payslip?</AlertDialogTitle>
+            <AlertDialogTitle>
+              Finalize all {payslipsToFinalize.length} draft{" "}
+              {payslipsToFinalize.length === 1 ? "payslip" : "payslips"}?
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              This payslip will be reverted to draft and its payslip number
-              cleared, so it can be edited again.
+              Every draft payslip in this period will be locked and can no
+              longer be edited. Finalizing all cannot be undone, so make sure to
+              review carefully before continuing.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel disabled={finalizingAll}>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              disabled={unfinalizingId !== null}
-              onClick={() =>
-                confirmUnfinalize && handleUnfinalize(confirmUnfinalize)
-              }
+              disabled={finalizingAll}
+              onClick={handleFinalizeAll}
             >
-              {unfinalizingId !== null ? "Unlocking…" : "Unlock"}
+              {finalizingAll ? "Finalizing…" : "Finalize All"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

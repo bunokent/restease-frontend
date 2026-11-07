@@ -384,7 +384,7 @@ const PayslipDetails = () => {
             />
           </div>
 
-          {/* Numbering strip — assigned on finalize */}
+          {/* Numbering strip — assigned when the payslip is drafted */}
           <div className="relative mt-3 grid grid-cols-1 gap-px overflow-hidden rounded-xl border bg-border">
             <Stat
               label="Payslip Number"
@@ -460,7 +460,7 @@ const PayslipDetails = () => {
             <InfoRow
               label="Payslip Number"
               value={payslip.payslip_number ?? "—"}
-              hint={payslip.payslip_number ? undefined : "Assigned on finalize"}
+              hint={payslip.payslip_number ? undefined : "Assigned on generation"}
             />
             <InfoRow
               label="Payslip Status"
@@ -500,11 +500,18 @@ const PayslipDetails = () => {
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Finalize this payslip?</AlertDialogTitle>
-            <AlertDialogDescription>
+            <AlertDialogTitle>
               {employeeName !== "Unknown employee"
-                ? `${employeeName}'s payslip will be locked, assigned a payslip number, and can no longer be edited.`
-                : "This payslip will be locked, assigned a payslip number, and can no longer be edited."}
+                ? `Are you sure you want to finalize ${employeeName}'s payslip?`
+                : "Are you sure you want to finalize this payslip?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {payslip.employee?.code
+                ? `Employee #${payslip.employee.code}. `
+                : ""}
+              This payslip will be locked and can no longer be edited. You
+              cannot unfinalize it afterwards, so make sure to review it
+              carefully before continuing.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

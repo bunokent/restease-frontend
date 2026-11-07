@@ -4,7 +4,6 @@ import type { AxiosError } from "axios"
 import { toast } from "sonner"
 import { Banknote, Info } from "lucide-react"
 import type { PayrollPeriod } from "@/types/hris.type.ts"
-import type { PaymentMethod } from "@/types/requisition.type.ts"
 import { requestPayrollDisbursement } from "@/services/hris.service.ts"
 import { formatPeriodRange } from "@/lib/week.ts"
 import { Button } from "@/components/ui/button.tsx"
@@ -13,13 +12,6 @@ import { Label } from "@/components/ui/label.tsx"
 import { Spinner } from "@/components/ui/spinner.tsx"
 import { Textarea } from "@/components/ui/textarea.tsx"
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select.tsx"
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -27,7 +19,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog.tsx"
-import { PAYMENT_METHODS } from "@/components/requisition/cash/constants"
 
 interface Props {
   open: boolean
@@ -77,7 +68,6 @@ const PayrollDisbursementDialog = ({
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState<Record<string, string[]> | null>(null)
   const [requiredDate, setRequiredDate] = useState(defaultRequiredDate)
-  const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>("cash")
   const [remarks, setRemarks] = useState("")
   const [wasOpen, setWasOpen] = useState(open)
 
@@ -88,7 +78,6 @@ const PayrollDisbursementDialog = ({
     if (open) {
       setErrors(null)
       setRequiredDate(defaultRequiredDate())
-      setPaymentMethod("cash")
       setRemarks("")
     }
   }
@@ -110,7 +99,8 @@ const PayrollDisbursementDialog = ({
     try {
       const response = await requestPayrollDisbursement(period.id, {
         required_disbursement_date: requiredDate,
-        payment_method: paymentMethod,
+        // Payroll is always paid in cash.
+        payment_method: "cash",
         remarks: remarks || null,
       })
 
@@ -196,32 +186,17 @@ const PayrollDisbursementDialog = ({
           </div>
 
           <div className="space-y-2">
-            <Label>Preferred payment method</Label>
-            <Select
-              value={paymentMethod}
-              onValueChange={(value) =>
-                setPaymentMethod((value || "cash") as PaymentMethod)
-              }
-              disabled={loading}
-            >
-              <SelectTrigger
-                className="w-full"
-                aria-invalid={!!errors?.["payment_method"]}
-              >
-                <SelectValue>
-                  {PAYMENT_METHODS.find(
-                    (method) => method.value === paymentMethod
-                  )?.label || "Select payment method"}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {PAYMENT_METHODS.map((method) => (
-                  <SelectItem key={method.value} value={method.value}>
-                    {method.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label>Payment method</Label>
+            <div className="flex items-center justify-between rounded-xl border bg-muted/40 px-3 py-2.5">
+              <span className="flex items-center gap-2 text-xs font-medium tracking-wider text-muted-foreground uppercase">
+                <Banknote className="h-3.5 w-3.5" />
+                Payment method
+              </span>
+              <span className="text-sm font-semibold text-foreground">Cash</span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Payroll disbursements are issued in cash only.
+            </p>
           </div>
 
           <div className="space-y-2">

@@ -29,6 +29,7 @@ import HRCashAdvanceIndex from "@/pages/roles/hr/cash_advance/Index.tsx"
 import HRCashAdvanceDetails, {
   cashAdvanceDetailsLoader,
 } from "@/pages/roles/hr/cash_advance/Details.tsx"
+import HRCashReturnsIndex from "@/pages/roles/hr/cash_returns/Index.tsx"
 import ErrorBoundary from "@/pages/errors/ErrorBoundary.tsx"
 
 export const hrRoutes: RouteObject = {
@@ -158,6 +159,15 @@ export const hrRoutes: RouteObject = {
           path: "cash_advance/:id",
           Component: HRCashAdvanceDetails,
           loader: cashAdvanceDetailsLoader,
+        },
+        {
+          path: "cash-returns",
+          element: (
+            <PermissionRoute
+              permission={HRPersonnelPermission.CAN_MANAGE_CASH_RETURNS}
+            />
+          ),
+          children: [{ index: true, Component: HRCashReturnsIndex }],
         },
       ],
     },

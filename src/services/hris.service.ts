@@ -376,21 +376,6 @@ export const finalizeAllPayslips = async (periodId: string) => {
 }
 
 /**
- * Unlock a finalized payslip, returning it to draft so it can be edited again.
- */
-export const unfinalizePayslip = async (id: string) => {
-  try {
-    const response = await api.patch(`/api/payrolls/${id}/unfinalize`)
-
-    if (response.status === 200) {
-      return response.data
-    }
-  } catch (error) {
-    throw error as AxiosError
-  }
-}
-
-/**
  * Flip a finalized payslip to "received", recording the date it was received
  * (defaults to today on the server when none is given).
  */

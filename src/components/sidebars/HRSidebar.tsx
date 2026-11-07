@@ -19,6 +19,7 @@ import {
   History,
   UserRound,
   Banknote,
+  HandCoins,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -80,6 +81,13 @@ const sidebarNavigations: SidebarNavigation[] = [
     icon: <Banknote />,
     data: "cash_advance",
     permission: null,
+  },
+  {
+    name: "Cash Returns",
+    url: "/hr/cash-returns",
+    icon: <HandCoins />,
+    data: "cash-returns",
+    permission: HRPersonnelPermission.CAN_MANAGE_CASH_RETURNS,
   },
 ]
 
