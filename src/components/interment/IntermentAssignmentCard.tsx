@@ -1,4 +1,12 @@
-import { CalendarClock, Clock, MapPin, Truck, CheckCircle2, XCircle } from "lucide-react"
+import {
+  CalendarClock,
+  CalendarDays,
+  Clock,
+  MapPin,
+  Truck,
+  CheckCircle2,
+  ChevronRight,
+} from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
@@ -10,12 +18,10 @@ interface Props {
   onStartTransit: (assignment: IntermentAssignment) => void
   onComplete: (assignment: IntermentAssignment) => void
   onFail: (assignment: IntermentAssignment) => void
+  onViewDetails: (assignment: IntermentAssignment) => void
 }
 
-const STATUS_BADGE: Record<
-  string,
-  { label: string; className: string }
-> = {
+const STATUS_BADGE: Record<string, { label: string; className: string }> = {
   assigned: {
     label: "Assigned",
     className: "bg-blue-500/10 text-blue-600 border-blue-500/20",
@@ -48,36 +54,73 @@ const formatTime = (value: string | null) => {
   })
 }
 
+const formatDateOnly = (value: string | null) => {
+  if (!value) return "—"
+  return new Date(value).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  })
+}
+
+/** True when the interment date falls on today's calendar date. */
+const isIntermentToday = (intermentDate?: string | null) => {
+  if (!intermentDate) return false
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const target = new Date(intermentDate)
+  target.setHours(0, 0, 0, 0)
+  return today.getTime() === target.getTime()
+}
+
 export function IntermentAssignmentCard({
   assignment,
   onPickUp,
   onStartTransit,
   onComplete,
   onFail,
+  onViewDetails,
 }: Props) {
   const badge = STATUS_BADGE[assignment.status] ?? STATUS_BADGE.assigned
+  const canUpdate = isIntermentToday(assignment.interment_date)
 
   return (
-    <Card className="overflow-hidden">
+    <Card
+      className="cursor-pointer overflow-hidden transition-colors hover:border-primary/50"
+      onClick={() => onViewDetails(assignment)}
+    >
       <CardContent className="space-y-3 p-4">
         {/* Header row */}
         <div className="flex items-center justify-between">
           <Badge variant="outline" className={badge.className}>
             {badge.label}
           </Badge>
-          <span className="text-xs text-muted-foreground">
-            #{assignment.id}
-          </span>
+          <div className="flex items-center gap-2">
+            <span className="text-xs text-muted-foreground">
+              #{assignment.id}
+            </span>
+            <ChevronRight className="h-3 w-3 text-muted-foreground" />
+          </div>
         </div>
 
         {/* Case + driver + vehicle */}
         <div className="space-y-2">
           <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
             <MapPin className="h-3.5 w-3.5 shrink-0" />
-            <span>
-              {assignment.case_number ?? "—"}
-            </span>
+            <span>{assignment.case_number ?? "—"}</span>
           </div>
+          {assignment.interment_date && (
+            <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <CalendarDays className="h-3.5 w-3.5 shrink-0" />
+              <span>{formatDateOnly(assignment.interment_date)}</span>
+            </div>
+          )}
+          {assignment.interment_place && (
+            <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <MapPin className="h-3.5 w-3.5 shrink-0" />
+              <span>{assignment.interment_place}</span>
+            </div>
+          )}
           {assignment.driver && (
             <div className="flex items-center gap-1.5 text-sm text-muted-foreground">
               <Truck className="h-3.5 w-3.5 shrink-0" />
@@ -128,13 +171,29 @@ export function IntermentAssignmentCard({
         {/* Actions per status */}
         <div className="flex flex-wrap gap-2 pt-1">
           {assignment.status === "assigned" && (
-            <Button size="sm" className="flex-1" onClick={() => onPickUp(assignment)}>
+            <Button
+              size="sm"
+              className="flex-1"
+              disabled={!canUpdate}
+              onClick={(e) => {
+                e.stopPropagation()
+                onPickUp(assignment)
+              }}
+            >
               <Truck className="mr-1.5 h-4 w-4" />
               Confirm Pick Up
             </Button>
           )}
           {assignment.status === "picked_up" && (
-            <Button size="sm" className="flex-1" onClick={() => onStartTransit(assignment)}>
+            <Button
+              size="sm"
+              className="flex-1"
+              disabled={!canUpdate}
+              onClick={(e) => {
+                e.stopPropagation()
+                onStartTransit(assignment)
+              }}
+            >
               Start Transit
             </Button>
           )}
@@ -143,26 +202,44 @@ export function IntermentAssignmentCard({
               <Button
                 size="sm"
                 className="flex-1"
-                onClick={() => onComplete(assignment)}
+                disabled={!canUpdate}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onComplete(assignment)
+                }}
               >
                 Complete Interment
               </Button>
               <Button
                 size="sm"
                 variant="outline"
-                onClick={() => onFail(assignment)}
+                disabled={!canUpdate}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onFail(assignment)
+                }}
               >
                 Report Failure
               </Button>
             </>
           )}
           {assignment.status === "completed" && (
-            <p className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">
+            <p className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
               ✓ Interment completed
             </p>
           )}
           {assignment.status === "failed" && assignment.failure_reason && (
-            <p className="text-xs text-destructive">{assignment.failure_reason}</p>
+            <p className="text-xs text-destructive">
+              {assignment.failure_reason}
+            </p>
+          )}
+          {!canUpdate && assignment.interment_date && (
+            <p className="text-xs text-muted-foreground">
+              Interment updates are only allowed on the scheduled date:{" "}
+              <span className="font-medium">
+                {formatDateOnly(assignment.interment_date)}
+              </span>
+            </p>
           )}
         </div>
       </CardContent>

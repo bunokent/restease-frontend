@@ -51,6 +51,7 @@ import { extractApiError } from "@/lib/apiError"
 import { cn } from "@/lib/utils"
 import { formatPersonName } from "@/lib/name_formatter"
 import { Truck } from "lucide-react"
+import { toast } from "sonner"
 
 /* ============================================================
  * HELPERS
@@ -855,7 +856,16 @@ const WakeScheduleDetail = () => {
             open={showEditInternment}
             onOpenChange={setShowEditInternment}
             funeralCase={funeralCase}
-            onSaved={setFuneralCase}
+            onSaved={(updated) => {
+              const hadAssignment = Boolean(funeralCase?.interment_assignment);
+              const nowCleared = !updated.interment_assignment;
+              if (hadAssignment && nowCleared) {
+                toast.success(
+                  "Interment assignment cleared — the interment date changed."
+                );
+              }
+              setFuneralCase(updated);
+            }}
           />
           <EditDeceasedProfileDialog
             open={showEditProfile}

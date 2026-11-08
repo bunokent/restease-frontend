@@ -1,6 +1,5 @@
-import { useEffect, useState } from "react"
-import { Inbox, LoaderPinwheel, MapPin, Truck, Clock, CheckCircle2 } from "lucide-react"
-import { useAuth } from "@/contexts/AuthContext"
+import { useCallback, useEffect, useState } from "react"
+import { Inbox, LoaderPinwheel, Truck, CheckCircle2 } from "lucide-react"
 import { IntermentAssignmentCard } from "@/components/interment/IntermentAssignmentCard"
 import { CompleteIntermentDialog } from "@/components/interment/CompleteIntermentDialog"
 import { ReportIntermentDialog } from "@/components/interment/ReportIntermentDialog"
@@ -8,68 +7,103 @@ import {
   fetchDriverAssignments,
   pickUpInterment,
   startTransitInterment,
-  completeInterment,
 } from "@/services/case.service"
 import type { IntermentAssignment } from "@/types/case.type"
+import { IntermentAssignmentDetailsModal } from "@/components/interment/IntermentAssignmentDetailsModal"
 import { toast } from "sonner"
 
 type DialogType = "complete" | "fail" | null
+type Scope = "active" | "history"
+
+const ACTIVE_STATUSES = ["assigned", "picked_up", "in_transit"] as const
+const HISTORY_STATUSES = ["completed", "failed"] as const
+
+const getErrorMessage = (err: unknown, fallback: string) => {
+  if (typeof err === "object" && err !== null && "response" in err) {
+    const response = (err as { response?: { data?: { message?: string } } })
+      .response
+    if (response?.data?.message) return response.data.message
+  }
+  return fallback
+}
 
 export default function DriverAssignments() {
-  const { user } = useAuth()
-
   const [assignments, setAssignments] = useState<IntermentAssignment[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [scope, setScope] = useState<"active" | "history">("active")
+  const [scope, setScope] = useState<Scope>("active")
 
-  const [activeAssignment, setActiveAssignment] = useState<IntermentAssignment | null>(null)
+  const [activeAssignment, setActiveAssignment] =
+    useState<IntermentAssignment | null>(null)
   const [activeDialog, setActiveDialog] = useState<DialogType>(null)
+  const [viewAssignment, setViewAssignment] =
+    useState<IntermentAssignment | null>(null)
 
-  const load = async () => {
+  const load = useCallback(async (currentScope: Scope) => {
     setLoading(true)
     setError(null)
     try {
-      const res = await fetchDriverAssignments(scope)
+      const res = await fetchDriverAssignments(currentScope)
       setAssignments(res ?? [])
-    } catch (err: any) {
-      setError(err?.response?.data?.message ?? "Failed to load assignments.")
+    } catch (err) {
+      setError(getErrorMessage(err, "Failed to load assignments."))
       setAssignments([])
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
-    load()
-  }, [scope])
+    void load(scope)
+  }, [load, scope])
+
+  const isIntermentToday = (intermentDate?: string | null) => {
+    if (!intermentDate) return false
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    const target = new Date(intermentDate)
+    target.setHours(0, 0, 0, 0)
+    return today.getTime() === target.getTime()
+  }
+
+  const guardToday = (assignment: IntermentAssignment) => {
+    if (!isIntermentToday(assignment.interment_date)) {
+      toast.error("Interment updates are only allowed on the scheduled date.")
+      return false
+    }
+    return true
+  }
 
   const handlePickUp = async (assignment: IntermentAssignment) => {
+    if (!guardToday(assignment)) return
     try {
       await pickUpInterment(assignment.id)
-      await load()
+      await load(scope)
       toast.success("Pick-up confirmed.")
-    } catch (err: any) {
-      setError(err?.response?.data?.message ?? "Failed to confirm pick up.")
+    } catch (err) {
+      setError(getErrorMessage(err, "Failed to confirm pick up."))
     }
   }
 
   const handleStartTransit = async (assignment: IntermentAssignment) => {
+    if (!guardToday(assignment)) return
     try {
       await startTransitInterment(assignment.id)
-      await load()
+      await load(scope)
       toast.success("Transit started.")
-    } catch (err: any) {
-      setError(err?.response?.data?.message ?? "Failed to start transit.")
+    } catch (err) {
+      setError(getErrorMessage(err, "Failed to start transit."))
     }
   }
 
   const openComplete = (assignment: IntermentAssignment) => {
+    if (!guardToday(assignment)) return
     setActiveAssignment(assignment)
     setActiveDialog("complete")
   }
 
   const openFail = (assignment: IntermentAssignment) => {
+    if (!guardToday(assignment)) return
     setActiveAssignment(assignment)
     setActiveDialog("fail")
   }
@@ -79,27 +113,18 @@ export default function DriverAssignments() {
     setActiveAssignment(null)
   }
 
-  const handleComplete = async () => {
-    if (!activeAssignment) return
-    try {
-      await completeInterment(activeAssignment.id, {
-        completion_notes: undefined,
-      })
-      closeDialog()
-      await load()
-      toast.success("Interment completed.")
-    } catch (err: any) {
-      setError(err?.response?.data?.message ?? "Failed to complete interment.")
-    }
+  const openViewDetails = (assignment: IntermentAssignment) => {
+    setViewAssignment(assignment)
   }
 
-  const activeAssignments = assignments.filter(
-    (a) => a.status === "assigned" || a.status === "picked_up" || a.status === "in_transit"
+  const activeAssignments = assignments.filter((a) =>
+    ACTIVE_STATUSES.includes(a.status as (typeof ACTIVE_STATUSES)[number])
   )
-  const historyAssignments = assignments.filter(
-    (a) => a.status === "completed" || a.status === "failed"
+  const historyAssignments = assignments.filter((a) =>
+    HISTORY_STATUSES.includes(a.status as (typeof HISTORY_STATUSES)[number])
   )
-  const currentList = scope === "active" ? activeAssignments : historyAssignments
+  const currentList =
+    scope === "active" ? activeAssignments : historyAssignments
 
   if (loading) {
     return (
@@ -125,10 +150,11 @@ export default function DriverAssignments() {
       </div>
 
       {/* Scope toggle */}
-      <div className="flex gap-2 mb-4">
+      <div className="mb-4 flex gap-2">
         <button
+          type="button"
           onClick={() => setScope("active")}
-          className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+          className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
             scope === "active"
               ? "bg-primary text-white"
               : "bg-muted text-muted-foreground hover:bg-muted/80"
@@ -137,8 +163,9 @@ export default function DriverAssignments() {
           Active
         </button>
         <button
+          type="button"
           onClick={() => setScope("history")}
-          className={`px-3 py-1.5 rounded-md text-sm font-medium transition-colors ${
+          className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
             scope === "history"
               ? "bg-primary text-white"
               : "bg-muted text-muted-foreground hover:bg-muted/80"
@@ -160,9 +187,15 @@ export default function DriverAssignments() {
         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed py-16 text-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted">
             {scope === "active" ? (
-              <Inbox className="h-6 w-6 text-muted-foreground" strokeWidth={1.5} />
+              <Inbox
+                className="h-6 w-6 text-muted-foreground"
+                strokeWidth={1.5}
+              />
             ) : (
-              <CheckCircle2 className="h-6 w-6 text-muted-foreground" strokeWidth={1.5} />
+              <CheckCircle2
+                className="h-6 w-6 text-muted-foreground"
+                strokeWidth={1.5}
+              />
             )}
           </div>
           <div>
@@ -189,6 +222,7 @@ export default function DriverAssignments() {
               onStartTransit={handleStartTransit}
               onComplete={openComplete}
               onFail={openFail}
+              onViewDetails={openViewDetails}
             />
           ))}
         </div>
@@ -201,7 +235,7 @@ export default function DriverAssignments() {
         assignment={activeAssignment ?? undefined}
         onSuccess={async () => {
           closeDialog()
-          await load()
+          await load(scope)
           toast.success("Interment completed.")
         }}
       />
@@ -212,9 +246,17 @@ export default function DriverAssignments() {
         assignment={activeAssignment ?? null}
         onSuccess={async () => {
           closeDialog()
-          await load()
+          await load(scope)
           toast.error("Interment marked as failed.")
         }}
+      />
+
+      <IntermentAssignmentDetailsModal
+        open={!!viewAssignment}
+        onOpenChange={(open) => {
+          if (!open) setViewAssignment(null)
+        }}
+        assignment={viewAssignment}
       />
     </div>
   )
