@@ -124,6 +124,16 @@ const PayrollAdjustmentDialog = ({
       return
     }
 
+    // Deductions may never push the net pay below zero.
+    if (listTotal + parsed > gross) {
+      setRowError(
+        `This deduction would make the net pay negative. You can add up to ${formatPeso(
+          Math.max(0, gross - listTotal)
+        )} more.`
+      )
+      return
+    }
+
     setRows((current) => [
       ...current,
       { name: trimmed, amount: Math.round(parsed * 100) / 100 },
@@ -140,6 +150,20 @@ const PayrollAdjustmentDialog = ({
 
   async function handleSubmit() {
     if (!payslip || !hasChanges) return
+
+    // Final guard: the saved list must never exceed the gross amount.
+    if (listTotal > gross) {
+      setErrors({
+        deductions: [
+          `The total deductions (${formatPeso(
+            listTotal
+          )}) cannot exceed the gross amount (${formatPeso(
+            gross
+          )}). Net pay cannot be negative.`,
+        ],
+      })
+      return
+    }
 
     setLoading(true)
 

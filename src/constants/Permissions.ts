@@ -45,6 +45,7 @@ export const HRPersonnelPermission = {
   CAN_MANAGE_EMPLOYEES: "can.manage.employees",
   CAN_MANAGE_ROLES: "can.manage.roles",
   CAN_MANAGE_PAYROLL: "can.manage.payroll",
+  CAN_MANAGE_CASH_RETURNS: "can.manage.cash.returns",
 } as const
 
 export const CarpenterPermission = {

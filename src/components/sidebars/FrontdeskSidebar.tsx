@@ -26,7 +26,7 @@ import {
 import { Link, useLocation } from "react-router-dom"
 import { useEffect, useState, type ReactNode } from "react"
 import { useAuth } from "@/contexts/AuthContext"
-import { AdminPermission, FrontdeskPermission } from "@/constants/Permissions"
+import { FrontdeskPermission } from "@/constants/Permissions"
 
 type SidebarNav = {
   name: string
@@ -149,6 +149,10 @@ const FrontdeskSidebar = () => {
                   pathname === nav.url || pathname.startsWith(nav.url + "/")
                 return (
                   <SidebarMenuItem key={nav.name}>
+                    {isActive && (
+                      <span className="absolute top-1/2 left-0 z-10 h-6 w-1 -translate-y-1/2 rounded-r-full bg-sidebar-primary" />
+                    )}
+
                     <SidebarMenuButton
                       isActive={isActive}
                       className="h-11 rounded-lg px-3 text-sm font-medium transition-colors data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground"
@@ -167,9 +171,6 @@ const FrontdeskSidebar = () => {
                             {nav.icon}
                           </span>
                           <span className="flex-1 truncate">{nav.name}</span>
-                          {isActive && (
-                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
-                          )}
                         </Link>
                       }
                     />

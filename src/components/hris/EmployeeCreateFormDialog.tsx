@@ -591,10 +591,10 @@ const EmployeeCreateFormDialog = ({ open, setOpen }: Props) => {
             <section className="space-y-4">
               <div className="space-y-0.5">
                 <h3 className="text-sm font-semibold tracking-wide text-muted-foreground uppercase">
-                  Signature
+                  Signature <span className="text-red-500">*</span>
                 </h3>
                 <p className="text-xs text-muted-foreground">
-                  Optional — have the employee sign below.
+                  Required — have the employee sign below.
                 </p>
               </div>
 

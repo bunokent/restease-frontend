@@ -19,6 +19,7 @@ import {
   History,
   UserRound,
   Banknote,
+  HandCoins,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -80,6 +81,13 @@ const sidebarNavigations: SidebarNavigation[] = [
     icon: <Banknote />,
     data: "cash_advance",
     permission: null,
+  },
+  {
+    name: "Cash Returns",
+    url: "/hr/cash-returns",
+    icon: <HandCoins />,
+    data: "cash-returns",
+    permission: HRPersonnelPermission.CAN_MANAGE_CASH_RETURNS,
   },
 ]
 
@@ -178,6 +186,10 @@ const HRSidebar = () => {
                   notif !== null && notif !== undefined && notif > 0
                 return (
                   <SidebarMenuItem key={nav.name}>
+                    {isActive && (
+                      <span className="absolute top-1/2 left-0 z-10 h-6 w-1 -translate-y-1/2 rounded-r-full bg-sidebar-primary" />
+                    )}
+
                     <SidebarMenuButton
                       isActive={isActive}
                       className="h-11 rounded-lg px-3 text-sm font-medium transition-colors data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground"
@@ -203,9 +215,6 @@ const HRSidebar = () => {
                             >
                               {notif! > 99 ? "99+" : notif}
                             </span>
-                          )}
-                          {isActive && (
-                            <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-blue-500" />
                           )}
                         </Link>
                       }
