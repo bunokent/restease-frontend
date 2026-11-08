@@ -326,6 +326,11 @@ export interface IntermentAssignment {
   id: string
   funeral_case_id: string
   case_number: string | null
+  interment_date: string | null
+  interment_time: string | null
+  interment_place: string | null
+  interment_type: IntermentType | null
+  chapel: { name: string; code: string } | null
   driver: IntermentAssignmentDriver | null
   vehicle: IntermentAssignmentVehicle | null
   assigned_by: { id: string; name: string } | null
