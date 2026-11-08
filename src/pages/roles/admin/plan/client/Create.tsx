@@ -69,8 +69,6 @@ const CIVIL_STATUS_LABELS: Record<string, string> = {
 
 const PAYMENT_MODE_LABELS: Record<string, string> = {
   monthly: "Monthly",
-  quarterly: "Quarterly",
-  annually: "Annually",
   one_time_payment: "One-Time Payment",
 }
 
@@ -796,8 +794,6 @@ const Create = () => {
                     ) : (
                       <>
                         <SelectItem value="monthly">Monthly</SelectItem>
-                        <SelectItem value="quarterly">Quarterly</SelectItem>
-                        <SelectItem value="annually">Annually</SelectItem>
                         <SelectItem value="one_time_payment">
                           One-Time Payment
                         </SelectItem>

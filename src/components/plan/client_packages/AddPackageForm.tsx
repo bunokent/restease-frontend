@@ -31,8 +31,6 @@ type BackendErrors = Record<string, string[]>
 
 const PAYMENT_MODE_LABELS: Record<string, string> = {
     monthly: "Monthly",
-    quarterly: "Quarterly",
-    annually: "Annually",
     one_time_payment: "One-time Payment",
 }
 
@@ -404,8 +402,6 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
                                 ) : (
                                     <>
                                         <SelectItem value="monthly">MONTHLY</SelectItem>
-                                        <SelectItem value="quarterly">QUARTERLY</SelectItem>
-                                        <SelectItem value="annually">ANNUALLY</SelectItem>
                                         <SelectItem value="one_time_payment">
                                             ONE-TIME PAYMENT
                                         </SelectItem>

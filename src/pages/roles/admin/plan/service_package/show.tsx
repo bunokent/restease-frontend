@@ -41,8 +41,6 @@ import { cn } from "@/lib/utils"
 // type the record as a plain string map to avoid TS errors.
 const PAYMENT_LABELS: Record<string, string> = {
   monthly: "Monthly",
-  quarterly: "Quarterly",
-  annually: "Annually",
   one_time: "One-time",
   one_time_payment: "One-time",
 }

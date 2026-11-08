@@ -67,8 +67,6 @@ const parsePrice = (value: string | number | null | undefined): number => {
 
 const PAYMENT_OPTIONS: { value: PaymentFrequency; label: string }[] = [
   { value: "monthly", label: "Monthly" },
-  { value: "quarterly", label: "Quarterly" },
-  { value: "annually", label: "Annually" },
   { value: "one_time_payment", label: "One-time" },
 ]
 
