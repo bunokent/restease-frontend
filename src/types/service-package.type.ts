@@ -1,4 +1,4 @@
-export type PaymentFrequency = "monthly" | "quarterly" | "annually" | "one_time_payment"
+export type PaymentFrequency = "monthly" | "one_time_payment"
 
 // Inclusion Types
 export interface Inclusion {

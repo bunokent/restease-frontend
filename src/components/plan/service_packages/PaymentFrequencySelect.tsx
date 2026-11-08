@@ -15,8 +15,6 @@ const FREQUENCY_OPTIONS: {
     hint: "Full payment upfront",
   },
   { value: "monthly", label: "Monthly", hint: "12 payments per year" },
-  { value: "quarterly", label: "Quarterly", hint: "4 payments per year" },
-  { value: "annually", label: "Annually", hint: "1 payment per year" },
 ]
 
 interface PaymentFrequencySelectProps {

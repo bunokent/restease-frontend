@@ -23,8 +23,6 @@ interface ServicePackageDetailDialogProps {
 
 const PAYMENT_LABELS: Record<string, string> = {
   monthly: "Monthly",
-  quarterly: "Quarterly",
-  annually: "Annually",
   one_time_payment: "One-Time Payment",
 }
 

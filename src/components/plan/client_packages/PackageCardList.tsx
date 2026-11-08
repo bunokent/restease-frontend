@@ -10,9 +10,10 @@ import {
   FileText,
   FileDown,
   Loader2,
+  RotateCcw,
 } from "lucide-react"
 import type { ClientPackage, ClientPackageDetail } from "@/types/plan.type"
-import { useAuth } from "@/contexts/AuthContext";
+import { useAuth } from "@/contexts/AuthContext"
 
 interface PackageCardListProps {
   packages: ClientPackage[]
@@ -71,15 +72,60 @@ const paymentStatusLabel = (status: PaymentStatus): string =>
 
 const packageStatusVariant = (
   status?: string
-): "default" | "secondary" | "outline" => {
+): "default" | "secondary" | "outline" | "destructive" => {
   switch ((status || "").toLowerCase()) {
     case "active":
       return "default"
+    case "ready_for_use":
+      return "default"
     case "completed":
       return "secondary"
+    case "inactive":
+      return "secondary"
+    case "lapsed":
+      return "destructive"
     default:
       return "outline"
   }
+}
+
+// Months overdue: count of unpaid invoices whose due date is in the past.
+const computeMonthsOverdue = (detail: ClientPackageDetail | undefined): number => {
+  if (!detail?.payment_invoices) return 0
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const overdueInvoices = detail.payment_invoices.filter((inv) => {
+    if (inv.status === 'paid' || inv.status === 'cancelled') return false
+    if (!inv.due_date) return false
+    const due = new Date(inv.due_date)
+    due.setHours(0, 0, 0, 0)
+    return due < today
+  })
+  // Group by month to count distinct months with overdue invoices.
+  const overdueMonths = new Set<string>()
+  overdueInvoices.forEach((inv) => {
+    if (!inv.due_date) return
+    const d = new Date(inv.due_date)
+    overdueMonths.add(`${d.getFullYear()}-${d.getMonth()}`)
+  })
+  return overdueMonths.size
+}
+
+// Check if the next upcoming due date is within 7 days (Payment Due Soon).
+const isPaymentDueSoon = (detail: ClientPackageDetail | undefined): boolean => {
+  if (!detail?.payment_invoices) return false
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  const sevenDaysLater = new Date(today)
+  sevenDaysLater.setDate(sevenDaysLater.getDate() + 7)
+
+  return detail.payment_invoices.some((inv) => {
+    if (inv.status === 'paid' || inv.status === 'cancelled') return false
+    if (!inv.due_date) return false
+    const due = new Date(inv.due_date)
+    due.setHours(0, 0, 0, 0)
+    return due >= today && due <= sevenDaysLater
+  })
 }
 
 const PackageCard = ({
@@ -112,9 +158,19 @@ const PackageCard = ({
   const packageName =
     pkg.service_package?.name || pkg.package_no || `Package ${pkg.id}`
 
-  const transferred = (pkg.status || "").toLowerCase() === "transferred"
+  const statusLower = (pkg.status || "").toLowerCase()
+  const transferred = statusLower === "transferred"
+  const isInactive = statusLower === "inactive"
+  const isLapsed = statusLower === "lapsed"
+  const isActive = statusLower === "active" || statusLower === "ready_for_use"
 
-  // Fields used only by the transferred view — adjust names to match your API
+  // Reinstatement eligibility: inactive, not already reinstated, not lapsed.
+  const reinstatementUsed = detail?.reinstatement_used ?? false
+  const consecutiveOverdueMonths = detail?.consecutive_overdue_months ?? 0
+  const lapseReason = detail?.lapse_reason
+  const canReinstate = isInactive && !reinstatementUsed
+
+  // Fields used only by the transferred view
   const transferredTo = (pkg as any).transferred_to_package?.client
   const transferredToName = transferredTo
     ? `${transferredTo.f_name ?? ""} ${transferredTo.l_name ?? ""}`.trim()
@@ -125,8 +181,15 @@ const PackageCard = ({
   const canTransfer = (p: ClientPackage) => {
     const s = (p.status || "").toLowerCase()
     const hasBeneficiary = Boolean(p.details?.[0]?.beneficiary)
-    return s !== "used" && s !== "transferred" && hasBeneficiary
+    return s !== "used" && s !== "transferred" && s !== "lapsed" && hasBeneficiary
   }
+
+  const unpaidOverdueCount = detail?.payment_invoices?.filter(
+    (inv) => (inv.status === 'pending' || inv.status === 'overdue') &&
+      inv.due_date && new Date(inv.due_date) < new Date()
+  ).length ?? 0
+
+  console.log(pkg)
 
   return (
     <Card
@@ -167,6 +230,18 @@ const PackageCard = ({
                 {pkg.status || "unknown"}
               </Badge>
 
+              {/* Package-specific status notices */}
+              {isLapsed && (
+                <Badge variant="destructive" className="text-[10px] px-2 py-0.5">
+                  Lapsed
+                </Badge>
+              )}
+              {canReinstate && (
+                <Badge variant="outline" className="text-[10px] px-2 py-0.5 border-amber-400/50 bg-amber-50 text-amber-800 dark:border-amber-400 dark:bg-amber-900/30">
+                  Reinstatement Available
+                </Badge>
+              )}
+
               {/* Only show payment badge for non-transferred packages */}
               {detail && !transferred && (
                 <Badge
@@ -175,9 +250,46 @@ const PackageCard = ({
                 >
                   {paymentStatusIcon(paymentStatus)}
                   {paymentStatusLabel(paymentStatus)}
+                  {isLapsed ? '' : unpaidOverdueCount > 0 && (
+                    <span className="text-[10px] ml-1 text-destructive">
+                      {unpaidOverdueCount} overdue
+                    </span>
+                  )}
                 </Badge>
               )}
             </div>
+
+            {/* Overdue warning / months overdue indicator */}
+            {!transferred && detail && !isFullyPaid && !isLapsed && (
+              <div className="mt-2 flex items-center gap-1.5 text-xs">
+                {consecutiveOverdueMonths > 0 && (
+                  <span className="flex items-center gap-1 text-red-600 dark:text-red-400 font-medium">
+                    <AlertTriangle className="h-3 w-3" />
+                    {consecutiveOverdueMonths} consecutive month{consecutiveOverdueMonths > 1 ? 's' : ''} overdue
+                  </span>
+                )}
+                {isPaymentDueSoon(detail) && consecutiveOverdueMonths === 0 && (
+                  <span className="flex items-center gap-1 text-amber-600 dark:text-amber-400 font-medium">
+                    <Clock className="h-3 w-3" />
+                    Payment due soon
+                  </span>
+                )}
+              </div>
+            )}
+
+            {/* Lapsed reason */}
+            {isLapsed && lapseReason && (
+              <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                Reason: {lapseReason}
+              </p>
+            )}
+
+            {/* Reinstatement notice */}
+            {canReinstate && (
+              <p className="mt-1 text-xs text-amber-600 dark:text-amber-400 bg-amber-50/50 dark:bg-amber-900/20 px-2 py-1 rounded">
+                One-time reinstatement available — pay the outstanding balance to reactivate.
+              </p>
+            )}
           </div>
 
         </div>
@@ -190,7 +302,6 @@ const PackageCard = ({
         ) : transferred ? (
           /* ================= TRANSFERRED VIEW ================= */
           <>
-            {/* Hero: Transferred out, not remaining balance */}
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
                 Transferred Out
@@ -203,7 +314,6 @@ const PackageCard = ({
               </p>
             </div>
 
-            {/* Transfer summary grid */}
             <div className="grid grid-cols-2 gap-3 border-t pt-3 text-xs">
               <div className="col-span-2">
                 <p className="text-muted-foreground">Transferred To</p>
@@ -238,7 +348,7 @@ const PackageCard = ({
             </div>
           </>
         ) : (
-          /* ================= ACTIVE VIEW (unchanged) ================= */
+          /* ================= ACTIVE / INACTIVE VIEW ================= */
           <>
             <div>
               <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
@@ -312,19 +422,34 @@ const PackageCard = ({
 
         {/* ---------- Actions ---------- */}
         <div className="mt-auto flex justify-end items-center gap-2 border-t pt-3">
-          {/* Payment: only for active, unpaid packages */}
+          {/* Payment / Reinstatement */}
           {!transferred && !isFullyPaid && user?.active_role === "admin" && (
             <Button
-              variant="outline"
+              variant={isLapsed ? "outline" : (canReinstate ? "default" : "outline")}
               size="sm"
               className="flex-1 gap-1.5"
+              disabled={isLapsed || (isInactive && reinstatementUsed)}
               onClick={(e) => {
                 e.stopPropagation()
                 onProcessPayment(pkg)
               }}
             >
-              <CreditCard className="h-3.5 w-3.5" />
-              Payment
+              {isLapsed ? (
+                <>
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  Payment Blocked
+                </>
+              ) : canReinstate ? (
+                <>
+                  <RotateCcw className="h-3.5 w-3.5" />
+                  Reinstate
+                </>
+              ) : (
+                <>
+                  <CreditCard className="h-3.5 w-3.5" />
+                  Payment
+                </>
+              )}
             </Button>
           )}
 

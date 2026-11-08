@@ -270,6 +270,12 @@ const PackageDetailsModal = ({
   )
   const isFullyPaid = pkgDetail?.payment_status === "fully_paid"
 
+  // Packages that are awaiting case approval or already used can no longer be
+  // edited. Editing is still allowed for every other status.
+  const packageStatus = (selectedPackage.status || "").toLowerCase()
+  const canUpdate =
+    packageStatus !== "subject_for_approval" && packageStatus !== "used"
+
   return (
     <>
       <ScrollbarStyle />
@@ -302,7 +308,7 @@ const PackageDetailsModal = ({
                 </p>
               </div>
 
-              {onEditPackage && (
+              {onEditPackage && canUpdate && (
                 <Button
                   variant="outline"
                   size="sm"

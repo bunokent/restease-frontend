@@ -19,7 +19,6 @@ import {
   Package,
   Pencil,
   Plus,
-  RefreshCw,
   TrendingUp,
   User,
   Users,
@@ -381,24 +380,7 @@ const ViewClient = () => {
                 Edit
               </Button>
 
-              {isInactive ? (
-                <Button
-                  variant="default"
-                  size="sm"
-                  className="gap-2 bg-green-600 hover:bg-green-700"
-                  onClick={handleStatusToggle}
-                  disabled={isUpdating}
-                >
-                  {isUpdating ? (
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                  ) : (
-                    <>
-                      <RefreshCw className="h-4 w-4" />
-                      Reactivate
-                    </>
-                  )}
-                </Button>
-              ) : showDeactivate ? (
+              {!isInactive && showDeactivate ? (
                 <Button
                   variant="destructive"
                   size="sm"

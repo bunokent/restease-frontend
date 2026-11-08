@@ -7,7 +7,7 @@ export interface ServicePackage {
     name: string;
     description: string;
     status: 'active' | 'inactive';
-    available_payment_frequencies: ('monthly' | 'annually' | 'quarterly' | 'one_time_payment')[];
+    available_payment_frequencies: ('monthly' | 'one_time_payment')[];
     price: number;
     base_price: number;
     discount: number;
@@ -65,7 +65,7 @@ export interface ClientPackage {
      */
     casket_id?: number | null;
     quantity: number;
-    status: 'active' | 'suspended' | 'transferred' | 'ready_for_use'| 'subject_for_approval' | 'used';
+    status: 'active' | 'suspended' | 'transferred' | 'ready_for_use'| 'subject_for_approval' | 'used' | 'inactive' | 'lapsed';
     casket?: Casket | null;
     service_package?: ServicePackage;
     details?: ClientPackageDetail[];
@@ -79,7 +79,7 @@ export interface ClientPackageDetail {
     installment_term: number | null;
     total_amount: number;
     payment_amount: number | null;
-    payment_frequency: 'monthly' | 'annually' | 'quarterly' | 'one_time_payment';
+    payment_frequency: 'monthly' | 'one_time_payment';
     payment_status: 'pending' | 'partial' | 'fully_paid' | 'overdue';
     service_status: 'pending' | 'ongoing' | 'completed' | 'cancelled';
     service_start_date: string | null;
@@ -90,6 +90,14 @@ export interface ClientPackageDetail {
     client_package?: ClientPackage;
     beneficiary?: Beneficiary | null;
     payment_invoices?: PaymentInvoice[];
+
+    // Reinstatement / overdue tracking
+    reinstatement_used?: boolean;
+    consecutive_overdue_months?: number;
+    first_inactivation_date?: string | null;
+    reinstatement_date?: string | null;
+    lapse_date?: string | null;
+    lapse_reason?: string | null;
 
     // Derived fields from backend
     payment_progress?: number;
@@ -145,7 +153,7 @@ export interface CreateClientRequest {
     // Package
     service_package_id: number;
     installment_term: number | null;
-    payment_frequency: 'monthly' | 'annually' | 'quarterly' | 'one_time_payment';
+    payment_frequency: 'monthly' | 'one_time_payment';
     payment_start_date: string;
 
     // Beneficiary
@@ -159,7 +167,7 @@ export interface CreateClientRequest {
 export interface AddPackageRequest {
     service_package_id: number;
     installment_term: number | null;
-    payment_frequency: 'monthly' | 'annually' | 'quarterly' | 'one_time_payment';
+    payment_frequency: 'monthly' | 'one_time_payment';
     payment_start_date: string;
 
     // Beneficiary
@@ -173,8 +181,6 @@ export interface AddPackageRequest {
 
 export const PAYMENT_FREQUENCIES = [
   'monthly',
-  'quarterly',
-  'annually',
   'one_time_payment',
 ] as const
 

@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react"
+import { useState, useEffect, useMemo, useCallback } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -11,7 +11,18 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
-import { LoaderPinwheel, CheckCircle, AlertCircle, CreditCard, Wallet, Building2, Smartphone } from "lucide-react"
+import {
+  LoaderPinwheel,
+  CheckCircle,
+  AlertCircle,
+  CreditCard,
+  Wallet,
+  Smartphone,
+  Building2,
+  AlertTriangle,
+  Clock,
+  RotateCcw,
+} from "lucide-react"
 import type { ClientPackage, PaymentInvoice } from "@/types/plan.type"
 import { processPayment } from "@/services/plan.service"
 import type { ProcessPaymentRequest } from "@/types/plan.type"
@@ -32,7 +43,17 @@ interface FormData {
 }
 
 const isInvoicePending = (invoice: PaymentInvoice): boolean => {
-  return invoice.status === 'pending'
+  return invoice.status === 'pending' || invoice.status === 'overdue'
+}
+
+const statusBadgeVariant = (status: string): string => {
+  switch (status?.toLowerCase()) {
+    case 'paid': return 'bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400 border border-green-200/50 dark:border-green-800/50'
+    case 'pending': return 'bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400 border border-amber-200/50 dark:border-amber-800/50'
+    case 'overdue': return 'bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400 border border-red-200/50 dark:border-red-800/50'
+    case 'cancelled': return 'bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400 border border-gray-200/50 dark:border-gray-800/50'
+    default: return 'bg-muted text-muted-foreground border border-border'
+  }
 }
 
 const ProcessPaymentModal = ({
@@ -54,9 +75,49 @@ const ProcessPaymentModal = ({
   const [pendingInvoice, setPendingInvoice] = useState<PaymentInvoice | null>(null)
 
   const pkgDetail = selectedPackage?.details?.[0]
+  const packageStatus = (selectedPackage?.status || '').toLowerCase()
+  const isLapsed = packageStatus === 'lapsed'
+  const isInactive = packageStatus === 'inactive'
+  const reinstatementUsed = pkgDetail?.reinstatement_used ?? false
+  const consecutiveOverdueMonths = pkgDetail?.consecutive_overdue_months ?? 0
+  const lapseReason = pkgDetail?.lapse_reason
+
   const remainingBalance = pkgDetail?.remaining_balance || 0
   const hasPendingInvoice = pendingInvoice !== null
   const isFullyPaid = Number(remainingBalance) === 0
+
+  // All unpaid invoices (pending or overdue) for the detail — the overdue breakdown.
+  const unpaidInvoices = (pkgDetail?.payment_invoices || []).filter(isInvoicePending)
+  const totalOutstanding = unpaidInvoices.reduce(
+    (sum, inv) => sum + ((Number(inv.amount_due) || 0) - (Number(inv.amount_paid) || 0)),
+    0
+  )
+
+  // IMPORTANT: every hook below must run on every render, before any early
+  // return. Calling a hook after the `if (!selectedPackage) return null` guard
+  // makes the hook count change between renders, which throws
+  // "Rendered more hooks than during the previous render."
+  const maxPaymentAmount = !pkgDetail
+    ? 0
+    : isInactive
+      ? Number(remainingBalance)
+      : Math.min(
+          Number(remainingBalance),
+          Number(pkgDetail.payment_amount) || Number(remainingBalance)
+        )
+
+  // Default amount for reinstatement = full outstanding balance.
+  const defaultAmount = useMemo(() => {
+    return isInactive ? totalOutstanding : Math.min(totalOutstanding, maxPaymentAmount)
+  }, [isInactive, totalOutstanding, maxPaymentAmount])
+
+  const checkForPendingInvoice = useCallback(() => {
+    if (!selectedPackage) return
+
+    const invoices = selectedPackage?.details?.[0]?.payment_invoices || []
+    const pending = invoices.find((inv) => isInvoicePending(inv))
+    setPendingInvoice(pending || null)
+  }, [selectedPackage])
 
   // Reset state when modal opens
   useEffect(() => {
@@ -64,29 +125,23 @@ const ProcessPaymentModal = ({
       setError(null)
       setSuccess(false)
       setFormData({
-        amount_paid: '',
+        amount_paid: defaultAmount.toFixed(2),
         payment_method: 'cash',
         reference_number: '',
         notes: '',
       })
-      checkForPendingInvoice()
     }
-  }, [open, selectedPackage])
+  }, [open, selectedPackage, defaultAmount])
 
   // Update pending invoice when package data changes
   useEffect(() => {
-    if (selectedPackage && open) {
+    if (open && selectedPackage) {
       checkForPendingInvoice()
     }
-  }, [selectedPackage, open, pkgDetail?.payment_invoices])
+  }, [open, selectedPackage, checkForPendingInvoice])
 
-  const checkForPendingInvoice = () => {
-    if (!selectedPackage) return
-
-    const invoices = pkgDetail?.payment_invoices || []
-    const pending = invoices.find((inv) => isInvoicePending(inv))
-    setPendingInvoice(pending || null)
-  }
+  // Early return is after all hooks (safe for the rules of hooks).
+  if (!selectedPackage || !pkgDetail) return null
 
   const handleProcessPayment = async () => {
     if (!pendingInvoice) return
@@ -95,6 +150,20 @@ const ProcessPaymentModal = ({
     if (isNaN(amountPaid) || amountPaid <= 0) {
       setError("Please enter a valid payment amount")
       return
+    }
+
+    // For reinstatement (inactive package), require full outstanding balance.
+    if (isInactive) {
+      if (reinstatementUsed) {
+        setError("This package has already used its one-time reinstatement and cannot be reinstated.")
+        return
+      }
+      if (amountPaid < totalOutstanding - 0.009) {
+        setError(
+          `To reinstate this inactive package, you must pay the full outstanding balance of ${formatCurrency(totalOutstanding)}.`
+        )
+        return
+      }
     }
 
     if (amountPaid > Number(remainingBalance)) {
@@ -152,51 +221,63 @@ const ProcessPaymentModal = ({
     }
   }
 
-  if (!selectedPackage || !pkgDetail) return null
-
-  const maxPaymentAmount = Math.min(
-    Number(remainingBalance),
-    Number(pkgDetail.payment_amount) || Number(remainingBalance)
-  )
 
   return (
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="max-w-2xl! max-h-[90vh] overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="text-2xl font-bold">Process Payment</DialogTitle>
+          <DialogTitle className="text-2xl font-bold">
+            {isLapsed ? 'Package Lapsed' : isInactive ? 'Reinstate Package' : 'Process Payment'}
+          </DialogTitle>
           <DialogDescription className="text-base">
-            Process a payment for <span className="font-medium text-foreground">{selectedPackage.service_package?.name}</span>
+            {isLapsed
+              ? 'This package is lapsed and can no longer receive payments.'
+              : isInactive
+                ? `Reinstate <span className="font-medium text-foreground">{selectedPackage.service_package?.name}</span> by paying the outstanding overdue balance.`
+                : `Process a payment for <span className="font-medium text-foreground">{selectedPackage.service_package?.name}</span>`}
           </DialogDescription>
         </DialogHeader>
 
         <div className="py-4 space-y-4">
-          {/* Package Summary */}
-          <div className="grid grid-cols-2 gap-3 bg-muted/30 dark:bg-muted/20 p-4 rounded-lg border border-border/50">
-            <div>
-              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Package</p>
-              <p className="font-semibold text-sm mt-0.5">{selectedPackage.service_package?.name}</p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Total Amount</p>
-              <p className="font-semibold text-sm mt-0.5">{formatCurrency(pkgDetail.total_amount)}</p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Remaining Balance</p>
-              <p className={`font-semibold text-sm mt-0.5 ${isFullyPaid ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'}`}>
-                {formatCurrency(remainingBalance)}
-              </p>
-            </div>
-            <div>
-              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Payment Progress</p>
-              <p className="font-semibold text-sm mt-0.5">{pkgDetail.payment_progress || 0}%</p>
-            </div>
-            <div className="col-span-2">
-              <p className="text-xs text-muted-foreground font-medium uppercase tracking-wider">Installment Amount</p>
-              <p className="font-semibold text-sm mt-0.5">{formatCurrency(pkgDetail.payment_amount || 0)}</p>
-            </div>
-          </div>
+          {/* Lapsed package banner — permanently blocked */}
 
-          {/* Status Messages */}
+          {isLapsed && (
+            <Alert variant="destructive" className="border-destructive/50">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription className="font-medium">
+                This package is lapsed ({lapseReason || 'inactivity'}) and can no longer receive payments.
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {/* Reinstatement notice — one-time opportunity */}
+          {isInactive && !isLapsed && !reinstatementUsed && (
+            <Alert className="border-amber-500/50 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300">
+              <AlertTriangle className="h-4 w-4" />
+              <AlertDescription className="space-y-1">
+                <p className="font-medium">One-Time Reinstatement Opportunity</p>
+                <p className="text-sm">
+                  Pay the full outstanding balance of <strong>{formatCurrency(totalOutstanding)}</strong>
+                  to reactivate this package. This will consume your only reinstatement opportunity.
+                  If this package becomes overdue again for 3 consecutive months, it will be permanently lapsed.
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Consecutive months overdue: <strong>{consecutiveOverdueMonths}</strong>
+                </p>
+              </AlertDescription>
+            </Alert>
+          )}
+
+          {/* Reinstatement used — cannot reinstate again */}
+          {isInactive && reinstatementUsed && (
+            <Alert variant="destructive" className="border-destructive/50">
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription className="font-medium">
+                This package has already used its one-time reinstatement and cannot be reinstated again.
+              </AlertDescription>
+            </Alert>
+          )}
+
           {error && (
             <Alert variant="destructive" className="border-destructive/50">
               <AlertCircle className="h-4 w-4" />
@@ -207,12 +288,16 @@ const ProcessPaymentModal = ({
           {success && !error && (
             <Alert className="border-green-500/50 bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-300">
               <CheckCircle className="h-4 w-4" />
-              <AlertDescription>Payment processed successfully!</AlertDescription>
+              <AlertDescription>
+                {isInactive
+                  ? 'Package reinstated successfully! The package is now active.'
+                  : 'Payment processed successfully!'}
+              </AlertDescription>
             </Alert>
           )}
 
           {/* Fully Paid Status */}
-          {isFullyPaid && !hasPendingInvoice && (
+          {isFullyPaid && !hasPendingInvoice && !success && (
             <Alert className="border-green-500/50 bg-green-50 dark:bg-green-950/30 text-green-700 dark:text-green-300">
               <CheckCircle className="h-4 w-4" />
               <AlertDescription>
@@ -225,7 +310,7 @@ const ProcessPaymentModal = ({
           )}
 
           {/* No Pending Invoice Status */}
-          {!hasPendingInvoice && !isFullyPaid && !success && (
+          {!hasPendingInvoice && !isFullyPaid && !success && !isLapsed && !isInactive && (
             <Alert className="border-amber-500/50 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300">
               <AlertCircle className="h-4 w-4" />
               <AlertDescription>
@@ -234,43 +319,90 @@ const ProcessPaymentModal = ({
             </Alert>
           )}
 
-          {/* Pending Invoice Status */}
-          {hasPendingInvoice && (
-            <Alert className="border-amber-500/50 bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300">
-              <AlertDescription className="space-y-1">
-                <div className="flex justify-between items-center">
-                  <span>
-                    Pending Invoice: <strong className="font-mono">{pendingInvoice.inv_number}</strong>
-                  </span>
-                  <span className="text-sm">
-                    Status: <span className="capitalize font-medium">{pendingInvoice.status}</span>
-                  </span>
-                </div>
-                <div className="flex justify-between items-center">
-                  <span className="text-sm text-muted-foreground">
-                    Amount Due: <strong>{formatCurrency(pendingInvoice.amount_due)}</strong>
-                  </span>
-                  {pendingInvoice.due_date && (
-                    <span className="text-xs text-muted-foreground">
-                      Due: {new Date(pendingInvoice.due_date).toLocaleDateString()}
-                    </span>
-                  )}
-                </div>
-              </AlertDescription>
-            </Alert>
+          {/* Overdue Breakdown */}
+          {unpaidInvoices.length > 0 && !success && !isLapsed && (
+            <div className="border border-border/50 rounded-lg p-4 bg-muted/30 dark:bg-muted/20">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
+                  Outstanding Overdue Balance
+                </h3>
+                <span className={`font-mono font-semibold text-sm ${
+                  totalOutstanding > 0 ? 'text-destructive' : 'text-foreground'
+                }`}>
+                  {formatCurrency(totalOutstanding)}
+                </span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-sm">
+                  <thead>
+                    <tr className="text-xs text-muted-foreground border-b border-border/50">
+                      <th className="text-left pb-2">Installment</th>
+                      <th className="text-left pb-2">Due Date</th>
+                      <th className="text-right pb-2">Amount Due</th>
+                      <th className="text-right pb-2">Amount Paid</th>
+                      <th className="text-right pb-2">Outstanding</th>
+                      <th className="text-center pb-2">Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border/50">
+                    {unpaidInvoices.map((inv) => {
+                      const outstanding = (Number(inv.amount_due) || 0) - (Number(inv.amount_paid) || 0)
+                      const isOverdue = inv.status === 'overdue' || Boolean(inv.is_overdue)
+                      return (
+                        <tr key={inv.id} className="group">
+                          <td className="py-2 font-mono text-xs">
+                            #{inv.installment_number}
+                          </td>
+                          <td className="py-2 text-xs">
+                            {inv.due_date ? new Date(inv.due_date).toLocaleDateString() : '—'}
+                            {isOverdue && <span className="text-red-500 ml-1 text-[10px]">(Overdue)</span>}
+                          </td>
+                          <td className="py-2 text-right text-xs tabular-nums">
+                            {formatCurrency(inv.amount_due)}
+                          </td>
+                          <td className="py-2 text-right text-xs tabular-nums text-muted-foreground">
+                            {formatCurrency(inv.amount_paid)}
+                          </td>
+                          <td className="py-2 text-right text-xs tabular-nums font-medium">
+                            {formatCurrency(outstanding)}
+                          </td>
+                          <td className="py-2 text-center">
+                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${statusBadgeVariant(inv.status)}`}>
+                              {inv.status?.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
+                            </span>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                    <tr className="bg-muted/50 border-t border-border/50">
+                      <td className="py-2 text-xs font-semibold text-muted-foreground text-right">
+                        Total Outstanding
+                      </td>
+                      <td className="py-2 text-right text-xs font-semibold tabular-nums text-destructive">
+                        {formatCurrency(totalOutstanding)}
+                      </td>
+                      <td className="py-2"></td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
           )}
 
           {/* Payment Form */}
-          {hasPendingInvoice && !success && (
+          {(hasPendingInvoice || isInactive) && !success && !isLapsed && (
             <div className="space-y-4">
-              <div className="bg-amber-50 dark:bg-amber-950/30 p-4 rounded-lg border border-amber-200 dark:border-amber-800/50">
-                <div className="flex items-center gap-2">
-                  <AlertCircle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
-                  <p className="text-sm text-amber-700 dark:text-amber-300 font-medium">
-                    Process payment for invoice: <strong className="font-mono">{pendingInvoice.inv_number}</strong>
-                  </p>
+              {isInactive && !reinstatementUsed && (
+                <div className="bg-amber-50 dark:bg-amber-950/30 p-4 rounded-lg border border-amber-200 dark:border-amber-800/50">
+                  <div className="flex items-center gap-2">
+                    <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                    <p className="text-sm text-amber-700 dark:text-amber-300 font-medium">
+                      Full outstanding balance required to reinstate:
+                      <strong className="font-mono">{formatCurrency(totalOutstanding)}</strong>
+                    </p>
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="space-y-4">
                 <div>
@@ -296,7 +428,7 @@ const ProcessPaymentModal = ({
                       }}
                       className="pl-8 h-11"
                       placeholder={`Enter amount (max: ${formatCurrency(maxPaymentAmount)})`}
-                      disabled={isLoading}
+                      disabled={isLoading || isLapsed || (isInactive && reinstatementUsed)}
                     />
                   </div>
                   <div className="flex justify-between mt-1">
@@ -318,7 +450,7 @@ const ProcessPaymentModal = ({
                     onValueChange={(value: any) =>
                       setFormData({ ...formData, payment_method: value })
                     }
-                    disabled={isLoading}
+                    disabled={isLoading || isLapsed || (isInactive && reinstatementUsed)}
                   >
                     <SelectTrigger className="w-full mt-1.5 h-11">
                       <SelectValue placeholder="Select payment method" />
@@ -352,8 +484,8 @@ const ProcessPaymentModal = ({
                   </Select>
                 </div>
 
-                {(formData.payment_method === 'gcash' || 
-                  formData.payment_method === 'credit_card' || 
+                {(formData.payment_method === 'gcash' ||
+                  formData.payment_method === 'credit_card' ||
                   formData.payment_method === 'bank_transfer') && (
                   <div>
                     <Label htmlFor="reference_number" className="text-sm font-medium">
@@ -367,7 +499,7 @@ const ProcessPaymentModal = ({
                         setFormData({ ...formData, reference_number: e.target.value })
                       }
                       placeholder="Enter reference number"
-                      disabled={isLoading}
+                      disabled={isLoading || isLapsed || (isInactive && reinstatementUsed)}
                     />
                   </div>
                 )}
@@ -384,20 +516,32 @@ const ProcessPaymentModal = ({
                       setFormData({ ...formData, notes: e.target.value })
                     }
                     placeholder="Add any notes"
-                    disabled={isLoading}
+                    disabled={isLoading || isLapsed || (isInactive && reinstatementUsed)}
                   />
                 </div>
 
                 <div className="flex gap-3 pt-2">
                   <Button
                     onClick={handleProcessPayment}
-                    disabled={isLoading || !formData.amount_paid || parseFloat(formData.amount_paid) <= 0}
+                    disabled={
+                      isLoading ||
+                      isLapsed ||
+                      (isInactive && reinstatementUsed) ||
+                      !formData.amount_paid ||
+                      parseFloat(formData.amount_paid) <= 0 ||
+                      (isInactive && parseFloat(formData.amount_paid) < totalOutstanding - 0.009)
+                    }
                     className="flex-1 h-11 bg-green-600 hover:bg-green-700 dark:bg-green-600 dark:hover:bg-green-700 text-white"
                   >
                     {isLoading ? (
                       <>
                         <LoaderPinwheel className="h-4 w-4 mr-2 animate-spin" />
                         Processing...
+                      </>
+                    ) : isInactive ? (
+                      <>
+                        <RotateCcw className="h-4 w-4 mr-2" />
+                        Reinstate Package
                       </>
                     ) : (
                       <>
