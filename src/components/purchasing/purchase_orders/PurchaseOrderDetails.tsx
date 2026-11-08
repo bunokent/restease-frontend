@@ -10,6 +10,17 @@ import {
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   ChevronDown,
@@ -40,6 +51,7 @@ import {
   Download,
   Eye,
   MoreHorizontal,
+  Loader2,
 } from "lucide-react"
 import type {
   Invoice,
@@ -51,7 +63,8 @@ import type { Employee } from "@/types/hris.type"
 import type { CashDisbursementRequest } from "@/types/requisition.type"
 import { useAuth } from "@/contexts/AuthContext.tsx"
 import { CreateDeliveryFormDialog } from "@/components/purchasing/deliveries/CreateDeliveryFormDialog"
-import { downloadPurchaseOrderPdf } from "@/services/purchasing.service"
+import { cancelPO, downloadPurchaseOrderPdf } from "@/services/purchasing.service"
+import type { AxiosError } from "axios"
 import { toast } from "sonner"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
@@ -153,6 +166,10 @@ export function PurchaseOrderDetails({
   const [openEditDisbursement, setOpenEditDisbursement] = useState(false)
   const [openCreateDisbursement, setOpenCreateDisbursement] = useState(false)
 
+  const [openCancelPO, setOpenCancelPO] = useState(false)
+  const [cancelConfirm, setCancelConfirm] = useState("")
+  const [isCancelling, setIsCancelling] = useState(false)
+
   const [viewPayment, setViewPayment] = useState<PaymentPurchase | null>(null)
   const [viewInvoiceId, setViewInvoiceId] = useState<string | null>(null)
 
@@ -170,6 +187,28 @@ export function PurchaseOrderDetails({
       toast.error("Failed to download purchase order PDF")
     } finally {
       setIsDownloading(false)
+    }
+  }
+
+  const handleCancelPO = async () => {
+    if (cancelConfirm.trim().toUpperCase() !== "CONFIRM") return
+
+    try {
+      setIsCancelling(true)
+      const response = await cancelPO(PO.id)
+      toast.success(response?.message ?? "Purchase order cancelled.")
+      setOpenCancelPO(false)
+      setCancelConfirm("")
+      setPO((prev) => ({ ...prev, status: "cancelled" }))
+      refresh()
+    } catch (error) {
+      const axiosError = error as AxiosError<{ message?: string }>
+      toast.error(
+        axiosError.response?.data?.message ??
+          "Failed to cancel the purchase order."
+      )
+    } finally {
+      setIsCancelling(false)
     }
   }
 
@@ -337,10 +376,13 @@ export function PurchaseOrderDetails({
     )
 
   // A purchase order is globally "short" when any of its lines was closed with
-  // a shortfall (fulfillment_status = cancelled_remaining).
-  const isShort = sortedItems.some(
-    (item) => item.fulfillment_status === "cancelled_remaining"
-  )
+  // a shortfall (fulfillment_status = cancelled_remaining). A cancelled order is
+  // not short - every line was intentionally released, so the badge is hidden.
+  const isShort =
+    status !== "cancelled" &&
+    sortedItems.some(
+      (item) => item.fulfillment_status === "cancelled_remaining"
+    )
 
   const roleSegment =
     user?.active_role === "property_custodian" ? "pc" : user?.active_role
@@ -365,6 +407,14 @@ export function PurchaseOrderDetails({
     status === "approved" &&
     PO.payment_terms === "on_purchase" &&
     isPropertyCustodian
+
+  // A whole order can only be cancelled while it is still open for ordering
+  // (pending/approved) and nothing has been delivered against it. Only the
+  // property custodian cancels; admins only review.
+  const canCancelPO =
+    isPropertyCustodian &&
+    (status === "pending" || status === "approved") &&
+    deliveries.length === 0
 
   return (
     <div className="space-y-6">
@@ -534,6 +584,19 @@ export function PurchaseOrderDetails({
                 >
                   <Wallet className="h-4 w-4" />
                   Request Cash Disbursement
+                </Button>
+              )}
+
+              {canCancelPO && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setOpenCancelPO(true)}
+                  className="cursor-pointer gap-1.5 text-destructive shadow-sm transition-all hover:bg-destructive/10 hover:text-destructive active:scale-[0.98]"
+                >
+                  <Ban className="h-4 w-4" />
+                  Cancel PO
                 </Button>
               )}
 
@@ -1509,6 +1572,73 @@ export function PurchaseOrderDetails({
         invoiceId={viewInvoiceId}
         onSuccess={refresh}
       />
+
+      {/* ─── Cancel whole PO confirmation ─── */}
+      <AlertDialog
+        open={openCancelPO}
+        onOpenChange={(open) => {
+          if (isCancelling) return
+          setOpenCancelPO(open)
+          if (!open) setCancelConfirm("")
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancel purchase order?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This cancels <strong>{PO.po_number}</strong> and returns every
+              linked request to the request pool so it can be ordered again. The
+              admin will be notified. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">
+              Type <span className="font-mono font-semibold">CONFIRM</span> to
+              continue.
+            </p>
+            <Input
+              value={cancelConfirm}
+              onChange={(e) => setCancelConfirm(e.target.value)}
+              placeholder="CONFIRM"
+              autoComplete="off"
+              disabled={isCancelling}
+            />
+          </div>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              className="cursor-pointer"
+              disabled={isCancelling}
+            >
+              Keep order
+            </AlertDialogCancel>
+
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault()
+                void handleCancelPO()
+              }}
+              disabled={
+                isCancelling || cancelConfirm.trim().toUpperCase() !== "CONFIRM"
+              }
+              className="cursor-pointer bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {isCancelling ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Cancelling…
+                </>
+              ) : (
+                <>
+                  <Ban className="mr-2 h-4 w-4" />
+                  Cancel purchase order
+                </>
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
