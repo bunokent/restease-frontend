@@ -65,7 +65,7 @@ export interface ClientPackage {
      */
     casket_id?: number | null;
     quantity: number;
-    status: 'active' | 'suspended' | 'transferred' | 'ready_for_use'| 'subject_for_approval' | 'used';
+    status: 'active' | 'suspended' | 'transferred' | 'ready_for_use'| 'subject_for_approval' | 'used' | 'inactive' | 'lapsed';
     casket?: Casket | null;
     service_package?: ServicePackage;
     details?: ClientPackageDetail[];
@@ -90,6 +90,14 @@ export interface ClientPackageDetail {
     client_package?: ClientPackage;
     beneficiary?: Beneficiary | null;
     payment_invoices?: PaymentInvoice[];
+
+    // Reinstatement / overdue tracking
+    reinstatement_used?: boolean;
+    consecutive_overdue_months?: number;
+    first_inactivation_date?: string | null;
+    reinstatement_date?: string | null;
+    lapse_date?: string | null;
+    lapse_reason?: string | null;
 
     // Derived fields from backend
     payment_progress?: number;

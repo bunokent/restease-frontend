@@ -14,6 +14,7 @@ import {
   Loader2,
   ChevronLeft,
   ChevronRight,
+  AlertTriangle,
 } from "lucide-react"
 import type { Client, ClientPagination } from "@/types/plan.type"
 import {
@@ -73,9 +74,28 @@ const getClientRowData = (client: Client) => {
     client.packages?.filter(
       (p) => p.status === "active" || p.status === "ready_for_use"
     ).length ?? 0
+  const overduePackages = countOverduePackages(client)
   const fullName =
     formatPersonNameWithInitial(client) || "Unnamed Client"
-  return { age, totalPackages, activePackages, fullName }
+  return { age, totalPackages, activePackages, overduePackages, fullName }
+}
+
+/** Count packages that have at least one unpaid invoice past its due date. */
+const countOverduePackages = (client: Client): number => {
+  if (!client.packages) return 0
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+  return client.packages.filter((pkg) => {
+    const detail = pkg.details?.[0]
+    if (!detail?.payment_invoices) return false
+    return detail.payment_invoices.some((inv) => {
+      if (inv.status === 'paid' || inv.status === 'cancelled') return false
+      if (!inv.due_date) return false
+      const due = new Date(inv.due_date)
+      due.setHours(0, 0, 0, 0)
+      return due < today
+    })
+  }).length
 }
 
 /* ---------- Main component ---------- */
@@ -288,7 +308,7 @@ const ClientTableList = ({
 
               <TableBody>
                 {data.map((client) => {
-                  const { age, totalPackages, activePackages, fullName } =
+                  const { age, totalPackages, activePackages, overduePackages, fullName } =
                     getClientRowData(client)
                   const status = client.status || "inactive"
                   const hasActivePackage = activePackages > 0
@@ -325,6 +345,16 @@ const ClientTableList = ({
                           <div className="min-w-0">
                             <p className="truncate text-sm font-medium">
                               {fullName}
+                              {overduePackages > 0 && (
+                                <Badge
+                                  variant="destructive"
+                                  className="ml-1 text-[10px] px-1.5 py-0"
+                                >
+                                  <AlertTriangle className="h-3 w-3 shrink-0 mr-0.5" />
+                                  OVERDUE
+                                  {overduePackages > 1 && ` ×${overduePackages}`}
+                                </Badge>
+                              )}
                             </p>
                             <p className="truncate text-xs capitalize text-muted-foreground">
                               {capitalize(client.civil_status)} ·{" "}
