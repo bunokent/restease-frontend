@@ -275,7 +275,16 @@ const FuneralCaseDetails = () => {
                 toast.error("Failed to approve case")
             }
         } catch (error) {
-            const axiosError = error as AxiosError<{ message?: string }>
+            const axiosError = error as AxiosError<{ message?: string; errors?: Record<string, string[]> }>
+
+            // Handle validation errors (422)
+            const backendErrors = axiosError.response?.data?.errors ?? axiosError.response?.data
+            if (backendErrors && typeof backendErrors === 'object' && !Array.isArray(backendErrors)) {
+                const firstError = Object.values(backendErrors)[0]?.[0]
+                toast.error(firstError ?? "Validation failed")
+                return
+            }
+
             toast.error(axiosError.response?.data?.message ?? "Failed to approve case")
         } finally {
             setApproving(false)
