@@ -44,10 +44,14 @@ function FieldFeedback({ error, hint }: { error?: string; hint?: string }) {
 
 /**
  * Create a cash return: the unused cash left on a disbursement, handed back to
- * the administrator. The amount may not exceed the disbursement's balance.
+ * the administrator. The amount may not exceed what is still returnable — the
+ * balance minus anything already handed back but not yet received.
  */
 const CashReturnForm = ({ open, setOpen, disbursement, onSuccess }: Props) => {
-  const balance = Number(disbursement.balance ?? 0)
+  const balance = Number(
+    disbursement.returnable_balance ?? disbursement.balance ?? 0
+  )
+  const pendingReturn = Number(disbursement.pending_return_amount ?? 0)
 
   const [amount, setAmount] = useState("")
   const [remarks, setRemarks] = useState("")
@@ -145,6 +149,11 @@ const CashReturnForm = ({ open, setOpen, disbursement, onSuccess }: Props) => {
             <p className="mt-1 font-mono text-3xl font-bold tracking-tight tabular-nums">
               {money(balance)}
             </p>
+            {pendingReturn > 0 && (
+              <p className="mt-1 text-xs font-medium text-amber-600 dark:text-amber-400">
+                {money(pendingReturn)} already returned, awaiting receipt.
+              </p>
+            )}
             <p className="mt-1.5 line-clamp-2 text-sm leading-snug text-muted-foreground">
               {disbursement.purpose}
             </p>

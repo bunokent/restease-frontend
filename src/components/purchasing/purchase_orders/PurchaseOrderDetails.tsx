@@ -10,10 +10,20 @@ import {
 } from "@/components/ui/table"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import {
   ChevronDown,
-  ChevronRight,
   ChevronUp,
   Building2,
   CalendarIcon,
@@ -40,6 +50,7 @@ import {
   Download,
   Eye,
   MoreHorizontal,
+  Loader2,
 } from "lucide-react"
 import type {
   Invoice,
@@ -51,7 +62,8 @@ import type { Employee } from "@/types/hris.type"
 import type { CashDisbursementRequest } from "@/types/requisition.type"
 import { useAuth } from "@/contexts/AuthContext.tsx"
 import { CreateDeliveryFormDialog } from "@/components/purchasing/deliveries/CreateDeliveryFormDialog"
-import { downloadPurchaseOrderPdf } from "@/services/purchasing.service"
+import { cancelPO, downloadPurchaseOrderPdf } from "@/services/purchasing.service"
+import type { AxiosError } from "axios"
 import { toast } from "sonner"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
@@ -59,6 +71,7 @@ import { Link, useRevalidator } from "react-router-dom"
 import PurchaseOrderUpdates from "./PurchaseOrderUpdates"
 import PurchaseOrderDisbursements from "./PurchaseOrderDisbursements"
 import PurchaseOrderDeliveriesTable from "./PurchaseOrderDeliveriesTable"
+import PurchaseOrderOnPurchaseDeliveriesTable from "./PurchaseOrderOnPurchaseDeliveriesTable"
 import PurchaseOrderDisbursementViewDialog from "./PurchaseOrderDisbursementViewDialog"
 import PurchaseOrderDisbursementUpdateDialog from "./PurchaseOrderDisbursementUpdateDialog"
 import CreatePurchaseOrderDisbursementDialog from "./CreatePurchaseOrderDisbursementDialog"
@@ -153,6 +166,10 @@ export function PurchaseOrderDetails({
   const [openEditDisbursement, setOpenEditDisbursement] = useState(false)
   const [openCreateDisbursement, setOpenCreateDisbursement] = useState(false)
 
+  const [openCancelPO, setOpenCancelPO] = useState(false)
+  const [cancelConfirm, setCancelConfirm] = useState("")
+  const [isCancelling, setIsCancelling] = useState(false)
+
   const [viewPayment, setViewPayment] = useState<PaymentPurchase | null>(null)
   const [viewInvoiceId, setViewInvoiceId] = useState<string | null>(null)
 
@@ -170,6 +187,28 @@ export function PurchaseOrderDetails({
       toast.error("Failed to download purchase order PDF")
     } finally {
       setIsDownloading(false)
+    }
+  }
+
+  const handleCancelPO = async () => {
+    if (cancelConfirm.trim().toUpperCase() !== "CONFIRM") return
+
+    try {
+      setIsCancelling(true)
+      const response = await cancelPO(PO.id)
+      toast.success(response?.message ?? "Purchase order cancelled.")
+      setOpenCancelPO(false)
+      setCancelConfirm("")
+      setPO((prev) => ({ ...prev, status: "cancelled" }))
+      refresh()
+    } catch (error) {
+      const axiosError = error as AxiosError<{ message?: string }>
+      toast.error(
+        axiosError.response?.data?.message ??
+          "Failed to cancel the purchase order."
+      )
+    } finally {
+      setIsCancelling(false)
     }
   }
 
@@ -317,17 +356,6 @@ export function PurchaseOrderDetails({
   // presented together in a single paginated table.
   const showCombinedDeliveries = isNet && deliveries.length > 0
 
-  // Pay-on-purchase orders are normally fulfilled by a single delivery, so it
-  // is surfaced in the hero banner instead of a separate list.
-  const onPurchaseDelivery =
-    isOnPurchase && deliveries.length === 1 ? deliveries[0] : null
-  const onPurchaseDeliveryLabel = onPurchaseDelivery
-    ? onPurchaseDelivery.delivery_source === "in_house"
-      ? [onPurchaseDelivery.rider?.f_name, onPurchaseDelivery.rider?.l_name]
-          .filter(Boolean)
-          .join(" ") || "In-House Delivery"
-      : (onPurchaseDelivery.delivery_number ?? "Delivery")
-    : null
   const invoices = PO.invoices ?? []
   const isFullyPaid =
     isNet &&
@@ -337,10 +365,13 @@ export function PurchaseOrderDetails({
     )
 
   // A purchase order is globally "short" when any of its lines was closed with
-  // a shortfall (fulfillment_status = cancelled_remaining).
-  const isShort = sortedItems.some(
-    (item) => item.fulfillment_status === "cancelled_remaining"
-  )
+  // a shortfall (fulfillment_status = cancelled_remaining). A cancelled order is
+  // not short - every line was intentionally released, so the badge is hidden.
+  const isShort =
+    status !== "cancelled" &&
+    sortedItems.some(
+      (item) => item.fulfillment_status === "cancelled_remaining"
+    )
 
   const roleSegment =
     user?.active_role === "property_custodian" ? "pc" : user?.active_role
@@ -365,6 +396,14 @@ export function PurchaseOrderDetails({
     status === "approved" &&
     PO.payment_terms === "on_purchase" &&
     isPropertyCustodian
+
+  // A whole order can only be cancelled while it is still open for ordering
+  // (pending/approved) and nothing has been delivered against it. Only the
+  // property custodian cancels; admins only review.
+  const canCancelPO =
+    isPropertyCustodian &&
+    (status === "pending" || status === "approved") &&
+    deliveries.length === 0
 
   return (
     <div className="space-y-6">
@@ -434,62 +473,36 @@ export function PurchaseOrderDetails({
               )}
             </div>
 
-            {(onPurchaseDelivery ||
-              (isOnPurchase && paymentRecords.length > 0)) && (
+            {isOnPurchase && paymentRecords.length > 0 && (
               <div className="flex flex-wrap gap-2.5 pt-1">
-                {onPurchaseDelivery && (
-                  <Link
-                    to={`/${roleSegment}/deliveries/${onPurchaseDelivery.id}`}
-                    className="group flex min-w-[210px] items-center gap-3 rounded-xl border border-sky-500/30 bg-gradient-to-r from-sky-500/10 via-sky-500/5 to-transparent px-4 py-3 shadow-sm transition-all hover:border-sky-500/50 hover:from-sky-500/20 hover:shadow-md active:scale-[0.99]"
-                  >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/15 text-sky-600 ring-1 ring-sky-500/25 dark:text-sky-400">
-                      <Truck className="h-4 w-4" />
+                <button
+                  type="button"
+                  onClick={() => setViewPayment(paymentRecords[0])}
+                  className="group flex min-w-[210px] cursor-pointer items-center gap-3 rounded-xl border border-emerald-500/30 bg-gradient-to-r from-emerald-500/10 via-emerald-500/5 to-transparent px-4 py-3 text-left shadow-sm transition-all hover:border-emerald-500/50 hover:from-emerald-500/20 hover:shadow-md active:scale-[0.99]"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 ring-1 ring-emerald-500/25 dark:text-emerald-400">
+                    <Receipt className="h-4 w-4" />
+                  </span>
+                  <span className="flex min-w-0 flex-col leading-tight">
+                    <span className="text-[10px] font-semibold tracking-wider text-emerald-700/70 uppercase dark:text-emerald-400/70">
+                      Payment
                     </span>
-                    <span className="flex min-w-0 flex-col leading-tight">
-                      <span className="text-[10px] font-semibold tracking-wider text-sky-700/70 uppercase dark:text-sky-400/70">
-                        Delivery
-                      </span>
-                      <span className="truncate font-mono text-sm font-semibold">
-                        {onPurchaseDeliveryLabel}
-                      </span>
-                      <span className="truncate text-[11px] text-muted-foreground">
-                        {formatDateTime(onPurchaseDelivery.delivered_at)}
-                      </span>
+                    <span className="text-sm font-semibold tabular-nums">
+                      {formatCurrency(
+                        Number(paymentRecords[0].amount_paid) || 0
+                      )}
                     </span>
-                    <ChevronRight className="ml-1 h-4 w-4 shrink-0 text-muted-foreground/60 transition-transform group-hover:translate-x-0.5 group-hover:text-sky-600 dark:group-hover:text-sky-400" />
-                  </Link>
-                )}
-
-                {isOnPurchase && paymentRecords.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setViewPayment(paymentRecords[0])}
-                    className="group flex min-w-[210px] cursor-pointer items-center gap-3 rounded-xl border border-emerald-500/30 bg-gradient-to-r from-emerald-500/10 via-emerald-500/5 to-transparent px-4 py-3 text-left shadow-sm transition-all hover:border-emerald-500/50 hover:from-emerald-500/20 hover:shadow-md active:scale-[0.99]"
-                  >
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-600 ring-1 ring-emerald-500/25 dark:text-emerald-400">
-                      <Receipt className="h-4 w-4" />
+                    <span className="truncate text-[11px] text-muted-foreground">
+                      {paymentRecords[0].paid_at
+                        ? format(
+                            new Date(paymentRecords[0].paid_at),
+                            "MMM d, yyyy"
+                          )
+                        : "Recorded"}
                     </span>
-                    <span className="flex min-w-0 flex-col leading-tight">
-                      <span className="text-[10px] font-semibold tracking-wider text-emerald-700/70 uppercase dark:text-emerald-400/70">
-                        Payment
-                      </span>
-                      <span className="text-sm font-semibold tabular-nums">
-                        {formatCurrency(
-                          Number(paymentRecords[0].amount_paid) || 0
-                        )}
-                      </span>
-                      <span className="truncate text-[11px] text-muted-foreground">
-                        {paymentRecords[0].paid_at
-                          ? format(
-                              new Date(paymentRecords[0].paid_at),
-                              "MMM d, yyyy"
-                            )
-                          : "Recorded"}
-                      </span>
-                    </span>
-                    <Eye className="ml-1 h-4 w-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-emerald-600 dark:group-hover:text-emerald-400" />
-                  </button>
-                )}
+                  </span>
+                  <Eye className="ml-1 h-4 w-4 shrink-0 text-muted-foreground/60 transition-colors group-hover:text-emerald-600 dark:group-hover:text-emerald-400" />
+                </button>
               </div>
             )}
           </div>
@@ -534,6 +547,19 @@ export function PurchaseOrderDetails({
                 >
                   <Wallet className="h-4 w-4" />
                   Request Cash Disbursement
+                </Button>
+              )}
+
+              {canCancelPO && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setOpenCancelPO(true)}
+                  className="cursor-pointer gap-1.5 text-destructive shadow-sm transition-all hover:bg-destructive/10 hover:text-destructive active:scale-[0.98]"
+                >
+                  <Ban className="h-4 w-4" />
+                  Cancel PO
                 </Button>
               )}
 
@@ -1120,16 +1146,11 @@ export function PurchaseOrderDetails({
           </Card>
         </div>
 
-        {!onPurchaseDelivery && (
         <div>
           <div className="mb-4 flex items-baseline justify-between">
             <h2 className="flex items-center gap-2 text-lg font-semibold tracking-tight">
               <Truck className="h-4 w-4 text-muted-foreground" />
-              {showCombinedDeliveries
-                ? "Deliveries & Invoices"
-                : isOnPurchase
-                  ? "Delivery"
-                  : "Deliveries"}
+              {showCombinedDeliveries ? "Deliveries & Invoices" : "Deliveries"}
             </h2>
             <span className="text-xs text-muted-foreground">
               {deliveries.length}
@@ -1143,62 +1164,66 @@ export function PurchaseOrderDetails({
               roleSegment={roleSegment}
               onViewInvoice={setViewInvoiceId}
             />
+          ) : isOnPurchase ? (
+            <PurchaseOrderOnPurchaseDeliveriesTable
+              deliveries={deliveries}
+              roleSegment={roleSegment}
+            />
           ) : (
-          <Card className="gap-0 overflow-hidden py-0">
-            <CardContent className="p-0">
-              {deliveries.length === 0 ? (
-                <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
-                  <div className="mb-3 rounded-full bg-muted p-3">
-                    <Truck className="h-5 w-5 text-muted-foreground" />
+            <Card className="gap-0 overflow-hidden py-0">
+              <CardContent className="p-0">
+                {deliveries.length === 0 ? (
+                  <div className="flex flex-col items-center justify-center px-4 py-10 text-center">
+                    <div className="mb-3 rounded-full bg-muted p-3">
+                      <Truck className="h-5 w-5 text-muted-foreground" />
+                    </div>
+                    <p className="text-sm font-medium text-foreground">
+                      No deliveries yet
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Create one from the header above.
+                    </p>
                   </div>
-                  <p className="text-sm font-medium text-foreground">
-                    No deliveries yet
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    Create one from the header above.
-                  </p>
-                </div>
-              ) : (
-                <div className="divide-y divide-border">
-                  {deliveries.map((delivery) => {
-                    const isInHouse = delivery.delivery_source === "in_house"
-                    const rider = delivery.rider
-                    const riderName = rider
-                      ? [rider.f_name, rider.l_name].filter(Boolean).join(" ")
-                      : null
+                ) : (
+                  <div className="divide-y divide-border">
+                    {deliveries.map((delivery) => {
+                      const isInHouse = delivery.delivery_source === "in_house"
+                      const rider = delivery.rider
+                      const riderName = rider
+                        ? [rider.f_name, rider.l_name].filter(Boolean).join(" ")
+                        : null
 
-                    return (
-                      <Link
-                        key={delivery.id}
-                        to={`/${roleSegment}/deliveries/${delivery.id}`}
-                        className="block px-4 py-3 transition-colors hover:bg-muted/40"
-                      >
-                        <div className="font-mono text-sm font-semibold">
-                          {isInHouse
-                            ? (riderName ?? "In-House Delivery")
-                            : (delivery.delivery_number ?? "—")}
-                        </div>
-                        {isInHouse && rider?.code ? (
-                          <div className="mt-0.5 text-xs text-muted-foreground">
-                            Rider Code: {rider.code}
+                      return (
+                        <Link
+                          key={delivery.id}
+                          to={`/${roleSegment}/deliveries/${delivery.id}`}
+                          className="block px-4 py-3 transition-colors hover:bg-muted/40"
+                        >
+                          <div className="font-mono text-sm font-semibold">
+                            {isInHouse
+                              ? (riderName ?? "In-House Delivery")
+                              : (delivery.delivery_number ?? "—")}
                           </div>
-                        ) : null}
-                        <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
-                          <ClockIcon className="h-3 w-3 shrink-0" />
-                          <span className="truncate">
-                            {formatDateTime(delivery.delivered_at)}
-                          </span>
-                        </div>
-                      </Link>
-                    )
-                  })}
-                </div>
-              )}
-            </CardContent>
-          </Card>
+                          {isInHouse && rider?.code ? (
+                            <div className="mt-0.5 text-xs text-muted-foreground">
+                              Rider Code: {rider.code}
+                            </div>
+                          ) : null}
+                          <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+                            <ClockIcon className="h-3 w-3 shrink-0" />
+                            <span className="truncate">
+                              {formatDateTime(delivery.delivered_at)}
+                            </span>
+                          </div>
+                        </Link>
+                      )
+                    })}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
           )}
         </div>
-        )}
       </div>
 
       {/* ─── Invoices / Payment Records ─── */}
@@ -1509,6 +1534,73 @@ export function PurchaseOrderDetails({
         invoiceId={viewInvoiceId}
         onSuccess={refresh}
       />
+
+      {/* ─── Cancel whole PO confirmation ─── */}
+      <AlertDialog
+        open={openCancelPO}
+        onOpenChange={(open) => {
+          if (isCancelling) return
+          setOpenCancelPO(open)
+          if (!open) setCancelConfirm("")
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancel purchase order?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This cancels <strong>{PO.po_number}</strong> and returns every
+              linked request to the request pool so it can be ordered again. The
+              admin will be notified. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          <div className="space-y-2">
+            <p className="text-sm text-muted-foreground">
+              Type <span className="font-mono font-semibold">CONFIRM</span> to
+              continue.
+            </p>
+            <Input
+              value={cancelConfirm}
+              onChange={(e) => setCancelConfirm(e.target.value)}
+              placeholder="CONFIRM"
+              autoComplete="off"
+              disabled={isCancelling}
+            />
+          </div>
+
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              className="cursor-pointer"
+              disabled={isCancelling}
+            >
+              Keep order
+            </AlertDialogCancel>
+
+            <AlertDialogAction
+              onClick={(e) => {
+                e.preventDefault()
+                void handleCancelPO()
+              }}
+              disabled={
+                isCancelling || cancelConfirm.trim().toUpperCase() !== "CONFIRM"
+              }
+              className="cursor-pointer bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {isCancelling ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Cancelling…
+                </>
+              ) : (
+                <>
+                  <Ban className="mr-2 h-4 w-4" />
+                  Cancel purchase order
+                </>
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

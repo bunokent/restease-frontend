@@ -508,6 +508,22 @@ export const cancelRemainingPurchaseItem = async (
   }
 }
 
+/**
+ * Cancel a whole purchase order that has not been delivered against yet. Every
+ * linked request returns to the request pool.
+ */
+export const cancelPO = async (id: PurchaseOrder["id"]) => {
+  try {
+    const response = await api.post(`api/purchase-orders/${id}/cancel`)
+
+    if (response.status === 200) {
+      return response.data
+    }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
 export const getReceipt = async (id: string) => {
   try {
     const response = await api.get(`api/purchase-orders/${id}/receipt`, {

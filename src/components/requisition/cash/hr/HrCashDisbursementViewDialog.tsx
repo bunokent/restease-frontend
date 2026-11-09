@@ -136,8 +136,10 @@ const HrCashDisbursementViewDialog = ({
   const canCancel = isOwner && (isPending || isReturned)
   const canEdit = isOwner && (isPending || isReturned)
   const canDownloadForm = !!request.form_generated_at
-  // Unused cash can be returned while the disbursement still has a balance.
-  const hasBalance = Number(request.balance ?? 0) > 0
+  // Unused cash can be returned while the disbursement still has a returnable
+  // balance — the balance minus anything already handed back awaiting receipt.
+  const hasBalance =
+    Number(request.returnable_balance ?? request.balance ?? 0) > 0
   const isPayrollCategory =
     request.expense_category.trim().toLowerCase() === "payroll"
   const payrollPeriodId = request.payroll_period_id

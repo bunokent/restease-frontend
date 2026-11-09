@@ -47,7 +47,14 @@ export const poIndexLoader = async ({ url }: LoaderFunctionArgs) => {
   }
 }
 
-const tabs = ["pending", "approved", "declined", "completed", "all"]
+const tabs = [
+  "pending",
+  "approved",
+  "declined",
+  "completed",
+  "cancelled",
+  "all",
+]
 
 const Index = () => {
   const data = useLoaderData<PurchaseOrderPagination>()
