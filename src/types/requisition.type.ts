@@ -471,6 +471,14 @@ export interface CashDisbursementRequest {
     requested_amount: number | string;
     /** Remaining unspent amount, drawn down as payments are recorded. */
     balance: number | string;
+    /**
+     * Cash handed back but not yet confirmed received by the administrator.
+     * Reserved against the balance, so it does not reduce `balance` until the
+     * admin confirms receipt.
+     */
+    pending_return_amount?: number | string;
+    /** `balance` minus `pending_return_amount` — the cash still returnable. */
+    returnable_balance?: number | string;
     required_disbursement_date: string;
     payment_method: PaymentMethod;
     supporting_document_path: string | null;
