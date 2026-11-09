@@ -10,6 +10,7 @@ import DesignerAnnouncement from "@/pages/roles/designer/Announcement.tsx";
 import DesignerJobs from "@/pages/roles/designer/Jobs.tsx"
 import DesignerHistory from "@/pages/roles/designer/History.tsx"
 import DesignerNotification from "@/pages/roles/designer/Notification.tsx"
+import DesignerProfile from "@/pages/roles/designer/Profile.tsx"
 import {
   fetchDesignerDashboard,
   fetchDesignerHistory,
@@ -63,6 +64,7 @@ export const designerRoutes: RouteObject = {
         { path: "job-orders", Component: DesignerJobs, loader: designerJobsLoader },
         { path: "history", Component: DesignerHistory, loader: designerHistoryLoader },
         { path: "settings", Component: DesignerSettings },
+        { path: "profile", Component: DesignerProfile },
         { path: "notifications", Component: DesignerNotification },
         { path: "announcement", Component: DesignerAnnouncement },
       ],

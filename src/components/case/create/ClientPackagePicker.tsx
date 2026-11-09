@@ -102,8 +102,8 @@ const ClientPackagePicker = ({
 }: Props) => {
   const selectedPackage = packages.find((p) => p.id === selectedPackageId)
   const selectedLabel = selectedPackage
-    ? `${selectedPackage.service_package?.name ?? "Package"}${
-        selectedPackage.package_no ? ` • ${selectedPackage.package_no}` : ""
+    ? `${selectedPackage.package_no ? `${selectedPackage.package_no} • ` : ""}${
+        selectedPackage.service_package?.name ?? "Package"
       }`
     : null
 
@@ -267,12 +267,12 @@ const ClientPackagePicker = ({
             <SelectContent>
               {packages.map((p) => (
                 <SelectItem key={p.id} value={p.id}>
-                  {p.service_package?.name ?? "Package"}
                   {p.package_no && (
-                    <span className="ml-1 font-mono text-[11px] text-muted-foreground">
-                      {p.package_no}
+                    <span className="mr-1 font-mono text-[11px] text-muted-foreground">
+                      {p.package_no} •
                     </span>
                   )}
+                  {p.service_package?.name ?? "Package"}
                 </SelectItem>
               ))}
             </SelectContent>

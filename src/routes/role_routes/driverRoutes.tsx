@@ -9,6 +9,7 @@ import DriverRequest from "@/pages/roles/driver/Request.tsx"
 import DriverAnnouncement from "@/pages/roles/driver/Announcement.tsx"
 import DriverHistory from "@/pages/roles/driver/History.tsx"
 import DriverNotifications from "@/pages/roles/driver/Notifications.tsx" 
+import DriverProfile from "@/pages/roles/driver/Profile.tsx"
 import { fetchDriverAssignments } from "@/services/case.service"
 
 export const driverRoutes: RouteObject = {
@@ -35,6 +36,10 @@ export const driverRoutes: RouteObject = {
         {
           path: "settings",
           Component: DriverSettings,
+        },
+        {
+          path: "profile",
+          Component: DriverProfile,
         },
         {
           path: "request",

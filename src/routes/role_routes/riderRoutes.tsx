@@ -9,6 +9,7 @@ import RiderHistory from "@/pages/roles/rider/History"
 import RiderTrip from "@/pages/roles/rider/Trip"
 import RiderRequest from "@/pages/roles/rider/Request" 
 import RiderAnnouncement from "@/pages/roles/rider/Announcement"
+import RiderProfile from "@/pages/roles/rider/Profile"
 import ErrorBoundary from "@/pages/errors/ErrorBoundary"
 
 export const riderRoutes: RouteObject = {
@@ -28,6 +29,7 @@ export const riderRoutes: RouteObject = {
         { path: "notifications", Component: RiderNotifications },
         { path: "history", Component: RiderHistory },
         { path: "settings", Component: RiderSettings },
+        { path: "profile", Component: RiderProfile },
       ],
     },
   ],
