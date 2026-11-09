@@ -1,0 +1,208 @@
+import { useEffect, useState } from "react"
+import { Link } from "react-router-dom"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import { Badge } from "@/components/ui/badge"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent } from "@/components/ui/card"
+import { ChevronLeft, ChevronRight, Eye, Truck } from "lucide-react"
+import { format } from "date-fns"
+import type { Delivery } from "@/types/purchasing.type"
+
+const PAGE_SIZE = 3
+
+interface Props {
+  deliveries: Delivery[]
+  roleSegment?: string | null
+}
+
+const formatDate = (value?: string | null) => {
+  if (!value) return "—"
+  try {
+    return format(new Date(value.replace(" ", "T")), "MMM d, yyyy · h:mm a")
+  } catch {
+    return value
+  }
+}
+
+const deliveryLabel = (delivery: Delivery) => {
+  const riderName = delivery.rider
+    ? [delivery.rider.f_name, delivery.rider.l_name].filter(Boolean).join(" ")
+    : null
+
+  if (delivery.delivery_source === "in_house" && riderName) {
+    return riderName
+  }
+
+  return delivery.delivery_number ?? "Delivery"
+}
+
+/**
+ * Pay-on-purchase orders are settled per delivery, so every delivery is listed
+ * below the purchase items in its own table. Paginated client-side at 3 rows per
+ * page.
+ */
+export default function PurchaseOrderOnPurchaseDeliveriesTable({
+  deliveries,
+  roleSegment,
+}: Props) {
+  const [page, setPage] = useState(1)
+
+  const totalPages = Math.max(1, Math.ceil(deliveries.length / PAGE_SIZE))
+  const safePage = Math.min(page, totalPages)
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages)
+  }, [page, totalPages])
+
+  const pageDeliveries = deliveries.slice(
+    (safePage - 1) * PAGE_SIZE,
+    safePage * PAGE_SIZE
+  )
+
+  const from = deliveries.length === 0 ? 0 : (safePage - 1) * PAGE_SIZE + 1
+  const to = Math.min(safePage * PAGE_SIZE, deliveries.length)
+
+  return (
+    <Card className="gap-0 overflow-hidden py-0">
+      <CardContent className="p-0">
+        <div className="overflow-x-auto">
+          <Table>
+            <TableHeader>
+              <TableRow className="bg-muted/50 hover:bg-muted/50">
+                <TableHead className="pl-6">Delivery</TableHead>
+                <TableHead>Source</TableHead>
+                <TableHead>Delivered At</TableHead>
+                <TableHead className="pr-6 text-right">Actions</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {pageDeliveries.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={4} className="h-40 text-center">
+                    <div className="flex flex-col items-center justify-center gap-3">
+                      <div className="rounded-full bg-muted p-3">
+                        <Truck
+                          className="h-5 w-5 text-muted-foreground"
+                          strokeWidth={1.5}
+                        />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-foreground">
+                          No deliveries yet
+                        </p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">
+                          Create one from the header above.
+                        </p>
+                      </div>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ) : (
+                pageDeliveries.map((delivery) => {
+                  const isInHouse = delivery.delivery_source === "in_house"
+                  const rider = delivery.rider
+
+                  return (
+                    <TableRow
+                      key={delivery.id}
+                      className="transition-colors hover:bg-muted/40"
+                    >
+                      <TableCell className="pl-6">
+                        <div className="flex items-center gap-3">
+                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-500/10 text-sky-600 dark:text-sky-400">
+                            <Truck className="h-4 w-4" />
+                          </div>
+                          <div className="min-w-0 leading-tight">
+                            <div className="font-mono text-sm font-semibold">
+                              {deliveryLabel(delivery)}
+                            </div>
+                            {isInHouse && rider?.code ? (
+                              <div className="mt-0.5 text-xs text-muted-foreground">
+                                Rider Code: {rider.code}
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+                      </TableCell>
+
+                      <TableCell>
+                        <Badge variant="outline" className="capitalize">
+                          {isInHouse ? "In-House" : "Supplier"}
+                        </Badge>
+                      </TableCell>
+
+                      <TableCell className="text-sm text-muted-foreground">
+                        {formatDate(delivery.delivered_at)}
+                      </TableCell>
+
+                      <TableCell className="pr-6 text-right">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          render={
+                            <Link
+                              to={`/${roleSegment}/deliveries/${delivery.id}`}
+                            />
+                          }
+                          className="cursor-pointer gap-1.5"
+                        >
+                          <Eye className="h-3.5 w-3.5" />
+                          View
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  )
+                })
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      </CardContent>
+
+      {deliveries.length > 0 && (
+        <div className="flex flex-col gap-3 border-t px-6 py-3 text-sm sm:flex-row sm:items-center sm:justify-between">
+          <span className="text-muted-foreground">
+            Showing {from}–{to} of {deliveries.length}
+          </span>
+
+          <div className="flex items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              className="cursor-pointer"
+              disabled={safePage <= 1}
+              onClick={() => setPage((current) => Math.max(1, current - 1))}
+            >
+              <ChevronLeft className="h-3.5 w-3.5" />
+              Previous
+            </Button>
+
+            <span className="text-muted-foreground">
+              Page {safePage} of {totalPages}
+            </span>
+
+            <Button
+              size="sm"
+              variant="outline"
+              className="cursor-pointer"
+              disabled={safePage >= totalPages}
+              onClick={() =>
+                setPage((current) => Math.min(totalPages, current + 1))
+              }
+            >
+              Next
+              <ChevronRight className="h-3.5 w-3.5" />
+            </Button>
+          </div>
+        </div>
+      )}
+    </Card>
+  )
+}
