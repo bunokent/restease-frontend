@@ -5,6 +5,7 @@ export const ROLE_ROUTES: Record<string, string> = {
   frontdesk: "/frontdesk",
   driver: "/driver",
   rider: "/rider",
+  embalmer: "/embalmer",
   painter: "/painter",
   designer: "/designer",
   carpenter: "/carpenter",

@@ -10,6 +10,7 @@ import PainterAnnouncement from "@/pages/roles/painter/Announcement.tsx";
 import PainterJobs from "@/pages/roles/painter/Jobs.tsx"
 import PainterHistory from "@/pages/roles/painter/History.tsx"
 import PainterNotification from "@/pages/roles/painter/Notification.tsx"
+import PainterProfile from "@/pages/roles/painter/Profile.tsx"
 import {
   fetchPainterDashboard,
   fetchPainterHistory,
@@ -63,6 +64,7 @@ export const painterRoutes: RouteObject = {
         { path: "job-orders", Component: PainterJobs, loader: painterJobsLoader },
         { path: "history", Component: PainterHistory, loader: painterHistoryLoader },
         { path: "settings", Component: PainterSettings },
+        { path: "profile", Component: PainterProfile },
         { path: "notifications", Component: PainterNotification },
         { path: "announcement", Component: PainterAnnouncement },
       ],

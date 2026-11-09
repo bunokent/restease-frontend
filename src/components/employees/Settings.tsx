@@ -211,8 +211,11 @@ export default function Settings() {
                 <SettingRow
                     icon={User}
                     label="Profile"
-                    description="View and edit your personal information"
-                    onClick={() => navigate("/settings/profile")}
+                    description="View your personal information"
+                    onClick={() => {
+                        const role = user?.active_role?.toLowerCase() || "driver";
+                        navigate(`/${role}/profile`);
+                    }}
                     right={<ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
                 />
 
