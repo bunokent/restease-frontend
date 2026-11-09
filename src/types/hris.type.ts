@@ -379,6 +379,11 @@ export interface PayrollPeriod {
   closed_at: string | null
   created_at?: string
   updated_at?: string
+  /**
+   * Released cash still on hand across every disbursed request for the period.
+   * Present on the payslip detail payload.
+   */
+  disbursement_available_balance?: number
 
   // relationships
   role?: PayRateRole
@@ -501,6 +506,11 @@ export interface PayrollPeriodDetails {
    * lifetime table below the payslips.
    */
   disbursement_requests?: PayrollDisbursementPagination
+  /**
+   * The total spendable balance across the period's disbursed disbursements —
+   * the pool payslips are settled from.
+   */
+  disbursement_available_balance?: number
 }
 
 /**

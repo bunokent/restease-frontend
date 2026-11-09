@@ -261,7 +261,8 @@ const PayrollPeriodDetails = () => {
   const totalNet = payslips.reduce((sum, p) => sum + Number(p.net_amount), 0)
 
   // A cash disbursement can be requested once every obligation (non-void)
-  // payslip is finalized and no active request has been raised yet.
+  // payslip is finalized. When cash has already been released, a further request
+  // is only needed while it does not yet cover the unpaid payslips.
   const disbursement = data.disbursement_request ?? null
   const nonVoidPayslips = payslips.filter((payslip) => payslip.status !== "void")
   // A received payslip is already locked, so "all finalized" also covers fully
@@ -272,16 +273,38 @@ const PayrollPeriodDetails = () => {
       (payslip) =>
         payslip.status === "finalized" || payslip.status === "received"
     )
-  // A disbursement can only be requested when there is actually cash to ask
-  // for — a fully zero-net period needs none and closes on its own.
-  const canRequestDisbursement =
-    !isClosed && allFinalized && !disbursement && totalNet > 0
   const disbursementStatus = disbursement
     ? cashStatusStyle(disbursement.status, "disbursement")
     : null
   // Payslips may only be marked received once the period's cash is actually
   // disbursed (the admin releases the funds).
   const disbursementDisbursed = !!disbursement?.disbursed_at
+  // The cash still on hand across every disbursed request for this period — a
+  // payslip can only be settled while its net pay fits inside this pool.
+  const disbursementAvailable = Number(data.disbursement_available_balance ?? 0)
+  const roundMoney = (value: number) => Math.round(value * 100) / 100
+  // The cash still owed to the workers: the net of every finalized (not yet
+  // received) payslip.
+  const outstandingNet = roundMoney(
+    payslips
+      .filter((payslip) => payslip.status === "finalized")
+      .reduce((sum, payslip) => sum + Number(payslip.net_amount), 0)
+  )
+  // An in-flight request (not yet released) already covers the shortfall, so no
+  // new one can be raised while it awaits the administrator.
+  const disbursementPending =
+    !!disbursement && !["disbursed", "completed"].includes(disbursement.status)
+  // A top-up request is only offered while the released cash cannot cover the
+  // outstanding payslips — never while the pool is already sufficient.
+  const disbursementShortfall = Math.max(
+    0,
+    roundMoney(outstandingNet - disbursementAvailable)
+  )
+  const canRequestDisbursement =
+    !isClosed &&
+    allFinalized &&
+    !disbursementPending &&
+    disbursementShortfall > 0
   // Only drafts can be finalized; received/finalized payslips must not be
   // re-processed (and keep the button hidden once everything is locked).
   const payslipsToFinalize = nonVoidPayslips.filter(
@@ -659,12 +682,19 @@ const PayrollPeriodDetails = () => {
                   const isFinalized = payslip.status === "finalized"
                   const isFinalizing = finalizingId === payslip.id
                   const isDownloading = downloadingId === payslip.id
-                  // A finalized payslip can be settled once the period's cash
-                  // is released — or straight away when it owes nothing (zero
-                  // net), so a fully zero-net period still closes automatically.
-                  const netIsZero = Number(payslip.net_amount) <= 0
+                  // A finalized payslip unlocks its row (form download) once the
+                  // period's cash is released — or straight away when it owes
+                  // nothing (zero net), so a fully zero-net period still closes
+                  // automatically.
+                  const netAmount = Number(payslip.net_amount)
+                  const netIsZero = netAmount <= 0
                   const canSettle =
                     isFinalized && (disbursementDisbursed || netIsZero)
+                  // Settling also needs the period's released cash to still
+                  // cover the net pay — otherwise the action is hidden.
+                  const canMarkReceived =
+                    isFinalized &&
+                    (netIsZero || netAmount <= disbursementAvailable)
                   const empName = payslip.employee
                     ? `${payslip.employee.f_name} ${payslip.employee.l_name}`.trim()
                     : "—"
@@ -742,18 +772,22 @@ const PayrollPeriodDetails = () => {
 
                           {canSettle && (
                             <>
-                              <Button
-                                size="icon"
-                                className="h-8 w-8 cursor-pointer"
-                                title="Mark as received"
-                                onClick={() => {
-                                  setReceivedDate(formatDateInput(new Date()))
-                                  setConfirmMarkReceived(payslip)
-                                }}
-                              >
-                                <Banknote className="h-4 w-4" />
-                                <span className="sr-only">Mark as received</span>
-                              </Button>
+                              {canMarkReceived && (
+                                <Button
+                                  size="icon"
+                                  className="h-8 w-8 cursor-pointer"
+                                  title="Mark as received"
+                                  onClick={() => {
+                                    setReceivedDate(formatDateInput(new Date()))
+                                    setConfirmMarkReceived(payslip)
+                                  }}
+                                >
+                                  <Banknote className="h-4 w-4" />
+                                  <span className="sr-only">
+                                    Mark as received
+                                  </span>
+                                </Button>
+                              )}
                               <Button
                                 size="sm"
                                 variant="outline"
@@ -806,7 +840,10 @@ const PayrollPeriodDetails = () => {
         open={openDisbursement}
         setOpen={setOpenDisbursement}
         period={period}
-        netTotal={totalNet}
+        amount={disbursementShortfall}
+        outstandingNet={outstandingNet}
+        availableBalance={disbursementAvailable}
+        topUp={!!disbursement}
         onSuccess={() => revalidator.revalidate()}
       />
 
