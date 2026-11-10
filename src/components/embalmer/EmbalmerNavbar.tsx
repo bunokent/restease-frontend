@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom"
 import { useAuth } from "@/contexts/AuthContext"
 import { useNotificationsContext } from "@/contexts/NotificationsContext"
-import { Home, FilePlus2, Bell, Settings } from "lucide-react"
+import { Home, FilePlus2, Bell, Settings, UserCheck } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 export default function EmbalmerNavbar() {
@@ -31,6 +31,11 @@ export default function EmbalmerNavbar() {
       name: "Settings",
       url: `/${role}/settings`,
       icon: Settings,
+    },
+    {
+      name: "Assigned Deceased",
+      url: `/${role}/assigned-deceased`,
+      icon: UserCheck,
     },
   ]
 

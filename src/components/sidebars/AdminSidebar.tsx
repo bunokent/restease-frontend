@@ -42,6 +42,7 @@ import {
   CreditCard,
   HandCoins,
   RotateCcw,
+  UserCheck,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -162,6 +163,13 @@ const sidebarGroups: SidebarNavGroup[] = [
         icon: <MapPin />,
         data: "body-retrievals",
         permission: AdminPermission.CAN_MANAGE_CASES,
+      },
+      {
+        name: "Embalmer Assignment",
+        url: "/admin/embalmer-assignment",
+        icon: <UserCheck />,
+        data: "embalmer-assignment",
+        permission: AdminPermission.CAN_MANAGE_ASSIGNMENT,
       },
       {
         name: "Announcements",

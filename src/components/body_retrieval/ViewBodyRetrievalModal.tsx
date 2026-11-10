@@ -266,6 +266,18 @@ const ViewBodyRetrievalModal = ({
                                 label="Informant Phone"
                                 value={profile?.phone_number}
                             />
+                            <Field label="Assigned Embalmer" value={
+                                profile?.embalmer
+                                    ? `${profile.embalmer.f_name} ${profile.embalmer.l_name}`
+                                    : "—"
+                            } />
+                            <Field
+                                label="Embalming Status"
+                                value={profile?.embalming_status
+                                    ? profile.embalming_status.charAt(0).toUpperCase() +
+                                      profile.embalming_status.slice(1)
+                                    : "—"}
+                            />
                         </div>
                     </section>
 

@@ -66,6 +66,10 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     title: "Body Retrieval",
     subtitle: "Record arrivals and deceased profiles",
   },
+  "embalmer-assignment": {
+    title: "Embalmer Assignment",
+    subtitle: "Assign embalmers to deceased profiles",
+  },
   "job-requests": {
     title: "Job Requests",
     subtitle: "Review and process employee job requests",
