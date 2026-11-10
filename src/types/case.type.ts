@@ -486,6 +486,9 @@ export interface AdditionalExpense {
   funeral_case_id: string
   name: string
   description: string | null
+  /** Classifies the charge — `cremation` for third-party cremation, `other`
+   *  for everything else. Used to enforce the cremation-expense gate. */
+  type: "cremation" | "other"
   amount: number
   status: AdditionalExpenseStatus
   paid_at: string | null
@@ -496,6 +499,8 @@ export interface AdditionalExpense {
 export interface CreateAdditionalExpenseRequest {
   name: string
   description?: string | null
+  /** `cremation` for a third-party cremation charge, `other` otherwise. */
+  type?: "cremation" | "other"
   amount: number
   /** Usually omitted — the API defaults new expenses to `unpaid`. */
   status?: AdditionalExpenseStatus
@@ -504,6 +509,8 @@ export interface CreateAdditionalExpenseRequest {
 export interface UpdateAdditionalExpenseRequest {
   name?: string
   description?: string | null
+  /** `cremation` for a third-party cremation charge, `other` otherwise. */
+  type?: "cremation" | "other"
   amount?: number
   status?: AdditionalExpenseStatus
 }

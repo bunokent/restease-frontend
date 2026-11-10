@@ -30,7 +30,11 @@ import { Separator } from "@/components/ui/separator"
 import { cn } from "@/lib/utils"
 import { formatPersonName } from "@/lib/name_formatter"
 
-import type { FuneralCase, ApproveFuneralCasePayload } from "@/types/case.type"
+import type {
+    AdditionalExpense,
+    FuneralCase,
+    ApproveFuneralCasePayload,
+} from "@/types/case.type"
 import type { Casket } from "@/types/plan.type"
 import { approveFuneralCase, fetchCaseById } from "@/services/case.service"
 import AdditionalExpensesCard from "@/components/case/AdditionalExpensesCard"
@@ -256,6 +260,14 @@ const FuneralCaseDetails = () => {
     const [approveOpen, setApproveOpen] = useState(false)
     const [approving, setApproving] = useState(false)
     const [editOpen, setEditOpen] = useState(false)
+
+    /**
+     * Case expenses, reported by the AdditionalExpensesCard below. Null until
+     * the card has loaded them. Feeds the cremation-expense gate on the
+     * approve dialog — it unblocks as soon as a cremation expense is
+     * recorded, without leaving the page.
+     */
+    const [expenses, setExpenses] = useState<AdditionalExpense[] | null>(null)
 
     const isAdmin = user?.active_role === "admin"
     
@@ -620,7 +632,10 @@ const FuneralCaseDetails = () => {
                     )}
 
                     {/* Additional expenses */}
-                    <AdditionalExpensesCard caseId={funeralCase.id} />
+                    <AdditionalExpensesCard
+                        caseId={funeralCase.id}
+                        onExpensesChange={setExpenses}
+                    />
 
                     {/* Schedule */}
                     {pkgDetail && (
@@ -737,6 +752,13 @@ const FuneralCaseDetails = () => {
                 onOpenChange={setApproveOpen}
                 caseNumber={funeralCase.case_number}
                 loading={approving}
+                requiresCremationExpense={
+                    funeralCase.interment_type === "cremation" &&
+                    !funeralCase.client_package?.service_package
+                        ?.includes_cremation &&
+                    expenses !== null &&
+                    !expenses.some((e) => e.type === "cremation")
+                }
                 onConfirm={handleApprove}
             />
 

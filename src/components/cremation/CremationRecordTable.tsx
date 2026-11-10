@@ -215,10 +215,7 @@ export default function CremationRecordTable({
                                         Service Provider
                                     </TableHead>
                                     <TableHead className="text-right">
-                                        Estimated Cost
-                                    </TableHead>
-                                    <TableHead className="text-right">
-                                        Final Cost
+                                        Provider Cost
                                     </TableHead>
                                     <TableHead>Status</TableHead>
                                     <TableHead className="text-right">
@@ -286,14 +283,6 @@ export default function CremationRecordTable({
                                                         }
                                                     </p>
                                                 )}
-                                            </TableCell>
-                                            <TableCell className="text-right tabular-nums">
-                                                {fulfillment?.estimated_cost !=
-                                                null
-                                                    ? money(
-                                                          fulfillment.estimated_cost
-                                                      )
-                                                    : "—"}
                                             </TableCell>
                                             <TableCell className="text-right font-semibold tabular-nums">
                                                 {fulfillment?.total_cost != null

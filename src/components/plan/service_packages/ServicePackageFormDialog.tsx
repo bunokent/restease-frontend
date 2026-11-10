@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Separator } from "@/components/ui/separator"
+import { Checkbox } from "@/components/ui/checkbox"
 import {
   Select,
   SelectContent,
@@ -46,6 +47,7 @@ interface ServicePackageFormDialogProps {
 
 interface FormState {
   casket_id: number | null
+  includes_cremation: boolean
   name: string
   description: string
   status: "active" | "inactive"
@@ -57,6 +59,7 @@ interface FormState {
 
 const emptyForm: FormState = {
   casket_id: null,
+  includes_cremation: false,
   name: "",
   description: "",
   status: "active",
@@ -91,7 +94,8 @@ const ServicePackageFormDialog = ({
       const storedPrice = parsePrice(servicePackage.price)
 
       setForm({
-        casket_id: servicePackage.casket_id,
+        casket_id: servicePackage.casket_id ?? null,
+        includes_cremation: servicePackage.includes_cremation ?? false,
         name: servicePackage.name ?? "",
         description: servicePackage.description ?? "",
         status: servicePackage.status ?? "active",
@@ -123,7 +127,9 @@ const ServicePackageFormDialog = ({
   const validate = () => {
     const next: Record<string, string> = {}
 
-    if (!form.casket_id) next.casket_id = "Casket is required"
+    if (!form.includes_cremation && !form.casket_id) {
+      next.casket_id = "Casket is required"
+    }
     if (!form.name.trim()) next.name = "Name is required"
     if (!form.description.trim()) next.description = "Description is required"
 
@@ -167,7 +173,8 @@ const ServicePackageFormDialog = ({
     const price = storedBasePrice * (1 - discount / 100)
 
     const payload = {
-      casket_id: form.casket_id!,
+      casket_id: form.casket_id,
+      includes_cremation: form.includes_cremation,
       name: form.name.trim(),
       description: form.description.trim(),
       status: form.status,
@@ -251,6 +258,30 @@ const ServicePackageFormDialog = ({
               loading={loadingOptions}
               error={errors.casket_id}
             />
+
+            {/* Includes cremation — when true, no casket is carried by the
+                package. The casket field becomes optional. */}
+            <div className="space-y-2">
+              <Label htmlFor="includes_cremation">Includes cremation</Label>
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="includes_cremation"
+                  checked={form.includes_cremation}
+                  onCheckedChange={(checked) =>
+                    update("includes_cremation", checked === true)
+                  }
+                />
+                <span className="text-sm text-muted-foreground">
+                  When enabled, this package covers cremation with no casket.
+                  The casket field becomes optional.
+                </span>
+              </div>
+              {form.includes_cremation && errors.casket_id && (
+                <p className="text-xs text-destructive">
+                  {errors.casket_id}
+                </p>
+              )}
+            </div>
 
             <Separator />
 

@@ -129,13 +129,11 @@ export interface Request {
 
 /** Fulfillment record an admin captures while creating the request. */
 export interface CreateJobRequestFulfillment {
-    service_description: string;
     provider_type: ServiceProviderType;
     provider_employee_id?: string | null;
     service_provider?: string | null;
     provider_contact?: string | null;
     service_date?: string | null;
-    estimated_cost?: number | null;
     total_cost: number;
     remarks?: string | null;
 }
@@ -255,7 +253,6 @@ export interface JobFulfillment {
 
 export interface CreateJobFulfillmentPayload {
     job_request_id: string;
-    service_description: string;
     provider_type: ServiceProviderType;
     provider_employee_id?: string | null;
     service_provider?: string | null;
@@ -263,15 +260,13 @@ export interface CreateJobFulfillmentPayload {
     service_date?: string | null;
     /** Optional — defaults to 1 when omitted. */
     quantity?: number;
-    /** Optional — the admin records the final cost directly. */
+    /** Optional — the admin records the agreed cost directly. */
     unit_price?: number;
-    estimated_cost?: number | null;
     total_cost: number;
     remarks?: string | null;
 }
 
 export interface UpdateJobFulfillmentPayload {
-    service_description?: string;
     provider_type?: ServiceProviderType;
     provider_employee_id?: string | null;
     service_provider?: string | null;
@@ -279,7 +274,6 @@ export interface UpdateJobFulfillmentPayload {
     service_date?: string | null;
     quantity?: number;
     unit_price?: number;
-    estimated_cost?: number | null;
     total_cost?: number;
     remarks?: string | null;
     cost_adjustment_reason?: string | null;

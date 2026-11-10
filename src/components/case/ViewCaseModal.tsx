@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import {
     Dialog,
     DialogContent,
@@ -29,9 +29,16 @@ import {
     Wallet,
     RefreshCw,
 } from "lucide-react"
-import type { FuneralCase, ApproveFuneralCasePayload } from "@/types/case.type"
+import type {
+    AdditionalExpense,
+    FuneralCase,
+    ApproveFuneralCasePayload,
+} from "@/types/case.type"
 import type { Casket } from "@/types/plan.type"
-import { approveFuneralCase } from "@/services/case.service"
+import {
+    approveFuneralCase,
+    fetchAdditionalExpenses,
+} from "@/services/case.service"
 import ApproveCaseDialog from "./ApproveCaseDialog"
 import ScrollbarStyle from "./ScrollbarStyle"
 import { cn } from "@/lib/utils"
@@ -358,6 +365,33 @@ const ViewFuneralCaseModal = ({
 }: Props) => {
     const [approveOpen, setApproveOpen] = useState(false)
     const [approving, setApproving] = useState(false)
+
+    /**
+     * Case expenses, fetched when the modal opens. Feeds the
+     * cremation-expense gate on the approve dialog: a cremation case whose
+     * package does not include cremation needs a cremation expense recorded
+     * before it can be approved.
+     */
+    const [expenses, setExpenses] = useState<AdditionalExpense[] | null>(null)
+
+    useEffect(() => {
+        if (!open || !funeralCase) return
+
+        let cancelled = false
+        setExpenses(null)
+
+        fetchAdditionalExpenses(funeralCase.id)
+            .then((data) => {
+                if (!cancelled) setExpenses(data)
+            })
+            .catch(() => {
+                // Leave as null — the backend gate still protects approval.
+            })
+
+        return () => {
+            cancelled = true
+        }
+    }, [open, funeralCase])
 
     /* ---------- Auto-hide scrollbar ref ---------- */
     const scrollRef = useAutoHideScrollbar<HTMLDivElement>()
@@ -1152,6 +1186,13 @@ const ViewFuneralCaseModal = ({
                 onOpenChange={setApproveOpen}
                 caseNumber={funeralCase.case_number}
                 loading={approving}
+                requiresCremationExpense={
+                    funeralCase.interment_type === "cremation" &&
+                    !funeralCase.client_package?.service_package
+                        ?.includes_cremation &&
+                    expenses !== null &&
+                    !expenses.some((e) => e.type === "cremation")
+                }
                 onConfirm={handleApprove}
             />
         </>

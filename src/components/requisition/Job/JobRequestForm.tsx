@@ -384,10 +384,10 @@ export default function JobRequestForm({
                                         Fulfillment record
                                     </h2>
                                     <p className="text-xs text-muted-foreground">
-                                        Recorded together with the request.
-                                        The request starts as ongoing and can
-                                        be marked as done once the service is
-                                        completed.
+                                        Recorded together with the request using
+                                        the description above. The request
+                                        starts as ongoing and can be marked as
+                                        done once the service is completed.
                                     </p>
                                 </div>
 

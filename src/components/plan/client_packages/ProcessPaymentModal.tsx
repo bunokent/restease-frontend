@@ -230,11 +230,24 @@ const ProcessPaymentModal = ({
             {isLapsed ? 'Package Lapsed' : isInactive ? 'Reinstate Package' : 'Process Payment'}
           </DialogTitle>
           <DialogDescription className="text-base">
-            {isLapsed
-              ? 'This package is lapsed and can no longer receive payments.'
-              : isInactive
-                ? `Reinstate <span className="font-medium text-foreground">{selectedPackage.service_package?.name}</span> by paying the outstanding overdue balance.`
-                : `Process a payment for <span className="font-medium text-foreground">{selectedPackage.service_package?.name}</span>`}
+            {isLapsed ? (
+              'This package is lapsed and can no longer receive payments.'
+            ) : isInactive ? (
+              <>
+                Reinstate{' '}
+                <span className="font-medium text-foreground">
+                  {selectedPackage.service_package?.name}
+                </span>{' '}
+                by paying the outstanding overdue balance.
+              </>
+            ) : (
+              <>
+                Process a payment for{' '}
+                <span className="font-medium text-foreground">
+                  {selectedPackage.service_package?.name}
+                </span>
+              </>
+            )}
           </DialogDescription>
         </DialogHeader>
 

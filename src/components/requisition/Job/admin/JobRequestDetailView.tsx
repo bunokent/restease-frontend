@@ -493,7 +493,7 @@ export default function JobRequestDetailView({
                         icon={CalendarIcon}
                     />
                     <Stat
-                        label="Final cost"
+                        label="Provider cost"
                         value={fulfillment ? money(fulfillment.total_cost) : "—"}
                         icon={WalletIcon}
                         accent={Boolean(fulfillment)}
@@ -588,7 +588,6 @@ export default function JobRequestDetailView({
                     <div className="mt-4">
                         <AdminFulfillmentForm
                             fulfillment={mode === "edit" ? fulfillment : null}
-                            defaultServiceDescription={request.description}
                             defaultServiceDate={request.needed_at}
                             loading={loading}
                             onFieldError={(_field, message) => setFormError(message)}
@@ -679,7 +678,7 @@ export default function JobRequestDetailView({
                                     </div>
                                     <div className="flex items-baseline justify-between gap-3">
                                         <dt className="text-muted-foreground">
-                                            Final cost
+                                            Provider cost
                                         </dt>
                                         <dd className="font-medium tabular-nums">
                                             {fulfillment
@@ -812,14 +811,18 @@ export default function JobRequestDetailView({
                                             )}`}
                                         />
                                     )}
-                                {fulfillment.estimated_cost != null && (
-                                    <Detail
-                                        label="Estimated / agreed cost"
-                                        value={money(fulfillment.estimated_cost)}
-                                    />
-                                )}
+                                {fulfillment.estimated_cost != null &&
+                                    fulfillment.estimated_cost !==
+                                        fulfillment.total_cost && (
+                                        <Detail
+                                            label="Agreed cost (initial)"
+                                            value={money(
+                                                fulfillment.estimated_cost
+                                            )}
+                                        />
+                                    )}
                                 <Detail
-                                    label="Final cost"
+                                    label="Agreed cost with provider"
                                     value={
                                         <span className="font-semibold">
                                             {money(fulfillment.total_cost)}
@@ -841,6 +844,12 @@ export default function JobRequestDetailView({
                                     />
                                 )}
                             </dl>
+                            <p className="mt-3 text-xs text-muted-foreground">
+                                This is the provider cost for the service — it
+                                is not charged to the client. Client charges
+                                come from the service package and any
+                                additional expenses on the case.
+                            </p>
                         </Section>
                     ) : (
                         <Section title="Fulfillment record">
