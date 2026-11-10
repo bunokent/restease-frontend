@@ -166,6 +166,7 @@ const PayrollTable = ({
             {payslips.map((payslip) => {
               const isDraft = payslip.status === "draft"
               const isFinalized = payslip.status === "finalized"
+              const isReceived = payslip.status === "received"
               const isFinalizing = finalizingId === payslip.id
               const isDownloading = downloadingId === payslip.id
 
@@ -254,7 +255,7 @@ const PayrollTable = ({
                         </Button>
                       )}
 
-                      {isFinalized && (
+                      {(isFinalized || isReceived) && (
                         <Button
                           size="sm"
                           variant="outline"

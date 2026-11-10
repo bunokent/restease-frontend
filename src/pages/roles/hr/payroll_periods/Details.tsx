@@ -276,9 +276,6 @@ const PayrollPeriodDetails = () => {
   const disbursementStatus = disbursement
     ? cashStatusStyle(disbursement.status, "disbursement")
     : null
-  // Payslips may only be marked received once the period's cash is actually
-  // disbursed (the admin releases the funds).
-  const disbursementDisbursed = !!disbursement?.disbursed_at
   // The cash still on hand across every disbursed request for this period — a
   // payslip can only be settled while its net pay fits inside this pool.
   const disbursementAvailable = Number(data.disbursement_available_balance ?? 0)
@@ -682,19 +679,17 @@ const PayrollPeriodDetails = () => {
                   const isFinalized = payslip.status === "finalized"
                   const isFinalizing = finalizingId === payslip.id
                   const isDownloading = downloadingId === payslip.id
-                  // A finalized payslip unlocks its row (form download) once the
-                  // period's cash is released — or straight away when it owes
-                  // nothing (zero net), so a fully zero-net period still closes
-                  // automatically.
                   const netAmount = Number(payslip.net_amount)
                   const netIsZero = netAmount <= 0
-                  const canSettle =
-                    isFinalized && (disbursementDisbursed || netIsZero)
-                  // Settling also needs the period's released cash to still
-                  // cover the net pay — otherwise the action is hidden.
+                  // Settling needs the period's released cash to still cover the
+                  // net pay — otherwise the action is hidden.
                   const canMarkReceived =
                     isFinalized &&
                     (netIsZero || netAmount <= disbursementAvailable)
+                  // The payslip form can be downloaded while finalized and also
+                  // after it is received (handed out) — the form stays available.
+                  const isReceived = payslip.status === "received"
+                  const canDownload = isFinalized || isReceived
                   const empName = payslip.employee
                     ? `${payslip.employee.f_name} ${payslip.employee.l_name}`.trim()
                     : "—"
@@ -770,7 +765,7 @@ const PayrollPeriodDetails = () => {
                             </>
                           )}
 
-                          {canSettle && (
+                          {(canMarkReceived || canDownload) && (
                             <>
                               {canMarkReceived && (
                                 <Button
@@ -788,21 +783,23 @@ const PayrollPeriodDetails = () => {
                                   </span>
                                 </Button>
                               )}
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="cursor-pointer gap-1"
-                                title="Download payslip form"
-                                disabled={isDownloading}
-                                onClick={() => handleDownload(payslip)}
-                              >
-                                {isDownloading ? (
-                                  <Spinner className="h-4 w-4" />
-                                ) : (
-                                  <Download className="h-4 w-4" />
-                                )}
-                                Form
-                              </Button>
+                              {canDownload && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="cursor-pointer gap-1"
+                                  title="Download payslip form"
+                                  disabled={isDownloading}
+                                  onClick={() => handleDownload(payslip)}
+                                >
+                                  {isDownloading ? (
+                                    <Spinner className="h-4 w-4" />
+                                  ) : (
+                                    <Download className="h-4 w-4" />
+                                  )}
+                                  Form
+                                </Button>
+                              )}
                             </>
                           )}
                         </div>

@@ -183,9 +183,10 @@ const PayslipDetails = () => {
   const canMarkReceived =
     payslip.status === "finalized" &&
     (netAmount <= 0 || netAmount <= disbursementAvailable)
-  // The download unlocks on finalize; once the payslip is settled (received)
-  // the acknowledgement has been issued physically, so the button goes away.
-  const canDownload = payslip.status === "finalized"
+  // The payslip form can be downloaded while finalized and after it has been
+  // received (handed out), so a settled payslip can still be reprinted.
+  const canDownload =
+    payslip.status === "finalized" || payslip.status === "received"
 
   const employeeName = payslip.employee
     ? `${payslip.employee.f_name} ${payslip.employee.l_name}`.trim()
