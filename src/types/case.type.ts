@@ -182,6 +182,7 @@ export interface UpdateDeceasedProfilePayload {
   informant_name?: string | null
   relationship?: string | null
   phone_number?: string | null
+  interment_type?: IntermentType | null
 }
 
 export interface UpdateInternmentPayload {

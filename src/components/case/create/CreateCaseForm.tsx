@@ -88,6 +88,7 @@ const DEFAULTS: CreateFuneralCaseRequest = {
   name_of_father: "",
   mother_maid_name: "",
   relationship: "",
+  interment_type: "burial",
 }
 
 /* ============================================================
@@ -665,6 +666,7 @@ const CreateCaseForm = ({
         name_of_father: form.name_of_father?.trim() || null,
         mother_maid_name: form.mother_maid_name?.trim() || null,
         relationship: form.relationship?.trim() || null,
+        interment_type: form.interment_type ?? null,
 
         // The wake is scheduled from the wake board afterwards, so the
         // case starts without a location or interment details.

@@ -28,6 +28,7 @@ import type {
     UpdateDeceasedProfilePayload,
 } from "@/types/case.type"
 import { updateDeceasedProfile } from "@/services/case.service"
+import { updateInternment } from "@/services/case.service"
 import { extractApiError } from "@/lib/apiError"
 import { formatPersonName } from "@/lib/name_formatter"
 
@@ -48,6 +49,11 @@ const CIVIL_STATUS_LABELS: Record<string, string> = {
     married: "Married",
     widow: "Widow",
     separated: "Separated",
+}
+
+const INTERMENT_TYPE_LABELS: Record<string, string> = {
+    burial: "Burial",
+    cremation: "Cremation",
 }
 
 const trimmedOrNull = (value: string): string | null =>
@@ -105,6 +111,7 @@ const EditDeceasedProfileDialog = ({
             informant_name: profile?.informant_name ?? "",
             relationship: profile?.relationship ?? "",
             phone_number: profile?.phone_number ?? "",
+            interment_type: funeralCase.interment_type ?? null,
         })
         setFieldErrors({})
         setError(null)
@@ -182,6 +189,14 @@ const EditDeceasedProfileDialog = ({
                 funeralCase.id,
                 payload
             )
+
+            // Also persist interment_type on the funeral_cases row.
+            if (values.interment_type) {
+                await updateInternment(funeralCase.id, {
+                    interment_type: values.interment_type,
+                })
+            }
+
             toast.success("Deceased profile updated.")
             onSaved(updated)
             onOpenChange(false)
@@ -423,6 +438,29 @@ const EditDeceasedProfileDialog = ({
                                 disabled={submitting}
                                 onChange={(next) =>
                                     set("mother_maid_name", next)
+                                }
+                            />
+                            <SelectField
+                                id="dp-interment-type"
+                                label="Interment Type"
+                                optional
+                                placeholder="Select interment type"
+                                value={values.interment_type ?? ""}
+                                labels={INTERMENT_TYPE_LABELS}
+                                error={fieldErrors.interment_type}
+                                disabled={submitting}
+                                options={[
+                                    { value: "burial", label: "Burial" },
+                                    { value: "cremation", label: "Cremation" },
+                                ]}
+                                onChange={(next) =>
+                                    set(
+                                        "interment_type",
+                                        (next || null) as
+                                            | "burial"
+                                            | "cremation"
+                                            | null
+                                    )
                                 }
                             />
                         </div>
