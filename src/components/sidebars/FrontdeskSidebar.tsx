@@ -22,6 +22,7 @@ import {
   Church,
   Truck,
   Package,
+  UserCheck,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -87,6 +88,12 @@ const sidebarNavigations: SidebarNav[] = [
     url: "/frontdesk/body-retrievals",
     icon: <MapPin />,
     data: "body-retrievals",
+  },
+  {
+    name: "Embalmer Assignment",
+    url: "/frontdesk/embalmer-assignment",
+    icon: <UserCheck />,
+    data: "embalmer-assignment",
   },
   {
     name: "Announcements",

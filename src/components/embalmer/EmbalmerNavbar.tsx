@@ -18,6 +18,11 @@ export default function EmbalmerNavbar() {
       icon: Home,
     },
     {
+      name: "Embalming",
+      url: `/${role}/assigned-deceased`,
+      icon: UserCheck,
+    },
+    {
       name: "Request",
       url: `/${role}/request`,
       icon: FilePlus2,
@@ -27,21 +32,17 @@ export default function EmbalmerNavbar() {
       url: `/${role}/notifications`,
       icon: Bell,
     },
+
     {
       name: "Settings",
       url: `/${role}/settings`,
       icon: Settings,
     },
-    {
-      name: "Assigned Deceased",
-      url: `/${role}/assigned-deceased`,
-      icon: UserCheck,
-    },
   ]
 
   return (
     <nav className="fixed right-0 bottom-0 left-0 z-40 border-t bg-background pb-[env(safe-area-inset-bottom)]">
-      <div className="grid h-16 grid-cols-4">
+      <div className="grid h-16 grid-cols-5">
         {navigations.map((nav) => {
           const Icon = nav.icon
 
@@ -65,16 +66,19 @@ export default function EmbalmerNavbar() {
             >
               <div className="relative">
                 <Icon
-                  className={cn("h-5 w-5 sm:h-4.5 sm:w-4.5", active && "stroke-[2.2]")}
+                  className={cn(
+                    "h-5 w-5 sm:h-4.5 sm:w-4.5",
+                    active && "stroke-[2.2]"
+                  )}
                 />
 
                 {nav.name === "Notifications" && unreadCount > 0 && (
-                  <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">
+                  <span className="absolute -top-2 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">
                     {unreadCount > 99 ? "99+" : unreadCount}
                   </span>
                 )}
               </div>
-              <span className="text-[9px] leading-none font-medium truncate w-full text-center px-0.5">
+              <span className="w-full truncate px-0.5 text-center text-[9px] leading-none font-medium">
                 {nav.name}
               </span>
             </Link>
