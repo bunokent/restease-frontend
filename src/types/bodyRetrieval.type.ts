@@ -88,6 +88,12 @@ export type DeceasedCivilStatus =
     | "widow"
     | "separated"
 
+export interface EmbalmerOption {
+    id: string
+    name: string
+    contact_number: string | null
+}
+
 export interface CreateBodyRetrievalRequest {
     /**
      * When set, the retrieval is linked to this existing deceased profile
@@ -95,6 +101,9 @@ export interface CreateBodyRetrievalRequest {
      * deceased profile fields below are then ignored by the API.
      */
     deceased_profile_id?: string | null
+
+    /** Embalmer assigned to the deceased profile (employee with the embalmer role). */
+    embalmer_id?: string | null
 
     // Deceased profile
     f_name: string

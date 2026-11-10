@@ -19,7 +19,11 @@ import { Input } from "@/components/ui/input"
 import BodyRetrievalTable from "@/components/body_retrieval/BodyRetrievalTable"
 import CreateBodyRetrievalModal from "@/components/body_retrieval/CreateBodyRetrievalModal"
 import ViewBodyRetrievalModal from "@/components/body_retrieval/ViewBodyRetrievalModal"
-import { fetchBodyRetrievals, fetchDrivers } from "@/services/bodyRetrieval.service"
+import {
+    fetchBodyRetrievals,
+    fetchDrivers,
+    fetchEmbalmers,
+} from "@/services/bodyRetrieval.service"
 import type {
     BodyRetrievalPagination,
     BodyRetrievalRecord,
@@ -32,13 +36,15 @@ import { cn } from "@/lib/utils"
 
 export const bodyRetrievalLoader = async () => {
     try {
-        const [records, drivers] = await Promise.all([
+        const [records, drivers, embalmers] = await Promise.all([
             fetchBodyRetrievals(""),
             fetchDrivers(),
+            fetchEmbalmers(),
         ])
         return {
             records,
             drivers,
+            embalmers,
         }
     } catch (error) {
         console.error("Failed to load body retrievals:", error)
@@ -74,6 +80,7 @@ const Index = () => {
     const loaded = useLoaderData() as {
         records: BodyRetrievalPagination
         drivers: { id: string; name: string; contact_number: string | null }[]
+        embalmers: { id: string; name: string; contact_number: string | null }[]
     }
     const { revalidate, state } = useRevalidator()
     const [searchParams, setSearchParams] = useSearchParams()
@@ -284,6 +291,7 @@ const Index = () => {
                     setEditingRecord(null)
                 }}
                 drivers={loaded.drivers}
+                embalmers={loaded.embalmers}
                 onSuccess={(record) => {
                     setOpenCreate(false)
                     setEditingRecord(null)

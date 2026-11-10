@@ -7,6 +7,8 @@ import EmbalmerRequest from "@/pages/roles/embalmer/Request.tsx"
 import EmbalmerNotifications from "@/pages/roles/embalmer/Notifications.tsx"
 import EmbalmerSettings from "@/pages/roles/embalmer/Settings.tsx"
 import EmbalmerProfile from "@/pages/roles/embalmer/Profile.tsx"
+import AssignedDeceased from "@/pages/roles/embalmer/AssignedDeceased.tsx"
+import { assignedDeceasedLoader } from "@/pages/roles/embalmer/AssignedDeceased.tsx"
 
 export const embalmerRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["embalmer"]} />,
@@ -35,6 +37,11 @@ export const embalmerRoutes: RouteObject = {
         {
           path: "profile",
           Component: EmbalmerProfile,
+        },
+        {
+          path: "assigned-deceased",
+          Component: AssignedDeceased,
+          loader: assignedDeceasedLoader,
         },
       ],
     },

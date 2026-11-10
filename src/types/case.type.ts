@@ -29,6 +29,10 @@ export type PaymentMethod =
 export interface DeceasedProfile {
   id: string
   client_id: string | null
+  embalmer_id: string | null
+  embalming_status: "pending" | "completed" | null
+  completed_at: string | null
+  arrived_at: string | null
   f_name: string
   l_name: string
   m_name: string | null
@@ -46,6 +50,12 @@ export interface DeceasedProfile {
   phone_number: string | null
 
   client?: Client
+  embalmer?: {
+    id: string
+    f_name: string
+    l_name: string
+    contact_number: string | null
+  } | null
 }
 
 export interface FuneralCase {

@@ -18,6 +18,7 @@ export const AdminPermission = {
   CAN_MANAGE_ANNOUNCEMENTS: "can.manage.announcements",
   CAN_MANAGE_PAY_RATES: "can.manage.pay.rates",
   CAN_MANAGE_PAYROLL: "can.manage.payroll",
+  CAN_MANAGE_ASSIGNMENT: "can.manage.assignment",
 } as const
 
 export const PropertyCustodianPermission = {
@@ -39,6 +40,7 @@ export const FrontdeskPermission = {
   CAN_MANAGE_CLIENTS: "can.manage.clients",
   CAN_MANAGE_CASES: "can.manage.cases",
   CAN_MANAGE_ANNOUNCEMENTS: "can.manage.announcements",
+  CAN_MANAGE_ASSIGNMENT: "can.manage.assignment",
 } as const
 
 export const HRPersonnelPermission = {
@@ -67,6 +69,7 @@ export const EmbalmerPermission = {
   CAN_REQUEST_JOB: "can.request.job",
   CAN_VIEW_HISTORY: "can.view.history",
   CAN_MANAGE_SETTINGS: "can.manage.settings",
+  CAN_VIEW_ASSIGNED_DECEASED: "can.view.assigned.deceased",
 } as const
 
 export const PainterPermission = {

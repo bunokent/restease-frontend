@@ -110,6 +110,9 @@ import DamageLossReport from "@/pages/roles/admin/wake/DamageLoss.tsx"
 import BodyRetrievalIndex, {
   bodyRetrievalLoader,
 } from "@/pages/roles/admin/body_retrieval/Index.tsx"
+import EmbalmerAssignmentIndex, {
+  embalmerAssignmentLoader,
+} from "@/pages/roles/admin/embalmer_assignment/Index.tsx"
 import { PODetailLoader } from "@/pages/roles/pc/purchase_orders/Details"
 import CashRequestsIndex from "@/pages/roles/admin/requisition/cash_requests/Index.tsx"
 import AdminCashReturnsIndex from "@/pages/roles/admin/requisition/cash_returns/Index.tsx"
@@ -596,6 +599,19 @@ export const adminRoutes: RouteObject = {
               index: true,
               Component: BodyRetrievalIndex,
               loader: bodyRetrievalLoader,
+            },
+          ],
+        },
+        {
+          path: "embalmer-assignment",
+          element: (
+            <PermissionRoute permission={AdminPermission.CAN_MANAGE_ASSIGNMENT} />
+          ),
+          children: [
+            {
+              index: true,
+              Component: EmbalmerAssignmentIndex,
+              loader: embalmerAssignmentLoader,
             },
           ],
         },

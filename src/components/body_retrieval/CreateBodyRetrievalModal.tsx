@@ -44,6 +44,7 @@ import {
   checkDuplicate,
   createBodyRetrieval,
   fetchDrivers,
+  fetchEmbalmers,
   updateBodyRetrieval,
 } from "@/services/bodyRetrieval.service"
 import type {
@@ -51,6 +52,7 @@ import type {
   BodyRetrievalRecord,
   CreateBodyRetrievalRequest,
   DriverOption,
+  EmbalmerOption,
 } from "@/types/bodyRetrieval.type"
 
 /**
@@ -63,6 +65,7 @@ interface Props {
   open: boolean
   onClose: () => void
   drivers?: DriverOption[]
+  embalmers?: EmbalmerOption[]
   /** When provided, the modal edits the record instead of creating one. */
   record?: BodyRetrievalRecord | null
   /** Which tab the modal opens on when creating. Defaults to `new`. */
@@ -88,6 +91,7 @@ const DEFAULTS: CreateBodyRetrievalRequest = {
   phone_number: "",
   hospital_or_morgue: "",
   driver_id: null,
+  embalmer_id: null,
   retrieved_at: "",
   arrived_at: "",
   death_certificate: null,
@@ -139,6 +143,7 @@ const formFromRecord = (
     phone_number: p?.phone_number ?? "",
     hospital_or_morgue: record.hospital_or_morgue ?? "",
     driver_id: record.driver_id ?? null,
+    embalmer_id: record.deceased_profile?.embalmer_id ?? null,
     retrieved_at: toDateTimeInput(record.retrieved_at),
     arrived_at: toDateTimeInput(record.arrived_at),
     death_certificate: null,
@@ -172,6 +177,7 @@ const keepRetrievalDetails = (
   ...DEFAULTS,
   hospital_or_morgue: prev.hospital_or_morgue,
   driver_id: prev.driver_id,
+  embalmer_id: prev.embalmer_id,
   retrieved_at: prev.retrieved_at,
   arrived_at: prev.arrived_at,
   death_certificate: prev.death_certificate,
@@ -183,6 +189,7 @@ const CreateBodyRetrievalModal = ({
   open,
   onClose,
   drivers: driversProp = [],
+  embalmers: embalmersProp = [],
   record = null,
   initialMode = "new",
   onSuccess,
@@ -198,6 +205,7 @@ const CreateBodyRetrievalModal = ({
     useState<AvailableDeceasedProfile | null>(null)
 
   const [drivers, setDrivers] = useState<DriverOption[]>(driversProp)
+  const [embalmers, setEmbalmers] = useState<EmbalmerOption[]>(embalmersProp)
 
   const [fileName, setFileName] = useState<string | null>(null)
   const [duplicateWarning, setDuplicateWarning] = useState(false)
@@ -231,10 +239,20 @@ const CreateBodyRetrievalModal = ({
           if (!cancelled) toast.error("Failed to load drivers")
         })
     }
+
+    if (embalmersProp.length === 0) {
+      fetchEmbalmers()
+        .then((res) => {
+          if (!cancelled) setEmbalmers(res)
+        })
+        .catch(() => {
+          if (!cancelled) toast.error("Failed to load embalmers")
+        })
+    }
     return () => {
       cancelled = true
     }
-  }, [open, driversProp.length])
+  }, [open, driversProp.length, embalmersProp.length])
 
   /* ---------- Field helpers ---------- */
   const setField = (key: keyof CreateBodyRetrievalRequest, value: string) => {
@@ -337,6 +355,7 @@ const CreateBodyRetrievalModal = ({
       const payload: CreateBodyRetrievalRequest = {
         ...form,
         deceased_profile_id: isLinking ? (selectedProfile?.id ?? null) : null,
+        embalmer_id: form.embalmer_id || null,
       }
 
       const result =
@@ -587,6 +606,46 @@ const CreateBodyRetrievalModal = ({
                   {errors.driver_id && (
                     <p className="text-xs text-destructive">
                       {errors.driver_id}
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-2">
+                  <Label>
+                    Assigned Embalmer
+                    <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                      (Optional)
+                    </span>
+                  </Label>
+                  <Select
+                    value={form.embalmer_id ?? ""}
+                    onValueChange={(v) =>
+                      v && setField("embalmer_id", v)
+                    }
+                  >
+                    <SelectTrigger>
+                      <SelectValue placeholder="Select an embalmer">
+                        {embalmers.find((e) => e.id === form.embalmer_id)?.name ??
+                          null}
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {embalmers.length === 0 ? (
+                        <div className="px-3 py-2 text-xs text-muted-foreground">
+                          No embalmers available
+                        </div>
+                      ) : (
+                        embalmers.map((e) => (
+                          <SelectItem key={e.id} value={e.id}>
+                            {e.name}
+                          </SelectItem>
+                        ))
+                      )}
+                    </SelectContent>
+                  </Select>
+                  {errors.embalmer_id && (
+                    <p className="text-xs text-destructive">
+                      {errors.embalmer_id}
                     </p>
                   )}
                 </div>

@@ -5,10 +5,12 @@ import type {
     BodyRetrievalRecord,
     BodyRetrievalPagination,
     CreateBodyRetrievalRequest,
+    EmbalmerOption,
     UpdateBodyRetrievalRequest,
     DriverOption,
     DuplicateCheckResult,
 } from "@/types/bodyRetrieval.type"
+import type { DeceasedProfile } from "@/types/case.type"
 
 /* ============================================================
  * GET
@@ -65,6 +67,16 @@ export const fetchDrivers = async (): Promise<DriverOption[]> => {
         const response = await api.get("/api/body-retrieval/drivers")
         if (response.status === 200) return response.data.data ?? []
         throw new Error("Failed to fetch drivers")
+    } catch (error) {
+        throw error as AxiosError
+    }
+}
+
+export const fetchEmbalmers = async (): Promise<EmbalmerOption[]> => {
+    try {
+        const response = await api.get("/api/body-retrieval/embalmers")
+        if (response.status === 200) return response.data.data ?? []
+        throw new Error("Failed to fetch embalmers")
     } catch (error) {
         throw error as AxiosError
     }
@@ -130,6 +142,9 @@ export const createBodyRetrieval = async (
 
         // Link to an existing profile (skips profile creation server-side)
         append("deceased_profile_id", payload.deceased_profile_id)
+
+        // Embalmer assigned to the deceased profile
+        append("embalmer_id", payload.embalmer_id)
 
         // Deceased profile
         append("f_name", payload.f_name)
@@ -225,6 +240,121 @@ export const downloadCertificate = async (id: string): Promise<Blob> => {
         const response = await api.get(`/api/body-retrieval/${id}/certificate`, {
             responseType: "blob",
         })
+        return response.data
+    } catch (error) {
+        throw error as AxiosError
+    }
+}
+
+/* ============================================================
+ * EMBALMER ASSIGNMENT
+ * ============================================================ */
+
+/**
+ * Assign (or re-assign) an embalmer to a deceased profile. Blocked when
+ * embalming is already completed.
+ */
+export const assignEmbalmer = async (
+    id: string,
+    embalmerId: string | null
+): Promise<{ data: unknown; message: string }> => {
+    try {
+        const response = await api.patch(`/api/deceased-profiles/${id}/embalmer`, {
+            embalmer_id: embalmerId,
+        })
+        return response.data
+    } catch (error) {
+        throw error as AxiosError
+    }
+}
+
+/**
+ * Deceased profiles assigned to the authenticated embalmer.
+ */
+export const fetchEmbalmerDeceasedProfiles = async (
+    params = ""
+): Promise<{
+    data: DeceasedProfile[]
+    stats?: Record<string, unknown>
+}> => {
+    try {
+        const response = await api.get(`/api/embalmer/deceased-profiles${params}`)
+        if (response.status === 200) return response.data.data
+        throw new Error("Failed to fetch assigned deceased profiles")
+    } catch (error) {
+        throw error as AxiosError
+    }
+}
+
+/**
+ * All deceased profiles with their current embalmer assignment — for the
+ * admin embalmer-assignment page. Admin and frontdesk can assign or
+ * re-assign an embalmer to any profile.
+ */
+export const fetchDeceasedProfilesForAssignment = async (
+    params?: {
+        page?: number
+        per_page?: number
+        search?: string
+        status?: string
+        embalmer_id?: string
+        sort?: string
+        direction?: string
+    }
+): Promise<{
+    data: DeceasedProfile[]
+    stats?: Record<string, unknown>
+    pagination?: {
+        current_page: number
+        last_page: number
+        per_page: number
+        total: number
+        from: number | null
+        to: number | null
+    }
+}> => {
+    try {
+        const query = new URLSearchParams()
+        if (params?.page) query.set("page", String(params.page))
+        if (params?.per_page) query.set("per_page", String(params.per_page))
+        if (params?.search) query.set("search", params.search)
+        if (params?.status) query.set("status", params.status)
+        if (params?.embalmer_id) query.set("embalmer_id", params.embalmer_id)
+        if (params?.sort) query.set("sort", params.sort)
+        if (params?.direction) query.set("direction", params.direction)
+
+        const response = await api.get(`/api/deceased-profiles?${query.toString()}`)
+        if (response.status === 200) {
+            const data = response.data.data
+            return {
+                data: data.data ?? data,
+                stats: data.stats,
+                pagination: {
+                    current_page: data.current_page ?? 1,
+                    last_page: data.last_page ?? 1,
+                    per_page: data.per_page ?? params?.per_page ?? 10,
+                    total: data.total ?? data.data?.length ?? 0,
+                    from: data.from ?? null,
+                    to: data.to ?? null,
+                },
+            }
+        }
+        throw new Error("Failed to fetch deceased profiles for assignment")
+    } catch (error) {
+        throw error as AxiosError
+    }
+}
+
+/**
+ * Mark embalming as completed for an assigned deceased profile.
+ */
+export const completeEmbalming = async (
+    id: string
+): Promise<{ data: unknown; message: string }> => {
+    try {
+        const response = await api.patch(
+            `/api/embalmer/deceased-profiles/${id}/complete`
+        )
         return response.data
     } catch (error) {
         throw error as AxiosError
