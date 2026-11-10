@@ -4,7 +4,6 @@ import {
     BriefcaseBusiness,
     FilePlus2,
     Settings,
-    History,
     Home,
     Bell,
 } from "lucide-react";
@@ -23,7 +22,6 @@ export default function EmployeeNavbar() {
         { name: "Jobs", url: `/${role}/job-orders`, icon: BriefcaseBusiness },
         { name: "Request", url: `/${role}/request`, icon: FilePlus2 },
         { name: "Notifications", url: `/${role}/notifications`, icon: Bell }, 
-        { name: "History", url: `/${role}/history`, icon: History },
         { name: "Settings", url: `/${role}/settings`, icon: Settings },
     ];
 
@@ -35,8 +33,8 @@ export default function EmployeeNavbar() {
                 pb-[env(safe-area-inset-bottom)]
             "
         >
-            {/* ✅ Changed to grid-cols-6 */}
-            <div className="grid h-16 grid-cols-6">
+            {/* ✅ Changed to grid-cols-5 after removing History */}
+            <div className="grid h-16 grid-cols-5">
                 {navigations.map((nav) => {
                     const Icon = nav.icon;
                     const active =

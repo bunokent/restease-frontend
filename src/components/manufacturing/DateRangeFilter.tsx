@@ -21,20 +21,25 @@ const getStartOfWeek = (date = new Date()) => {
   return d
 }
 
-export function DateRangeFilter() {
-  const [searchParams, setSearchParams] = useSearchParams()
-  const from = searchParams.get("from") ?? ""
-  const to = searchParams.get("to") ?? ""
+export function DateRangeFilter({ searchParams, setSearchParams }: { searchParams?: URLSearchParams; setSearchParams?: (params: URLSearchParams | Record<string, string>) => void } = {}) {
+  const [internalSearchParams, internalSetSearchParams] = useSearchParams()
+  const params = searchParams ?? internalSearchParams
+  const setParams = setSearchParams ?? internalSetSearchParams
+  const from = params.get("from") ?? ""
+  const to = params.get("to") ?? ""
 
   function update(key: "from" | "to", value: string) {
-    const next = new URLSearchParams(searchParams)
+    const next = new URLSearchParams(params)
     if (value) next.set(key, value)
     else next.delete(key)
-    setSearchParams(next)
+    setParams(next)
   }
 
   function clear() {
-    setSearchParams({})
+    const next = new URLSearchParams(params)
+    next.delete("from")
+    next.delete("to")
+    setParams(next)
   }
 
   // ── Quick Presets ──
@@ -56,10 +61,10 @@ export function DateRangeFilter() {
       end = today
     }
 
-    const next = new URLSearchParams(searchParams)
+    const next = new URLSearchParams(params)
     next.set("from", formatInputDate(start))
     next.set("to", formatInputDate(end))
-    setSearchParams(next)
+    setParams(next)
   }
 
   return (

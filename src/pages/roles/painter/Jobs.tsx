@@ -1,5 +1,5 @@
-import { useLoaderData, useRevalidator } from "react-router-dom"
-import { useState } from "react"
+import { useLoaderData, useRevalidator, useSearchParams } from "react-router-dom"
+import { useMemo, useState } from "react"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
 import { Button } from "@/components/ui/button"
@@ -11,7 +11,22 @@ import {
 } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { CheckCircle2, Clock, Paintbrush } from "lucide-react"
+import { CheckCircle2, Clock, Paintbrush, Search, Eye } from "lucide-react"
+import { Input } from "@/components/ui/input"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table"
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import type { CasketRequest } from "@/types/manufacturing.type"
 import {
   acceptPaintJob,
@@ -19,12 +34,22 @@ import {
 } from "@/services/manufacturing.service"
 import { useAuth } from "@/contexts/AuthContext"
 import { ImagePicker } from "@/components/ui/imagePicker"
+import JobOrderDetails from "@/components/manufacturing/job_orders/JobOrderDetails"
+import { DateRangeFilter } from "@/components/manufacturing/DateRangeFilter"
 
 const Jobs = () => {
   const jobs = useLoaderData<CasketRequest[]>() ?? []
   const revalidator = useRevalidator()
   const { user } = useAuth()
   const [processing, setProcessing] = useState<number | null>(null)
+  const [search, setSearch] = useState("")
+  const [selectedJob, setSelectedJob] = useState<CasketRequest | null>(null)
+  const [detailsOpen, setDetailsOpen] = useState(false)
+
+  const [searchParams, setSearchParams] = useSearchParams()
+  const from = searchParams.get("from") ?? ""
+  const to = searchParams.get("to") ?? ""
+  const tab = searchParams.get("tab") ?? "pending"
 
   const employeeId = user?.employee?.id
 
@@ -34,6 +59,43 @@ const Jobs = () => {
   const inProgressJobs = jobs.filter(
     (j) => j.manufactured_casket?.status === "painter_accepted"
   )
+  const completedJobs = jobs.filter(
+    (j) => j.manufactured_casket?.painted
+  )
+
+  const stats = useMemo(() => {
+    const completed = jobs.filter(
+      (j) => j.manufactured_casket?.painted
+    ).length
+    const inProgress = jobs.filter(
+      (j) => j.manufactured_casket?.status === "painter_accepted"
+    ).length
+    return { completed, inProgress }
+  }, [jobs])
+
+  const isInDateRange = (dateStr: string | undefined) => {
+    if (!dateStr || (!from && !to)) return true
+    const jobDate = new Date(dateStr)
+    const fromDate = from ? new Date(from) : null
+    const toDate = to ? new Date(to) : null
+    if (fromDate) toDate?.setHours(23, 59, 59, 999)
+    if (fromDate && jobDate < fromDate) return false
+    if (toDate && jobDate > toDate) return false
+    return true
+  }
+
+  const filtered = useMemo(() => {
+    const term = search.toLowerCase()
+    return completedJobs.filter((job) => {
+      if (!isInDateRange(job.manufactured_casket?.painted)) return false
+      if (!search.trim()) return true
+      const serial = job.manufactured_casket?.serial_num?.toLowerCase() ?? ""
+      const type = job.casket?.type?.toLowerCase() ?? ""
+      const color = job.casket?.color?.toLowerCase() ?? ""
+      const size = job.casket?.size?.toLowerCase() ?? ""
+      return serial.includes(term) || type.includes(term) || color.includes(term) || size.includes(term)
+    })
+  }, [completedJobs, search, from, to])
 
   async function handleAccept(jobId: number) {
     if (!employeeId) {
@@ -85,7 +147,9 @@ const Jobs = () => {
         </p>
       </div>
 
-      <Tabs defaultValue="pending">
+      <Tabs value={tab} onValueChange={(value) => {
+        setSearchParams({ ...Object.fromEntries(searchParams.entries()), tab: value })
+      }}>
         <TabsList>
           <TabsTrigger value="pending">
             Pending
@@ -94,6 +158,10 @@ const Jobs = () => {
           <TabsTrigger value="in-progress">
             In Progress
             <Badge variant="default">{inProgressJobs.length}</Badge>
+          </TabsTrigger>
+          <TabsTrigger value="history">
+            History
+            <Badge variant="outline">{stats.completed}</Badge>
           </TabsTrigger>
         </TabsList>
 
@@ -119,6 +187,112 @@ const Jobs = () => {
             processing={processing}
             isDoneState={true} 
           />
+        </TabsContent>
+
+        <TabsContent value="history" className="mt-4">
+          <div className="space-y-6">
+            <div>
+              <h1 className="text-2xl font-bold">My Painting History</h1>
+              <p className="text-sm text-muted-foreground">
+                All caskets you have painted.
+              </p>
+            </div>
+
+            <DateRangeFilter searchParams={searchParams} setSearchParams={setSearchParams} />
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Card>
+                <CardContent className="flex items-center gap-4 p-4">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-green-500/10 text-green-500">
+                    <CheckCircle2 className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <p className="text-2xl font-bold">{stats.completed}</p>
+                    <p className="text-xs text-muted-foreground">Painted</p>
+                  </div>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardContent className="flex items-center gap-4 p-4">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-full bg-yellow-500/10 text-yellow-500">
+                    <Clock className="h-6 w-6" />
+                  </div>
+                  <div>
+                    <p className="text-2xl font-bold">{stats.inProgress}</p>
+                    <p className="text-xs text-muted-foreground">In Progress</p>
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="relative w-full max-w-md">
+              <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                placeholder="Search by serial #, type, color, or size..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                className="pl-9"
+              />
+            </div>
+
+            <div className="rounded-md border">
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Serial #</TableHead>
+                    <TableHead>Type</TableHead>
+                    <TableHead>Color</TableHead>
+                    <TableHead>Size</TableHead>
+                    <TableHead>Status</TableHead>
+                    <TableHead>Painted At</TableHead>
+                    <TableHead className="text-right">Actions</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {filtered.length === 0 ? (
+                    <TableRow>
+                      <TableCell colSpan={7} className="text-center text-muted-foreground">
+                        {search ? `No results for "${search}"` : "No history in this date range."}
+                      </TableCell>
+                    </TableRow>
+                  ) : (
+                    filtered.map((job) => {
+                      const mc = job.manufactured_casket
+                      return (
+                        <TableRow key={job.id}>
+                          <TableCell className="font-mono font-medium">{mc?.serial_num ?? "—"}</TableCell>
+                          <TableCell>{job.casket?.type ?? "—"}</TableCell>
+                          <TableCell>{job.casket?.color ?? "—"}</TableCell>
+                          <TableCell>{job.casket?.size ?? "—"}</TableCell>
+                          <TableCell><Badge variant="outline">{mc?.status ?? "—"}</Badge></TableCell>
+                          <TableCell className="text-xs">
+                            {mc?.painted ? new Date(mc.painted).toLocaleString() : "—"}
+                          </TableCell>
+                          <TableCell className="text-right">
+                            <Button size="icon" variant="outline" className="cursor-pointer"
+                              onClick={() => { setSelectedJob(job); setDetailsOpen(true) }}>
+                              <Eye className="h-4 w-4" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })
+                  )}
+                </TableBody>
+              </Table>
+            </div>
+
+            <Dialog open={detailsOpen} onOpenChange={setDetailsOpen}>
+              {/* ✅ Increased width so images have room */}
+              <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-4xl">
+                <DialogHeader>
+                  <DialogTitle>Job Order {selectedJob?.manufactured_casket?.serial_num ?? ""}</DialogTitle>
+                </DialogHeader>
+                {selectedJob && <JobOrderDetails jobOrder={selectedJob} />}
+              </DialogContent>
+            </Dialog>
+          </div>
         </TabsContent>
       </Tabs>
     </div>
