@@ -20,9 +20,14 @@ export const fetchItems = async (params: string) => {
   }
 }
 
-export const createItem = async (data: CreateItemRequest) => {
+export const createItem = async (data: CreateItemRequest | FormData) => {
   try {
-    const response = await api.post("api/inventory/items/create", data)
+    const response = await api.post("api/inventory/items/create", data, {
+      headers:
+        data instanceof FormData
+          ? { "Content-Type": "multipart/form-data" }
+          : undefined,
+    })
 
     if (response.status === 201) {
       return response.data
@@ -71,8 +76,25 @@ export const adjustItem = async (data: AdjustItemInventoryRequest) => {
   }
 }
 
-export const updateItem = async (data: UpdateItemRequest) => {
+export const updateItem = async (data: UpdateItemRequest | FormData) => {
   try {
+    if (data instanceof FormData) {
+      // Laravel only parses uploaded files on POST, so spoof the PATCH verb.
+      if (!data.has("_method")) {
+        data.append("_method", "PATCH")
+      }
+
+      const response = await api.post("api/inventory/items/update", data, {
+        headers: { "Content-Type": "multipart/form-data" },
+      })
+
+      if (response.status === 200) {
+        return response.data
+      }
+
+      return
+    }
+
     const response = await api.patch("api/inventory/items/update", data)
 
     if (response.status === 200) {

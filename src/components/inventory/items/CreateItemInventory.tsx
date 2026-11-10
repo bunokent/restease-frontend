@@ -28,6 +28,8 @@ import {
 } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
+import { ImagePicker } from "@/components/ui/imagePicker"
+import { ItemImage } from "@/components/inventory/items/ItemImage"
 import { Package, Plus, Trash2 } from "lucide-react"
 import type { Item } from "@/types/purchasing.type"
 import type { CreateItemRequest } from "@/types/inventory.type"
@@ -72,7 +74,44 @@ function emptyItem(): NewItem {
     item_unit: "",
     rop: null,
     is_wake_item: false,
+    image: null,
   }
+}
+
+/**
+ * The create endpoint accepts multiple items, each with its own optional
+ * image, so the payload is sent as multipart form data.
+ */
+function buildCreateItemFormData(items: NewItem[]): FormData {
+  const formData = new FormData()
+
+  items.forEach(function (item, index) {
+    if (item.item_id) {
+      formData.append(`items[${index}][item_id]`, item.item_id)
+    }
+
+    if (item.item_name) {
+      formData.append(`items[${index}][item_name]`, item.item_name)
+    }
+
+    formData.append(`items[${index}][description]`, item.description ?? "")
+    formData.append(`items[${index}][rop]`, String(item.rop ?? 0))
+    formData.append(`items[${index}][item_unit]`, item.item_unit ?? "")
+    formData.append(
+      `items[${index}][is_wake_item]`,
+      item.is_wake_item ? "1" : "0"
+    )
+
+    if (item.casket_id != null) {
+      formData.append(`items[${index}][casket_id]`, String(item.casket_id))
+    }
+
+    if (item.image) {
+      formData.append(`items[${index}][image]`, item.image)
+    }
+  })
+
+  return formData
 }
 
 export function CreateItemInventory({
@@ -216,6 +255,15 @@ export function CreateItemInventory({
     updateCurrent("description", event.target.value)
   }
 
+  function handleImageChange(file: File | null) {
+    setCurrent(function (prev) {
+      return {
+        ...prev,
+        image: file,
+      }
+    })
+  }
+
   function handleAddItem(event: React.MouseEvent<HTMLButtonElement>) {
     event.preventDefault()
 
@@ -274,7 +322,7 @@ export function CreateItemInventory({
     setIsSubmitting(true)
 
     try {
-      const response = await createItem(data)
+      const response = await createItem(buildCreateItemFormData(data.items))
 
       toast.success(response.message || "Items created successfully")
 
@@ -439,6 +487,20 @@ export function CreateItemInventory({
                   />
                 </div>
 
+                <div className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-3.5">
+                  <Label>Item Image (Optional)</Label>
+
+                  <ImagePicker
+                    value={current.image ?? null}
+                    onChange={handleImageChange}
+                  />
+
+                  <p className="text-xs text-muted-foreground">
+                    JPG, PNG, GIF or WebP, up to 5MB. A default image is shown
+                    when none is provided.
+                  </p>
+                </div>
+
                 <Button
                   type="button"
                   onClick={handleAddItem}
@@ -485,23 +547,38 @@ export function CreateItemInventory({
                         return (
                           <TableRow key={`${item.item_id ?? "new"}-${index}`}>
                             <TableCell className="font-medium">
-                              <div className="flex flex-col gap-1.5">
-                                <span>
-                                  {item.item_id
-                                    ? availableItems.find(
-                                        (i) => i.id === item.item_id
-                                      )?.name
-                                    : item.item_name}
-                                </span>
+                              <div className="flex items-center gap-3">
+                                <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg border bg-muted">
+                                  <ItemImage
+                                    file={item.image}
+                                    alt={
+                                      item.item_id
+                                        ? availableItems.find(
+                                            (i) => i.id === item.item_id
+                                          )?.name
+                                        : item.item_name || "Item image"
+                                    }
+                                  />
+                                </div>
 
-                                {item.item_type && (
-                                  <Badge
-                                    variant="outline"
-                                    className="w-fit capitalize"
-                                  >
-                                    {item.item_type}
-                                  </Badge>
-                                )}
+                                <div className="flex flex-col gap-1.5">
+                                  <span>
+                                    {item.item_id
+                                      ? availableItems.find(
+                                          (i) => i.id === item.item_id
+                                        )?.name
+                                      : item.item_name}
+                                  </span>
+
+                                  {item.item_type && (
+                                    <Badge
+                                      variant="outline"
+                                      className="w-fit capitalize"
+                                    >
+                                      {item.item_type}
+                                    </Badge>
+                                  )}
+                                </div>
                               </div>
                             </TableCell>
 
