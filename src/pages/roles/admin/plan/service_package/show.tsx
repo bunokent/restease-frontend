@@ -31,6 +31,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { fetchServicePackage } from "@/services/service-package.service"
 import type { ServicePackage } from "@/types/service-package.type"
 import { cn } from "@/lib/utils"
+import { useAuth } from "@/contexts/AuthContext"
 
 /* ─────────────────────────────────────────────
    Helpers
@@ -170,6 +171,11 @@ const StatCard = ({
 const ServicePackageShow = () => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const { user } = useAuth()
+
+  // The page is shared by admin and frontdesk — links stay within the
+  // active role's area so neither role gets bounced to a 404.
+  const prefix = user?.active_role === "admin" ? "/admin" : "/frontdesk"
 
   const [servicePackage, setServicePackage] = useState<ServicePackage | null>(
     null
@@ -203,7 +209,7 @@ const ServicePackageShow = () => {
       <div className="container mx-auto p-4 sm:p-6 lg:p-8">
         <Button
           variant="ghost"
-          onClick={() => navigate("/admin/service-packages")}
+          onClick={() => navigate(`${prefix}/service-packages`)}
           className="mb-4 gap-2"
         >
           <ArrowLeft className="h-4 w-4" /> Back
@@ -223,7 +229,7 @@ const ServicePackageShow = () => {
             <Button
               variant="outline"
               className="mt-6"
-              onClick={() => navigate("/admin/service-packages")}
+              onClick={() => navigate(`${prefix}/service-packages`)}
             >
               Back to Service Packages
             </Button>
@@ -257,7 +263,7 @@ const ServicePackageShow = () => {
         <Button
           variant="ghost"
           size="sm"
-          onClick={() => navigate("/admin/service-packages")}
+          onClick={() => navigate(`${prefix}/service-packages`)}
           className="mb-4 -ml-2 gap-2 text-muted-foreground hover:text-foreground"
         >
           <ArrowLeft className="h-4 w-4" />
@@ -314,7 +320,7 @@ const ServicePackageShow = () => {
         <Button
           variant="outline"
           className="gap-2 self-start"
-          onClick={() => navigate(`/admin/service-packages/${sp.id}/edit`)}
+          onClick={() => navigate(`${prefix}/service-packages/${sp.id}/edit`)}
         >
           <Pencil className="h-4 w-4" />
           Edit Package

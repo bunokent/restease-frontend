@@ -39,6 +39,7 @@ import type {
   UpdateServicePackageRequest,
 } from "@/types/service-package.type"
 import { cn } from "@/lib/utils"
+import { useAuth } from "@/contexts/AuthContext"
 
 /* ─────────────────────────────────────────────
    Helpers
@@ -94,6 +95,11 @@ const EditSkeleton = () => (
 const ServicePackageEdit = () => {
   const { id } = useParams<{ id: string }>()
   const navigate = useNavigate()
+  const { user } = useAuth()
+
+  // The page is shared by admin and frontdesk — links stay within the
+  // active role's area so neither role gets bounced to a 404.
+  const prefix = user?.active_role === "admin" ? "/admin" : "/frontdesk"
 
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -222,7 +228,7 @@ const ServicePackageEdit = () => {
 
     try {
       await updateServicePackage(id, payload)
-      navigate(`/admin/service-packages/${id}`)
+      navigate(`${prefix}/service-packages/${id}`)
     } catch (err: any) {
       setError(
         err.response?.data?.message ?? "Failed to update service package"
@@ -240,7 +246,7 @@ const ServicePackageEdit = () => {
       <div className="container mx-auto p-4 sm:p-6 lg:p-8">
         <Button
           variant="ghost"
-          onClick={() => navigate("/admin/service-packages")}
+          onClick={() => navigate(`${prefix}/service-packages`)}
           className="mb-4 gap-2"
         >
           <ArrowLeft className="h-4 w-4" /> Back
@@ -266,7 +272,7 @@ const ServicePackageEdit = () => {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => navigate(`/admin/service-packages/${id}`)}
+            onClick={() => navigate(`${prefix}/service-packages/${id}`)}
             aria-label="Back"
           >
             <ArrowLeft className="h-4 w-4" />
@@ -520,7 +526,7 @@ const ServicePackageEdit = () => {
                   type="button"
                   variant="outline"
                   className="w-full gap-2"
-                  onClick={() => navigate(`/admin/service-packages/${id}`)}
+                  onClick={() => navigate(`${prefix}/service-packages/${id}`)}
                   disabled={saving}
                 >
                   <X className="h-4 w-4" />

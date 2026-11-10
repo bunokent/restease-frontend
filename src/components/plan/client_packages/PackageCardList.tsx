@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { Link } from "react-router-dom"
 import {
   CreditCard,
   Download,
@@ -148,6 +149,14 @@ const PackageCard = ({
   const detail = pkg.details?.[0]
   const { user } = useAuth()
 
+  // The service package detail page lives under the active role's area —
+  // admin and frontdesk both have it, but the path prefix differs.
+  const rolePrefix = user?.active_role === "admin" ? "/admin" : "/frontdesk"
+  const servicePackageId = pkg.service_package?.id
+  const servicePackagePath = servicePackageId
+    ? `${rolePrefix}/service-packages/${servicePackageId}`
+    : null
+
   const paymentStatus = detail?.payment_status ?? "pending"
   const paymentPercentage = Math.min(Math.max(detail?.payment_progress ?? 0, 0), 100)
   const remainingBalance = detail?.remaining_balance ?? 0
@@ -189,8 +198,6 @@ const PackageCard = ({
       inv.due_date && new Date(inv.due_date) < new Date()
   ).length ?? 0
 
-  console.log(pkg)
-
   return (
     <Card
       role="button"
@@ -213,11 +220,24 @@ const PackageCard = ({
       <CardHeader className="pb-3">
         <div className="flex items-start justify-between gap-3">
           <div className="min-w-0 flex-1">
-            <CardTitle
-              className="text-base font-semibold truncate"
-              title={packageName}
-            >
-              {packageName}
+            <CardTitle className="text-base font-semibold truncate">
+              {servicePackagePath ? (
+                <Link
+                  to={servicePackagePath}
+                  title={`View service package: ${packageName}`}
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => {
+                    // Keep Enter/Space on the link from also triggering the
+                    // card's own click handler.
+                    if (e.key === "Enter" || e.key === " ") e.stopPropagation()
+                  }}
+                  className="hover:text-primary hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  {packageName}
+                </Link>
+              ) : (
+                <span title={packageName}>{packageName}</span>
+              )}
             </CardTitle>
             <p className="mt-0.5 font-mono text-xs text-muted-foreground">
               {pkg.package_no}
