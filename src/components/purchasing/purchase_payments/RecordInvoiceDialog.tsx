@@ -3,6 +3,7 @@ import type { Dispatch, SetStateAction } from "react"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
 import {
+  AlertTriangle,
   CheckCircle2,
   FileText,
   Loader2,
@@ -66,8 +67,9 @@ const formatFileSize = (bytes: number) => {
 
 /**
  * Records the invoice for a single net 15 delivery. The quantities and unit
- * prices come straight from the delivery and are read-only — only the tax and
- * shipping adjustments are editable.
+ * prices come straight from the delivery and are read-only, and the tax is
+ * calculated automatically from them at the order's rate — only the shipping
+ * adjustment and the uploaded copy are editable.
  */
 const RecordInvoiceDialog = ({
   open,
@@ -81,7 +83,6 @@ const RecordInvoiceDialog = ({
   const [errors, setErrors] = useState<Record<string, string[]> | null>(null)
 
   const [invoiceNumber, setInvoiceNumber] = useState("")
-  const [taxAmount, setTaxAmount] = useState("0")
   const [shippingCost, setShippingCost] = useState("0")
   const [invoiceFile, setInvoiceFile] = useState<File | null>(null)
 
@@ -102,7 +103,6 @@ const RecordInvoiceDialog = ({
 
         setForm(data)
         setInvoiceNumber("")
-        setTaxAmount("0")
         setShippingCost("0")
         setInvoiceFile(null)
         setErrors(null)
@@ -126,7 +126,11 @@ const RecordInvoiceDialog = ({
     () => items.reduce((sum, item) => sum + item.total, 0),
     [items]
   )
-  const tax = number(taxAmount)
+  // Tax is automatic: the delivery's billed subtotal at the order's tax rate.
+  // The delivery quantity may be short of the order, so a flat PO tax would not
+  // match what is actually invoiced.
+  const taxPercentage = delivery?.purchase_order?.tax_percentage ?? 0
+  const tax = (subTotal * taxPercentage) / 100
   const shipping = number(shippingCost)
   const total = subTotal + tax + shipping
 
@@ -139,9 +143,9 @@ const RecordInvoiceDialog = ({
       return
     }
 
-    if (tax < 0 || shipping < 0) {
+    if (shipping < 0) {
       setErrors({
-        amount: ["Tax and shipping cannot be negative."],
+        shipping_cost: ["Shipping cost cannot be negative."],
       })
       return
     }
@@ -157,7 +161,6 @@ const RecordInvoiceDialog = ({
     try {
       const response = await recordInvoice(deliveryId, {
         invoice_number: invoiceNumber.trim(),
-        tax_amount: tax,
         shipping_cost: shipping,
         invoice_file: invoiceFile,
       })
@@ -263,6 +266,19 @@ const RecordInvoiceDialog = ({
                 </p>
               </div>
 
+              {/* The invoice is immutable once saved — make that explicit up
+                  front so the details are reviewed before submitting. */}
+              <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <p className="text-xs leading-relaxed text-muted-foreground">
+                  <span className="font-medium text-foreground">
+                    Review carefully before recording.
+                  </span>{" "}
+                  An invoice cannot be edited once it is saved — the amounts and
+                  the uploaded copy are final.
+                </p>
+              </div>
+
               {/* Items */}
               <section className="space-y-2">
                 <h3 className="text-sm font-semibold">Delivered Items</h3>
@@ -350,42 +366,29 @@ const RecordInvoiceDialog = ({
                 )}
               </section>
 
-              {/* Adjustments */}
-              <section className="grid gap-4 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="tax_amount">Tax Amount (₱)</Label>
-                  <Input
-                    id="tax_amount"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={taxAmount}
-                    onChange={(e) => setTaxAmount(e.target.value)}
-                    disabled={submitting}
-                    aria-invalid={!!errors?.tax_amount}
-                  />
-                  {errors?.tax_amount && (
-                    <p className="text-xs text-red-500">{errors.tax_amount[0]}</p>
-                  )}
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="shipping_cost">Shipping Cost (₱)</Label>
-                  <Input
-                    id="shipping_cost"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={shippingCost}
-                    onChange={(e) => setShippingCost(e.target.value)}
-                    disabled={submitting}
-                    aria-invalid={!!errors?.shipping_cost}
-                  />
-                  {errors?.shipping_cost && (
-                    <p className="text-xs text-red-500">
-                      {errors.shipping_cost[0]}
-                    </p>
-                  )}
-                </div>
+              {/* Adjustments — tax is automatic from the delivered subtotal,
+                  so only shipping is editable. */}
+              <section className="space-y-1.5">
+                <Label htmlFor="shipping_cost">Shipping Cost (₱)</Label>
+                <Input
+                  id="shipping_cost"
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={shippingCost}
+                  onChange={(e) => setShippingCost(e.target.value)}
+                  disabled={submitting}
+                  aria-invalid={!!errors?.shipping_cost}
+                />
+                <p className="text-xs text-muted-foreground">
+                  Tax is calculated automatically at {taxPercentage}% of the
+                  delivered subtotal.
+                </p>
+                {errors?.shipping_cost && (
+                  <p className="text-xs text-red-500">
+                    {errors.shipping_cost[0]}
+                  </p>
+                )}
               </section>
 
               {/* Invoice File Upload */}
@@ -453,7 +456,9 @@ const RecordInvoiceDialog = ({
                     <dd className="font-mono tabular-nums">{money(subTotal)}</dd>
                   </div>
                   <div className="flex items-center justify-between">
-                    <dt className="text-muted-foreground">Tax</dt>
+                    <dt className="text-muted-foreground">
+                      Tax{taxPercentage ? ` (${taxPercentage}%)` : ""}
+                    </dt>
                     <dd className="font-mono tabular-nums">{money(tax)}</dd>
                   </div>
                   <div className="flex items-center justify-between">

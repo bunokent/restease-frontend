@@ -278,16 +278,21 @@ export function PurchasePaymentTable({
                           </Button>
                         </Link>
 
-                        {!hasPayment && availableBalance > 0 && !noDeliveries && (
-                          <Button
-                            size="sm"
-                            onClick={() => onOpenModal(po)}
-                            className="cursor-pointer gap-1.5 bg-blue-600 text-white hover:bg-blue-700"
-                          >
-                            <PhilippinePeso className="h-3.5 w-3.5" />
-                            Record Payment
-                          </Button>
-                        )}
+                        {/* Pay-on-purchase is only payable once the order is
+                            completed. */}
+                        {po.status === "completed" &&
+                          !hasPayment &&
+                          availableBalance > 0 &&
+                          !noDeliveries && (
+                            <Button
+                              size="sm"
+                              onClick={() => onOpenModal(po)}
+                              className="cursor-pointer gap-1.5 bg-blue-600 text-white hover:bg-blue-700"
+                            >
+                              <PhilippinePeso className="h-3.5 w-3.5" />
+                              Record Payment
+                            </Button>
+                          )}
                       </div>
                     </TableCell>
                   </TableRow>

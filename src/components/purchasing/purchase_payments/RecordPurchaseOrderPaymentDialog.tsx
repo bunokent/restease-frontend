@@ -191,8 +191,10 @@ const RecordPurchaseOrderPaymentDialog = ({
   selectedRows.forEach((row, index) => lineIndexById.set(row.item.id, index))
 
   const subtotal = selectedRows.reduce((sum, row) => sum + row.lineTotal, 0)
-  // Tax and shipping are fixed by the purchase order.
-  const taxAmount = po?.tax_amount ?? 0
+  // Tax is computed from what is actually being paid for — the delivered
+  // quantity can fall short of the order — at the order's tax rate. Shipping
+  // stays as the order's.
+  const taxAmount = subtotal * ((po?.tax_percentage ?? 0) / 100)
   const shippingCost = po?.shipping_charge ?? 0
   const total = subtotal + taxAmount + shippingCost
   const remainingBalance = po?.remaining_balance ?? 0
@@ -533,7 +535,8 @@ const RecordPurchaseOrderPaymentDialog = ({
                 <FieldFeedback hint="The full delivered quantity is settled in this one payment." />
               </section>
 
-              {/* Summary — tax and shipping are the order's, read-only. */}
+              {/* Summary — tax is computed on the paid subtotal, shipping is the
+                  order's. Both are read-only. */}
               <section className="rounded-xl border bg-muted/30 p-4">
                 <dl className="space-y-1.5 text-sm">
                   <div className="flex items-center justify-between">
@@ -541,7 +544,12 @@ const RecordPurchaseOrderPaymentDialog = ({
                     <dd className="font-mono tabular-nums">{money(subtotal)}</dd>
                   </div>
                   <div className="flex items-center justify-between">
-                    <dt className="text-muted-foreground">Tax</dt>
+                    <dt className="text-muted-foreground">
+                      Tax
+                      {po?.tax_percentage
+                        ? ` (${po.tax_percentage}%)`
+                        : ""}
+                    </dt>
                     <dd className="font-mono tabular-nums">
                       {money(taxAmount)}
                     </dd>

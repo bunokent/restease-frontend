@@ -20,6 +20,11 @@ import {
 } from "lucide-react"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
+import {
+  invoiceDisplayStatus,
+  invoiceStatusClass,
+  invoiceStatusLabel,
+} from "@/lib/invoiceStatus"
 import type { Delivery, Invoice } from "@/types/purchasing.type"
 
 const PAGE_SIZE = 8
@@ -56,17 +61,6 @@ const deliveryLabel = (delivery: Delivery) => {
   }
 
   return delivery.delivery_number ?? "Delivery"
-}
-
-const statusStyles = (status: string) => {
-  switch (status.toLowerCase()) {
-    case "paid":
-      return "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
-    case "ongoing":
-      return "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-400"
-    default:
-      return "border-muted-foreground/20 bg-muted text-muted-foreground"
-  }
 }
 
 /**
@@ -145,7 +139,9 @@ export default function PurchaseOrderDeliveriesTable({
               ) : (
                 pageDeliveries.map((delivery) => {
                   const invoice = invoiceByDelivery.get(delivery.id) ?? null
-                  const status = invoice?.payment_status ?? "not_invoiced"
+                  const status = invoice
+                    ? invoiceDisplayStatus(invoice)
+                    : "not_invoiced"
 
                   return (
                     <TableRow
@@ -184,11 +180,11 @@ export default function PurchaseOrderDeliveriesTable({
                         <Badge
                           variant="outline"
                           className={cn(
-                            "rounded-full text-xs font-medium capitalize",
-                            statusStyles(status)
+                            "rounded-full text-xs font-medium",
+                            invoiceStatusClass(status)
                           )}
                         >
-                          {status.replace("_", " ")}
+                          {invoice ? invoiceStatusLabel(status) : "Not invoiced"}
                         </Badge>
                       </TableCell>
 

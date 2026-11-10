@@ -6,9 +6,9 @@ import {
   ExternalLink,
   FileText,
   Hash,
+  Info,
   Loader2,
   Package,
-  Pencil,
   Receipt,
   Truck,
   User,
@@ -34,16 +34,19 @@ import {
 import { fetchInvoice } from "@/services/purchasing.service.ts"
 import type { Invoice } from "@/types/purchasing.type.ts"
 import { cn } from "@/lib/utils"
+import {
+  invoiceDisplayStatus,
+  invoiceStatusClass,
+  invoiceStatusLabel,
+} from "@/lib/invoiceStatus"
 import { format } from "date-fns"
 
 import InvoiceUpdates from "./InvoiceUpdates"
-import UpdateInvoiceDialog from "./UpdateInvoiceDialog"
 
 interface Props {
   open: boolean
   onOpenChange: (open: boolean) => void
   invoiceId: string | null
-  onSuccess?: () => void
 }
 
 const money = (value?: string | number | null) =>
@@ -59,14 +62,6 @@ const fmtDate = (value?: string | null) => {
   } catch {
     return value
   }
-}
-
-const statusClasses: Record<string, string> = {
-  paid: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  ongoing:
-    "border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400",
-  pending:
-    "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
 }
 
 function Row({
@@ -93,21 +88,15 @@ function Row({
 
 /**
  * Read-only view of a net 15 invoice: the delivery it bills, the itemised
- * lines, the charge breakdown and its payment state. Includes edit button,
- * invoice file preview, recorded-by info and a collapsible update history.
+ * lines, the charge breakdown and its payment state. Invoices can no longer be
+ * edited, so this only ever shows the recorded values alongside the invoice file
+ * preview, recorded-by info and a collapsible update history.
  */
-const InvoiceViewDialog = ({
-  open,
-  onOpenChange,
-  invoiceId,
-  onSuccess,
-}: Props) => {
+const InvoiceViewDialog = ({ open, onOpenChange, invoiceId }: Props) => {
   const [invoice, setInvoice] = useState<Invoice | null>(null)
   const [loading, setLoading] = useState(true)
-  const [editingInvoice, setEditingInvoice] = useState<Invoice | null>(null)
 
-  // Re-fetch the invoice detail. Reused by the effect below and after an edit
-  // so the view reflects the changes without being closed and reopened.
+  // Re-fetch the invoice detail.
   const loadInvoice = useCallback(async () => {
     if (!invoiceId) return
     try {
@@ -126,9 +115,8 @@ const InvoiceViewDialog = ({
   }, [open, invoiceId, loadInvoice])
 
   const deliveryItems = invoice?.delivery?.delivery_items ?? []
-  const status = invoice?.payment_status ?? "pending"
+  const status = invoiceDisplayStatus(invoice)
   const isPaid = status === "paid"
-  const canEdit = !isPaid
 
   const recordedByName = invoice?.recorded_by
     ? [invoice.recorded_by.f_name, invoice.recorded_by.l_name]
@@ -172,12 +160,12 @@ const InvoiceViewDialog = ({
                 <Badge
                   variant="outline"
                   className={cn(
-                    "shrink-0 gap-1.5 rounded-full text-xs font-medium capitalize",
-                    statusClasses[status]
+                    "shrink-0 gap-1.5 rounded-full text-xs font-medium",
+                    invoiceStatusClass(status)
                   )}
                 >
                   <CheckCircle2 className="h-3 w-3" />
-                  {status}
+                  {invoiceStatusLabel(status)}
                 </Badge>
               )}
             </div>
@@ -364,19 +352,14 @@ const InvoiceViewDialog = ({
           </div>
 
           {/* ── Footer ── */}
-          <div className="flex shrink-0 items-center justify-end gap-2 border-t bg-muted/30 px-6 py-3.5">
-            {canEdit && (
-              <Button
-                variant="ghost"
-                className="cursor-pointer"
-                onClick={() => {
-                  setEditingInvoice(invoice)
-                }}
-              >
-                <Pencil className="mr-2 h-4 w-4" />
-                Edit
-              </Button>
-            )}
+          <div className="flex shrink-0 flex-col gap-3 border-t bg-muted/30 px-6 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <p className="flex items-start gap-2 text-xs text-muted-foreground">
+              <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+              <span>
+                This invoice is locked. Invoices cannot be edited once they are
+                recorded.
+              </span>
+            </p>
             <Button
               variant="outline"
               className="w-full cursor-pointer sm:w-auto"
@@ -387,25 +370,6 @@ const InvoiceViewDialog = ({
           </div>
         </DialogContent>
       </Dialog>
-
-      {/* Edit Dialog */}
-      {editingInvoice && (
-        <UpdateInvoiceDialog
-          open={editingInvoice === invoice}
-          onOpenChange={(open) => {
-            if (!open) setEditingInvoice(null)
-            else setEditingInvoice(invoice)
-          }}
-          invoice={editingInvoice}
-          onSuccess={() => {
-            setEditingInvoice(null)
-            // Refresh this dialog with the saved values, then revalidate the
-            // parent page's loader so the list reflects the change too.
-            void loadInvoice()
-            onSuccess?.()
-          }}
-        />
-      )}
     </>
   )
 }

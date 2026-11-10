@@ -26,7 +26,6 @@ import type {
   CreatePurchaseOrderDisbursementRequest,
   RecordPurchaseOrderPaymentRequest,
   RecordInvoiceRequest,
-  UpdateInvoiceRequest,
   RecordInvoicePaymentRequest,
 } from "@/types/purchasing.type.ts"
 
@@ -1150,7 +1149,6 @@ export const recordInvoice = async (
 ) => {
   const formData = new FormData()
   formData.append("invoice_number", data.invoice_number)
-  formData.append("tax_amount", String(data.tax_amount))
   formData.append("shipping_cost", String(data.shipping_cost))
 
   if (data.invoice_file) {
@@ -1165,40 +1163,6 @@ export const recordInvoice = async (
     )
 
     if (response.status === 201 || response.status === 200) {
-      return response.data
-    }
-  } catch (error) {
-    throw error as AxiosError
-  }
-}
-
-export const updateInvoice = async (
-  id: string,
-  data: UpdateInvoiceRequest
-) => {
-  const formData = new FormData()
-  formData.append("tax_amount", String(data.tax_amount))
-  formData.append("shipping_cost", String(data.shipping_cost))
-
-  if (data.invoice_file) {
-    formData.append("invoice_file", data.invoice_file)
-  }
-
-  if (data.remove_invoice_file) {
-    formData.append("remove_invoice_file", "1")
-  }
-
-  // PHP only parses multipart bodies on POST, so spoof PATCH.
-  formData.append("_method", "PATCH")
-
-  try {
-    const response = await api.post(
-      `api/net-15/invoices/${id}`,
-      formData,
-      { headers: { "Content-Type": "multipart/form-data" } }
-    )
-
-    if (response.status === 200 || response.status === 201) {
       return response.data
     }
   } catch (error) {
