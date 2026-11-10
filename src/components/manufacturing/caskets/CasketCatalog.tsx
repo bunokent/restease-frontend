@@ -1,4 +1,4 @@
-import { useMemo, useState, useEffect } from "react"
+import { useMemo, useState } from "react"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -9,13 +9,6 @@ import type { WorkerInfo } from "../workers/WorkerHistoryDialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Link } from "react-router-dom"
 import { cn } from "@/lib/utils"
-import {
-  Pagination,
-  PaginationContent,
-  PaginationItem,
-  PaginationNext,
-  PaginationPrevious,
-} from "@/components/ui/pagination"
 
 interface CasketCatalogProps {
   caskets: Casket[]
@@ -26,8 +19,6 @@ interface CasketCatalogProps {
   onWorkerSelect: (worker: WorkerInfo) => void
   onSearch?: (term: string) => void
 }
-
-const PAGE_SIZE = 7
 
 // ✅ ULTRA-ROBUST CHECK (Handles "t", "true", true, 1)
 const checkIsImported = (casket: Casket) => {
@@ -59,13 +50,6 @@ const getStockDotColor = (stock: number, rop: number) => {
 }
 
 function CasketTable({ title, icon, caskets, jobOrders, onRequest, onAdjust, showPending = true }: any) {
-  const [page, setPage] = useState(1)
-  useEffect(() => { setPage(1) }, [caskets.length])
-
-  const totalPages = Math.ceil(caskets.length / PAGE_SIZE)
-  const startIndex = (page - 1) * PAGE_SIZE
-  const paginated = caskets.slice(startIndex, startIndex + PAGE_SIZE)
-  
   const totalColumns = showPending ? 6 : 5
 
   return (
@@ -87,10 +71,10 @@ function CasketTable({ title, icon, caskets, jobOrders, onRequest, onAdjust, sho
             </TableRow>
           </TableHeader>
           <TableBody>
-            {paginated.length === 0 ? (
+            {caskets.length === 0 ? (
               <TableRow><TableCell colSpan={totalColumns} className="h-32 text-center text-muted-foreground">No {title.toLowerCase()} found.</TableCell></TableRow>
             ) : (
-              paginated.map((casket: Casket) => {
+              caskets.map((casket: Casket) => {
                 const isImported = checkIsImported(casket)
                 const pending = jobOrders.filter((j: any) => j.casket?.id === casket.id && j.manufactured_casket?.status === "pending").length
                 const completedJobs = jobOrders.filter((j: any) => j.casket?.id === casket.id && j.manufactured_casket?.status === "done").length
@@ -129,34 +113,6 @@ function CasketTable({ title, icon, caskets, jobOrders, onRequest, onAdjust, sho
           </TableBody>
         </Table>
       </CardContent>
-      {caskets.length > 0 && (
-        <div className="flex flex-col sm:flex-row items-center justify-between border-t px-6 py-3 text-sm gap-4">
-          <span className="text-muted-foreground">
-            Showing {startIndex + 1}–{Math.min(startIndex + PAGE_SIZE, caskets.length)} of {caskets.length}
-          </span>
-          <Pagination className="mx-0 w-auto justify-end">
-            <PaginationContent>
-              <PaginationItem>
-                <PaginationPrevious 
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  className={page <= 1 ? "pointer-events-none opacity-50" : "cursor-pointer"}
-                />
-              </PaginationItem>
-              <PaginationItem>
-                <span className="text-sm font-medium text-muted-foreground px-4">
-                  Page {page} of {totalPages}
-                </span>
-              </PaginationItem>
-              <PaginationItem>
-                <PaginationNext 
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  className={page >= totalPages ? "pointer-events-none opacity-50" : "cursor-pointer"}
-                />
-              </PaginationItem>
-            </PaginationContent>
-          </Pagination>
-        </div>
-      )}
     </Card>
   )
 }

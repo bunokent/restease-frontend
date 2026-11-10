@@ -31,7 +31,8 @@ import {
   Truck,
   RotateCcw,
   Pencil, // ✅ Added Edit Icon
-  Image as ImageIcon // ✅ Added Image Icon
+  Image as ImageIcon, // ✅ Added Image Icon
+  Maximize2 // ✅ Added full-view icon
 } from "lucide-react"
 import type { Casket } from "@/types/inventory.type.ts"
 import { format } from "date-fns"
@@ -41,6 +42,7 @@ import { AdjustCasketInventoryDialog } from "./AdjustCasketInventoryDialog"
 import { LinkCasketToItemDialog } from "./LinkCasketToItemDialog"
 import { UpdateItemInventory } from "../items/UpdateItemInventory"
 import { EditCasketDialog } from "@/components/manufacturing/caskets/EditCasketDialog" // ✅ Import Edit Dialog
+import { ImageLightbox } from "@/components/ui/imageLightbox"
 
 interface CasketDetailsInventoryProps {
   casket: Casket | null
@@ -64,6 +66,8 @@ export function CasketDetailsInventory({
   const [openLink, setOpenLink] = useState(false)
   const [openUpdateLink, setOpenUpdateLink] = useState(false)
   const [openEdit, setOpenEdit] = useState(false) // ✅ State for Edit Dialog
+  const [activeImage, setActiveImage] = useState(0)
+  const [lightboxOpen, setLightboxOpen] = useState(false)
   
   const [searchParams, setSearchParams] = useSearchParams()
 
@@ -175,7 +179,15 @@ export function CasketDetailsInventory({
     ? casket.type.charAt(0).toUpperCase() + casket.type.slice(1)
     : "N/A"
 
-  const imageUrl = getImageUrl(casket?.image_path)
+  const imagePaths = casket?.image_paths?.length
+    ? casket.image_paths
+    : casket?.image_path
+      ? [casket.image_path]
+      : []
+  const imageUrls = imagePaths
+    .map((path) => getImageUrl(path))
+    .filter((url): url is string => Boolean(url))
+  const imageUrl = imageUrls[activeImage] ?? imageUrls[0]
 
   return (
     <>
@@ -194,17 +206,59 @@ export function CasketDetailsInventory({
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
             
             {/* ✅ IMAGE SPACE - Always visible, even if empty */}
-            <div className="h-32 w-32 shrink-0 overflow-hidden rounded-xl border bg-muted shadow-sm sm:h-40 sm:w-40 flex items-center justify-center">
-              {imageUrl ? (
-                <img 
-                  src={imageUrl} 
-                  alt={displayName} 
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex flex-col items-center justify-center text-muted-foreground/50">
-                  <ImageIcon className="h-8 w-8 mb-1" />
-                  <span className="text-[10px] uppercase font-medium">No Image</span>
+            <div className="flex shrink-0 flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => imageUrl && setLightboxOpen(true)}
+                disabled={!imageUrl}
+                aria-label={imageUrl ? "View full image" : "No image available"}
+                className={cn(
+                  "group relative flex h-32 w-32 items-center justify-center overflow-hidden rounded-xl border bg-muted shadow-sm sm:h-40 sm:w-40",
+                  imageUrl ? "cursor-zoom-in" : "cursor-default"
+                )}
+              >
+                {imageUrl ? (
+                  <>
+                    <img 
+                      src={imageUrl} 
+                      alt={displayName} 
+                      className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                    />
+                    <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-opacity group-hover:bg-black/30 group-hover:opacity-100">
+                      <Maximize2 className="h-6 w-6 text-white" />
+                    </span>
+                  </>
+                ) : (
+                  <div className="flex flex-col items-center justify-center text-muted-foreground/50">
+                    <ImageIcon className="h-8 w-8 mb-1" />
+                    <span className="text-[10px] uppercase font-medium">No Image</span>
+                  </div>
+                )}
+              </button>
+
+              {/* ✅ Thumbnails for up to 5 uploaded images */}
+              {imagePaths.length > 1 && (
+                <div className="flex w-32 flex-wrap gap-1.5 sm:w-40">
+                  {imagePaths.map((path, index) => (
+                    <button
+                      key={`${path}-${index}`}
+                      type="button"
+                      onClick={() => setActiveImage(index)}
+                      className={cn(
+                        "h-9 w-9 cursor-pointer overflow-hidden rounded-md border transition",
+                        activeImage === index
+                          ? "ring-2 ring-primary ring-offset-1 ring-offset-background"
+                          : "opacity-70 hover:opacity-100"
+                      )}
+                      aria-label={`View image ${index + 1}`}
+                    >
+                      <img
+                        src={getImageUrl(path) ?? ""}
+                        alt={`${displayName} ${index + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
@@ -521,6 +575,17 @@ export function CasketDetailsInventory({
           open={openUpdateLink}
           setOpen={setOpenUpdateLink}
           item_detail_id={casket?.item_detail.id}
+        />
+      )}
+
+      {/* ✅ FULL-SCREEN IMAGE VIEWER */}
+      {lightboxOpen && imageUrls.length > 0 && (
+        <ImageLightbox
+          images={imageUrls}
+          index={Math.min(activeImage, imageUrls.length - 1)}
+          alt={`${displayName} casket image`}
+          onIndexChange={setActiveImage}
+          onClose={() => setLightboxOpen(false)}
         />
       )}
     </>

@@ -18,7 +18,8 @@ import {
   RotateCcw, 
   ArrowLeft,
   Pencil, // ✅ Added Edit Icon
-  Image as ImageIcon // ✅ Added Image Icon
+  Image as ImageIcon, // ✅ Added Image Icon
+  Maximize2 // ✅ Added full-view icon
 } from "lucide-react"
 import type { Casket } from "@/types/inventory.type"
 import { format } from "date-fns"
@@ -31,6 +32,7 @@ import { AdjustCasketInventoryDialog } from "@/components/inventory/caskets/Adju
 import { LinkCasketToItemDialog } from "@/components/inventory/caskets/LinkCasketToItemDialog"
 import { UpdateItemInventory } from "@/components/inventory/items/UpdateItemInventory"
 import { EditCasketDialog } from "@/components/manufacturing/caskets/EditCasketDialog" // ✅ Import Edit Dialog
+import { ImageLightbox } from "@/components/ui/imageLightbox"
 
 // ✅ Helper to generate the image URL
 const getImageUrl = (path: string | null | undefined) => {
@@ -62,6 +64,10 @@ export function CasketDetails() {
   const [openLink, setOpenLink] = useState(false)
   const [openUpdateLink, setOpenUpdateLink] = useState(false)
   const [openEdit, setOpenEdit] = useState(false) // ✅ State for Edit
+  const [activeImage, setActiveImage] = useState(0)
+  const [lightboxOpen, setLightboxOpen] = useState(false)
+  // Track image URLs that failed to load (e.g. missing storage symlink / 404)
+  const [failedImageUrls, setFailedImageUrls] = useState<Set<string>>(new Set())
 
   if (!casket || !casket.id) {
     return (
@@ -118,7 +124,15 @@ export function CasketDetails() {
   const totalReturns = sortedLogs.filter((log) => log.type?.toLowerCase() === "return").reduce((sum, log) => sum + Number(log.quantity_change), 0)
   const displayName = casket?.type ? casket.type.charAt(0).toUpperCase() + casket.type.slice(1) : "N/A"
 
-  const imageUrl = getImageUrl(casket?.image_path)
+  const imagePaths = casket?.image_paths?.length
+    ? casket.image_paths
+    : casket?.image_path
+      ? [casket.image_path]
+      : []
+  const imageUrls = imagePaths
+    .map((path) => getImageUrl(path))
+    .filter((url): url is string => Boolean(url))
+  const imageUrl = imageUrls[activeImage] ?? imageUrls[0]
 
   return (
     <div className="space-y-6 p-5">
@@ -134,17 +148,75 @@ export function CasketDetails() {
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
             
             {/* ✅ IMAGE SPACE - Matches Inventory */}
-            <div className="h-32 w-32 shrink-0 overflow-hidden rounded-xl border bg-muted shadow-sm sm:h-40 sm:w-40 flex items-center justify-center">
-              {imageUrl ? (
-                <img 
-                  src={imageUrl} 
-                  alt={displayName} 
-                  className="h-full w-full object-cover"
-                />
-              ) : (
-                <div className="flex flex-col items-center justify-center text-muted-foreground/50">
-                  <ImageIcon className="h-8 w-8 mb-1" />
-                  <span className="text-[10px] uppercase font-medium">No Image</span>
+            <div className="flex shrink-0 flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => imageUrl && setLightboxOpen(true)}
+                disabled={!imageUrl}
+                aria-label={imageUrl ? "View full image" : "No image available"}
+                className={cn(
+                  "group relative flex h-32 w-32 items-center justify-center overflow-hidden rounded-xl border bg-muted shadow-sm sm:h-40 sm:w-40",
+                  imageUrl ? "cursor-zoom-in" : "cursor-default"
+                )}
+              >
+                {imageUrl ? (
+                  <>
+                    {!failedImageUrls.has(imageUrl) ? (
+                      <img 
+                        src={imageUrl} 
+                        alt={displayName} 
+                        onError={(e) => {
+                          setFailedImageUrls((prev) => new Set(prev).add(imageUrl))
+                          e.target.style.display = "none"
+                        }}
+                        className="h-full w-full object-cover transition-transform duration-200 group-hover:scale-105"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center justify-center text-muted-foreground/50 h-full w-full">
+                        <ImageIcon className="h-8 w-8 mb-1 opacity-50" />
+                        <span className="text-[10px] uppercase font-medium opacity-50">Image failed to load</span>
+                      </div>
+                    )}
+                    <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-opacity group-hover:bg-black/30 group-hover:opacity-100">
+                      <Maximize2 className="h-6 w-6 text-white" />
+                    </span>
+                  </>
+                ) : (
+                  <div className="flex flex-col items-center justify-center text-muted-foreground/50">
+                    <ImageIcon className="h-8 w-8 mb-1" />
+                    <span className="text-[10px] uppercase font-medium">No Image</span>
+                  </div>
+                )}
+              </button>
+
+              {/* ✅ Thumbnails for up to 5 uploaded images */}
+              {imagePaths.length > 1 && (
+                <div className="flex w-32 flex-wrap gap-1.5 sm:w-40">
+                  {imagePaths.map((path, index) => (
+                    <button
+                      key={`${path}-${index}`}
+                      type="button"
+                      onClick={() => setActiveImage(index)}
+                      className={cn(
+                        "h-9 w-9 cursor-pointer overflow-hidden rounded-md border transition",
+                        activeImage === index
+                          ? "ring-2 ring-primary ring-offset-1 ring-offset-background"
+                          : "opacity-70 hover:opacity-100"
+                      )}
+                      aria-label={`View image ${index + 1}`}
+                    >
+                      <img
+                        src={getImageUrl(path) ?? ""}
+                        alt={`${displayName} ${index + 1}`}
+                        onError={(e) => {
+                          const url = getImageUrl(path)
+                          if (url) setFailedImageUrls((prev) => new Set(prev).add(url))
+                          e.target.style.display = "none"
+                        }}
+                        className="h-full w-full object-cover"
+                      />
+                    </button>
+                  ))}
                 </div>
               )}
             </div>
@@ -265,6 +337,17 @@ export function CasketDetails() {
       {casket && <AdjustCasketInventoryDialog open={openAdjust} setOpen={setOpenAdjust} currentCasket={casket} />}
       <LinkCasketToItemDialog open={openLink} setOpen={setOpenLink} casket={casket} />
       {casket?.item_detail?.id && <UpdateItemInventory open={openUpdateLink} setOpen={setOpenUpdateLink} item_detail_id={casket?.item_detail.id} />}
+
+      {/* ✅ FULL-SCREEN IMAGE VIEWER */}
+      {lightboxOpen && imageUrls.length > 0 && (
+        <ImageLightbox
+          images={imageUrls}
+          index={Math.min(activeImage, imageUrls.length - 1)}
+          alt={`${displayName} casket image`}
+          onIndexChange={setActiveImage}
+          onClose={() => setLightboxOpen(false)}
+        />
+      )}
     </div>
   )
 }

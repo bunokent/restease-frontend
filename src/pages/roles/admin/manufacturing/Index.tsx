@@ -191,7 +191,7 @@ const Index = () => {
           </div>
 
           <div className="flex flex-col gap-2 sm:flex-row">
-            <AddCasketDialog existingTypes={existingTypes} onSuccess={handleRefresh} />
+            <AddCasketDialog onSuccess={handleRefresh} />
           </div>
         </CardHeader>
 
