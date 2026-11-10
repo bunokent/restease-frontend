@@ -23,6 +23,11 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { useAuth } from "@/contexts/AuthContext.tsx"
 import { cn } from "@/lib/utils"
+import {
+  invoiceDisplayStatus,
+  invoiceStatusClass,
+  invoiceStatusLabel,
+} from "@/lib/invoiceStatus"
 
 interface NetDeliveriesTableProps {
   data: DeliveryPagination | null
@@ -49,14 +54,6 @@ const money = (value?: string | number | null) =>
     style: "currency",
     currency: "PHP",
   }).format(Number(value ?? 0) || 0)
-
-const statusClasses: Record<string, string> = {
-  paid: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  ongoing:
-    "border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400",
-  pending:
-    "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
-}
 
 export function NetDeliveriesTable({
   data,
@@ -204,7 +201,7 @@ export function NetDeliveriesTable({
             ) : (
               deliveries.map((delivery) => {
                 const invoice = delivery.invoice ?? null
-                const status = invoice?.payment_status ?? "pending"
+                const status = invoiceDisplayStatus(invoice)
 
                 return (
                   <TableRow
@@ -239,9 +236,9 @@ export function NetDeliveriesTable({
                       {invoice ? (
                         <Badge
                           variant="outline"
-                          className={cn("capitalize", statusClasses[status])}
+                          className={cn(invoiceStatusClass(status))}
                         >
-                          {status}
+                          {invoiceStatusLabel(status)}
                         </Badge>
                       ) : (
                         <Badge variant="outline" className="text-muted-foreground">

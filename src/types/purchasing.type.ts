@@ -419,8 +419,10 @@ export interface PurchasePaymentForm {
     payment_method: string
     payment_terms: string | null
     total: number
-    /** The order's tax and shipping, carried onto the payment. */
+    /** The order's flat tax and shipping, shown for reference. */
     tax_amount: number
+    /** The order's tax rate — applied to the paid subtotal, not the PO total. */
+    tax_percentage: number
     shipping_charge: number
     remaining_balance: number
     /** Spendable balance of the order's disbursed cash disbursements. */
@@ -523,19 +525,10 @@ export interface InvoiceForm {
 export interface RecordInvoiceRequest {
   /** Supplier-issued invoice number — unique per supplier. */
   invoice_number: string
-  tax_amount: number
+  /** Tax is computed server-side from the delivery subtotal and the PO rate. */
   shipping_cost: number
   /** The uploaded invoice copy — required. */
   invoice_file: File
-}
-
-/** Update request for editing an existing invoice. */
-export interface UpdateInvoiceRequest {
-  tax_amount: number
-  shipping_cost: number
-  invoice_file?: File | null
-  /** Clear the currently attached invoice copy on save. */
-  remove_invoice_file?: boolean
 }
 
 /** What happened in an invoice's update trail. */

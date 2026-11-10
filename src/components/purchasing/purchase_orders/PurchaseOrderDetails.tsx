@@ -67,6 +67,11 @@ import type { AxiosError } from "axios"
 import { toast } from "sonner"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
+import {
+  invoiceDisplayStatus,
+  invoiceStatusClass,
+  invoiceStatusLabel,
+} from "@/lib/invoiceStatus"
 import { Link, useRevalidator } from "react-router-dom"
 import PurchaseOrderUpdates from "./PurchaseOrderUpdates"
 import PurchaseOrderDisbursements from "./PurchaseOrderDisbursements"
@@ -1288,10 +1293,7 @@ export function PurchaseOrderDetails({
                       </TableRow>
                     ) : (
                       invoices.map((invoice: Invoice) => {
-                        const invoiceStatus =
-                          invoice.payment_status?.toLowerCase() || "pending"
-                        const isPaid = invoiceStatus === "paid"
-                        const isOngoing = invoiceStatus === "ongoing"
+                        const invoiceStatus = invoiceDisplayStatus(invoice)
 
                         return (
                           <TableRow
@@ -1317,19 +1319,10 @@ export function PurchaseOrderDetails({
                             </TableCell>
                             <TableCell>
                               <Badge
-                                variant={
-                                  isPaid
-                                    ? "default"
-                                    : isOngoing
-                                      ? "secondary"
-                                      : "outline"
-                                }
-                                className={cn(
-                                  "capitalize",
-                                  isPaid && "bg-emerald-600 text-white"
-                                )}
+                                variant="outline"
+                                className={cn(invoiceStatusClass(invoiceStatus))}
                               >
-                                {invoiceStatus}
+                                {invoiceStatusLabel(invoiceStatus)}
                               </Badge>
                             </TableCell>
                             <TableCell className="pr-6 text-right">
@@ -1532,7 +1525,6 @@ export function PurchaseOrderDetails({
           if (!open) setViewInvoiceId(null)
         }}
         invoiceId={viewInvoiceId}
-        onSuccess={refresh}
       />
 
       {/* ─── Cancel whole PO confirmation ─── */}

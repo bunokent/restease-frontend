@@ -612,7 +612,6 @@ const PurchasePaymentsIndex = () => {
           if (!open) setViewInvoiceId(null)
         }}
         invoiceId={viewInvoiceId}
-        onSuccess={refresh}
       />
     </div>
   )

@@ -13,6 +13,11 @@ import { Input } from "@/components/ui/input"
 import type { Invoice, InvoicePagination } from "@/types/purchasing.type.ts"
 import { Boxes, Eye, Search, X } from "lucide-react"
 import { cn } from "@/lib/utils"
+import {
+  invoiceDisplayStatus,
+  invoiceStatusClass,
+  invoiceStatusLabel,
+} from "@/lib/invoiceStatus"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 
 interface UnbatchedNetTableProps {
@@ -28,14 +33,6 @@ const money = (value?: string | number | null) =>
     style: "currency",
     currency: "PHP",
   }).format(Number(value ?? 0) || 0)
-
-const statusClasses: Record<string, string> = {
-  paid: "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400",
-  ongoing:
-    "border-blue-500/30 bg-blue-500/10 text-blue-600 dark:text-blue-400",
-  pending:
-    "border-amber-500/30 bg-amber-500/10 text-amber-600 dark:text-amber-400",
-}
 
 export function UnbatchedNetTable({
   data,
@@ -174,7 +171,7 @@ export function UnbatchedNetTable({
               </TableRow>
             ) : (
               invoices.map((invoice) => {
-                const status = invoice.payment_status?.toLowerCase() || "pending"
+                const status = invoiceDisplayStatus(invoice)
                 const remaining = Number(invoice.remaining_balance ?? 0)
 
                 return (
@@ -200,9 +197,9 @@ export function UnbatchedNetTable({
                     <TableCell>
                       <Badge
                         variant="outline"
-                        className={cn("capitalize", statusClasses[status])}
+                        className={cn(invoiceStatusClass(status))}
                       >
-                        {status}
+                        {invoiceStatusLabel(status)}
                       </Badge>
                     </TableCell>
                     <TableCell className="pr-6 text-right">

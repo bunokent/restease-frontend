@@ -37,6 +37,11 @@ import { useAuth } from "@/contexts/AuthContext.tsx"
 import { Link, useRevalidator } from "react-router-dom"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
+import {
+  invoiceDisplayStatus,
+  invoiceStatusClass,
+  invoiceStatusLabel,
+} from "@/lib/invoiceStatus"
 import { RecordPaymentDialog } from "@/components/purchasing/purchase_payments/RecordPaymentDialog"
 import PaymentRecordViewDialog from "@/components/purchasing/purchase_payments/PaymentRecordViewDialog"
 import InvoiceViewDialog from "@/components/purchasing/purchase_payments/InvoiceViewDialog"
@@ -375,10 +380,7 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
                       const invoiceRemaining = Number(
                         invoice.remaining_balance ?? 0
                       )
-                      const invoiceStatus =
-                        invoice.payment_status?.toLowerCase() || "pending"
-                      const isPaid = invoiceStatus === "paid"
-                      const isOngoing = invoiceStatus === "ongoing"
+                      const invoiceStatus = invoiceDisplayStatus(invoice)
 
                       return (
                         <TableRow
@@ -409,19 +411,10 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
                           </TableCell>
                           <TableCell>
                             <Badge
-                              variant={
-                                isPaid
-                                  ? "default"
-                                  : isOngoing
-                                    ? "secondary"
-                                    : "outline"
-                              }
-                              className={cn(
-                                "capitalize",
-                                isPaid && "bg-emerald-600 text-white"
-                              )}
+                              variant="outline"
+                              className={cn(invoiceStatusClass(invoiceStatus))}
                             >
-                              {invoiceStatus}
+                              {invoiceStatusLabel(invoiceStatus)}
                             </Badge>
                           </TableCell>
                           <TableCell className="pr-6 text-right">
@@ -600,7 +593,6 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
           if (!open) setViewInvoiceId(null)
         }}
         invoiceId={viewInvoiceId}
-        onSuccess={refresh}
       />
 
       <PaymentRecordViewDialog
