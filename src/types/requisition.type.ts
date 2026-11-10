@@ -568,12 +568,15 @@ export type CashRequest =
     | CashReimbursementRequest
     | CashAdvanceRequest;
 
+/**
+ * Cash disbursement and reimbursement requests are always paid in cash, so
+ * the payloads carry no payment method — it is fixed server-side.
+ */
 export interface CreateCashDisbursementRequest {
     purpose: string;
     expense_category: string;
     requested_amount: number;
     required_disbursement_date: string;
-    payment_method: PaymentMethod;
     supporting_document?: File | null;
     remarks?: string | null;
 }
@@ -584,7 +587,6 @@ export interface CreateCashReimbursementRequest {
     expense_description: string;
     business_justification: string;
     reimbursement_amount: number;
-    payment_method: PaymentMethod;
     receipt?: File | null;
     remarks?: string | null;
 }
@@ -604,7 +606,6 @@ export interface UpdateCashDisbursementRequest {
     expense_category?: string;
     requested_amount?: number;
     required_disbursement_date?: string;
-    payment_method?: PaymentMethod;
     supporting_document?: File | null;
     /** Set to true to detach the currently stored supporting document. */
     remove_supporting_document?: boolean;
@@ -617,7 +618,6 @@ export interface UpdateCashReimbursementRequest {
     expense_description?: string;
     business_justification?: string;
     reimbursement_amount?: number;
-    payment_method?: PaymentMethod;
     receipt?: File | null;
     /** Set to true to detach the currently stored receipt. */
     remove_receipt?: boolean;
@@ -633,7 +633,6 @@ export interface UpdateCashAdvanceRequest {
 export interface ReleaseCashDisbursementPayload {
     actual_disbursed_amount: number;
     disbursed_at: string;
-    actual_payment_method: PaymentMethod;
     reference_number: string;
     remarks?: string | null;
 }
@@ -641,7 +640,6 @@ export interface ReleaseCashDisbursementPayload {
 export interface ReleaseCashReimbursementPayload {
     actual_reimbursed_amount: number;
     paid_at: string;
-    actual_payment_method: PaymentMethod;
     payment_reference_number: string;
     remarks?: string | null;
 }

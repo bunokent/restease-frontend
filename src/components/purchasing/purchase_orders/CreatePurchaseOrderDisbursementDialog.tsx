@@ -15,18 +15,9 @@ import {
 import { Input } from "@/components/ui/input.tsx"
 import { Label } from "@/components/ui/label.tsx"
 import { Textarea } from "@/components/ui/textarea.tsx"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select.tsx"
 
 import { createPurchaseOrderDisbursement } from "@/services/purchasing.service.ts"
 import type { PurchaseOrder } from "@/types/purchasing.type.ts"
-import type { PaymentMethod } from "@/types/requisition.type.ts"
-import { PAYMENT_METHODS } from "@/components/requisition/cash/constants"
 import { cn } from "@/lib/utils"
 
 interface Props {
@@ -78,8 +69,6 @@ const CreatePurchaseOrderDisbursementDialog = ({
     purpose: `Additional payment for purchase order ${purchaseOrder.po_number}`,
     requested_amount: poTotal ? String(poTotal) : "",
     required_disbursement_date: defaultDate(),
-    payment_method: ((purchaseOrder.payment_method as PaymentMethod) ??
-      "cash") as PaymentMethod,
     remarks: "",
   })
   const [supportingDocument, setSupportingDocument] = useState<File | null>(null)
@@ -127,7 +116,6 @@ const CreatePurchaseOrderDisbursementDialog = ({
           purpose: data.purpose.trim(),
           requested_amount: amount,
           required_disbursement_date: data.required_disbursement_date,
-          payment_method: data.payment_method,
           remarks: data.remarks.trim() || null,
         },
         supportingDocument
@@ -264,38 +252,6 @@ const CreatePurchaseOrderDisbursementDialog = ({
                 error={errors?.["required_disbursement_date"]?.[0]}
               />
             </div>
-          </div>
-
-          <div className="space-y-2">
-            <Label>
-              Payment method <span className="text-destructive">*</span>
-            </Label>
-            <Select
-              value={data.payment_method}
-              onValueChange={(value) =>
-                setData((prev) => ({
-                  ...prev,
-                  payment_method: (value as PaymentMethod) || "cash",
-                }))
-              }
-              disabled={loading}
-            >
-              <SelectTrigger className="h-11 w-full rounded-xl">
-                <SelectValue>
-                  {PAYMENT_METHODS.find(
-                    (method) => method.value === data.payment_method
-                  )?.label || "Select payment method"}
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                {PAYMENT_METHODS.map((method) => (
-                  <SelectItem key={method.value} value={method.value}>
-                    {method.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <FieldFeedback error={errors?.["payment_method"]?.[0]} />
           </div>
 
           <div className="space-y-2">

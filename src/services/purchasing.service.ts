@@ -339,7 +339,6 @@ export const createPurchaseOrderDisbursement = async (
     formData.append("purpose", data.purpose)
     formData.append("requested_amount", String(data.requested_amount))
     formData.append("required_disbursement_date", data.required_disbursement_date)
-    formData.append("payment_method", data.payment_method)
     if (data.remarks) formData.append("remarks", data.remarks)
     if (supportingDocument) {
       formData.append("supporting_document", supportingDocument)
