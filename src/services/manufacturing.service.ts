@@ -57,9 +57,14 @@ function dateQuery(params?: DateRangeParams): string {
 // 1. CASKET CATALOG
 // ══════════════════════════════════════════════
 
-export const fetchCaskets = async (): Promise<Casket[]> => {
+export interface FetchAllParams {
+  all?: boolean
+}
+
+export const fetchCaskets = async (opts?: FetchAllParams): Promise<Casket[]> => {
   try {
-    const response = await api.get("/api/manufacturing/caskets")
+    const qs = opts?.all ? "?all=1" : ""
+    const response = await api.get(`/api/manufacturing/caskets${qs}`)
     if (response.status === 200) return response.data.data
     throw new Error("Failed to fetch caskets")
   } catch (error) {
@@ -189,9 +194,10 @@ export const fetchProductionHistory = async (
 // 3. JOB ORDERS
 // ══════════════════════════════════════════════
 
-export const fetchJobOrders = async (): Promise<CasketRequest[]> => {
+export const fetchJobOrders = async (opts?: FetchAllParams): Promise<CasketRequest[]> => {
   try {
-    const response = await api.get("/api/manufacturing/job-orders")
+    const qs = opts?.all ? "?all=1" : ""
+    const response = await api.get(`/api/manufacturing/job-orders${qs}`)
     if (response.status === 200) return response.data.data
     throw new Error("Failed to fetch job orders")
   } catch (error) {

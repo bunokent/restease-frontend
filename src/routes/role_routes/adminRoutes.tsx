@@ -141,8 +141,8 @@ import {
 
 const manufacturingIndexLoader = async () => {
   const results = await Promise.allSettled([
-    fetchCaskets(),
-    fetchJobOrders(),
+    fetchCaskets({ all: true }),
+    fetchJobOrders({ all: true }),
     fetchWorkersByRole("carpenter"),
     fetchWorkersByRole("painter"),
     fetchWorkersByRole("designer"),
