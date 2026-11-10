@@ -1,0 +1,78 @@
+import { ChevronRight, Gift } from "lucide-react"
+import type { ServicePackage } from "@/types/plan.type.ts"
+import { cn } from "@/lib/utils"
+import { formatPeso } from "@/lib/money"
+
+interface AvailablePackageCardProps {
+  pkg: ServicePackage
+  onPress: () => void
+  className?: string
+}
+
+/**
+ * Compact card for an available service package. Mirrors the mobile
+ * AvailablePackageCard concept, adapted for web as a tappable card that works
+ * both in a horizontal mobile carousel and a desktop grid.
+ */
+export function AvailablePackageCard({
+  pkg,
+  onPress,
+  className,
+}: AvailablePackageCardProps) {
+  const frequencies = Array.isArray(pkg.available_payment_frequencies)
+    ? pkg.available_payment_frequencies
+    : []
+
+  return (
+    <button
+      type="button"
+      onClick={onPress}
+      className={cn(
+        "group flex h-full w-[16.5rem] shrink-0 snap-start flex-col rounded-2xl border border-border bg-card p-4 text-left shadow-sm transition-all hover:border-primary/40 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none md:w-auto md:shrink",
+        className
+      )}
+    >
+      <div className="flex items-start justify-between gap-2">
+        <h3 className="line-clamp-2 text-sm leading-snug font-semibold text-card-foreground">
+          {pkg.name}
+        </h3>
+        <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
+      </div>
+
+      <p className="mt-1.5 text-lg font-bold tracking-tight text-primary">
+        {formatPeso(pkg.price)}
+      </p>
+
+      {pkg.description && (
+        <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
+          {pkg.description}
+        </p>
+      )}
+
+      <div className="mt-auto pt-3">
+        <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <Gift className="h-3.5 w-3.5" />
+          <span>{pkg.inclusions?.length ?? 0} inclusions</span>
+        </div>
+
+        {frequencies.length > 0 && (
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            {frequencies.slice(0, 2).map((freq) => (
+              <span
+                key={freq}
+                className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary capitalize"
+              >
+                {freq.replace(/_/g, " ")}
+              </span>
+            ))}
+            {frequencies.length > 2 && (
+              <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] text-muted-foreground">
+                +{frequencies.length - 2}
+              </span>
+            )}
+          </div>
+        )}
+      </div>
+    </button>
+  )
+}
