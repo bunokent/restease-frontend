@@ -49,6 +49,7 @@ type DeceasedField = keyof Pick<
   | "name_of_father"
   | "mother_maid_name"
   | "relationship"
+  | "interment_type"
 >
 
 const SEX_LABELS: Record<string, string> = {
@@ -61,6 +62,11 @@ const CIVIL_STATUS_LABELS: Record<string, string> = {
   married: "Married",
   widow: "Widow",
   separated: "Separated",
+}
+
+const INTERMENT_TYPE_LABELS: Record<string, string> = {
+  burial: "Burial",
+  cremation: "Cremation",
 }
 
 interface Props {
@@ -253,6 +259,26 @@ const DeceasedProfileFields = ({ values, onChange, errors, locked }: Props) => {
             onChange={(e) => onChange("relationship", e.target.value)}
             disabled={locked}
           />
+        </div>
+
+        <div className="col-span-2 space-y-2">
+          <FieldLabel required>Interment Type</FieldLabel>
+          <Select
+            value={values.interment_type ?? ""}
+            onValueChange={(v) =>
+              onChange("interment_type", v as typeof values.interment_type)
+            }
+          >
+            <SelectTrigger>
+              <SelectValue placeholder="Select interment type">
+                {INTERMENT_TYPE_LABELS[values.interment_type ?? ""] ?? null}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="burial">Burial</SelectItem>
+              <SelectItem value="cremation">Cremation</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </div>
     </div>
