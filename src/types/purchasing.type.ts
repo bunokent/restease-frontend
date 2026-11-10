@@ -283,6 +283,8 @@ export interface ItemDetail {
   casket_id?: number | null
   item_number: string | null
   description: string
+  image?: string | null
+  image_url?: string | null
   stock: number
   rop: number
 
