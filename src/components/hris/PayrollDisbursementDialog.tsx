@@ -24,8 +24,17 @@ interface Props {
   open: boolean
   setOpen: Dispatch<SetStateAction<boolean>>
   period: PayrollPeriod
-  /** Net total of the period's payslips — the amount that will be requested. */
-  netTotal: number
+  /**
+   * The amount that will be requested: the net total of the period's payslips,
+   * or the shortfall when topping up an already-released balance.
+   */
+  amount: number
+  /** The cash still owed across the period's unpaid payslips. */
+  outstandingNet: number
+  /** The cash already released and still on hand for the period. */
+  availableBalance: number
+  /** True when this request adds to an already-released balance. */
+  topUp: boolean
   onSuccess?: () => void
 }
 
@@ -54,17 +63,21 @@ const resolveErrorMessage = (error: unknown, fallback: string) => {
 }
 
 /**
- * Raise a cash disbursement request for a payroll period's net total. The
- * amount is computed server-side from the period's finalized payslips, so it
- * is shown here read-only.
+ * Raise a cash disbursement request for a payroll period. When cash has already
+ * been released, this tops it up by the shortfall against the unpaid payslips.
+ * The amount is computed server-side, so it is shown here read-only.
  */
 const PayrollDisbursementDialog = ({
   open,
   setOpen,
   period,
-  netTotal,
+  amount,
+  outstandingNet,
+  availableBalance,
+  topUp,
   onSuccess,
 }: Props) => {
+  const isTopUp = topUp
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState<Record<string, string[]> | null>(null)
   const [requiredDate, setRequiredDate] = useState(defaultRequiredDate)
@@ -124,8 +137,15 @@ const PayrollDisbursementDialog = ({
         <DialogHeader>
           <DialogTitle className="text-xl">Request Cash Disbursement</DialogTitle>
           <DialogDescription>
-            Request the cash needed to pay every finalized payslip in{" "}
-            {formatPeriodRange(period.start_date, period.end_date)}.
+            {isTopUp
+              ? `Request the extra cash still needed to pay the finalized payslips in ${formatPeriodRange(
+                  period.start_date,
+                  period.end_date
+                )}.`
+              : `Request the cash needed to pay every finalized payslip in ${formatPeriodRange(
+                  period.start_date,
+                  period.end_date
+                )}.`}
           </DialogDescription>
         </DialogHeader>
 
@@ -158,15 +178,18 @@ const PayrollDisbursementDialog = ({
             <div className="flex items-center justify-between rounded-xl border bg-muted/40 px-3 py-2.5">
               <span className="flex items-center gap-2 text-xs font-medium tracking-wider text-muted-foreground uppercase">
                 <Banknote className="h-3.5 w-3.5" />
-                Net total of payslips
+                {isTopUp ? "Additional amount needed" : "Net total of payslips"}
               </span>
               <span className="text-sm font-semibold text-primary tabular-nums">
-                {formatPeso(netTotal)}
+                {formatPeso(amount)}
               </span>
             </div>
             <p className="text-xs text-muted-foreground">
-              This amount is computed from the period&apos;s finalized payslips
-              and cannot be edited.
+              {isTopUp
+                ? `Outstanding ${formatPeso(outstandingNet)} less the available balance of ${formatPeso(
+                    availableBalance
+                  )}. Computed from the period's payslips and cannot be edited.`
+                : "This amount is computed from the period's finalized payslips and cannot be edited."}
             </p>
           </div>
 

@@ -174,13 +174,19 @@ const PayslipDetails = () => {
   // Finalizing locks the payslip and assigns its numbers; until then it is
   // still a draft that can be adjusted.
   const canFinalize = payslip.status === "draft"
-  // Payslips may only be settled once the period's cash is disbursed.
+  // Payslips may only be settled once the period's released cash covers the net
+  // pay — a zero-net payslip owes nothing and settles straight away.
+  const netAmount = Number(payslip.net_amount)
+  const disbursementAvailable = Number(
+    period?.disbursement_available_balance ?? 0
+  )
   const canMarkReceived =
     payslip.status === "finalized" &&
-    !!period?.disbursement_request?.disbursed_at
-  // The download unlocks on finalize; once the payslip is settled (received)
-  // the acknowledgement has been issued physically, so the button goes away.
-  const canDownload = payslip.status === "finalized"
+    (netAmount <= 0 || netAmount <= disbursementAvailable)
+  // The payslip form can be downloaded while finalized and after it has been
+  // received (handed out), so a settled payslip can still be reprinted.
+  const canDownload =
+    payslip.status === "finalized" || payslip.status === "received"
 
   const employeeName = payslip.employee
     ? `${payslip.employee.f_name} ${payslip.employee.l_name}`.trim()
