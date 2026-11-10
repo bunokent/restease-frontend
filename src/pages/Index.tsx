@@ -49,6 +49,7 @@ import ServicePackageSection from "@/components/plan/service_packages/ServicePac
 import { fetchServicePackages } from "@/services/service-package.service"
 import { getReviews } from "@/services/review.service"
 import { logout } from "@/services/auth.service"
+import { sendContactMessage } from "@/services/contact.service"
 import type { ServicePackage } from "@/types/plan.type"
 import type { Review } from "@/types/review.type"
 import type { AxiosError } from "axios"
@@ -74,6 +75,15 @@ const Index = () => {
   const [reviewsLoading, setReviewsLoading] = useState(true)
   const [loggingOut, setLoggingOut] = useState(false)
 
+  // Contact form state
+  const [contactForm, setContactForm] = useState({
+    name: "",
+    email: "",
+    phone: "",
+    message: "",
+  })
+  const [contactSubmitting, setContactSubmitting] = useState(false)
+
   const location = useLocation()
   const isClient = user?.active_role === "client"
 
@@ -88,6 +98,31 @@ const Index = () => {
       toast.error(axiosError.response?.data?.message ?? "Logout failed")
     } finally {
       setLoggingOut(false)
+    }
+  }
+
+  const handleContactSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setContactSubmitting(true)
+
+    try {
+      await sendContactMessage(contactForm)
+      toast.success("Message sent! We'll get back to you soon.")
+      setContactForm({ name: "", email: "", phone: "", message: "" })
+    } catch (error: any) {
+      const axiosError = error as AxiosError<{ message?: string; errors?: Record<string, string[]> }>
+      const backendErrors = axiosError.response?.data?.errors
+      if (backendErrors) {
+        const firstError = Object.values(backendErrors)[0]?.[0]
+        toast.error(firstError ?? "Validation failed. Please check your fields.")
+      } else {
+        toast.error(
+          axiosError.response?.data?.message ??
+            "Failed to send message. Please try again later.",
+        )
+      }
+    } finally {
+      setContactSubmitting(false)
     }
   }
 
@@ -759,10 +794,21 @@ const Index = () => {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <form className="space-y-4">
+                  <form className="space-y-4" onSubmit={handleContactSubmit}>
                     <div className="space-y-2">
                       <Label htmlFor="name">Full Name</Label>
-                      <Input id="name" placeholder="Your full name" />
+                      <Input
+                        id="name"
+                        placeholder="Your full name"
+                        value={contactForm.name}
+                        onChange={(e) =>
+                          setContactForm((prev) => ({
+                            ...prev,
+                            name: e.target.value,
+                          }))
+                        }
+                        disabled={contactSubmitting}
+                      />
                     </div>
                     <div className="space-y-2">
                       <Label htmlFor="email">Email Address</Label>
@@ -770,6 +816,14 @@ const Index = () => {
                         id="email"
                         type="email"
                         placeholder="your@email.com"
+                        value={contactForm.email}
+                        onChange={(e) =>
+                          setContactForm((prev) => ({
+                            ...prev,
+                            email: e.target.value,
+                          }))
+                        }
+                        disabled={contactSubmitting}
                       />
                     </div>
                     <div className="space-y-2">
@@ -778,6 +832,14 @@ const Index = () => {
                         id="phone"
                         type="tel"
                         placeholder="(032) 420-8689"
+                        value={contactForm.phone}
+                        onChange={(e) =>
+                          setContactForm((prev) => ({
+                            ...prev,
+                            phone: e.target.value,
+                          }))
+                        }
+                        disabled={contactSubmitting}
                       />
                     </div>
                     <div className="space-y-2">
@@ -786,10 +848,23 @@ const Index = () => {
                         id="message"
                         rows={4}
                         placeholder="Tell us how we can help..."
+                        value={contactForm.message}
+                        onChange={(e) =>
+                          setContactForm((prev) => ({
+                            ...prev,
+                            message: e.target.value,
+                          }))
+                        }
+                        disabled={contactSubmitting}
                       />
                     </div>
-                    <Button type="submit" className="w-full" size="lg">
-                      Send Message
+                    <Button
+                      type="submit"
+                      className="w-full"
+                      size="lg"
+                      disabled={contactSubmitting}
+                    >
+                      {contactSubmitting ? "Sending…" : "Send Message"}
                     </Button>
                   </form>
                 </CardContent>
