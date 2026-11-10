@@ -24,7 +24,6 @@ import { PrimaryCards } from "@/components/admin/dashboard/PrimaryCards"
 import { RecentCasesTable } from "@/components/admin/dashboard/RecentCasesTable"
 import { StockDonut } from "@/components/admin/dashboard/StockDonut"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
 import {
   BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip as RechartsTooltip, ResponsiveContainer, Cell, AreaChart, Area
 } from "recharts"
@@ -36,14 +35,7 @@ import {
   UserCheck, 
   Users, 
   Warehouse, 
-  BarChart3, 
-  LineChart,
-  ShoppingCart,
-  Wallet,
-  CalendarDays,
-  Factory,
-  ShieldCheck,
-  ArrowRight
+  BarChart3
 } from "lucide-react"
 
 // Helper to extract arrays safely from Laravel paginators
@@ -423,170 +415,6 @@ export default function AdminHome() {
         </div>
       </div>
 
-      {/* ── Operations Hub (Quick Shortcuts) ───────────────────── */}
-      <div className="space-y-4 pt-6">
-        <h2 className="text-lg font-semibold tracking-tight flex items-center gap-2">
-          <LineChart className="h-5 w-5 text-indigo-500" /> Operations Hub
-        </h2>
-
-        <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
-          {/* Purchasing */}
-          {can(AdminPermission.CAN_REVIEW_PURCHASE_ORDERS) && (
-            <Card 
-              className="group cursor-pointer transition-all hover:-translate-y-0.5 hover:border-blue-500/50 hover:shadow-md" 
-              onClick={() => navigate("/admin/purchase-orders")}
-            >
-              <CardContent className="p-5 flex items-start gap-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-blue-500/10 text-blue-500 transition-colors group-hover:bg-blue-500 group-hover:text-white">
-                  <ShoppingCart className="h-5 w-5" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-sm font-semibold text-foreground flex items-center justify-between">
-                    Purchasing
-                    <ArrowRight className="h-4 w-4 opacity-0 -translate-x-2 transition-all group-hover:opacity-100 group-hover:translate-x-0 text-blue-500" />
-                  </h3>
-                  <p className="text-xs text-muted-foreground mt-1 truncate">POs, Deliveries, Suppliers</p>
-                  <div className="mt-3 flex items-center gap-2">
-                    <Badge variant="secondary" className="text-[10px] bg-blue-500/10 text-blue-600 dark:text-blue-400">
-                      {tier12.counts.pendingPO} Pending POs
-                    </Badge>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Requisition */}
-          {can(AdminPermission.CAN_MANAGE_PAYROLL) && (
-            <Card 
-              className="group cursor-pointer transition-all hover:-translate-y-0.5 hover:border-emerald-500/50 hover:shadow-md" 
-              onClick={() => navigate("/admin/cash-requests")}
-            >
-              <CardContent className="p-5 flex items-start gap-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-500/10 text-emerald-500 transition-colors group-hover:bg-emerald-500 group-hover:text-white">
-                  <Wallet className="h-5 w-5" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-sm font-semibold text-foreground flex items-center justify-between">
-                    Requisition
-                    <ArrowRight className="h-4 w-4 opacity-0 -translate-x-2 transition-all group-hover:opacity-100 group-hover:translate-x-0 text-emerald-500" />
-                  </h3>
-                  <p className="text-xs text-muted-foreground mt-1 truncate">Cash Disbursements</p>
-                  <div className="mt-3 flex items-center gap-2">
-                    <Badge variant="secondary" className="text-[10px] bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
-                      Manage Requests
-                    </Badge>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* HR */}
-          {can(AdminPermission.CAN_MANAGE_EMPLOYEES) && (
-            <Card 
-              className="group cursor-pointer transition-all hover:-translate-y-0.5 hover:border-purple-500/50 hover:shadow-md" 
-              onClick={() => navigate("/admin/employees")}
-            >
-              <CardContent className="p-5 flex items-start gap-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-purple-500/10 text-purple-500 transition-colors group-hover:bg-purple-500 group-hover:text-white">
-                  <Users className="h-5 w-5" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-sm font-semibold text-foreground flex items-center justify-between">
-                    Human Resources
-                    <ArrowRight className="h-4 w-4 opacity-0 -translate-x-2 transition-all group-hover:opacity-100 group-hover:translate-x-0 text-purple-500" />
-                  </h3>
-                  <p className="text-xs text-muted-foreground mt-1 truncate">Employees & Payroll</p>
-                  <div className="mt-3 flex items-center gap-2">
-                    <Badge variant="secondary" className="text-[10px] bg-purple-500/10 text-purple-600 dark:text-purple-400">
-                      {tier12.counts.unverifiedEmployees} Unverified
-                    </Badge>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Scheduling */}
-          {can(AdminPermission.CAN_MANAGE_CASES) && (
-            <Card 
-              className="group cursor-pointer transition-all hover:-translate-y-0.5 hover:border-amber-500/50 hover:shadow-md" 
-              onClick={() => navigate("/admin/wake-schedule")}
-            >
-              <CardContent className="p-5 flex items-start gap-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-amber-500/10 text-amber-500 transition-colors group-hover:bg-amber-500 group-hover:text-white">
-                  <CalendarDays className="h-5 w-5" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-sm font-semibold text-foreground flex items-center justify-between">
-                    Scheduling
-                    <ArrowRight className="h-4 w-4 opacity-0 -translate-x-2 transition-all group-hover:opacity-100 group-hover:translate-x-0 text-amber-500" />
-                  </h3>
-                  <p className="text-xs text-muted-foreground mt-1 truncate">Wakes & Transport</p>
-                  <div className="mt-3 flex items-center gap-2">
-                    <Badge variant="secondary" className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400">
-                      Live Board
-                    </Badge>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Manufacturing */}
-          {can(AdminPermission.CAN_MANAGE_MANUFACTURING) && (
-            <Card 
-              className="group cursor-pointer transition-all hover:-translate-y-0.5 hover:border-indigo-500/50 hover:shadow-md" 
-              onClick={() => navigate("/admin/caskets")}
-            >
-              <CardContent className="p-5 flex items-start gap-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-500/10 text-indigo-500 transition-colors group-hover:bg-indigo-500 group-hover:text-white">
-                  <Factory className="h-5 w-5" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-sm font-semibold text-foreground flex items-center justify-between">
-                    Manufacturing
-                    <ArrowRight className="h-4 w-4 opacity-0 -translate-x-2 transition-all group-hover:opacity-100 group-hover:translate-x-0 text-indigo-500" />
-                  </h3>
-                  <p className="text-xs text-muted-foreground mt-1 truncate">Casket Production</p>
-                  <div className="mt-3 flex items-center gap-2">
-                    <Badge variant="secondary" className="text-[10px] bg-indigo-500/10 text-indigo-600 dark:text-indigo-400">
-                      Pipeline
-                    </Badge>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-
-          {/* Clients */}
-          {can(AdminPermission.CAN_MANAGE_CLIENTS) && (
-            <Card 
-              className="group cursor-pointer transition-all hover:-translate-y-0.5 hover:border-rose-500/50 hover:shadow-md" 
-              onClick={() => navigate("/admin/clients")}
-            >
-              <CardContent className="p-5 flex items-start gap-4">
-                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-rose-500/10 text-rose-500 transition-colors group-hover:bg-rose-500 group-hover:text-white">
-                  <ShieldCheck className="h-5 w-5" />
-                </div>
-                <div className="flex-1 min-w-0">
-                  <h3 className="text-sm font-semibold text-foreground flex items-center justify-between">
-                    Clients & Cases
-                    <ArrowRight className="h-4 w-4 opacity-0 -translate-x-2 transition-all group-hover:opacity-100 group-hover:translate-x-0 text-rose-500" />
-                  </h3>
-                  <p className="text-xs text-muted-foreground mt-1 truncate">Client Plans & Cases</p>
-                  <div className="mt-3 flex items-center gap-2">
-                    <Badge variant="secondary" className="text-[10px] bg-rose-500/10 text-rose-600 dark:text-rose-400">
-                      Directory
-                    </Badge>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-          )}
-        </div>
-      </div>
     </div>
   )
 }
