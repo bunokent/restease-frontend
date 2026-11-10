@@ -8,19 +8,20 @@ import { Label } from "@/components/ui/label"
 import { Checkbox } from "@/components/ui/checkbox"
 import { createCasket } from "@/services/manufacturing.service"
 import type { CreateCasketRequest } from "@/types/manufacturing.type"
-import { ImagePicker } from "@/components/ui/imagePicker" // ✅ Import ImagePicker
+import { MultiImagePicker } from "@/components/ui/multiImagePicker" // ✅ Up to 5 images
 
 interface AddCasketDialogProps {
-  existingTypes?: string[]
   onSuccess?: () => void
 }
+
+const MAX_IMAGES = 5
 
 const AddCasketDialog = ({ onSuccess }: AddCasketDialogProps) => {
   const [open, setOpen] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
-  // ✅ Added image state
-  const [image, setImage] = useState<File | null>(null)
+  // ✅ Added image state (up to 5 images)
+  const [images, setImages] = useState<File[]>([])
 
   const [form, setForm] = useState<Omit<CreateCasketRequest, "mfg_point"> & { is_purchasable: boolean }>({
     type: "",
@@ -32,7 +33,7 @@ const AddCasketDialog = ({ onSuccess }: AddCasketDialogProps) => {
 
   function resetForm() {
     setForm({ type: "", color: "", size: "", price: 0, is_purchasable: false })
-    setImage(null) // ✅ Reset image
+    setImages([]) // ✅ Reset images
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -53,10 +54,10 @@ const AddCasketDialog = ({ onSuccess }: AddCasketDialogProps) => {
       formData.append("price", form.price.toString())
       formData.append("is_purchasable", form.is_purchasable ? "1" : "0")
       
-      // ✅ Append image if selected
-      if (image) {
-        formData.append("image", image)
-      }
+      // ✅ Append images if selected (max 5)
+      images.forEach((image) => {
+        formData.append("images[]", image)
+      })
 
       await createCasket(formData as any) // The 'as any' handles the CreateCasketRequest type difference
       toast.success(`Casket "${form.type}" created successfully!`)
@@ -76,10 +77,10 @@ const AddCasketDialog = ({ onSuccess }: AddCasketDialogProps) => {
       setOpen(val)
       if (!val) resetForm() // ✅ Reset when closed
     }}>
-      <DialogTrigger render={<Button className="cursor-pointer" />}>
-        + Add New Casket
+      <DialogTrigger asChild>
+        <Button>+ Add New Casket</Button>
       </DialogTrigger>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Add New Casket</DialogTitle>
         </DialogHeader>
@@ -101,10 +102,10 @@ const AddCasketDialog = ({ onSuccess }: AddCasketDialogProps) => {
             <Input type="number" step="0.01" min="0" value={form.price === 0 ? "" : form.price} onChange={(e) => setForm({ ...form, price: parseFloat(e.target.value) || 0 })} placeholder="e.g., 1500.00" />
           </div>
           
-          {/* ✅ ADDED IMAGE UPLOAD */}
+          {/* ✅ ADDED IMAGE UPLOAD (up to 5 images) */}
           <div className="space-y-2 border-t pt-4">
-            <Label>Casket Image (Optional)</Label>
-            <ImagePicker value={image} onChange={setImage} />
+            <Label>Casket Images (Optional, max {MAX_IMAGES})</Label>
+            <MultiImagePicker value={images} onChange={setImages} max={MAX_IMAGES} />
           </div>
 
           <div className="flex flex-row items-center space-x-3 space-y-0 rounded-md border p-4">

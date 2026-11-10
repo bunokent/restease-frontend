@@ -106,10 +106,13 @@ export const createCasket = async (
 
 export const updateCasket = async (
   id: number,
-  data: UpdateCasketRequest
+  data: FormData | UpdateCasketRequest
 ): Promise<Casket> => {
   try {
-    const response = await api.put(`/api/manufacturing/caskets/${id}`, data)
+    const isFormData = data instanceof FormData
+    const response = await api.put(`/api/manufacturing/caskets/${id}`, data, {
+      headers: isFormData ? { "Content-Type": "multipart/form-data" } : {},
+    })
     if (response.status === 200) return response.data.data
     throw new Error("Failed to update casket")
   } catch (error) {

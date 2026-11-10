@@ -78,6 +78,8 @@ export interface Casket {
   created_at: string
   updated_at: string | null
   casket_requests?: CasketRequest[]
+  image_path?: string | null
+  image_paths?: string[] | null
 }
 
 export interface CasketRequest {
