@@ -41,6 +41,7 @@ import { format } from "date-fns"
 import { useAuth } from "@/contexts/AuthContext"
 import { AdjustItemInventoryDialog } from "./AdjustItemInventoryDialog"
 import UpdateItemInventory from "./UpdateItemInventory"
+import { ItemImage } from "@/components/inventory/items/ItemImage"
 import { cn } from "@/lib/utils"
 
 interface ItemDetailsInventoryProps {
@@ -235,54 +236,63 @@ export function ItemDetailsInventory({
         />
 
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
-          <div className="space-y-3">
-            <div className="flex items-center gap-2">
-              <Badge
-                variant="outline"
-                className="gap-1.5 rounded-full text-xs font-medium capitalize"
-              >
-                <span
-                  className={cn(
-                    "h-1.5 w-1.5 rounded-full",
-                    isLowStock ? "bg-destructive" : "bg-primary"
-                  )}
-                />
-                {item?.item?.type || "N/A"}
-              </Badge>
-              {item?.item?.is_wake_item && (
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
+            <div className="h-32 w-32 shrink-0 overflow-hidden rounded-xl border bg-muted shadow-sm sm:h-40 sm:w-40">
+              <ItemImage
+                path={item?.image}
+                alt={item?.item?.name || "Item image"}
+              />
+            </div>
+
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
                 <Badge
                   variant="outline"
-                  className="gap-1.5 rounded-full text-xs font-medium border-primary/50 text-primary bg-primary/5"
+                  className="gap-1.5 rounded-full text-xs font-medium capitalize"
                 >
-                  Wake Item
+                  <span
+                    className={cn(
+                      "h-1.5 w-1.5 rounded-full",
+                      isLowStock ? "bg-destructive" : "bg-primary"
+                    )}
+                  />
+                  {item?.item?.type || "N/A"}
                 </Badge>
-              )}
-              {isLowStock && (
-                <Badge
-                  variant="destructive"
-                  className="gap-1.5 rounded-full text-xs font-medium"
-                >
-                  <AlertTriangle className="h-3 w-3" />
-                  Low stock
-                </Badge>
-              )}
-            </div>
+                {item?.item?.is_wake_item && (
+                  <Badge
+                    variant="outline"
+                    className="gap-1.5 rounded-full text-xs font-medium border-primary/50 text-primary bg-primary/5"
+                  >
+                    Wake Item
+                  </Badge>
+                )}
+                {isLowStock && (
+                  <Badge
+                    variant="destructive"
+                    className="gap-1.5 rounded-full text-xs font-medium"
+                  >
+                    <AlertTriangle className="h-3 w-3" />
+                    Low stock
+                  </Badge>
+                )}
+              </div>
 
-            <div>
-              <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
-                Inventory
+              <div>
+                <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
+                  Inventory
+                </p>
+                <h1 className="mt-1 font-mono text-3xl font-semibold tracking-tight sm:text-4xl">
+                  {item?.item?.name || "N/A"}
+                </h1>
+              </div>
+
+              <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
+                <Package className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                <span className="max-w-xl">
+                  {item?.description || "No description"}
+                </span>
               </p>
-              <h1 className="mt-1 font-mono text-3xl font-semibold tracking-tight sm:text-4xl">
-                {item?.item?.name || "N/A"}
-              </h1>
             </div>
-
-            <p className="flex items-start gap-1.5 text-sm text-muted-foreground">
-              <Package className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span className="max-w-xl">
-                {item?.description || "No description"}
-              </span>
-            </p>
           </div>
 
           <div className="flex shrink-0 flex-wrap items-center gap-2">

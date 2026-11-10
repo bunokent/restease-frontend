@@ -18,6 +18,7 @@ export interface CreateItemRequest {
     item_unit: Item["unit"]
     is_wake_item?: boolean
     casket_id?: number | null
+    image?: File | null
   }[]
 }
 

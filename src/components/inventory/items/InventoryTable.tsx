@@ -29,6 +29,7 @@ import React, {
 } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import type { ItemDetail } from "@/types/purchasing.type"
+import { ItemImage } from "@/components/inventory/items/ItemImage"
 import { cn } from "@/lib/utils"
 
 export function InventoryTable({
@@ -298,8 +299,11 @@ export function InventoryTable({
                     >
                       <TableCell className="pl-6">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
-                            <Package className="h-4 w-4" />
+                          <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg border bg-muted transition-colors group-hover:border-primary/30">
+                            <ItemImage
+                              path={detail.image}
+                              alt={detail.item?.name || "Item image"}
+                            />
                           </div>
                           <div>
                             <span className="font-medium">

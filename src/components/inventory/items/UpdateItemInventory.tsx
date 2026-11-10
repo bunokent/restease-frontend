@@ -20,6 +20,8 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Checkbox } from "@/components/ui/checkbox"
+import { ImagePicker } from "@/components/ui/imagePicker"
+import { ItemImage } from "@/components/inventory/items/ItemImage"
 import { Info, Layers, Package } from "lucide-react"
 import type { ItemDetail } from "@/types/purchasing.type"
 import type { UpdateItemRequest } from "@/types/inventory.type"
@@ -92,6 +94,9 @@ export function UpdateItemInventory({
   const [data, setData] = useState<UpdateItemRequest>(emptyData)
   const [errors, setErrors] = useState<Record<string, string[]> | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [image, setImage] = useState<File | null>(null)
+  const [existingImage, setExistingImage] = useState<string | null>(null)
+  const [removeImage, setRemoveImage] = useState(false)
 
   // Casket is only shown while updating a casket-linked item; it is never a selectable option.
   const itemTypes = ITEM_TYPES.filter(
@@ -121,6 +126,9 @@ export function UpdateItemInventory({
           unit: item.item?.unit ?? "",
           is_wake_item: item.item?.is_wake_item ?? false,
         })
+        setImage(null)
+        setRemoveImage(false)
+        setExistingImage(item.image ?? null)
       } catch {
         // leave the form empty when the item cannot be loaded
       }
@@ -177,10 +185,21 @@ export function UpdateItemInventory({
     updateData("description", event.target.value)
   }
 
+  function handleImageChange(file: File | null) {
+    setImage(file)
+
+    if (file) {
+      setRemoveImage(false)
+    }
+  }
+
   function handleOpenChange(nextOpen: boolean) {
     if (!nextOpen) {
       setData(emptyData())
       setErrors(null)
+      setImage(null)
+      setExistingImage(null)
+      setRemoveImage(false)
     }
 
     setOpen(nextOpen)
@@ -192,13 +211,39 @@ export function UpdateItemInventory({
     setIsSubmitting(true)
 
     try {
-      const response = await updateItem(data)
+      const formData = new FormData()
+      formData.append("item_detail_id", data.item_detail_id ?? "")
+      formData.append("name", data.name)
+      formData.append("description", data.description)
+
+      if (data.type) {
+        formData.append("type", data.type)
+      }
+
+      formData.append("rop", String(data.rop ?? 0))
+
+      if (data.unit) {
+        formData.append("unit", data.unit)
+      }
+
+      formData.append("is_wake_item", data.is_wake_item ? "1" : "0")
+
+      if (image) {
+        formData.append("image", image)
+      } else if (removeImage) {
+        formData.append("remove_image", "1")
+      }
+
+      const response = await updateItem(formData)
 
       toast.success(response.message || "Item updated successfully")
 
       revalidator.revalidate()
       setData(emptyData())
       setErrors(null)
+      setImage(null)
+      setExistingImage(null)
+      setRemoveImage(false)
       setOpen(false)
     } catch (error) {
       const axiosError = error as AxiosError<{
@@ -272,6 +317,55 @@ export function UpdateItemInventory({
               placeholder="Describe this item"
               rows={4}
             />
+          </div>
+
+          <div className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-3.5">
+            <Label>Item Image (Optional)</Label>
+
+            {existingImage && !removeImage && !image && (
+              <div className="relative overflow-hidden rounded-md border">
+                <div className="h-44 w-full bg-muted">
+                  <ItemImage
+                    path={existingImage}
+                    alt={data.name || "Item image"}
+                    className="object-contain"
+                  />
+                </div>
+
+                <Button
+                  type="button"
+                  variant="destructive"
+                  size="sm"
+                  className="absolute top-2 right-2 h-7 px-2"
+                  onClick={() => setRemoveImage(true)}
+                >
+                  Remove
+                </Button>
+              </div>
+            )}
+
+            {removeImage && !image && (
+              <div className="flex items-center justify-between gap-2 rounded-md border border-dashed bg-background px-3 py-2 text-xs text-muted-foreground">
+                <span>The current image will be removed when you save.</span>
+
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-2"
+                  onClick={() => setRemoveImage(false)}
+                >
+                  Undo
+                </Button>
+              </div>
+            )}
+
+            <ImagePicker value={image} onChange={handleImageChange} />
+
+            <p className="text-xs text-muted-foreground">
+              JPG, PNG, GIF or WebP, up to 5MB. Leave empty to keep the current
+              image.
+            </p>
           </div>
 
           {data.type !== "casket" && (
