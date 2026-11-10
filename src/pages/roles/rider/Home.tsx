@@ -131,7 +131,7 @@ export default function RiderHome() {
             <div>
               <h1 className="text-2xl font-bold tracking-tight">{greeting}, {user?.employee?.f_name || "Rider"}! 👋</h1>
               <p className="text-sm text-muted-foreground">
-                You have <span className="font-semibold text-cyan-500">{stats.active}</span> active trip{stats.active !== 1 ? "s" : ""} today.
+                You have <span className="font-semibold text-cyan-500">{stats.active}</span> active transport{stats.active !== 1 ? "s" : ""} today.
               </p>
             </div>
           </div>
@@ -156,7 +156,7 @@ export default function RiderHome() {
       {/* 2. Stats Grid */}
       <div className="grid gap-4 sm:grid-cols-3">
         {[
-          { label: "Active Trips", value: stats.active, icon: Truck, color: "text-cyan-500", bg: "bg-cyan-500/10", border: "border-l-cyan-500" },
+          { label: "Active Transports", value: stats.active, icon: Truck, color: "text-cyan-500", bg: "bg-cyan-500/10", border: "border-l-cyan-500" },
           { label: "Completed", value: stats.completed, icon: CheckCircle2, color: "text-emerald-500", bg: "bg-emerald-500/10", border: "border-l-emerald-500" },
           { label: "Failed / Cancelled", value: stats.failed, icon: AlertCircle, color: "text-rose-500", bg: "bg-rose-500/10", border: "border-l-rose-500" },
         ].map((stat, i) => (
@@ -192,7 +192,7 @@ export default function RiderHome() {
                 <div className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
                   <MapPin className="h-6 w-6" />
                 </div>
-                <p className="text-sm font-medium">No active trips</p>
+                <p className="text-sm font-medium">No active transports</p>
                 <p className="text-xs text-muted-foreground">New assignments from the PC will appear here.</p>
               </div>
             ) : (

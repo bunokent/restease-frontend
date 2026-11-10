@@ -21,7 +21,7 @@ export default function RiderNotifications() {
         <div>
           <p className="text-sm font-medium">No new notifications</p>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            When you receive updates about your trips, they will appear here.
+            When you receive updates about your transports, they will appear here.
           </p>
         </div>
       </div>

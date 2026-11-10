@@ -45,7 +45,12 @@ export default function RiderHistory() {
     setError(null)
     try {
       const res = await fetchMyTrips(riderId, "history")
-      setTrips(res?.data?.transports ?? [])
+      const data = res?.data
+      setTrips(
+        res?.data?.transports ??
+          (Array.isArray(data) ? data : []) ??
+          (Array.isArray(res) ? res : [])
+      )
     } catch (err: any) {
       setError(err?.response?.data?.message ?? "Failed to load history.")
       setTrips([])
@@ -93,9 +98,9 @@ export default function RiderHistory() {
           <HistoryIcon className="h-5 w-5 text-primary" />
         </div>
         <div>
-          <h1 className="text-lg font-semibold">Trip History</h1>
+          <h1 className="text-lg font-semibold">Transport History</h1>
           <p className="text-xs text-muted-foreground">
-            {trips.length} {trips.length === 1 ? "trip" : "trips"} completed
+            {trips.length} {trips.length === 1 ? "transport" : "transports"} completed
           </p>
         </div>
       </div>
@@ -110,7 +115,7 @@ export default function RiderHistory() {
         <div className="relative mb-3">
           <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
-            placeholder="Search by trip number or recipient..."
+            placeholder="Search by transport number or recipient..."
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
             className="h-10 pr-9 pl-9"
@@ -165,9 +170,9 @@ export default function RiderHistory() {
             <HistoryIcon className="h-6 w-6 text-muted-foreground" strokeWidth={1.5} />
           </div>
           <div>
-            <p className="text-sm font-medium">No trip history</p>
+            <p className="text-sm font-medium">No transport history</p>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Completed, failed, and cancelled trips will show up here.
+              Completed, failed, and cancelled transports will show up here.
             </p>
           </div>
         </div>
@@ -179,7 +184,7 @@ export default function RiderHistory() {
             <Search className="h-5 w-5 text-muted-foreground" />
           </div>
           <div>
-            <p className="text-sm font-medium">No matching trips</p>
+            <p className="text-sm font-medium">No matching transports</p>
             <p className="mt-0.5 text-xs text-muted-foreground">
               Try a different search or filter.
             </p>

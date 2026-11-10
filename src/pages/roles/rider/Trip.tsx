@@ -32,9 +32,14 @@ export default function RiderTrip() {
     setError(null)
     try {
       const res = await fetchMyTrips(riderId, "active")
-      setTrips(res?.data?.transports ?? [])
+      const data = res?.data
+      setTrips(
+        res?.data?.transports ??
+          (Array.isArray(data) ? data : []) ??
+          (Array.isArray(res) ? res : [])
+      )
     } catch (err: any) {
-      setError(err?.response?.data?.message ?? "Failed to load trips.")
+      setError(err?.response?.data?.message ?? "Failed to load transports.")
       setTrips([])
     } finally {
       setLoading(false)
@@ -94,9 +99,9 @@ export default function RiderTrip() {
           <Truck className="h-5 w-5 text-primary" />
         </div>
         <div>
-          <h1 className="text-lg font-semibold">Active Trips</h1>
+          <h1 className="text-lg font-semibold">Active Transports</h1>
           <p className="text-xs text-muted-foreground">
-            {trips.length} {trips.length === 1 ? "trip" : "trips"} assigned
+            {trips.length} {trips.length === 1 ? "transport" : "transports"} assigned
           </p>
         </div>
       </div>
@@ -113,7 +118,7 @@ export default function RiderTrip() {
             <Inbox className="h-6 w-6 text-muted-foreground" strokeWidth={1.5} />
           </div>
           <div>
-            <p className="text-sm font-medium">No active trips</p>
+            <p className="text-sm font-medium">No active transports</p>
             <p className="mt-0.5 text-xs text-muted-foreground">
               Deliveries assigned by the property custodian will appear here.
             </p>
