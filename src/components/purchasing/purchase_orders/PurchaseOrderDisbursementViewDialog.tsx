@@ -324,16 +324,6 @@ const PurchaseOrderDisbursementViewDialog = ({
                     icon={CalendarDays}
                   />
                   <Row
-                    label="Actual method"
-                    value={paymentMethodLabel(request.actual_payment_method)}
-                    icon={CreditCard}
-                  />
-                  <Row
-                    label="Reference"
-                    value={request.reference_number || "—"}
-                    icon={Hash}
-                  />
-                  <Row
                     label="Form generated"
                     value={dateTime(request.form_generated_at)}
                     icon={FileText}

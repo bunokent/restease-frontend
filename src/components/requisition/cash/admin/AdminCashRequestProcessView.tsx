@@ -227,7 +227,6 @@ export default function AdminCashRequestProcessView({
 
     const [releaseAmount, setReleaseAmount] = useState("");
     const [releaseDate, setReleaseDate] = useState(today());
-    const [reference, setReference] = useState("");
     const [releaseRemarks, setReleaseRemarks] = useState("");
     const [releaseAmountError, setReleaseAmountError] = useState<string | null>(null);
 
@@ -259,7 +258,6 @@ export default function AdminCashRequestProcessView({
               releaseAmount: (request as CashDisbursementRequest)
                   .actual_disbursed_amount,
               releaseDate: (request as CashDisbursementRequest).disbursed_at,
-              reference: (request as CashDisbursementRequest).reference_number,
           }
         : isAdvance
           ? {
@@ -295,8 +293,6 @@ export default function AdminCashRequestProcessView({
               releaseAmount: (request as CashReimbursementRequest)
                   .actual_reimbursed_amount,
               releaseDate: (request as CashReimbursementRequest).paid_at,
-              reference: (request as CashReimbursementRequest)
-                  .payment_reference_number,
           };
 
     const status = cashStatusStyle(request.status, kind);
@@ -348,7 +344,6 @@ export default function AdminCashRequestProcessView({
     function openRelease() {
         setReleaseAmount(String(detail.amount ?? ""));
         setReleaseDate(today());
-        setReference(detail.reference ?? "");
         setReleaseRemarks("");
         setMode("release");
     }
@@ -477,7 +472,6 @@ export default function AdminCashRequestProcessView({
                     ? disburseCashDisbursementRequest(request.id, {
                         actual_disbursed_amount: amount,
                         disbursed_at: releaseDate,
-                        reference_number: reference.trim(),
                         remarks: releaseRemarks || null,
                     })
                     : isAdvance
@@ -489,7 +483,6 @@ export default function AdminCashRequestProcessView({
                       : payCashReimbursementRequest(request.id, {
                         actual_reimbursed_amount: amount,
                         paid_at: releaseDate,
-                        payment_reference_number: reference.trim(),
                         remarks: releaseRemarks || null,
                     }),
             "Release details recorded. The request is complete and the form is ready.",
@@ -882,22 +875,6 @@ export default function AdminCashRequestProcessView({
                         </div>
                     </div>
 
-                    {/* Advances are released in cash — no reference to record. */}
-                    {!isAdvance && (
-                        <div className="space-y-2">
-                            <Label htmlFor="release-reference">
-                                Reference number
-                            </Label>
-                            <Input
-                                id="release-reference"
-                                placeholder="e.g. Voucher / transaction no. (if applicable)"
-                                value={reference}
-                                onChange={(e) => setReference(e.target.value)}
-                                disabled={loading}
-                            />
-                        </div>
-                    )}
-
                     <div className="space-y-2">
                         <Label htmlFor="release-remarks">Remarks</Label>
                         <Textarea
@@ -1214,22 +1191,6 @@ export default function AdminCashRequestProcessView({
                                             }
                                             value={money(detail.releaseAmount)}
                                         />
-                                        <Detail
-                                            label={
-                                                isDisbursement
-                                                    ? "Disbursed on"
-                                                    : isAdvance
-                                                      ? "Released on"
-                                                      : "Paid on"
-                                            }
-                                            value={shortDate(detail.releaseDate)}
-                                        />
-                                        {!isAdvance && (
-                                            <Detail
-                                                label="Reference number"
-                                                value={detail.reference ?? "—"}
-                                            />
-                                        )}
                                     </>
                                 )}
                             </dl>

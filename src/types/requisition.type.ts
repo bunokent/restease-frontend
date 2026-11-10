@@ -484,8 +484,6 @@ export interface CashDisbursementRequest {
     returned_at: string | null;
     actual_disbursed_amount: number | string | null;
     disbursed_at: string | null;
-    actual_payment_method: PaymentMethod | null;
-    reference_number: string | null;
     form_generated_at: string | null;
     completed_at: string | null;
     remarks: string | null;
@@ -520,8 +518,6 @@ export interface CashReimbursementRequest {
     returned_at: string | null;
     actual_reimbursed_amount: number | null;
     paid_at: string | null;
-    actual_payment_method: PaymentMethod | null;
-    payment_reference_number: string | null;
     form_generated_at: string | null;
     completed_at: string | null;
     remarks: string | null;
@@ -633,14 +629,12 @@ export interface UpdateCashAdvanceRequest {
 export interface ReleaseCashDisbursementPayload {
     actual_disbursed_amount: number;
     disbursed_at: string;
-    reference_number: string;
     remarks?: string | null;
 }
 
 export interface ReleaseCashReimbursementPayload {
     actual_reimbursed_amount: number;
     paid_at: string;
-    payment_reference_number: string;
     remarks?: string | null;
 }
 

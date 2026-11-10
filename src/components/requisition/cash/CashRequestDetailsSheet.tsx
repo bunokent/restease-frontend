@@ -229,8 +229,6 @@ export default function CashRequestDetailsSheet({
               category: request.expense_category as string | null,
               releaseAmount: request.actual_disbursed_amount,
               releaseDate: request.disbursed_at,
-              releaseMethod: request.actual_payment_method as PaymentMethod | null,
-              reference: request.reference_number,
               paymentMethod: request.payment_method,
           }
         : isAdvance
@@ -247,10 +245,7 @@ export default function CashRequestDetailsSheet({
                 category: null as string | null,
                 releaseAmount: request.actual_released_amount,
                 releaseDate: request.released_at,
-                // Advances are always cash — no payment method or reference
-                // number is recorded.
-                releaseMethod: null as PaymentMethod | null,
-                reference: null as string | null,
+                // Advances are always cash — no payment method is recorded.
                 paymentMethod: null as PaymentMethod | null,
             }
           : {
@@ -266,9 +261,6 @@ export default function CashRequestDetailsSheet({
                 category: request.expense_category as string | null,
                 releaseAmount: request.actual_reimbursed_amount,
                 releaseDate: request.paid_at,
-                releaseMethod:
-                    request.actual_payment_method as PaymentMethod | null,
-                reference: request.payment_reference_number,
                 paymentMethod: request.payment_method,
             };
 
@@ -649,14 +641,6 @@ export default function CashRequestDetailsSheet({
                                                     detail.releaseAmount,
                                                 )}
                                             />
-                                            {detail.releaseMethod && (
-                                                <Row
-                                                    label="Actual method"
-                                                    value={paymentMethodLabel(
-                                                        detail.releaseMethod,
-                                                    )}
-                                                />
-                                            )}
                                             <Row
                                                 label={
                                                     isDisbursement
@@ -669,14 +653,6 @@ export default function CashRequestDetailsSheet({
                                                     detail.releaseDate,
                                                 )}
                                             />
-                                            {!isAdvance && (
-                                                <Row
-                                                    label="Reference"
-                                                    value={
-                                                        detail.reference ?? "—"
-                                                    }
-                                                />
-                                            )}
                                         </>
                                     )}
                                 </div>
