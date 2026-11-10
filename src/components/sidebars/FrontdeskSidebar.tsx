@@ -21,6 +21,7 @@ import {
   CalendarDays,
   Church,
   Truck,
+  Package,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -48,6 +49,12 @@ const sidebarNavigations: SidebarNav[] = [
     url: "/frontdesk/clients",
     icon: <Users />,
     data: "clients",
+  },
+  {
+    name: "Service Packages",
+    url: "/frontdesk/service-packages",
+    icon: <Package />,
+    data: "service-packages",
   },
   {
     name: "Chapels",

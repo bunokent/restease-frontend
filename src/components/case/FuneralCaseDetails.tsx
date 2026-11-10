@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { useNavigate, useParams, useRevalidator, useLoaderData } from "react-router-dom"
+import { Link, useNavigate, useRevalidator, useLoaderData } from "react-router-dom"
 import type { LoaderFunctionArgs } from "react-router-dom"
 import { toast } from "sonner"
 import type { AxiosError } from "axios"
@@ -34,8 +34,9 @@ import type {
     AdditionalExpense,
     FuneralCase,
     ApproveFuneralCasePayload,
+    DeceasedProfile,
 } from "@/types/case.type"
-import type { Casket } from "@/types/plan.type"
+import type { Casket, Client } from "@/types/plan.type"
 import { approveFuneralCase, fetchCaseById } from "@/services/case.service"
 import AdditionalExpensesCard from "@/components/case/AdditionalExpensesCard"
 import ApproveCaseDialog from "@/components/case/ApproveCaseDialog"
@@ -132,6 +133,68 @@ const getInitials = (first?: string | null, last?: string | null) => {
     return `${f}${l}`.toUpperCase() || "?"
 }
 
+/* ---------- Plan-holder matching ----------
+ *
+ * A deceased profile is always attached to the plan-holder client who
+ * owns the package the case was filed against (`client_id` is set when
+ * the case is created). To decide whose name links to that client, the
+ * view mirrors the backend's own `isSamePerson` check: the deceased is
+ * the plan holder when their normalized first/last names line up with
+ * the client's (and the dates of birth agree whenever both sides carry
+ * one). Otherwise the informant is the plan holder when their
+ * free-text name covers the client's first/last name tokens.
+ */
+
+const normalizeName = (value?: string | null) =>
+    (value ?? "").toLowerCase().replace(/,/g, " ").replace(/\s+/g, " ").trim()
+
+const sameName = (a?: string | null, b?: string | null): boolean => {
+    const na = normalizeName(a)
+    const nb = normalizeName(b)
+    return na !== "" && na === nb
+}
+
+/** Dates only disprove a match when both sides carry one (as backend). */
+const sameDate = (a?: string | null, b?: string | null): boolean => {
+    if (!a || !b) return true
+    const da = new Date(a)
+    const db = new Date(b)
+    if (isNaN(da.getTime()) || isNaN(db.getTime())) return true
+    return da.toDateString() === db.toDateString()
+}
+
+/** True when the deceased profile is the plan-holder client themselves. */
+const deceasedIsPlanHolder = (
+    profile?: DeceasedProfile | null,
+    client?: Client | null,
+): boolean => {
+    if (!profile || !client) return false
+    return (
+        sameName(profile.f_name, client.f_name) &&
+        sameName(profile.l_name, client.l_name) &&
+        sameDate(profile.dob, client.dob)
+    )
+}
+
+/**
+ * True when the informant is the plan-holder client. The informant name
+ * is a single free-text string (e.g. "Maria Dela Cruz"), so the check
+ * is token-based and order-insensitive: every part of the client's
+ * first/last name has to appear in the informant's name.
+ */
+const informantIsPlanHolder = (
+    informantName?: string | null,
+    client?: Client | null,
+): boolean => {
+    if (!informantName || !client) return false
+    const tokens = (value?: string | null) =>
+        normalizeName(value).split(" ").filter(Boolean)
+    const informantTokens = tokens(informantName)
+    const clientTokens = tokens(`${client.f_name ?? ""} ${client.l_name ?? ""}`)
+    if (informantTokens.length === 0 || clientTokens.length === 0) return false
+    return clientTokens.every((token) => informantTokens.includes(token))
+}
+
 /* ---------- Subcomponents (unchanged) ---------- */
 
 const Section = ({ icon: Icon, title, action, children }: {
@@ -152,14 +215,21 @@ const Section = ({ icon: Icon, title, action, children }: {
 )
 
 const Field = ({ label, value, icon: Icon }: {
-    label: string; value?: string | number | null; icon?: React.ElementType
+    label: string; value?: React.ReactNode; icon?: React.ElementType
 }) => (
     <div className="flex min-w-0 flex-col gap-1">
         <span className="flex items-center gap-1.5 text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
             {Icon && <Icon className="h-3 w-3" />}
             {label}
         </span>
-        <span className="truncate text-sm text-foreground" title={String(value ?? "")}>
+        <span
+            className="truncate text-sm text-foreground [&_a]:font-medium [&_a]:text-primary [&_a]:underline-offset-2 hover:[&_a]:underline"
+            title={
+                typeof value === "string" || typeof value === "number"
+                    ? String(value ?? "")
+                    : undefined
+            }
+        >
             {value || "—"}
         </span>
     </div>
@@ -245,7 +315,6 @@ const ProgressRing = ({ value, size = 92, stroke = 8, tone = "primary" }: {
  * ============================================================ */
 
 const FuneralCaseDetails = () => {
-    const { id } = useParams<{ id: string }>()
     const navigate = useNavigate()
     const { revalidate } = useRevalidator()
     const { user } = useAuth()
@@ -321,6 +390,20 @@ const FuneralCaseDetails = () => {
     const pkgDetail = clientPackage?.details?.[0]
     const casket = clientPackage?.casket ?? servicePackage?.casket
 
+    /* ---------- Cross-links ----------
+     *
+     * The plan-holder client behind this case, the client page their name
+     * links to (deceased as plan holder, or informant as plan holder),
+     * and the service package page the package name links to.
+     */
+    const client = profile?.client ?? null
+    const clientPath = client ? `/${role}/clients/${client.id}` : null
+    const deceasedIsHolder = deceasedIsPlanHolder(profile, client)
+    const informantIsHolder = !deceasedIsHolder && informantIsPlanHolder(profile?.informant_name, client)
+    const servicePackagePath = servicePackage?.id
+        ? `/${role}/service-packages/${servicePackage.id}`
+        : null
+
     // Casket upgrade visibility: the casket included in the service
     // package vs. the upgraded casket carried by this client package.
     const originalCasket = servicePackage?.casket ?? null
@@ -365,7 +448,19 @@ const FuneralCaseDetails = () => {
                                 {initials}
                             </div>
                             <div className="min-w-0">
-                                <h1 className="truncate text-lg font-semibold leading-tight">{fullName}</h1>
+                                <h1 className="truncate text-lg font-semibold leading-tight">
+                                    {deceasedIsHolder && clientPath ? (
+                                        <Link
+                                            to={clientPath}
+                                            title="View plan holder (client)"
+                                            className="underline-offset-2 hover:underline focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                        >
+                                            {fullName}
+                                        </Link>
+                                    ) : (
+                                        fullName
+                                    )}
+                                </h1>
                                 <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
                                     <span>{capitalize(profile?.sex)}</span>
                                     {profile?.dob && (
@@ -449,7 +544,21 @@ const FuneralCaseDetails = () => {
                     <Section icon={User} title="Deceased Profile">
                         <div className="rounded-lg border bg-card p-4">
                             <div className="mb-4 border-b pb-4">
-                                <Field label="Full Name" value={fullName} />
+                                <Field
+                                    label="Full Name"
+                                    value={
+                                        deceasedIsHolder && clientPath ? (
+                                            <Link
+                                                to={clientPath}
+                                                title="View plan holder (client)"
+                                            >
+                                                {fullName}
+                                            </Link>
+                                        ) : (
+                                            fullName
+                                        )
+                                    }
+                                />
                             </div>
                             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
                                 <Field label="First Name" value={profile?.f_name} />
@@ -472,7 +581,21 @@ const FuneralCaseDetails = () => {
                     <Section icon={Users} title="Informant">
                         <div className="rounded-lg border bg-card p-4">
                             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
-                                <Field label="Name" value={profile?.informant_name} />
+                                <Field
+                                    label="Name"
+                                    value={
+                                        informantIsHolder && clientPath ? (
+                                            <Link
+                                                to={clientPath}
+                                                title="View plan holder (client)"
+                                            >
+                                                {profile?.informant_name}
+                                            </Link>
+                                        ) : (
+                                            profile?.informant_name
+                                        )
+                                    }
+                                />
                                 <Field label="Relationship" value={capitalize(profile?.relationship)} />
                                 <Field label="Phone" value={profile?.phone_number} icon={Phone} />
                             </div>
@@ -492,7 +615,22 @@ const FuneralCaseDetails = () => {
                         >
                             <div className="space-y-3">
                                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                                    <StatCard label="Package" value={servicePackage?.name ?? "—"} />
+                                    <StatCard
+                                        label="Package"
+                                        value={
+                                            servicePackagePath && servicePackage ? (
+                                                <Link
+                                                    to={servicePackagePath}
+                                                    title="View service package"
+                                                    className="text-primary underline-offset-2 hover:underline"
+                                                >
+                                                    {servicePackage.name}
+                                                </Link>
+                                            ) : (
+                                                servicePackage?.name ?? "—"
+                                            )
+                                        }
+                                    />
                                     <StatCard label="Quantity" value={clientPackage.quantity} />
                                     <StatCard label="Base Price" value={formatCurrency(servicePackage?.base_price)} />
                                 </div>

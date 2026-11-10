@@ -14,6 +14,12 @@ import ClientView, {
 } from "@/pages/roles/admin/plan/client/View"
 import ClientCreate from "@/pages/roles/admin/plan/client/Create"
 
+// Frontdesk manages the same service package catalog the admin uses
+// (shared pages, role-aware internal links).
+import ServicePackageIndex from "@/pages/roles/admin/plan/service_package/index"
+import ServicePackageShow from "@/pages/roles/admin/plan/service_package/show"
+import ServicePackageEdit from "@/pages/roles/admin/plan/service_package/edit"
+
 import CaseIndex from "@/pages/roles/frontdesk/case/Index.tsx"
 import CaseCreate, {
   caseCreateLoader,
@@ -66,6 +72,23 @@ export const frontdeskRoutes: RouteObject = {
               path: ":id",
               Component: ClientView,
               loader: clientViewLoader,
+            },
+          ],
+        },
+        {
+          path: "service-packages",
+          children: [
+            {
+              index: true,
+              Component: ServicePackageIndex,
+            },
+            {
+              path: ":id",
+              Component: ServicePackageShow,
+            },
+            {
+              path: ":id/edit",
+              Component: ServicePackageEdit,
             },
           ],
         },
