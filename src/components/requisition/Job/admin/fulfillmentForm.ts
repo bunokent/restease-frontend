@@ -3,27 +3,30 @@ import type {
     ServiceProviderType,
 } from "@/types/requisition.type";
 
-/** Raw (string) state of the fulfillment fields, shared by the forms. */
+/**
+ * Raw (string) state of the fulfillment fields, shared by the forms.
+ *
+ * There is a single description — the job request's — and a single cost: the
+ * total cost, which also serves as the agreed cost. The backend keeps the
+ * fulfillment's `service_description` and `estimated_cost` columns in sync
+ * with those, so the forms never collect them.
+ */
 export interface FulfillmentFieldsValue {
-    service_description: string;
     provider_type: ServiceProviderType;
     provider_employee_id: string;
     service_provider: string;
     provider_contact: string;
     service_date: string;
-    estimated_cost: string;
     total_cost: string;
     remarks: string;
 }
 
 export const EMPTY_FULFILLMENT: FulfillmentFieldsValue = {
-    service_description: "",
     provider_type: "third-party",
     provider_employee_id: "",
     service_provider: "",
     provider_contact: "",
     service_date: "",
-    estimated_cost: "",
     total_cost: "",
     remarks: "",
 };
@@ -33,17 +36,11 @@ export function fulfillmentFromRecord(
     record: JobFulfillment
 ): FulfillmentFieldsValue {
     return {
-        service_description: record.service_description ?? "",
         provider_type: record.provider_type ?? "third-party",
         provider_employee_id: record.provider_employee_id ?? "",
         service_provider: record.service_provider ?? "",
         provider_contact: record.provider_contact ?? "",
         service_date: record.service_date ?? "",
-        estimated_cost:
-            record.estimated_cost !== undefined &&
-            record.estimated_cost !== null
-                ? String(record.estimated_cost)
-                : "",
         total_cost:
             record.total_cost !== undefined && record.total_cost !== null
                 ? String(record.total_cost)
@@ -75,9 +72,6 @@ export function hasCostChanged(
 export function validateFulfillment(
     value: FulfillmentFieldsValue
 ): string | null {
-    if (!value.service_description.trim()) {
-        return "Service description is required.";
-    }
     if (value.provider_type === "in-house" && !value.provider_employee_id) {
         return "Select an in-house employee.";
     }
@@ -89,7 +83,7 @@ export function validateFulfillment(
     }
     const total = Number(value.total_cost);
     if (value.total_cost.trim() === "" || !Number.isFinite(total) || total < 0) {
-        return "Enter a valid total cost.";
+        return "Enter a valid agreed cost.";
     }
 
     return null;
@@ -98,7 +92,6 @@ export function validateFulfillment(
 /** Build the API payload for a fulfillment record. */
 export function fulfillmentToPayload(value: FulfillmentFieldsValue) {
     return {
-        service_description: value.service_description.trim(),
         provider_type: value.provider_type,
         provider_employee_id:
             value.provider_type === "in-house"
@@ -113,9 +106,6 @@ export function fulfillmentToPayload(value: FulfillmentFieldsValue) {
                 ? value.provider_contact.trim() || null
                 : null,
         service_date: value.service_date || null,
-        estimated_cost: value.estimated_cost.trim()
-            ? Number(value.estimated_cost)
-            : null,
         total_cost: Number(value.total_cost),
         remarks: value.remarks.trim() || null,
     };

@@ -3,7 +3,8 @@ import type { Pagination } from "./shared.types"
 // ============ SERVICE PACKAGES ============
 export interface ServicePackage {
     id: number;
-    casket_id: number;
+    casket_id: number | null;
+    includes_cremation: boolean;
     name: string;
     description: string;
     status: 'active' | 'inactive';
@@ -60,8 +61,15 @@ export interface ClientPackage {
     client_id: string;
     service_package_id: number;
     /**
+     * Whether the sold package includes cremation. Snapshotted from the
+     * service package at sale time — never inferred from casket_id being
+     * null.
+     */
+    includes_cremation: boolean;
+    /**
      * The upgraded casket the package actually carries. Empty while the
-     * package still uses the casket included in the service package.
+     * package still uses the casket included in the service package, and
+     * always null for cremation-only packages (no casket).
      */
     casket_id?: number | null;
     quantity: number;

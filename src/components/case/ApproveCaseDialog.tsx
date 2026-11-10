@@ -61,6 +61,10 @@ interface Props {
     onOpenChange: (open: boolean) => void
     caseNumber?: string | null
     loading?: boolean
+    /** When true, the case is a cremation whose package does not include
+     *  cremation and no cremation additional expense has been recorded.
+     *  Approval is blocked until the expense is added. */
+    requiresCremationExpense?: boolean
     onConfirm: (payload: ApproveFuneralCasePayload) => void | Promise<void>
 }
 
@@ -84,6 +88,7 @@ const ApproveCaseDialog = ({
     onOpenChange,
     caseNumber,
     loading = false,
+    requiresCremationExpense = false,
     onConfirm,
 }: Props) => {
     const [note, setNote] = React.useState("")
@@ -317,6 +322,21 @@ const ApproveCaseDialog = ({
                             continuing.
                         </span>
                     </div>
+
+                    {requiresCremationExpense && (
+                        <div
+                            role="alert"
+                            className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+                        >
+                            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                            <span>
+                                This cremation case cannot be approved yet:
+                                the selected package does not include
+                                cremation. Record a cremation additional
+                                expense on this case first, then retry.
+                            </span>
+                        </div>
+                    )}
 
                     {/* Payment Method */}
                     <div className="space-y-2">
@@ -851,7 +871,7 @@ const ApproveCaseDialog = ({
                         <Button
                             type="button"
                             onClick={handleConfirm}
-                            disabled={busy}
+                            disabled={busy || requiresCremationExpense}
                             className="gap-1.5 bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 focus-visible:ring-emerald-600"
                         >
                             {busy ? (

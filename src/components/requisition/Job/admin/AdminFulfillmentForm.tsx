@@ -22,7 +22,6 @@ interface Props {
     /** Existing record when editing; null/undefined when creating. */
     fulfillment?: JobFulfillment | null;
     /** Pre-fill values from the parent job request (create mode only). */
-    defaultServiceDescription?: string;
     defaultServiceDate?: string | null;
     loading: boolean;
     onFieldError?: (field: string, message: string) => void;
@@ -34,11 +33,11 @@ interface Props {
 
 /**
  * Shared form for creating or editing a fulfillment record. The admin records
- * the agreed/estimated cost up front and can update the final cost later.
+ * the agreed cost up front — which is also the final cost — and can adjust it
+ * later with a reason.
  */
 export default function AdminFulfillmentForm({
     fulfillment,
-    defaultServiceDescription = "",
     defaultServiceDate = null,
     loading,
     onFieldError,
@@ -52,7 +51,6 @@ export default function AdminFulfillmentForm({
             ? fulfillmentFromRecord(fulfillment)
             : {
                   ...EMPTY_FULFILLMENT,
-                  service_description: defaultServiceDescription,
                   service_date: defaultServiceDate ?? "",
               }
     );
@@ -74,7 +72,7 @@ export default function AdminFulfillmentForm({
         if (costChanged && !costAdjustmentReason.trim()) {
             onFieldError?.(
                 "cost_adjustment_reason",
-                "A reason is required when the final cost changes."
+                "A reason is required when the agreed cost changes."
             );
             return;
         }

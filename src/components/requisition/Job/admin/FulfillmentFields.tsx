@@ -39,9 +39,9 @@ interface Props {
 }
 
 /**
- * Controlled fulfillment record fields (service, provider, schedule, costs,
+ * Controlled fulfillment record fields (provider, schedule, agreed cost,
  * remarks) shared by the standalone fulfillment form and the admin request
- * creation form.
+ * creation form. The description lives on the job request itself.
  */
 export default function FulfillmentFields({
     value,
@@ -58,10 +58,6 @@ export default function FulfillmentFields({
 
     const costChanged = hasCostChanged(record, value);
 
-    const parsedEstimated =
-        value.estimated_cost.trim() === ""
-            ? null
-            : Number(value.estimated_cost);
     const parsedTotal =
         value.total_cost.trim() === "" ? null : Number(value.total_cost);
 
@@ -105,21 +101,6 @@ export default function FulfillmentFields({
 
     return (
         <div className="space-y-3">
-            <div className="space-y-2">
-                <Label>Service description *</Label>
-                <Textarea
-                    rows={2}
-                    placeholder="What work needs to be done?"
-                    value={value.service_description}
-                    onChange={(e) =>
-                        onChange({
-                            service_description: e.target.value,
-                        })
-                    }
-                    disabled={disabled}
-                />
-            </div>
-
             <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-2">
                     <Label>Service provider type *</Label>
@@ -233,33 +214,23 @@ export default function FulfillmentFields({
                 </div>
             )}
 
-            <div className="grid gap-3 sm:grid-cols-2">
-                <div className="space-y-2">
-                    <Label>Agreed / estimated cost (₱)</Label>
-                    <Input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={value.estimated_cost}
-                        onChange={(e) =>
-                            onChange({ estimated_cost: e.target.value })
-                        }
-                        disabled={disabled}
-                    />
-                </div>
-                <div className="space-y-2">
-                    <Label>Total cost (₱) *</Label>
-                    <Input
-                        type="number"
-                        min="0"
-                        step="0.01"
-                        value={value.total_cost}
-                        onChange={(e) =>
-                            onChange({ total_cost: e.target.value })
-                        }
-                        disabled={disabled}
-                    />
-                </div>
+            <div className="space-y-2">
+                <Label>Agreed cost with provider (₱) *</Label>
+                <Input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    value={value.total_cost}
+                    onChange={(e) =>
+                        onChange({ total_cost: e.target.value })
+                    }
+                    disabled={disabled}
+                />
+                <p className="text-xs text-muted-foreground">
+                    The agreed cost is the final cost charged by the provider —
+                    it is not the client's price. Client charges are recorded
+                    as additional expenses on the case.
+                </p>
             </div>
 
             {costChanged && (
@@ -267,16 +238,16 @@ export default function FulfillmentFields({
                     <Label>Reason for cost adjustment *</Label>
                     <Textarea
                         rows={2}
-                        placeholder="Explain why the final cost changed..."
+                        placeholder="Explain why the agreed cost changed..."
                         value={costAdjustmentReason}
                         onChange={(e) =>
                             onCostAdjustmentReasonChange?.(e.target.value)
                         }
                         disabled={disabled}
                     />
-                    {parsedEstimated !== null && parsedTotal !== null && (
+                    {record?.total_cost != null && parsedTotal !== null && (
                         <p className="text-xs text-muted-foreground">
-                            Estimated {money(parsedEstimated)} · Final{" "}
+                            Previous {money(record.total_cost)} · New{" "}
                             {money(parsedTotal)}
                         </p>
                     )}

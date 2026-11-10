@@ -44,7 +44,8 @@ export interface Casket {
 
 export interface ServicePackage {
   id: number
-  casket_id: number
+  casket_id: number | null
+  includes_cremation: boolean
   name: string
   description: string
   status: "active" | "inactive"
@@ -59,7 +60,8 @@ export interface ServicePackage {
 }
 
 export interface CreateServicePackageRequest {
-  casket_id: number
+  casket_id: number | null
+  includes_cremation: boolean
   name: string
   description: string
   status?: "active" | "inactive"

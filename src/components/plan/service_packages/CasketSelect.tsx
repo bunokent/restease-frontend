@@ -11,7 +11,7 @@ import type { Casket } from "@/types/plan.type"
 interface CasketSelectProps {
   caskets: Casket[]
   value: number | null
-  onChange: (id: number) => void
+  onChange: (id: number | null) => void
   loading?: boolean
   error?: string
 }
@@ -77,6 +77,32 @@ const CasketSelect = ({
             </div>
           ) : (
             <div className="divide-y">
+              <button
+                key="none"
+                type="button"
+                onClick={() => onChange(null)}
+                className={cn(
+                  "flex w-full items-start gap-3 px-3 py-2.5 text-left transition-colors",
+                  value === null ? "bg-primary/5" : "hover:bg-muted/50"
+                )}
+              >
+                <div
+                  className={cn(
+                    "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border",
+                    value === null
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-input"
+                  )}
+                >
+                  {value === null && <Check className="h-3 w-3" />}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium">None</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    No casket (cremation-only package)
+                  </p>
+                </div>
+              </button>
               {filtered.map((c) => {
                 const isSelected = value === c.id
                 return (

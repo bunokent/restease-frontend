@@ -16,6 +16,13 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select"
+import {
     AlertDialog,
     AlertDialogAction,
     AlertDialogCancel,
@@ -72,6 +79,12 @@ const formatDate = (value?: string | null) => {
 
 interface Props {
     caseId: string
+    /**
+     * Reports the current expense list whenever it loads or changes, so a
+     * parent can react (e.g. the cremation-expense gate on the approve
+     * dialog) without fetching a second time.
+     */
+    onExpensesChange?: (expenses: AdditionalExpense[]) => void
 }
 
 /**
@@ -79,7 +92,7 @@ interface Props {
  * each one has been paid. Fetches its own data so the case page does not
  * have to carry it.
  */
-const AdditionalExpensesCard = ({ caseId }: Props) => {
+const AdditionalExpensesCard = ({ caseId, onExpensesChange }: Props) => {
     const [expenses, setExpenses] = React.useState<AdditionalExpense[]>([])
     const [loading, setLoading] = React.useState(true)
     const [loadError, setLoadError] = React.useState<string | null>(null)
@@ -89,11 +102,26 @@ const AdditionalExpensesCard = ({ caseId }: Props) => {
     const [deleteTarget, setDeleteTarget] =
         React.useState<AdditionalExpense | null>(null)
 
+    // Latest callback ref — lets the card report changes without adding the
+    // callback to the fetch effect's dependencies (which would re-fetch on
+    // every parent re-render with an inline function).
+    const onExpensesChangeRef = React.useRef(onExpensesChange)
+    React.useEffect(() => {
+        onExpensesChangeRef.current = onExpensesChange
+    })
+
+    /** Update the list and notify the parent in one step. */
+    const applyExpenses = (next: AdditionalExpense[]) => {
+        setExpenses(next)
+        onExpensesChangeRef.current?.(next)
+    }
+
     // Add-expense form
     const [addOpen, setAddOpen] = React.useState(false)
     const [name, setName] = React.useState("")
     const [amount, setAmount] = React.useState("")
     const [description, setDescription] = React.useState("")
+    const [type, setType] = React.useState<"cremation" | "other">("other")
     const [formError, setFormError] = React.useState<string | null>(null)
     const [submitting, setSubmitting] = React.useState(false)
 
@@ -104,6 +132,7 @@ const AdditionalExpensesCard = ({ caseId }: Props) => {
             .then((data) => {
                 if (cancelled) return
                 setExpenses(data)
+                onExpensesChangeRef.current?.(data)
                 setLoadError(null)
             })
             .catch((error) => {
@@ -157,8 +186,9 @@ const AdditionalExpensesCard = ({ caseId }: Props) => {
                 name: name.trim(),
                 amount: parsedAmount,
                 description: description.trim() || null,
+                type,
             })
-            setExpenses((prev) => [...prev, created])
+            applyExpenses([...expenses, created])
             toast.success("Additional expense recorded.")
             setAddOpen(false)
         } catch (error) {
@@ -178,8 +208,8 @@ const AdditionalExpensesCard = ({ caseId }: Props) => {
             const updated = await updateAdditionalExpense(caseId, expense.id, {
                 status: nextStatus,
             })
-            setExpenses((prev) =>
-                prev.map((item) => (item.id === updated.id ? updated : item))
+            applyExpenses(
+                expenses.map((item) => (item.id === updated.id ? updated : item))
             )
             toast.success(
                 nextStatus === "paid" ? "Marked as paid." : "Marked as unpaid."
@@ -200,7 +230,7 @@ const AdditionalExpensesCard = ({ caseId }: Props) => {
 
         try {
             await deleteAdditionalExpense(caseId, target.id)
-            setExpenses((prev) => prev.filter((item) => item.id !== target.id))
+            applyExpenses(expenses.filter((item) => item.id !== target.id))
             toast.success("Expense removed.")
         } catch (error) {
             toast.error(extractApiError(error, "Failed to remove expense"))
@@ -214,6 +244,11 @@ const AdditionalExpensesCard = ({ caseId }: Props) => {
         (sum, expense) => sum + (expense.status === "unpaid" ? expense.amount : 0),
         0
     )
+
+    const expenseTypeItems = [
+        { label: "Cremation (third-party provider)", value: "cremation" },
+        { label: "Other", value: "other" },
+    ]
 
     return (
         <section className="space-y-3">
@@ -428,6 +463,26 @@ const AdditionalExpensesCard = ({ caseId }: Props) => {
                                 rows={3}
                                 placeholder="What is this charge for?"
                             />
+                        </div>
+
+                        <div className="space-y-2">
+                            <Label htmlFor="expense-type">Type</Label>
+                            <Select
+                                items={expenseTypeItems}
+                                value={type}
+                                onValueChange={(v) => setType(v as "cremation" | "other")}
+                                >
+                                <SelectTrigger id="expense-type">
+                                    <SelectValue placeholder="Select type" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {expenseTypeItems.map((item) => (
+                                    <SelectItem key={item.value} value={item.value}>
+                                        {item.label}
+                                    </SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
                         </div>
 
                         {formError && (
