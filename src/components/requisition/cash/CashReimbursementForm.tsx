@@ -23,8 +23,8 @@ import {
 } from "@/components/ui/select";
 
 import { createCashReimbursementRequest, updateCashReimbursementRequest } from "@/services/requisition.service";
-import type { CashReimbursementRequest, PaymentMethod } from "@/types/requisition.type";
-import { EXPENSE_CATEGORIES, PAYMENT_METHODS, isPredefinedExpenseCategory } from "./constants";
+import type { CashReimbursementRequest } from "@/types/requisition.type";
+import { EXPENSE_CATEGORIES, isPredefinedExpenseCategory } from "./constants";
 
 import { toast } from "sonner";
 import type { AxiosError } from "axios";
@@ -184,7 +184,6 @@ export default function CashReimbursementForm({ onSuccess, request }: Props) {
             request?.reimbursement_amount !== undefined
                 ? String(request.reimbursement_amount)
                 : "",
-        payment_method: (request?.payment_method ?? "cash") as PaymentMethod,
         remarks: request?.remarks ?? "",
     });
     const [receipt, setReceipt] = useState<File | null>(null);
@@ -254,7 +253,6 @@ export default function CashReimbursementForm({ onSuccess, request }: Props) {
             expense_description: "",
             business_justification: "",
             reimbursement_amount: "",
-            payment_method: "cash",
             remarks: "",
         });
         handleFileChange(null);
@@ -276,7 +274,6 @@ export default function CashReimbursementForm({ onSuccess, request }: Props) {
             expense_description: form.expense_description,
             business_justification: form.business_justification,
             reimbursement_amount: Number(form.reimbursement_amount),
-            payment_method: form.payment_method,
             remarks: form.remarks || null,
         };
 
@@ -525,49 +522,6 @@ export default function CashReimbursementForm({ onSuccess, request }: Props) {
                                     !!errors?.["reimbursement_amount"]
                                 }
                             />
-                        </Field>
-
-                        <Field
-                            label="Preferred payment method"
-                            required
-                            error={errors?.["payment_method"]?.[0]}
-                        >
-                            <Select
-                                value={form.payment_method}
-                                onValueChange={(value) =>
-                                    updateField(
-                                        "payment_method",
-                                        value || "cash",
-                                    )
-                                }
-                                disabled={loading}
-                            >
-                                <SelectTrigger
-                                    className="h-11 w-full rounded-xl"
-                                    aria-invalid={
-                                        !!errors?.["payment_method"]
-                                    }
-                                >
-                                    <SelectValue>
-                                        {PAYMENT_METHODS.find(
-                                            (method) =>
-                                                method.value ===
-                                                form.payment_method,
-                                        )?.label ||
-                                            "Select payment method"}
-                                    </SelectValue>
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {PAYMENT_METHODS.map((method) => (
-                                        <SelectItem
-                                            key={method.value}
-                                            value={method.value}
-                                        >
-                                            {method.label}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
                         </Field>
                     </div>
 

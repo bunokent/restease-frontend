@@ -309,8 +309,6 @@ export default function CashDisbursementForm({
             expense_category: resolvedCategory,
             requested_amount: Number(form.requested_amount),
             required_disbursement_date: form.required_disbursement_date,
-            // Cash disbursement requests are cash only.
-            payment_method: "cash",
             remarks: form.remarks || null,
         };
 
@@ -570,17 +568,6 @@ export default function CashDisbursementForm({
                             </div>
                         </Field>
                     </div>
-
-                    <Field
-                        label="Payment method"
-                        required
-                        error={errors?.["payment_method"]?.[0]}
-                        hint="Cash disbursements are released in cash only."
-                    >
-                        <div className="flex min-h-11 items-center rounded-xl border border-dashed bg-muted/40 px-3.5 py-2 text-sm font-medium text-muted-foreground">
-                            Cash
-                        </div>
-                    </Field>
 
                     {/* Supporting document — custom upload UI with image preview */}
                     {!hideSupportingDocument && (

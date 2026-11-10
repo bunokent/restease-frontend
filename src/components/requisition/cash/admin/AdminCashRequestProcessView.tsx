@@ -9,7 +9,6 @@ import {
     ClipboardList,
     Download,
     FileText,
-    HashIcon,
     Loader2,
     ReceiptText,
     Undo2,
@@ -24,13 +23,6 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 
 import DocumentPreviewDialog from "@/components/requisition/DocumentPreviewDialog";
@@ -57,7 +49,6 @@ import type {
     CashReimbursementRequest,
     CashRequest,
     CashRequestKind,
-    PaymentMethod,
 } from "@/types/requisition.type";
 
 import { toast } from "sonner";
@@ -74,8 +65,6 @@ import {
     employeeName,
     kindLabel,
     money,
-    PAYMENT_METHODS,
-    paymentMethodLabel,
     releaseStatusForKind,
     shortDate,
 } from "../constants";
@@ -238,8 +227,6 @@ export default function AdminCashRequestProcessView({
 
     const [releaseAmount, setReleaseAmount] = useState("");
     const [releaseDate, setReleaseDate] = useState(today());
-    const [releaseMethod, setReleaseMethod] = useState<PaymentMethod>("cash");
-    const [reference, setReference] = useState("");
     const [releaseRemarks, setReleaseRemarks] = useState("");
     const [releaseAmountError, setReleaseAmountError] = useState<string | null>(null);
 
@@ -268,14 +255,9 @@ export default function AdminCashRequestProcessView({
               justification: null as string | null,
               category: (request as CashDisbursementRequest)
                   .expense_category as string | null,
-              preferredMethod: (request as CashDisbursementRequest)
-                  .payment_method,
               releaseAmount: (request as CashDisbursementRequest)
                   .actual_disbursed_amount,
               releaseDate: (request as CashDisbursementRequest).disbursed_at,
-              releaseMethod: (request as CashDisbursementRequest)
-                  .actual_payment_method as PaymentMethod | null,
-              reference: (request as CashDisbursementRequest).reference_number,
           }
         : isAdvance
           ? {
@@ -289,13 +271,9 @@ export default function AdminCashRequestProcessView({
                 description: null as string | null,
                 justification: null as string | null,
                 category: null as string | null,
-                // Advances are always cash — no payment method or reference
-                // number is recorded.
-                preferredMethod: null as PaymentMethod | null,
                 releaseAmount: (request as CashAdvanceRequest)
                     .actual_released_amount,
                 releaseDate: (request as CashAdvanceRequest).released_at,
-                releaseMethod: null as PaymentMethod | null,
                 reference: null as string | null,
             }
           : {
@@ -312,15 +290,9 @@ export default function AdminCashRequestProcessView({
                   .business_justification,
               category: (request as CashReimbursementRequest)
                   .expense_category as string | null,
-              preferredMethod: (request as CashReimbursementRequest)
-                  .payment_method,
               releaseAmount: (request as CashReimbursementRequest)
                   .actual_reimbursed_amount,
               releaseDate: (request as CashReimbursementRequest).paid_at,
-              releaseMethod: (request as CashReimbursementRequest)
-                  .actual_payment_method as PaymentMethod | null,
-              reference: (request as CashReimbursementRequest)
-                  .payment_reference_number,
           };
 
     const status = cashStatusStyle(request.status, kind);
@@ -372,8 +344,6 @@ export default function AdminCashRequestProcessView({
     function openRelease() {
         setReleaseAmount(String(detail.amount ?? ""));
         setReleaseDate(today());
-        setReleaseMethod(detail.preferredMethod || "cash");
-        setReference(detail.reference ?? "");
         setReleaseRemarks("");
         setMode("release");
     }
@@ -502,8 +472,6 @@ export default function AdminCashRequestProcessView({
                     ? disburseCashDisbursementRequest(request.id, {
                         actual_disbursed_amount: amount,
                         disbursed_at: releaseDate,
-                        actual_payment_method: releaseMethod,
-                        reference_number: reference.trim(),
                         remarks: releaseRemarks || null,
                     })
                     : isAdvance
@@ -515,8 +483,6 @@ export default function AdminCashRequestProcessView({
                       : payCashReimbursementRequest(request.id, {
                         actual_reimbursed_amount: amount,
                         paid_at: releaseDate,
-                        actual_payment_method: releaseMethod,
-                        payment_reference_number: reference.trim(),
                         remarks: releaseRemarks || null,
                     }),
             "Release details recorded. The request is complete and the form is ready.",
@@ -705,7 +671,7 @@ export default function AdminCashRequestProcessView({
                 </div>
 
                 {/* Stat strip */}
-                <div className={`relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border ${isAdvance ? "sm:grid-cols-3" : "sm:grid-cols-4"}`}>
+                <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3">
                     <Stat
                         label={
                             isDisbursement
@@ -733,15 +699,6 @@ export default function AdminCashRequestProcessView({
                         }
                         icon={ReceiptText}
                     />
-                    {!isAdvance && (
-                        <Stat
-                            label="Payment method"
-                            value={paymentMethodLabel(
-                                detail.releaseMethod ?? detail.preferredMethod
-                            )}
-                            icon={HashIcon}
-                        />
-                    )}
                     <Stat
                         label={detail.dateLabel}
                         value={shortDate(detail.dateValue)}
@@ -918,54 +875,6 @@ export default function AdminCashRequestProcessView({
                         </div>
                     </div>
 
-                    {/* Advances are always released in cash. */}
-                    {!isAdvance && (
-                        <div className="space-y-2">
-                            <Label>Payment method *</Label>
-                            <Select
-                                value={releaseMethod}
-                                onValueChange={(value) =>
-                                    setReleaseMethod(
-                                        (value as PaymentMethod) || "cash"
-                                    )
-                                }
-                                disabled={loading}
-                            >
-                                <SelectTrigger className="w-full">
-                                    <SelectValue>
-                                        {paymentMethodLabel(releaseMethod)}
-                                    </SelectValue>
-                                </SelectTrigger>
-                                <SelectContent>
-                                    {PAYMENT_METHODS.map((method) => (
-                                        <SelectItem
-                                            key={method.value}
-                                            value={method.value}
-                                        >
-                                            {method.label}
-                                        </SelectItem>
-                                    ))}
-                                </SelectContent>
-                            </Select>
-                        </div>
-                    )}
-
-                    {/* Advances are released in cash — no reference to record. */}
-                    {!isAdvance && (
-                        <div className="space-y-2">
-                            <Label htmlFor="release-reference">
-                                Reference number
-                            </Label>
-                            <Input
-                                id="release-reference"
-                                placeholder="e.g. Voucher / cheque / transaction no. (if applicable)"
-                                value={reference}
-                                onChange={(e) => setReference(e.target.value)}
-                                disabled={loading}
-                            />
-                        </div>
-                    )}
-
                     <div className="space-y-2">
                         <Label htmlFor="release-remarks">Remarks</Label>
                         <Textarea
@@ -1054,18 +963,6 @@ export default function AdminCashRequestProcessView({
                                             {shortDate(detail.dateValue)}
                                         </dd>
                                     </div>
-                                    {!isAdvance && (
-                                        <div className="flex items-baseline justify-between gap-3">
-                                            <dt className="text-muted-foreground">
-                                                Payment method
-                                            </dt>
-                                            <dd className="truncate font-medium">
-                                                {paymentMethodLabel(
-                                                    detail.preferredMethod
-                                                )}
-                                            </dd>
-                                        </div>
-                                    )}
                                 </dl>
                             </CardContent>
                         </Card>
@@ -1156,14 +1053,6 @@ export default function AdminCashRequestProcessView({
                                 label={detail.dateLabel}
                                 value={shortDate(detail.dateValue)}
                             />
-                            {!isAdvance && (
-                                <Detail
-                                    label="Preferred payment method"
-                                    value={paymentMethodLabel(
-                                        detail.preferredMethod
-                                    )}
-                                />
-                            )}
                             <Detail
                                 label="Submitted"
                                 value={dateTime(request.created_at)}
@@ -1302,30 +1191,6 @@ export default function AdminCashRequestProcessView({
                                             }
                                             value={money(detail.releaseAmount)}
                                         />
-                                        {detail.releaseMethod && (
-                                            <Detail
-                                                label="Actual payment method"
-                                                value={paymentMethodLabel(
-                                                    detail.releaseMethod
-                                                )}
-                                            />
-                                        )}
-                                        <Detail
-                                            label={
-                                                isDisbursement
-                                                    ? "Disbursed on"
-                                                    : isAdvance
-                                                      ? "Released on"
-                                                      : "Paid on"
-                                            }
-                                            value={shortDate(detail.releaseDate)}
-                                        />
-                                        {!isAdvance && (
-                                            <Detail
-                                                label="Reference number"
-                                                value={detail.reference ?? "—"}
-                                            />
-                                        )}
                                     </>
                                 )}
                             </dl>

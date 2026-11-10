@@ -219,14 +219,6 @@ const CashReturnViewDialog = ({ open, onOpenChange, cashReturn }: Props) => {
                     icon={CreditCard}
                   />
                 )}
-                <Row
-                  label="Payment method"
-                  value={
-                    disbursement.actual_payment_method ??
-                    disbursement.payment_method
-                  }
-                  icon={CreditCard}
-                />
               </div>
 
               {parentHref && (

@@ -4,10 +4,7 @@
 import type { Employee } from "@/types/hris.type.ts"
 import type { Casket, ItemInventoryLog, ItemInventoryLogPagination } from "@/types/inventory.type.ts"
 import type { JobOrderSummary } from "@/types/manufacturing.type.ts"
-import type {
-  CashDisbursementRequest,
-  PaymentMethod as CashPaymentMethod,
-} from "@/types/requisition.type.ts"
+import type { CashDisbursementRequest } from "@/types/requisition.type.ts"
 import type { Pagination } from "./shared.types"
 
 export interface SupplierRequest {
@@ -660,7 +657,6 @@ export interface CreatePurchaseOrderDisbursementRequest {
   purpose: string
   requested_amount: number
   required_disbursement_date: string
-  payment_method: CashPaymentMethod
   remarks?: string | null
 }
 
