@@ -30,6 +30,9 @@ import { caseDetailLoader } from "@/components/case/FuneralCaseDetails.tsx"
 import BodyRetrievalIndex, {
   bodyRetrievalLoader,
 } from "@/pages/roles/admin/body_retrieval/Index.tsx"
+import EmbalmerAssignmentIndex, {
+  embalmerAssignmentLoader,
+} from "@/pages/roles/admin/embalmer_assignment/Index.tsx"
 import PermissionRoute from "@/routes/PermissionRoute.tsx"
 import { FrontdeskPermission } from "@/constants/Permissions"
 import FrontdeskAnnouncements from "@/pages/roles/frontdesk/announcements/Index"
@@ -137,6 +140,16 @@ export const frontdeskRoutes: RouteObject = {
               index: true,
               Component: BodyRetrievalIndex,
               loader: bodyRetrievalLoader,
+            },
+          ],
+        },
+        {
+          path: "embalmer-assignment",
+          children: [
+            {
+              index: true,
+              Component: EmbalmerAssignmentIndex,
+              loader: embalmerAssignmentLoader,
             },
           ],
         },
