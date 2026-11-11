@@ -44,6 +44,7 @@ import {
 import { createClient, fetchServicePackages } from "@/services/plan.service"
 import type { CreateClientRequest, ServicePackage } from "@/types/plan.type"
 import { useAuth } from "@/contexts/AuthContext.tsx"
+import { CasketPreview } from "@/components/plan/CasketPreview"
 
 interface BeneficiaryInput {
   name: string
@@ -758,6 +759,9 @@ const Create = () => {
                 <p className="text-xs text-muted-foreground mt-1">
                   {selectedPackage.description}
                 </p>
+              )}
+              {selectedPackage?.casket && (
+                <CasketPreview casket={selectedPackage.casket} />
               )}
               <FieldError name="service_package_id" />
             </div>

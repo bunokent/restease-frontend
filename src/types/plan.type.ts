@@ -25,6 +25,10 @@ export interface Casket {
     price: number
     /** Units available. When 0, the case cannot be approved for this casket. */
     stock: number
+    /** Primary casket image storage path (relative, served via /storage/). */
+    image_path?: string | null
+    /** All casket image storage paths. Falls back to image_path when empty. */
+    image_paths?: string[] | null
 }
 
 // ============ INCLUSIONS ============
