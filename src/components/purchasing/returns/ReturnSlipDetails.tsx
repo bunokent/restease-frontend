@@ -99,6 +99,11 @@ function formatTimestamp(value?: string | null): string {
   return format(new Date(value.replace(" ", "T")), "MMM d, yyyy · h:mm a")
 }
 
+function formatDate(value?: string | null): string {
+  if (!value) return "—"
+  return format(new Date(value.replace(" ", "T")), "MMM d, yyyy")
+}
+
 function itemDetailOf(item: ReturnItem) {
   return item.delivery_item?.purchase_item?.item_detail
 }
@@ -613,16 +618,17 @@ export function ReturnSlipDetails({
                   <Table>
                     <TableHeader>
                       <TableRow className="bg-muted/50 hover:bg-muted/50">
-                        <TableHead className="w-[24%]">Item</TableHead>
-                        <TableHead className="w-[8%] text-right">Qty</TableHead>
-                        <TableHead className="w-[12%]">Status</TableHead>
-                        <TableHead className="w-[18%]">
+                        <TableHead className="w-[22%]">Item</TableHead>
+                        <TableHead className="w-[7%] text-right">Qty</TableHead>
+                        <TableHead className="w-[11%]">Status</TableHead>
+                        <TableHead className="w-[15%]">
                           Receipt Reference
                         </TableHead>
-                        <TableHead className="w-[14%] text-right">
+                        <TableHead className="w-[15%]">Refunded At</TableHead>
+                        <TableHead className="w-[13%] text-right">
                           Amount
                         </TableHead>
-                        <TableHead className="w-[14%]">Reason</TableHead>
+                        <TableHead className="w-[17%]">Reason</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -675,6 +681,19 @@ export function ReturnSlipDetails({
                               )}
                             </TableCell>
 
+                            <TableCell className="align-top">
+                              {item.refunded_at ? (
+                                <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                                  <CalendarIcon className="h-3.5 w-3.5 shrink-0" />
+                                  {formatDate(item.refunded_at)}
+                                </span>
+                              ) : (
+                                <span className="text-xs text-muted-foreground">
+                                  —
+                                </span>
+                              )}
+                            </TableCell>
+
                             <TableCell className="text-right align-top">
                               {item.refunded_amount != null ? (
                                 <span className="font-mono text-sm font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
@@ -705,7 +724,7 @@ export function ReturnSlipDetails({
                       {refundItems.length === 0 && (
                         <TableRow>
                           <TableCell
-                            colSpan={6}
+                            colSpan={7}
                             className="h-32 text-center text-muted-foreground"
                           >
                             <div className="flex flex-col items-center justify-center gap-2">
