@@ -11,7 +11,7 @@ export default function RiderNavbar() {
 
   const navigations = [
     { name: "Home", url: `/${role}/home`, icon: Home },
-    { name: "Trip", url: `/${role}/trip`, icon: Truck },
+    { name: "Transports", url: `/${role}/trip`, icon: Truck },
     { name: "Request", url: `/${role}/request`, icon: FilePlus2 },
     { name: "Notifications", url: `/${role}/notifications`, icon: Bell },
     { name: "Settings", url: `/${role}/settings`, icon: Settings },

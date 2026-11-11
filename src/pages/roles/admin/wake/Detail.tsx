@@ -299,9 +299,7 @@ const WakeScheduleDetail = () => {
   const IntermentIcon =
     funeralCase.interment_type === "cremation" ? Flame : Archive
 
-  const clientName = client
-    ? formatPersonName(client) || "—"
-    : "—"
+  const clientName = client ? formatPersonName(client) || "—" : "—"
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-6">
@@ -378,7 +376,7 @@ const WakeScheduleDetail = () => {
             <CardHeader className="px-5">
               <SectionTitle
                 icon={CalendarDays}
-                title="Case & Internment"
+                title="Wake & Internment"
                 action={
                   <div className="flex items-center gap-2">
                     {/* Interment type pill */}
@@ -857,14 +855,14 @@ const WakeScheduleDetail = () => {
             onOpenChange={setShowEditInternment}
             funeralCase={funeralCase}
             onSaved={(updated) => {
-              const hadAssignment = Boolean(funeralCase?.interment_assignment);
-              const nowCleared = !updated.interment_assignment;
+              const hadAssignment = Boolean(funeralCase?.interment_assignment)
+              const nowCleared = !updated.interment_assignment
               if (hadAssignment && nowCleared) {
                 toast.success(
                   "Interment assignment cleared — the interment date changed."
-                );
+                )
               }
-              setFuneralCase(updated);
+              setFuneralCase(updated)
             }}
           />
           <EditDeceasedProfileDialog

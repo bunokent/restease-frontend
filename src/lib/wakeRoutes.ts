@@ -35,7 +35,7 @@ export const useCanRecordEquipment = (): boolean => {
  */
 export const useCanEditCase = (): boolean => {
   const { user } = useAuth()
-  return user?.active_role === "admin"
+  return user?.active_role === "admin" || user?.active_role === "frontdesk"
 }
 
 /**
