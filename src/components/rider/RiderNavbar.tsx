@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom"
 import { useAuth } from "@/contexts/AuthContext"
-import { Home, History, Settings, Truck, Bell, FilePlus2 } from "lucide-react"
+import { Home, Settings, Truck, Bell, FilePlus2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 export default function RiderNavbar() {
@@ -14,14 +14,13 @@ export default function RiderNavbar() {
     { name: "Trip", url: `/${role}/trip`, icon: Truck },
     { name: "Request", url: `/${role}/request`, icon: FilePlus2 },
     { name: "Notifications", url: `/${role}/notifications`, icon: Bell },
-    { name: "History", url: `/${role}/history`, icon: History },
     { name: "Settings", url: `/${role}/settings`, icon: Settings },
   ]
 
   return (
     <nav className="fixed right-0 bottom-0 left-0 z-40 border-t bg-background pb-[env(safe-area-inset-bottom)]">
-      {/* ✅ Back to 6 columns since Announcement is removed */}
-      <div className="grid h-16 grid-cols-6">
+      {/* ✅ Changed to grid-cols-5 since History is removed */}
+      <div className="grid h-16 grid-cols-5">
         {navigations.map((nav) => {
           const Icon = nav.icon
           const active = pathname === nav.url || pathname.startsWith(nav.url + "/")
