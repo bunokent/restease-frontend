@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
-import { Inbox, LoaderPinwheel, Truck, CheckCircle2 } from "lucide-react"
+import { Inbox, LoaderPinwheel, Truck, CheckCircle2, Search } from "lucide-react"
 import { IntermentAssignmentCard } from "@/components/interment/IntermentAssignmentCard"
 import { CompleteIntermentDialog } from "@/components/interment/CompleteIntermentDialog"
 import { ReportIntermentDialog } from "@/components/interment/ReportIntermentDialog"
@@ -32,6 +32,7 @@ export default function DriverAssignments() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [scope, setScope] = useState<Scope>("active")
+  const [search, setSearch] = useState("")
 
   const [activeAssignment, setActiveAssignment] =
     useState<IntermentAssignment | null>(null)
@@ -123,8 +124,20 @@ export default function DriverAssignments() {
   const historyAssignments = assignments.filter((a) =>
     HISTORY_STATUSES.includes(a.status as (typeof HISTORY_STATUSES)[number])
   )
+  const filteredHistory = historyAssignments.filter((a) => {
+    const term = search.toLowerCase()
+    return (
+      ("deceased_name" in a &&
+        typeof a.deceased_name === "string" &&
+        a.deceased_name.toLowerCase().includes(term)) ||
+      ("destination" in a &&
+        typeof a.destination === "string" &&
+        a.destination.toLowerCase().includes(term)) ||
+      a.id?.toString().includes(term)
+    )
+  })
   const currentList =
-    scope === "active" ? activeAssignments : historyAssignments
+    scope === "active" ? activeAssignments : filteredHistory
 
   if (loading) {
     return (
@@ -174,6 +187,28 @@ export default function DriverAssignments() {
           History
         </button>
       </div>
+
+      {/* Search (history scope only) */}
+      {scope === "history" && (
+        <div className="mb-4 flex w-full max-w-sm flex-col sm:flex-row sm:items-center gap-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <input
+              type="text"
+              placeholder="Search by name, destination, or ID..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-10 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+            />
+          </div>
+          <button
+            type="button"
+            className="h-10 px-4 rounded-md border border-input bg-secondary text-secondary-foreground font-medium hover:bg-secondary/80"
+          >
+            Search
+          </button>
+        </div>
+      )}
 
       {/* Error */}
       {error && (

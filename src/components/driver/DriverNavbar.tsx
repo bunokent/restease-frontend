@@ -5,7 +5,6 @@ import {
   Truck, 
   Settings, 
   FilePlus2, 
-  History, 
   Bell 
 } from "lucide-react"
 import { cn } from "@/lib/utils"
@@ -33,11 +32,6 @@ export default function DriverNavbar() {
       icon: FilePlus2,
     },
     {
-      name: "History",
-      url: `/${role}/history`,
-      icon: History,
-    },
-    {
       name: "Notifications",
       url: `/${role}/notifications`,
       icon: Bell,
@@ -51,8 +45,8 @@ export default function DriverNavbar() {
 
   return (
     <nav className="fixed right-0 bottom-0 left-0 z-40 border-t bg-background pb-[env(safe-area-inset-bottom)]">
-      {/* ✅ Changed to grid-cols-6 since Announcement is removed */}
-      <div className="grid h-16 grid-cols-6">
+      {/*  Changed to grid-cols-5 since History is removed */}
+      <div className="grid h-16 grid-cols-5">
         {navigations.map((nav) => {
           const Icon = nav.icon
 
