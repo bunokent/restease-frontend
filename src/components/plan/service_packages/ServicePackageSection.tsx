@@ -1,8 +1,7 @@
 // components/landing/ServicePackageSection.tsx
-import { useState } from "react"
 import { motion } from "framer-motion"
 import { ChevronRight, ArrowRight, Package } from "lucide-react"
-import { Link } from "react-router-dom"
+import { Link, useNavigate } from "react-router-dom"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -12,7 +11,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
-import ServicePackageDetailDialog from "@/components/plan/service_packages/ServicePackageDetailDialog"
+import { getImageUrl } from "@/lib/utils"
 import type { ServicePackage } from "@/types/plan.type"
 
 interface ServicePackageSectionProps {
@@ -38,14 +37,11 @@ const ServicePackageSection: React.FC<ServicePackageSectionProps> = ({
   showViewAll = false,
   viewAllHref = "/services",
   className = "",
-  onEnquire,
 }) => {
-  const [selected, setSelected] = useState<ServicePackage | null>(null)
-  const [modalOpen, setModalOpen] = useState(false)
+  const navigate = useNavigate()
 
   const openDetails = (sp: ServicePackage) => {
-    setSelected(sp)
-    setModalOpen(true)
+    navigate(`/services/${sp.id}`)
   }
 
   const displayed = limit ? servicePackages.slice(0, limit) : servicePackages
@@ -133,8 +129,16 @@ const ServicePackageSection: React.FC<ServicePackageSectionProps> = ({
                     className="group flex h-full cursor-pointer flex-col transition-all duration-300 hover:-translate-y-1 hover:border-primary/20 hover:shadow-xl focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none"
                   >
                     <CardHeader>
-                      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 transition-colors group-hover:bg-primary/20 sm:h-16 sm:w-16">
-                        <Package className="h-7 w-7 text-primary sm:h-8 sm:w-8" />
+                      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 transition-colors group-hover:bg-primary/20 sm:h-16 sm:w-16 overflow-hidden">
+                        {sp.casket?.image_path ? (
+                          <img
+                            src={getImageUrl(sp.casket.image_path)}
+                            alt={sp.casket.type}
+                            className="h-full w-full object-cover"
+                          />
+                        ) : (
+                          <Package className="h-7 w-7 text-primary sm:h-8 sm:w-8" />
+                        )}
                       </div>
 
                       <CardTitle className="text-xl sm:text-2xl">
@@ -198,20 +202,6 @@ const ServicePackageSection: React.FC<ServicePackageSectionProps> = ({
         </div>
       </section>
 
-      {/* Detail Modal */}
-      <ServicePackageDetailDialog
-        servicePackage={selected}
-        open={modalOpen}
-        onOpenChange={setModalOpen}
-        onEnquire={
-          onEnquire
-            ? (sp) => {
-                setModalOpen(false)
-                onEnquire(sp)
-              }
-            : undefined
-        }
-      />
     </>
   )
 }

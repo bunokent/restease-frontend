@@ -23,6 +23,8 @@ export interface Casket {
     color: string
     size: string
     price: number
+    image_path?: string | null
+    image_paths?: string[] | null
 }
 
 // ============ INCLUSIONS ============
