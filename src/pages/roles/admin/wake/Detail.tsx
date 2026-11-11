@@ -371,12 +371,12 @@ const WakeScheduleDetail = () => {
       <div className="grid gap-5 lg:grid-cols-3">
         {/* ---------- Main column ---------- */}
         <div className="space-y-5 lg:col-span-2">
-          {/* Case & Internment */}
+          {/* Case & Interment */}
           <Card className="gap-4">
             <CardHeader className="px-5">
               <SectionTitle
                 icon={CalendarDays}
-                title="Wake & Internment"
+                title="Wake & Interment"
                 action={
                   <div className="flex items-center gap-2">
                     {/* Interment type pill */}
