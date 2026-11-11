@@ -20,8 +20,10 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import {
+  isBeforeDeliveryWindowInput,
   isFutureDateTimeInput,
   nowLocalDateTimeInput,
+  oneDayAgoLocalDateTimeInput,
   toLocalDateTimeInput,
 } from "@/lib/datetime"
 import { Badge } from "@/components/ui/badge"
@@ -308,6 +310,8 @@ export function RecordReturnDeliveryFormDialog({
       localErrors.delivered_at = ["Delivered at is required."]
     } else if (isFutureDateTimeInput(deliveredAt)) {
       localErrors.delivered_at = ["Delivered at cannot be in the future."]
+    } else if (isBeforeDeliveryWindowInput(deliveredAt)) {
+      localErrors.delivered_at = ["Delivered at cannot be earlier than yesterday."]
     }
     if (deliverySource === "supplier") {
       if (!deliveryNumber.trim())
@@ -383,7 +387,9 @@ export function RecordReturnDeliveryFormDialog({
     errors?.delivered_at ??
     (isFutureDateTimeInput(deliveredAt)
       ? ["Delivered at cannot be in the future."]
-      : undefined)
+      : isBeforeDeliveryWindowInput(deliveredAt)
+        ? ["Delivered at cannot be earlier than yesterday."]
+        : undefined)
   const lineError = (index: number) =>
     errors?.[`delivery_items.${index}.quantity`]?.[0]
 
@@ -532,6 +538,7 @@ export function RecordReturnDeliveryFormDialog({
                     <Input
                       type="datetime-local"
                       value={deliveredAt ?? ""}
+                      min={oneDayAgoLocalDateTimeInput()}
                       max={nowLocalDateTimeInput()}
                       onChange={(e) => setDeliveredAt(e.target.value)}
                       aria-invalid={!!deliveredAtError}

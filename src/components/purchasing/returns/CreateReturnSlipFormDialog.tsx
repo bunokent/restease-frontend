@@ -30,8 +30,10 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import {
+  isBeforeDeliveryWindowInput,
   isFutureDateTimeInput,
   nowLocalDateTimeInput,
+  oneDayAgoLocalDateTimeInput,
   toLocalDateTimeInput,
 } from "@/lib/datetime"
 import { FieldError } from "@/components/hris/EmployeeFormFields.tsx"
@@ -166,7 +168,9 @@ export function CreateReturnSlipFormDialog({
     errors?.returned_at ??
     (isFutureDateTimeInput(data?.returned_at)
       ? ["Returned at cannot be in the future."]
-      : undefined)
+      : isBeforeDeliveryWindowInput(data?.returned_at)
+        ? ["Returned at cannot be earlier than yesterday."]
+        : undefined)
 
   const deliveryLabel =
     delivery?.delivery_number ||
@@ -219,6 +223,8 @@ export function CreateReturnSlipFormDialog({
       localErrors.returned_at = ["Returned at is required."]
     } else if (isFutureDateTimeInput(data.returned_at)) {
       localErrors.returned_at = ["Returned at cannot be in the future."]
+    } else if (isBeforeDeliveryWindowInput(data.returned_at)) {
+      localErrors.returned_at = ["Returned at cannot be earlier than yesterday."]
     }
 
     if (!included.length) {
@@ -415,6 +421,7 @@ export function CreateReturnSlipFormDialog({
                         <Input
                           type="datetime-local"
                           value={toLocalDateTimeInput(data.returned_at)}
+                          min={oneDayAgoLocalDateTimeInput()}
                           max={nowLocalDateTimeInput()}
                           onChange={(e) =>
                             setData((previous) =>

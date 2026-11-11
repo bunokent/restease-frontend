@@ -210,6 +210,8 @@ export interface CreateRefundRequest {
   receipt_number: string
   /** Uploaded refund receipt — required when recording a refund. */
   receipt_file?: File | null
+  /** Optional refund date (YYYY-MM-DD), within the yesterday-to-today window. */
+  refunded_at?: string | null
   refund_items: {
     return_item_id: ReturnItem["id"]
     refunded_amount: number
@@ -220,6 +222,8 @@ export interface UpdateRefundRequest {
   receipt_number: string
   /** Optional on edit — the existing receipt is kept when omitted. */
   receipt_file?: File | null
+  /** Optional refund date (YYYY-MM-DD), within the yesterday-to-today window. */
+  refunded_at?: string | null
   refund_items: {
     return_item_id: ReturnItem["id"]
     refunded_amount: number

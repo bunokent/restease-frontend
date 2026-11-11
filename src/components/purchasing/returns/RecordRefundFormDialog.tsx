@@ -20,6 +20,12 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import {
+  isOutsideDeliveryWindowDateInput,
+  oneDayAgoLocalDateInput,
+  todayLocalDateInput,
+  toLocalDateInput,
+} from "@/lib/datetime"
+import {
   Building2,
   CheckCheck,
   FileText,
@@ -76,6 +82,7 @@ export function RecordRefundFormDialog({
   const [lines, setLines] = useState<RefundLine[]>([])
   const [receiptNumber, setReceiptNumber] = useState("")
   const [receiptFile, setReceiptFile] = useState<File | null>(null)
+  const [refundedAt, setRefundedAt] = useState("")
   const [errors, setErrors] = useState<Record<string, string[]> | null>(null)
   const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -92,6 +99,7 @@ export function RecordRefundFormDialog({
       setLines([])
       setReceiptNumber("")
       setReceiptFile(null)
+      setRefundedAt("")
       setErrors(null)
 
       try {
@@ -125,6 +133,9 @@ export function RecordRefundFormDialog({
         setLines(candidates)
         if (preselected?.receipt_number) {
           setReceiptNumber(preselected.receipt_number)
+        }
+        if (preselected?.refunded_at) {
+          setRefundedAt(toLocalDateInput(preselected.refunded_at))
         }
       } catch (error) {
         if (cancelled) return
@@ -204,6 +215,10 @@ export function RecordRefundFormDialog({
       localErrors.refund_items = ["Select at least one item to refund."]
     }
 
+    if (refundedAt && isOutsideDeliveryWindowDateInput(refundedAt)) {
+      localErrors.refunded_at = ["The refund date must be yesterday or today."]
+    }
+
     selected.forEach((line) => {
       const amount = Number(line.refundedAmount)
       if (!line.refundedAmount || Number.isNaN(amount) || amount <= 0) {
@@ -221,6 +236,7 @@ export function RecordRefundFormDialog({
     const payload: CreateRefundRequest | UpdateRefundRequest = {
       receipt_number: receiptNumber.trim(),
       receipt_file: receiptFile,
+      refunded_at: refundedAt || null,
       refund_items: selected.map((line) => ({
         return_item_id: line.returnItemID,
         refunded_amount: Number(line.refundedAmount),
@@ -376,6 +392,31 @@ export function RecordRefundFormDialog({
             {errors?.receipt_file && (
               <p className="text-xs text-destructive">
                 {errors.receipt_file[0]}
+              </p>
+            )}
+          </div>
+
+          {/* Refund date (optional) */}
+          <div className="mt-3 space-y-1.5">
+            <p className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+              Refund Date{" "}
+              <span className="ml-1 font-normal normal-case">(optional)</span>
+            </p>
+            <Input
+              type="date"
+              value={refundedAt}
+              min={oneDayAgoLocalDateInput()}
+              max={todayLocalDateInput()}
+              onChange={(event) => {
+                setErrors(null)
+                setRefundedAt(event.target.value)
+              }}
+              aria-invalid={!!errors?.refunded_at}
+              className="h-9"
+            />
+            {errors?.refunded_at && (
+              <p className="text-xs text-destructive">
+                {errors.refunded_at[0]}
               </p>
             )}
           </div>

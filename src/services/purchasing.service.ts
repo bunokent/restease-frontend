@@ -861,6 +861,9 @@ export const updateReturnSlip = async (
 const buildRefundFormData = (data: CreateRefundRequest | UpdateRefundRequest) => {
   const formData = new FormData()
   formData.append("receipt_number", data.receipt_number)
+  if (data.refunded_at) {
+    formData.append("refunded_at", data.refunded_at)
+  }
   data.refund_items.forEach((item, index) => {
     formData.append(`refund_items[${index}][return_item_id]`, item.return_item_id)
     formData.append(`refund_items[${index}][refunded_amount]`, String(item.refunded_amount))
