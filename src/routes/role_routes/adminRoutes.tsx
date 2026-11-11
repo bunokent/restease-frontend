@@ -4,6 +4,8 @@ import { AdminPermission } from "@/constants/Permissions.ts"
 import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
 import Home from "@/pages/roles/admin/Home.tsx"
 import AdminNotificationsIndex from "@/pages/roles/admin/notifications/Index.tsx"
+import CompanyAssignment from "@/pages/roles/admin/company/Index.tsx"
+import { companyAssignmentLoader } from "@/pages/roles/admin/company/Index.tsx"
 import {
   Navigate,
   type LoaderFunctionArgs,
@@ -612,6 +614,19 @@ export const adminRoutes: RouteObject = {
               index: true,
               Component: EmbalmerAssignmentIndex,
               loader: embalmerAssignmentLoader,
+            },
+          ],
+        },
+        {
+          path: "company",
+          element: (
+            <PermissionRoute permission={AdminPermission.CAN_MANAGE_CASES} />
+          ),
+          children: [
+            {
+              index: true,
+              Component: CompanyAssignment,
+              loader: companyAssignmentLoader,
             },
           ],
         },
