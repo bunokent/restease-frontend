@@ -23,7 +23,8 @@ export default function RiderNavbar() {
       <div className="grid h-16 grid-cols-5">
         {navigations.map((nav) => {
           const Icon = nav.icon
-          const active = pathname === nav.url || pathname.startsWith(nav.url + "/")
+          const active =
+            pathname === nav.url || pathname.startsWith(nav.url + "/")
 
           return (
             <Link

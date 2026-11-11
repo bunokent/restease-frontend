@@ -43,6 +43,7 @@ import {
   HandCoins,
   RotateCcw,
   UserCheck,
+  Save,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -83,6 +84,13 @@ const sidebarGroups: SidebarNavGroup[] = [
         icon: <LayoutDashboard />,
         data: "dashboard",
         permission: null,
+      },
+      {
+        name: "Company Settings",
+        url: "/admin/company",
+        icon: <Save />,
+        data: "company",
+        permission: AdminPermission.CAN_MANAGE_CASES,
       },
     ],
   },
