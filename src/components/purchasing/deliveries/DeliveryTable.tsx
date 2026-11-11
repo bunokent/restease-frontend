@@ -281,6 +281,23 @@ export function DeliveryTable({
                   const hasReturnSlips =
                     (delivery.return_slips?.length ?? 0) > 0
 
+                  // net_15 deliveries lock once invoiced; pay-on-purchase
+                  // deliveries lock once their order is completed.
+                  const paymentTerms = po?.payment_terms
+                  const isNet15Invoiced =
+                    paymentTerms === "net_15" && Boolean(delivery.invoice)
+                  const isOnPurchaseCompleted =
+                    paymentTerms === "on_purchase" &&
+                    (po?.status ?? "").toLowerCase() === "completed"
+
+                  const updateBlockedReason = hasReturnSlips
+                    ? "This delivery can no longer be updated because a return has been created for it."
+                    : isNet15Invoiced
+                      ? "This delivery can no longer be updated because an invoice has already been recorded for it."
+                      : isOnPurchaseCompleted
+                        ? "This delivery can no longer be updated because its pay-on-purchase order is already completed."
+                        : undefined
+
                   // Returns whose resolution is still pending (or unset)
                   const pendingReturnCount =
                     delivery.delivery_items?.filter((item) =>
@@ -403,12 +420,8 @@ export function DeliveryTable({
                               size="sm"
                               className="cursor-pointer"
                               onClick={() => handleOpenUpdate(delivery)}
-                              disabled={hasReturnSlips}
-                              title={
-                                hasReturnSlips
-                                  ? "This delivery can no longer be updated because a return has been created for it."
-                                  : undefined
-                              }
+                              disabled={Boolean(updateBlockedReason)}
+                              title={updateBlockedReason}
                             >
                               <Pencil className="mr-1 h-4 w-4" />
                               Update

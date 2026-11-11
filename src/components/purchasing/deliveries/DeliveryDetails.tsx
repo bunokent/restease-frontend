@@ -147,8 +147,24 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
   const supplier = po?.supplier
   const returnSlipCount = returnSlips.length
 
-  // Once a return slip exists for this delivery, it can no longer be updated.
-  const isUpdateLocked = returnSlipCount > 0
+  // A delivery locks once a return slip exists. A net_15 delivery also locks
+  // once its invoice is recorded, and a pay-on-purchase delivery once its order
+  // is completed.
+  const isNet15Invoiced =
+    po?.payment_terms === "net_15" && Boolean(delivery.invoice)
+  const isOnPurchaseCompleted =
+    po?.payment_terms === "on_purchase" && status === "completed"
+  const isUpdateLocked =
+    returnSlipCount > 0 || isNet15Invoiced || isOnPurchaseCompleted
+
+  const updateLockedReason =
+    returnSlipCount > 0
+      ? "This delivery can no longer be updated because a return has been created for it."
+      : isNet15Invoiced
+        ? "This delivery can no longer be updated because an invoice has already been recorded for it."
+        : isOnPurchaseCompleted
+          ? "This delivery can no longer be updated because its pay-on-purchase order is already completed."
+          : undefined
 
   const isRejected = status === "declined"
 
@@ -357,11 +373,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                   <Button
                     onClick={() => setOpenUpdate(true)}
                     disabled={isUpdateLocked}
-                    title={
-                      isUpdateLocked
-                        ? "This delivery can no longer be updated because a return has been created for it."
-                        : undefined
-                    }
+                    title={updateLockedReason}
                     className={cn(
                       "group h-11 flex-1 gap-2 rounded-lg border-0 text-sm font-semibold shadow-md transition-all active:scale-[0.98]",
                       "bg-gradient-to-br from-primary via-primary to-primary/90 text-primary-foreground",

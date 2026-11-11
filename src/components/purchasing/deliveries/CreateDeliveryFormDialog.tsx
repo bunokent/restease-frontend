@@ -20,8 +20,10 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import {
+  isBeforeDeliveryWindowInput,
   isFutureDateTimeInput,
   nowLocalDateTimeInput,
+  oneDayAgoLocalDateTimeInput,
   toLocalDateTimeInput,
 } from "@/lib/datetime"
 import { Badge } from "@/components/ui/badge"
@@ -193,7 +195,9 @@ export function CreateDeliveryFormDialog({
     errors?.delivered_at ??
     (isFutureDateTimeInput(data.delivered_at)
       ? ["Delivered at cannot be in the future."]
-      : undefined)
+      : isBeforeDeliveryWindowInput(data.delivered_at)
+        ? ["Delivered at cannot be earlier than yesterday."]
+        : undefined)
 
   const handleSubmit = async () => {
     if (!includedRows.length) {
@@ -209,6 +213,8 @@ export function CreateDeliveryFormDialog({
       localErrors.delivered_at = ["Delivered at is required."]
     } else if (isFutureDateTimeInput(data.delivered_at)) {
       localErrors.delivered_at = ["Delivered at cannot be in the future."]
+    } else if (isBeforeDeliveryWindowInput(data.delivered_at)) {
+      localErrors.delivered_at = ["Delivered at cannot be earlier than yesterday."]
     }
     if (deliverySource === "supplier") {
       if (!data.delivery_number?.trim())
@@ -393,6 +399,7 @@ export function CreateDeliveryFormDialog({
                     <Input
                       type="datetime-local"
                       value={toLocalDateTimeInput(data.delivered_at)}
+                      min={oneDayAgoLocalDateTimeInput()}
                       max={nowLocalDateTimeInput()}
                       onChange={(e) =>
                         setData((previous) => ({
