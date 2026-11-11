@@ -104,12 +104,13 @@ const ServicesPage = () => {
       if (by === "name") {
         cmp = a.name.localeCompare(b.name)
       } else if (by === "price") {
-        const aPrice = parseFloat(a.price.replace(/,/g, ""))
-        const bPrice = parseFloat(b.price.replace(/,/g, ""))
+        const aPrice = parseFloat(String(a.price).replace(/,/g, ""))
+        const bPrice = parseFloat(String(b.price).replace(/,/g, ""))
         cmp = aPrice - bPrice
       } else if (by === "created_at") {
         cmp =
-          new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
+          new Date(a.created_at ?? "").getTime() -
+          new Date(b.created_at ?? "").getTime()
       }
       return order === "desc" ? -cmp : cmp
     })
