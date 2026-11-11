@@ -465,7 +465,7 @@ const WakeScheduleIndex = () => {
                             Address
                           </TableHead>
                           <TableHead className="min-w-[190px]">
-                            Internment
+                            Interment
                           </TableHead>
                           <TableHead className="min-w-[190px]">
                             Contact Person
@@ -540,7 +540,7 @@ const WakeScheduleIndex = () => {
                               </div>
                             </TableCell>
 
-                            {/* Internment */}
+                            {/* Interment */}
                             <TableCell>
                               {row.internment_date ? (
                                 <div className="space-y-0.5">
@@ -721,7 +721,7 @@ const WakeScheduleIndex = () => {
                             Address
                           </TableHead>
                           <TableHead className="min-w-[190px]">
-                            Internment
+                            Interment
                           </TableHead>
                           <TableHead className="min-w-[190px]">
                             Contact Person
@@ -783,7 +783,7 @@ const WakeScheduleIndex = () => {
                               </div>
                             </TableCell>
 
-                            {/* Internment */}
+                            {/* Interment */}
                             <TableCell>
                               {row.internment_date ? (
                                 <div className="space-y-0.5">

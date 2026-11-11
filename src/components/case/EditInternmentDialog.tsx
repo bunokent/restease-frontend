@@ -31,7 +31,7 @@ import { extractApiError } from "@/lib/apiError"
 
 /**
  * Admin-only editor for a case's wake start date and interment details,
- * opened from the "Case & Internment" card on the wake schedule detail view.
+ * opened from the "Case & Interment" card on the wake schedule detail view.
  *
  * The API hands `interment_time` back as `02:30 PM` while <TimeField> works
  * in 24-hour `14:30`, so the value is converted on the way in and sent back
@@ -170,11 +170,11 @@ const EditInternmentDialog = ({
       setChapelId("")
       setAddress((funeralCase.address ?? "").replace(/\s*\n\s*/g, ", "))
     }
-  /*
-   * Only subscribe to date changes here. `useChapel`/`chapelId` are
-   * intentionally omitted so that re-checking the box after an auto-clear
-   * doesn't re-trigger this effect and yank the chapel back out.
-   */
+    /*
+     * Only subscribe to date changes here. `useChapel`/`chapelId` are
+     * intentionally omitted so that re-checking the box after an auto-clear
+     * doesn't re-trigger this effect and yank the chapel back out.
+     */
   }, [open, wakeStartDate, date, funeralCase])
 
   const selectedChapel = chapels.find((chapel) => chapel.id === chapelId)
@@ -249,7 +249,7 @@ const EditInternmentDialog = ({
         address: address.trim() || null,
         chapel_id: useChapel ? chapelId : null,
       })
-      toast.success("Internment details updated.")
+      toast.success("Interment details updated.")
       onSaved(updated)
       onOpenChange(false)
     } catch (err) {
@@ -267,7 +267,7 @@ const EditInternmentDialog = ({
       } else {
         const message = extractApiError(
           err,
-          "Failed to update internment details."
+          "Failed to update interment details."
         )
         setError(message)
         toast.error(message)
@@ -291,7 +291,7 @@ const EditInternmentDialog = ({
 
             <div className="space-y-1">
               <DialogTitle className="text-base font-semibold">
-                Edit Wake &amp; Internment Details
+                Edit Wake &amp; Interment Details
               </DialogTitle>
               <DialogDescription className="text-sm leading-relaxed">
                 Set when the wake starts and update where the interment for{" "}
