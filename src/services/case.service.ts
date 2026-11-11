@@ -164,13 +164,13 @@ export const updateDeceasedProfile = async (
   }
 }
 
-/** PUT /api/case/{id}/internment — returns the refreshed case. */
+/** PUT /api/case/{id}/interment — returns the refreshed case. */
 export const updateInternment = async (
   caseId: string,
   payload: UpdateInternmentPayload
 ): Promise<FuneralCase> => {
   try {
-    const response = await api.put(`/api/case/${caseId}/internment`, payload)
+    const response = await api.put(`/api/case/${caseId}/interment`, payload)
     return response.data.data
   } catch (error) {
     throw error as AxiosError

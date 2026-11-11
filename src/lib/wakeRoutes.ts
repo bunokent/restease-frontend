@@ -29,7 +29,7 @@ export const useCanRecordEquipment = (): boolean => {
 }
 
 /**
- * Editing case data (deceased profile + internment) from the shared wake
+ * Editing case data (deceased profile + interment) from the shared wake
  * schedule is an admin-only action; frontdesk and property custodian work
  * the board view-only.
  */

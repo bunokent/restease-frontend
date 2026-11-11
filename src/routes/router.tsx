@@ -23,6 +23,7 @@ import { clientRoutes } from "@/routes/role_routes/clientRoutes.tsx"
 import AuthLayout from "@/layouts/AuthLayout"
 import AnnouncementsPage from "@/pages/announcements/Index"
 import ServicesPage from "@/pages/services/Index"
+import ServicePackageDetails from "@/pages/services/Details"
 
 export const router = createBrowserRouter([
   {
@@ -33,6 +34,11 @@ export const router = createBrowserRouter([
   {
     path: "/services",
     Component: ServicesPage,
+    hydrateFallbackElement: <LoadingAnimation />,
+  },
+  {
+    path: "/services/:id",
+    Component: ServicePackageDetails,
     hydrateFallbackElement: <LoadingAnimation />,
   },
   {

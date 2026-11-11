@@ -11,7 +11,7 @@ import type {
    ───────────────────────────────────────────── */
 export const fetchCaskets = async () => {
   try {
-    const response = await api.get("/api/manufacturing/caskets")
+    const response = await api.get("/api/plan/service-package/caskets")
 
     if (response.status === 200) {
       return response.data
