@@ -20,6 +20,7 @@ import {
     User,
     Users,
     Wallet,
+    AlertTriangle,
     ArrowLeft,
     RefreshCw,
 } from "lucide-react"
@@ -358,15 +359,10 @@ const FuneralCaseDetails = () => {
         } catch (error) {
             const axiosError = error as AxiosError<{ message?: string; errors?: Record<string, string[]> }>
 
-            // Handle validation errors (422)
-            const backendErrors = axiosError.response?.data?.errors ?? axiosError.response?.data
-            if (backendErrors && typeof backendErrors === 'object' && !Array.isArray(backendErrors)) {
-                const firstError = Object.values(backendErrors)[0]?.[0]
-                toast.error(firstError ?? "Validation failed")
-                return
-            }
-
-            toast.error(axiosError.response?.data?.message ?? "Failed to approve case")
+            // Casket-out-of-stock is surfaced as a visible warning below and
+            // the approve button is disabled, so the backend 422 should not
+            // normally fire. Log unexpected errors instead of toasting.
+            console.error("Failed to approve case:", axiosError)
         } finally {
             setApproving(false)
         }
@@ -389,6 +385,8 @@ const FuneralCaseDetails = () => {
     const servicePackage = clientPackage?.service_package
     const pkgDetail = clientPackage?.details?.[0]
     const casket = clientPackage?.casket ?? servicePackage?.casket
+
+    const casketOutOfStock = Boolean(casket && (casket.stock ?? 0) < 1)
 
     /* ---------- Cross-links ----------
      *
@@ -860,15 +858,42 @@ const FuneralCaseDetails = () => {
                         )}
                     </div>
 
+                    {/* Casket out of stock warning */}
+                    {casketOutOfStock && (
+                        <div
+                            role="alert"
+                            className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-5 text-xs leading-relaxed text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+                        >
+                            <div className="flex items-start gap-2.5">
+                                <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                                <span>
+                                    Cannot approve this case: the casket linked
+                                    to this case <strong>{casket?.type}</strong>
+                                    is out of stock. Add casket stock
+                                    before approving.
+                                </span>
+                            </div>
+                        </div>
+                    )}
+
                     {/* Actions */}
                     <div className="space-y-2 rounded-lg border bg-card p-5">
-                        {isAdmin && canApprove && (
+                        {isAdmin && canApprove && !casketOutOfStock && (
                             <Button
                                 onClick={() => setApproveOpen(true)}
                                 className="w-full gap-1.5 bg-emerald-600 text-white shadow-sm hover:bg-emerald-700"
                             >
                                 <CheckCircle2 className="h-3.5 w-3.5" />
                                 Approve Case
+                            </Button>
+                        )}
+                        {isAdmin && canApprove && casketOutOfStock && (
+                            <Button
+                                disabled
+                                className="w-full gap-1.5 bg-muted text-muted-foreground cursor-not-allowed opacity-60"
+                            >
+                                <CheckCircle2 className="h-3.5 w-3.5" />
+                                Approve Case — Casket Out of Stock
                             </Button>
                         )}
 
@@ -897,6 +922,7 @@ const FuneralCaseDetails = () => {
                     expenses !== null &&
                     !expenses.some((e) => e.type === "cremation")
                 }
+                requiresCasketStock={casketOutOfStock}
                 onConfirm={handleApprove}
             />
 

@@ -472,7 +472,7 @@ const AdditionalExpensesCard = ({ caseId, onExpensesChange }: Props) => {
                                 value={type}
                                 onValueChange={(v) => setType(v as "cremation" | "other")}
                                 >
-                                <SelectTrigger id="expense-type">
+                                <SelectTrigger id="expense-type" className="w-full">
                                     <SelectValue placeholder="Select type" />
                                 </SelectTrigger>
                                 <SelectContent>

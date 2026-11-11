@@ -23,6 +23,9 @@ export interface Casket {
     color: string
     size: string
     price: number
+ 
+    stock: number
+    
     image_path?: string | null
     image_paths?: string[] | null
 }

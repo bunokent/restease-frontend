@@ -13,6 +13,7 @@ import { toast } from "sonner"
 import { Loader2, Plus, X, Package, Heart, AlertCircle, CalendarDays } from "lucide-react"
 import { addPackage, fetchServicePackages } from "@/services/plan.service"
 import type { ServicePackage, AddPackageRequest } from "@/types/plan.type"
+import { CasketPreview } from "@/components/plan/CasketPreview"
 
 interface Props {
     clientId: string
@@ -371,6 +372,9 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
                             <p className="text-xs leading-relaxed text-muted-foreground">
                                 {selectedPackage.description}
                             </p>
+                        )}
+                        {selectedPackage?.casket && (
+                            <CasketPreview casket={selectedPackage.casket} />
                         )}
                         <FieldError name="service_package_id" />
                     </div>
