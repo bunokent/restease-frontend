@@ -14,6 +14,7 @@ import type {
   Request,
 } from "@/types/purchasing.type.ts"
 import { PurchaseOrderTable } from "@/components/purchasing/purchase_orders/PurchaseOrderTable.tsx"
+import { YearMonthFilter } from "@/components/shared/YearMonthFilter"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Badge } from "@/components/ui/badge"
 import { useEffect, useState } from "react"
@@ -38,8 +39,11 @@ export const poIndexLoader = async ({ url }: LoaderFunctionArgs) => {
     const status: PurchaseOrder["status"] =
       newURL.searchParams.get("status") ?? "pending"
     const page: string = newURL.searchParams.get("page") ?? "1"
+    const search: string = newURL.searchParams.get("search") ?? ""
+    const year: string = newURL.searchParams.get("year") ?? "all"
+    const month: string = newURL.searchParams.get("month") ?? "all"
 
-    const response = await fetchAllPO({ status, page })
+    const response = await fetchAllPO({ status, page, search, year, month })
 
     return response.data as PurchaseOrderPagination
   } catch (error) {
@@ -99,6 +103,25 @@ const Index = () => {
   const handlePageChange = (page: number) => {
     const params = new URLSearchParams(searchParams)
     params.set("page", String(page))
+    navigate(`?${params.toString()}`)
+  }
+
+  const activeYear = searchParams.get("year") ?? "all"
+  const activeMonth = searchParams.get("month") ?? "all"
+
+  const handleYearChange = (year: string) => {
+    const params = new URLSearchParams(searchParams)
+    if (year && year !== "all") params.set("year", year)
+    else params.delete("year")
+    params.delete("page")
+    navigate(`?${params.toString()}`)
+  }
+
+  const handleMonthChange = (month: string) => {
+    const params = new URLSearchParams(searchParams)
+    if (month && month !== "all") params.set("month", month)
+    else params.delete("month")
+    params.delete("page")
     navigate(`?${params.toString()}`)
   }
 
@@ -222,6 +245,15 @@ const Index = () => {
           ))}
         </TabsList>
       </Tabs>
+
+      <div className="mb-4 flex flex-wrap items-end justify-end gap-3">
+        <YearMonthFilter
+          year={activeYear}
+          month={activeMonth}
+          onYearChange={handleYearChange}
+          onMonthChange={handleMonthChange}
+        />
+      </div>
 
       <PurchaseOrderTable
         purchaseOrders={data}

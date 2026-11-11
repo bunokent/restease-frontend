@@ -8,6 +8,7 @@ import {
   type LoaderFunctionArgs,
 } from "react-router-dom"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { YearMonthFilter } from "@/components/shared/YearMonthFilter"
 import { PRTable } from "@/components/purchasing/purchase_requests/PRTable"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -29,9 +30,17 @@ export const purchaseRequestsLoader = async ({
   const status = url.searchParams.get("status") ?? "pending"
   const page = url.searchParams.get("page") ?? "1"
   const search = url.searchParams.get("search") ?? ""
+  const year = url.searchParams.get("year") ?? "all"
+  const month = url.searchParams.get("month") ?? "all"
 
   try {
-    const response = await fetchPurchaseRequests({ status, page, search })
+    const response = await fetchPurchaseRequests({
+      status,
+      page,
+      search,
+      year,
+      month,
+    })
     return response.data as PurchaseRequestPagination
   } catch (error) {
     console.error(error)
@@ -69,6 +78,25 @@ const Index = () => {
     params.delete("page")
 
     navigate(`?${params.toString()}`, { replace: true })
+  }
+
+  const activeYear = searchParams.get("year") ?? "all"
+  const activeMonth = searchParams.get("month") ?? "all"
+
+  const handleYearChange = (year: string) => {
+    const params = new URLSearchParams(searchParams)
+    if (year && year !== "all") params.set("year", year)
+    else params.delete("year")
+    params.set("page", "1")
+    navigate(`?${params.toString()}`)
+  }
+
+  const handleMonthChange = (month: string) => {
+    const params = new URLSearchParams(searchParams)
+    if (month && month !== "all") params.set("month", month)
+    else params.delete("month")
+    params.set("page", "1")
+    navigate(`?${params.toString()}`)
   }
 
   // ── Stats from the backend ──
@@ -192,6 +220,15 @@ const Index = () => {
         </TabsList>
 
         <TabsContent value={activeTab}>
+          <div className="mb-4 flex flex-wrap items-end justify-end gap-3">
+            <YearMonthFilter
+              year={activeYear}
+              month={activeMonth}
+              onYearChange={handleYearChange}
+              onMonthChange={handleMonthChange}
+            />
+          </div>
+
           {data ? (
             <PRTable
               pagination={data}

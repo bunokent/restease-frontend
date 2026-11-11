@@ -585,7 +585,13 @@ export async function downloadCashDisbursementForm(
 // =========== CASH RETURN SERVICES ===============
 
 export async function fetchCashReturns(
-    query: { search?: string; page?: number; per_page?: number } = {}
+    query: {
+        search?: string
+        page?: number
+        per_page?: number
+        year?: string
+        month?: string
+    } = {}
 ) {
     const response = await api.get<{ data: CashReturnPagination }>(
         "/api/cash-returns",

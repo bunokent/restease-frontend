@@ -1,4 +1,5 @@
 import DeliveryTable from "@/components/purchasing/deliveries/DeliveryTable"
+import { YearMonthFilter } from "@/components/shared/YearMonthFilter"
 import { fetchDeliveryIndex } from "@/services/purchasing.service"
 import type { DeliveryPagination } from "@/types/purchasing.type"
 import { Badge } from "@/components/ui/badge"
@@ -16,7 +17,9 @@ export const deliveryIndexLoader = async ({ url }: LoaderFunctionArgs) => {
   try {
     const dnSearch = url.searchParams.get("dn-search") ?? ""
     const page = url.searchParams.get("page") ?? "1"
-    const response = await fetchDeliveryIndex({ dnSearch, page })
+    const year = url.searchParams.get("year") ?? "all"
+    const month = url.searchParams.get("month") ?? "all"
+    const response = await fetchDeliveryIndex({ dnSearch, page, year, month })
 
     return response.data as DeliveryPagination
   } catch (error) {
@@ -79,6 +82,17 @@ const Index = () => {
 
   const handlePageChange = (page: number) => {
     updateSearchParams({ page: String(page) })
+  }
+
+  const activeYear = searchParams.get("year") ?? "all"
+  const activeMonth = searchParams.get("month") ?? "all"
+
+  const handleYearChange = (year: string) => {
+    updateSearchParams({ year: year === "all" ? null : year, page: "1" })
+  }
+
+  const handleMonthChange = (month: string) => {
+    updateSearchParams({ month: month === "all" ? null : month, page: "1" })
   }
 
   // ── Stats from the backend ──
@@ -175,6 +189,15 @@ const Index = () => {
             dot="bg-violet-500"
           />
         </div>
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-end justify-end gap-3">
+        <YearMonthFilter
+          year={activeYear}
+          month={activeMonth}
+          onYearChange={handleYearChange}
+          onMonthChange={handleMonthChange}
+        />
       </div>
 
       <DeliveryTable
