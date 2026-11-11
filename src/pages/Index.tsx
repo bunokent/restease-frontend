@@ -1,8 +1,5 @@
 import { useState, useEffect } from "react"
 import { useLocation } from "react-router-dom"
-import { Cross } from "lucide-react"
-import { Button } from "@/components/ui/button"
-import { Separator } from "@/components/ui/separator"
 import AnnouncementsBanner from "@/components/announcements/AnnouncementsBanner"
 import { useAuth } from "@/contexts/AuthContext"
 import ServicePackageSection from "@/components/plan/service_packages/ServicePackageSection"
@@ -12,6 +9,9 @@ import { getCompany } from "@/services/company.service"
 import type { Company } from "@/services/company.service"
 import type { ServicePackage } from "@/types/plan.type"
 import type { Review } from "@/types/review.type"
+import { Cross } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Separator } from "@/components/ui/separator"
 
 // Landing page sections
 import { HeroSection } from "@/components/landing/HeroSection"
@@ -92,7 +92,7 @@ const Index = () => {
 
   return (
     <div id="home" className="min-h-screen bg-background">
-      {/* Navigation */}
+      {/* Navigation + Hero */}
       <HeroSection authLoading={authLoading} />
 
       {/* Announcements */}
