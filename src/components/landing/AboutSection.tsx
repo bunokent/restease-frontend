@@ -8,7 +8,9 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  DialogDescription,
 } from "@/components/ui/dialog"
+import { Target, Eye, RefreshCw, Cross } from "lucide-react"
 
 interface AboutSectionProps {
   company: {
@@ -90,26 +92,84 @@ export const AboutSection = ({ company }: AboutSectionProps) => {
 
       {/* Mission/Vision Dialog */}
       <Dialog open={showMissionVision} onOpenChange={setShowMissionVision}>
-        <DialogContent className="max-w-md">
-          <DialogHeader>
-            <DialogTitle>Mission & Vision</DialogTitle>
-          </DialogHeader>
-          <div className="space-y-4">
-            {company && (
-              <>
-                <div className="space-y-2">
-                  <p className="text-sm font-semibold">Mission</p>
-                  <p className="text-muted-foreground">{company.mission}</p>
-                </div>
-                <div className="space-y-2">
-                  <p className="text-sm font-semibold">Vision</p>
-                  <p className="text-muted-foreground">{company.vision}</p>
-                </div>
-              </>
+        <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-xl">
+          {/* Branded header */}
+          <div className="relative overflow-hidden bg-gradient-to-br from-primary/10 via-primary/5 to-background px-6 py-8 sm:px-8">
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-primary opacity-20 blur-3xl"
+            />
+            <DialogHeader className="relative space-y-3 text-left">
+              <Badge
+                variant="outline"
+                className="w-fit border-primary/20 bg-background/60 text-primary backdrop-blur"
+              >
+                <Cross className="mr-1.5 h-3.5 w-3.5" />
+                About St. William
+              </Badge>
+              <DialogTitle className="text-2xl font-semibold tracking-tight sm:text-3xl">
+                Mission &amp; Vision
+              </DialogTitle>
+              <DialogDescription className="max-w-md text-sm leading-relaxed text-muted-foreground">
+                The principles that guide our commitment to compassionate
+                service.
+              </DialogDescription>
+            </DialogHeader>
+          </div>
+
+          {/* Body */}
+          <div className="max-h-[60vh] overflow-y-auto px-6 py-6 sm:px-8">
+            {company ? (
+              <div className="space-y-4">
+                <section className="rounded-xl border bg-card p-5">
+                  <div className="mb-3 flex items-center gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10">
+                      <Target className="h-4 w-4 text-primary" />
+                    </div>
+                    <h3 className="text-sm font-semibold tracking-wide text-foreground uppercase">
+                      Our Mission
+                    </h3>
+                  </div>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {company.mission?.trim() ||
+                      "Our mission statement is being prepared."}
+                  </p>
+                </section>
+
+                <section className="rounded-xl border bg-card p-5">
+                  <div className="mb-3 flex items-center gap-3">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10">
+                      <Eye className="h-4 w-4 text-primary" />
+                    </div>
+                    <h3 className="text-sm font-semibold tracking-wide text-foreground uppercase">
+                      Our Vision
+                    </h3>
+                  </div>
+                  <p className="text-sm leading-relaxed text-muted-foreground">
+                    {company.vision?.trim() ||
+                      "Our vision statement is being prepared."}
+                  </p>
+                </section>
+              </div>
+            ) : (
+              <div className="flex flex-col items-center justify-center gap-3 py-12 text-center">
+                <RefreshCw className="h-6 w-6 animate-spin text-muted-foreground" />
+                <p className="text-sm text-muted-foreground">
+                  Loading company information…
+                </p>
+              </div>
             )}
           </div>
-          <DialogFooter>
-            <Button onClick={() => setShowMissionVision(false)}>Close</Button>
+
+          {/* Footer */}
+          <DialogFooter className="border-t bg-muted/30 px-6 py-4 sm:px-8">
+            <Button
+              variant="outline"
+              onClick={() => setShowMissionVision(false)}
+              className="w-full sm:w-auto"
+            >
+              Close
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
