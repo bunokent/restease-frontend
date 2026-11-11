@@ -65,6 +65,9 @@ interface Props {
      *  cremation and no cremation additional expense has been recorded.
      *  Approval is blocked until the expense is added. */
     requiresCremationExpense?: boolean
+    /** When true, the casket linked to this case has no stock, so the case
+     *  cannot be approved until stock is replenished. */
+    requiresCasketStock?: boolean
     onConfirm: (payload: ApproveFuneralCasePayload) => void | Promise<void>
 }
 
@@ -89,6 +92,7 @@ const ApproveCaseDialog = ({
     caseNumber,
     loading = false,
     requiresCremationExpense = false,
+    requiresCasketStock = false,
     onConfirm,
 }: Props) => {
     const [note, setNote] = React.useState("")
@@ -334,6 +338,20 @@ const ApproveCaseDialog = ({
                                 the selected package does not include
                                 cremation. Record a cremation additional
                                 expense on this case first, then retry.
+                            </span>
+                        </div>
+                    )}
+
+                    {requiresCasketStock && (
+                        <div
+                            role="alert"
+                            className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-relaxed text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+                        >
+                            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                            <span>
+                                This case cannot be approved yet: the casket
+                                linked to this case is out of stock. Replenish
+                                casket stock before approving.
                             </span>
                         </div>
                     )}
@@ -871,7 +889,7 @@ const ApproveCaseDialog = ({
                         <Button
                             type="button"
                             onClick={handleConfirm}
-                            disabled={busy || requiresCremationExpense}
+                            disabled={busy || requiresCremationExpense || requiresCasketStock}
                             className="gap-1.5 bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 focus-visible:ring-emerald-600"
                         >
                             {busy ? (

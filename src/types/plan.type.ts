@@ -23,6 +23,8 @@ export interface Casket {
     color: string
     size: string
     price: number
+    /** Units available. When 0, the case cannot be approved for this casket. */
+    stock: number
 }
 
 // ============ INCLUSIONS ============
