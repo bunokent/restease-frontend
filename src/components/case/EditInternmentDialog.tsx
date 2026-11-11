@@ -156,6 +156,27 @@ const EditInternmentDialog = ({
       })
   }, [open, wakeStartDate, date, funeralCase.id, funeralCase.chapel])
 
+  /*
+   * When the wake start or interment date changes while a chapel is booked,
+   * drop the chapel — a date change may make the booking invalid, mirroring
+   * how the interment assignment is cleared on date change.
+   */
+  React.useEffect(() => {
+    if (!open || !useChapel || !chapelId) return
+    const originalWake = funeralCase.wake_start_date?.slice(0, 10) ?? ""
+    const originalInterment = funeralCase.interment_date?.slice(0, 10) ?? ""
+    if (wakeStartDate !== originalWake || date !== originalInterment) {
+      setUseChapel(false)
+      setChapelId("")
+      setAddress((funeralCase.address ?? "").replace(/\s*\n\s*/g, ", "))
+    }
+  /*
+   * Only subscribe to date changes here. `useChapel`/`chapelId` are
+   * intentionally omitted so that re-checking the box after an auto-clear
+   * doesn't re-trigger this effect and yank the chapel back out.
+   */
+  }, [open, wakeStartDate, date, funeralCase])
+
   const selectedChapel = chapels.find((chapel) => chapel.id === chapelId)
 
   const handleUseChapelChange = (checked: boolean) => {
