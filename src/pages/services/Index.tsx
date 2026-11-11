@@ -131,7 +131,6 @@ const ServicesPage = () => {
           <Button
             variant="ghost"
             size="sm"
-            asChild
             className="mb-3 -ml-2 h-7 text-muted-foreground hover:text-foreground"
           >
             <Link to="/">
