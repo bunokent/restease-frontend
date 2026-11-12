@@ -90,26 +90,46 @@ const packageStatusVariant = (
   }
 }
 
-// Months overdue: count of unpaid invoices whose due date is in the past.
-const computeMonthsOverdue = (detail: ClientPackageDetail | undefined): number => {
+// Consecutive unpaid installments that are already past due. This mirrors the
+// backend's MonitorPackageOverdue counter but is derived from the invoices the
+// card is rendering, so it clears immediately once the overdue invoices are
+// paid instead of waiting for the scheduled monitor command to run.
+const computeConsecutiveOverdueMonths = (
+  detail: ClientPackageDetail | undefined
+): number => {
   if (!detail?.payment_invoices) return 0
+
   const today = new Date()
   today.setHours(0, 0, 0, 0)
-  const overdueInvoices = detail.payment_invoices.filter((inv) => {
-    if (inv.status === 'paid' || inv.status === 'cancelled') return false
-    if (!inv.due_date) return false
-    const due = new Date(inv.due_date)
+
+  const invoices = [...detail.payment_invoices].sort(
+    (a, b) => a.installment_number - b.installment_number
+  )
+
+  let count = 0
+
+  for (const invoice of invoices) {
+    const isUnpaid =
+      invoice.status === "pending" || invoice.status === "overdue"
+
+    if (!isUnpaid) {
+      // A settled/cancelled installment breaks the consecutive streak.
+      count = 0
+      continue
+    }
+
+    if (!invoice.due_date) break
+
+    const due = new Date(invoice.due_date)
+    if (Number.isNaN(due.getTime())) break
+
     due.setHours(0, 0, 0, 0)
-    return due < today
-  })
-  // Group by month to count distinct months with overdue invoices.
-  const overdueMonths = new Set<string>()
-  overdueInvoices.forEach((inv) => {
-    if (!inv.due_date) return
-    const d = new Date(inv.due_date)
-    overdueMonths.add(`${d.getFullYear()}-${d.getMonth()}`)
-  })
-  return overdueMonths.size
+    if (due >= today) break
+
+    count++
+  }
+
+  return count
 }
 
 // Check if the next upcoming due date is within 7 days (Payment Due Soon).
@@ -163,6 +183,10 @@ const PackageCard = ({
   const totalPaid = detail?.total_paid ?? 0
   const totalAmount = detail?.total_amount ?? 0
   const isFullyPaid = paymentStatus === "fully_paid"
+  // Only surface the detail's payment status when it needs attention
+  // (overdue) or the package is done (fully paid).
+  const showPaymentStatus =
+    paymentStatus === "overdue" || paymentStatus === "fully_paid"
 
   const packageName =
     pkg.service_package?.name || pkg.package_no || `Package ${pkg.id}`
@@ -175,7 +199,10 @@ const PackageCard = ({
 
   // Reinstatement eligibility: inactive, not already reinstated, not lapsed.
   const reinstatementUsed = detail?.reinstatement_used ?? false
-  const consecutiveOverdueMonths = detail?.consecutive_overdue_months ?? 0
+  // Derived from the current invoices so it disappears as soon as the overdue
+  // installments are paid (the stored backend counter is only refreshed by the
+  // scheduled monitoring command).
+  const consecutiveOverdueMonths = computeConsecutiveOverdueMonths(detail)
   const lapseReason = detail?.lapse_reason
   const canReinstate = isInactive && !reinstatementUsed
 
@@ -262,8 +289,9 @@ const PackageCard = ({
                 </Badge>
               )}
 
-              {/* Only show payment badge for non-transferred packages */}
-              {detail && !transferred && (
+              {/* Only show payment badge for non-transferred packages whose
+                  payment status is overdue or fully paid */}
+              {detail && !transferred && showPaymentStatus && (
                 <Badge
                   variant={paymentStatusVariant(paymentStatus)}
                   className="gap-1"
@@ -285,7 +313,9 @@ const PackageCard = ({
                 {consecutiveOverdueMonths > 0 && (
                   <span className="flex items-center gap-1 text-red-600 dark:text-red-400 font-medium">
                     <AlertTriangle className="h-3 w-3" />
-                    {consecutiveOverdueMonths} consecutive month{consecutiveOverdueMonths > 1 ? 's' : ''} overdue
+                    {consecutiveOverdueMonths === 1
+                      ? '1 month overdue'
+                      : `${consecutiveOverdueMonths} consecutive months overdue`}
                   </span>
                 )}
                 {isPaymentDueSoon(detail) && consecutiveOverdueMonths === 0 && (

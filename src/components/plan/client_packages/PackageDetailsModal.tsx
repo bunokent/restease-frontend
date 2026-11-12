@@ -270,11 +270,14 @@ const PackageDetailsModal = ({
   )
   const isFullyPaid = pkgDetail?.payment_status === "fully_paid"
 
-  // Packages that are awaiting case approval or already used can no longer be
-  // edited. Editing is still allowed for every other status.
+  // Packages that are awaiting case approval, already used, or lapsed can no
+  // longer be edited. Editing is still allowed for every other status.
   const packageStatus = (selectedPackage.status || "").toLowerCase()
+  const isLapsed = packageStatus === "lapsed"
   const canUpdate =
-    packageStatus !== "subject_for_approval" && packageStatus !== "used"
+    packageStatus !== "subject_for_approval" &&
+    packageStatus !== "used" &&
+    !isLapsed
 
   return (
     <>
@@ -308,19 +311,32 @@ const PackageDetailsModal = ({
                 </p>
               </div>
 
-              {onEditPackage && canUpdate && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="shrink-0 gap-1.5"
-                  onClick={() => {
-                    onOpenChange(false)
-                    onEditPackage(selectedPackage)
-                  }}
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                  Update
-                </Button>
+              {onEditPackage && (canUpdate || isLapsed) && (
+                <div className="flex shrink-0 flex-col items-end gap-1.5">
+                  <Button
+                    variant={isLapsed ? "destructive" : "outline"}
+                    size="sm"
+                    className="gap-1.5"
+                    disabled={isLapsed}
+                    title={
+                      isLapsed
+                        ? "This package is lapsed and can no longer be updated."
+                        : undefined
+                    }
+                    onClick={() => {
+                      onOpenChange(false)
+                      onEditPackage(selectedPackage)
+                    }}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                    Update
+                  </Button>
+                  {isLapsed && (
+                    <p className="max-w-48 text-right text-[11px] font-medium text-destructive">
+                      Lapsed packages cannot be updated.
+                    </p>
+                  )}
+                </div>
               )}
             </div>
           </DialogHeader>

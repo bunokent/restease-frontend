@@ -12,6 +12,11 @@ import {
 } from "@/components/ui/select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
+import {
   LoaderPinwheel,
   CheckCircle,
   AlertCircle,
@@ -22,6 +27,7 @@ import {
   AlertTriangle,
   Clock,
   RotateCcw,
+  ChevronDown,
 } from "lucide-react"
 import type { ClientPackage, PaymentInvoice } from "@/types/plan.type"
 import { processPayment } from "@/services/plan.service"
@@ -45,6 +51,50 @@ interface FormData {
 const isInvoicePending = (invoice: PaymentInvoice): boolean => {
   return invoice.status === 'pending' || invoice.status === 'overdue'
 }
+
+const isInvoiceOverdue = (invoice: PaymentInvoice): boolean => {
+  if (invoice.is_overdue || invoice.status === 'overdue') return true
+  if (!invoice.due_date) return false
+
+  const dueDate = new Date(invoice.due_date)
+  if (Number.isNaN(dueDate.getTime())) return false
+
+  dueDate.setHours(0, 0, 0, 0)
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+
+  return dueDate < today
+}
+
+const isDueThisMonth = (invoice: PaymentInvoice): boolean => {
+  if (!invoice.due_date) return false
+
+  const dueDate = new Date(invoice.due_date)
+  if (Number.isNaN(dueDate.getTime())) return false
+
+  const today = new Date()
+  return (
+    dueDate.getFullYear() === today.getFullYear() &&
+    dueDate.getMonth() === today.getMonth()
+  )
+}
+
+// The backend sends formatted amounts (e.g. "1,500.00"), so commas have to be
+// stripped before parsing. Without this, Number("1,500.00") is NaN and the
+// summed total silently falls back to 0.
+const parseAmount = (value: number | string | null | undefined): number => {
+  if (value === null || value === undefined || value === '') return 0
+  const parsed =
+    typeof value === 'string'
+      ? parseFloat(value.replace(/,/g, ''))
+      : value
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+// The backend exposes `amount_due` as the invoice's remaining amount, so it is
+// already net of any partial payments.
+const invoiceRemaining = (invoice: PaymentInvoice): number =>
+  parseAmount(invoice.remaining_balance ?? invoice.amount_due)
 
 const statusBadgeVariant = (status: string): string => {
   switch (status?.toLowerCase()) {
@@ -73,6 +123,7 @@ const ProcessPaymentModal = ({
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
   const [pendingInvoice, setPendingInvoice] = useState<PaymentInvoice | null>(null)
+  const [showInvoices, setShowInvoices] = useState(false)
 
   const pkgDetail = selectedPackage?.details?.[0]
   const packageStatus = (selectedPackage?.status || '').toLowerCase()
@@ -82,16 +133,85 @@ const ProcessPaymentModal = ({
   const consecutiveOverdueMonths = pkgDetail?.consecutive_overdue_months ?? 0
   const lapseReason = pkgDetail?.lapse_reason
 
-  const remainingBalance = pkgDetail?.remaining_balance || 0
+  const remainingBalance = parseAmount(pkgDetail?.remaining_balance)
   const hasPendingInvoice = pendingInvoice !== null
-  const isFullyPaid = Number(remainingBalance) === 0
+  const isFullyPaid = remainingBalance === 0
 
-  // All unpaid invoices (pending or overdue) for the detail — the overdue breakdown.
+  // All unpaid invoices (pending or overdue) for the detail.
   const unpaidInvoices = (pkgDetail?.payment_invoices || []).filter(isInvoicePending)
-  const totalOutstanding = unpaidInvoices.reduce(
-    (sum, inv) => sum + ((Number(inv.amount_due) || 0) - (Number(inv.amount_paid) || 0)),
+
+  // Every overdue invoice plus any unpaid invoice due in the current month.
+  const overdueInvoices = unpaidInvoices.filter(isInvoiceOverdue)
+  const currentMonthUnpaidInvoices = unpaidInvoices.filter(isDueThisMonth)
+  const pendingThisMonthInvoices = currentMonthUnpaidInvoices.filter(
+    (inv) => !isInvoiceOverdue(inv)
+  )
+
+  // When this month's installment is already paid, surface the next upcoming
+  // invoice so the client can pay one installment ahead.
+  const nextUpcomingInvoice =
+    currentMonthUnpaidInvoices.length === 0
+      ? unpaidInvoices
+          .filter((inv) => {
+            if (isInvoiceOverdue(inv) || !inv.due_date) return false
+
+            const due = new Date(inv.due_date)
+            if (Number.isNaN(due.getTime())) return false
+
+            due.setHours(0, 0, 0, 0)
+            const today = new Date()
+            today.setHours(0, 0, 0, 0)
+
+            return due > today
+          })
+          .sort(
+            (a, b) =>
+              new Date(a.due_date as string).getTime() -
+              new Date(b.due_date as string).getTime()
+          )[0] ?? null
+      : null
+
+  // Only surface the invoices that need attention: overdue + this month's
+  // unpaid invoice, or the next upcoming invoice when this month is settled.
+  const shownInvoices = [...overdueInvoices, ...pendingThisMonthInvoices]
+  if (
+    nextUpcomingInvoice &&
+    !shownInvoices.some((inv) => inv.id === nextUpcomingInvoice.id)
+  ) {
+    shownInvoices.push(nextUpcomingInvoice)
+  }
+  shownInvoices.sort((a, b) => a.installment_number - b.installment_number)
+
+  const dueNowTotal = shownInvoices.reduce(
+    (sum, inv) => sum + invoiceRemaining(inv),
     0
   )
+
+  const invoiceSummaryParts: string[] = []
+  if (overdueInvoices.length > 0) {
+    invoiceSummaryParts.push(
+      `${overdueInvoices.length} overdue invoice${overdueInvoices.length > 1 ? 's' : ''}`
+    )
+  }
+  if (pendingThisMonthInvoices.length > 0) {
+    invoiceSummaryParts.push(`${pendingThisMonthInvoices.length} pending this month`)
+  }
+  if (nextUpcomingInvoice?.due_date) {
+    const due = new Date(nextUpcomingInvoice.due_date)
+    const dueLabel = Number.isNaN(due.getTime())
+      ? ''
+      : ` due ${due.toLocaleDateString(undefined, {
+          month: 'short',
+          day: 'numeric',
+          year: 'numeric',
+        })}`
+    invoiceSummaryParts.push(`next invoice${dueLabel}`)
+  }
+
+  const invoiceSummaryMessage =
+    invoiceSummaryParts.length > 0
+      ? `${invoiceSummaryParts.join(' + ')} — ${formatCurrency(dueNowTotal)} total due`
+      : formatCurrency(dueNowTotal)
 
   // IMPORTANT: every hook below must run on every render, before any early
   // return. Calling a hook after the `if (!selectedPackage) return null` guard
@@ -100,16 +220,18 @@ const ProcessPaymentModal = ({
   const maxPaymentAmount = !pkgDetail
     ? 0
     : isInactive
-      ? Number(remainingBalance)
+      ? remainingBalance
       : Math.min(
-          Number(remainingBalance),
-          Number(pkgDetail.payment_amount) || Number(remainingBalance)
+          remainingBalance,
+          parseAmount(pkgDetail.payment_amount) || remainingBalance
         )
 
-  // Default amount for reinstatement = full outstanding balance.
+  // Default amount = the amount currently due (overdue + this month's
+  // installment). Reinstatement also requires exactly this amount, not the
+  // package's entire remaining balance.
   const defaultAmount = useMemo(() => {
-    return isInactive ? totalOutstanding : Math.min(totalOutstanding, maxPaymentAmount)
-  }, [isInactive, totalOutstanding, maxPaymentAmount])
+    return isInactive ? dueNowTotal : Math.min(dueNowTotal, maxPaymentAmount)
+  }, [isInactive, dueNowTotal, maxPaymentAmount])
 
   const checkForPendingInvoice = useCallback(() => {
     if (!selectedPackage) return
@@ -124,6 +246,7 @@ const ProcessPaymentModal = ({
     if (open && selectedPackage) {
       setError(null)
       setSuccess(false)
+      setShowInvoices(false)
       setFormData({
         amount_paid: defaultAmount.toFixed(2),
         payment_method: 'cash',
@@ -152,21 +275,23 @@ const ProcessPaymentModal = ({
       return
     }
 
-    // For reinstatement (inactive package), require full outstanding balance.
+    // For reinstatement (inactive package), require the total amount currently
+    // due (overdue + this month's installment) — not the whole remaining
+    // balance of the package.
     if (isInactive) {
       if (reinstatementUsed) {
         setError("This package has already used its one-time reinstatement and cannot be reinstated.")
         return
       }
-      if (amountPaid < totalOutstanding - 0.009) {
+      if (amountPaid < dueNowTotal - 0.009) {
         setError(
-          `To reinstate this inactive package, you must pay the full outstanding balance of ${formatCurrency(totalOutstanding)}.`
+          `To reinstate this inactive package, you must pay the total amount due of ${formatCurrency(dueNowTotal)}.`
         )
         return
       }
     }
 
-    if (amountPaid > Number(remainingBalance)) {
+    if (amountPaid > remainingBalance) {
       setError(`Amount cannot exceed remaining balance of ${formatCurrency(remainingBalance)}`)
       return
     }
@@ -270,7 +395,7 @@ const ProcessPaymentModal = ({
               <AlertDescription className="space-y-1">
                 <p className="font-medium">One-Time Reinstatement Opportunity</p>
                 <p className="text-sm">
-                  Pay the full outstanding balance of <strong>{formatCurrency(totalOutstanding)}</strong>
+                  Pay the total amount due of <strong>{formatCurrency(dueNowTotal)}</strong>
                   to reactivate this package. This will consume your only reinstatement opportunity.
                   If this package becomes overdue again for 3 consecutive months, it will be permanently lapsed.
                 </p>
@@ -332,74 +457,78 @@ const ProcessPaymentModal = ({
             </Alert>
           )}
 
-          {/* Overdue Breakdown */}
-          {unpaidInvoices.length > 0 && !success && !isLapsed && (
-            <div className="border border-border/50 rounded-lg p-4 bg-muted/30 dark:bg-muted/20">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                  Outstanding Overdue Balance
-                </h3>
-                <span className={`font-mono font-semibold text-sm ${
-                  totalOutstanding > 0 ? 'text-destructive' : 'text-foreground'
-                }`}>
-                  {formatCurrency(totalOutstanding)}
+          {/* Overdue and current-month invoices, collapsed by default */}
+          {shownInvoices.length > 0 && !success && !isLapsed && (
+            <Collapsible
+              open={showInvoices}
+              onOpenChange={setShowInvoices}
+              className="rounded-lg border border-border/50 bg-muted/30 dark:bg-muted/20"
+            >
+              <CollapsibleTrigger className="flex w-full items-start justify-between gap-3 p-4 text-left">
+                <span className="flex items-start gap-2">
+                  <Clock className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                  <span className="flex flex-col gap-0.5">
+                    <span className="text-sm font-semibold text-foreground">
+                      Invoices to Pay ({shownInvoices.length})
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {invoiceSummaryMessage}
+                    </span>
+                  </span>
                 </span>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-xs text-muted-foreground border-b border-border/50">
-                      <th className="text-left pb-2">Installment</th>
-                      <th className="text-left pb-2">Due Date</th>
-                      <th className="text-right pb-2">Amount Due</th>
-                      <th className="text-right pb-2">Amount Paid</th>
-                      <th className="text-right pb-2">Outstanding</th>
-                      <th className="text-center pb-2">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/50">
-                    {unpaidInvoices.map((inv) => {
-                      const outstanding = (Number(inv.amount_due) || 0) - (Number(inv.amount_paid) || 0)
-                      const isOverdue = inv.status === 'overdue' || Boolean(inv.is_overdue)
-                      return (
-                        <tr key={inv.id} className="group">
-                          <td className="py-2 font-mono text-xs">
-                            #{inv.installment_number}
-                          </td>
-                          <td className="py-2 text-xs">
-                            {inv.due_date ? new Date(inv.due_date).toLocaleDateString() : '—'}
-                            {isOverdue && <span className="text-red-500 ml-1 text-[10px]">(Overdue)</span>}
-                          </td>
-                          <td className="py-2 text-right text-xs tabular-nums">
+                <span className="flex shrink-0 items-center gap-1 text-xs font-medium text-muted-foreground">
+                  {showInvoices ? 'Hide' : 'Show'}
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform ${showInvoices ? 'rotate-180' : ''}`}
+                  />
+                </span>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <div className="divide-y divide-border/50 border-t border-border/50">
+                  {shownInvoices.map((inv) => {
+                    const overdue = isInvoiceOverdue(inv)
+                    return (
+                      <div
+                        key={inv.id}
+                        className="flex items-center justify-between gap-3 px-4 py-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium text-muted-foreground">
+                            Installment #{inv.installment_number}
+                          </p>
+                          <p className="text-sm text-foreground">
+                            Due{' '}
+                            {inv.due_date
+                              ? new Date(inv.due_date).toLocaleDateString(undefined, {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  year: 'numeric',
+                                })
+                              : '—'}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="text-sm font-semibold tabular-nums text-foreground">
                             {formatCurrency(inv.amount_due)}
-                          </td>
-                          <td className="py-2 text-right text-xs tabular-nums text-muted-foreground">
-                            {formatCurrency(inv.amount_paid)}
-                          </td>
-                          <td className="py-2 text-right text-xs tabular-nums font-medium">
-                            {formatCurrency(outstanding)}
-                          </td>
-                          <td className="py-2 text-center">
-                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${statusBadgeVariant(inv.status)}`}>
-                              {inv.status?.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
-                            </span>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                    <tr className="bg-muted/50 border-t border-border/50">
-                      <td className="py-2 text-xs font-semibold text-muted-foreground text-right">
-                        Total Outstanding
-                      </td>
-                      <td className="py-2 text-right text-xs font-semibold tabular-nums text-destructive">
-                        {formatCurrency(totalOutstanding)}
-                      </td>
-                      <td className="py-2"></td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${statusBadgeVariant(
+                              overdue ? 'overdue' : inv.status
+                            )}`}
+                          >
+                            {overdue
+                              ? 'Overdue'
+                              : inv.status
+                                  ?.replace(/_/g, ' ')
+                                  .replace(/\b\w/g, (c) => c.toUpperCase())}
+                          </span>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </CollapsibleContent>
+            </Collapsible>
           )}
 
           {/* Payment Form */}
@@ -410,8 +539,8 @@ const ProcessPaymentModal = ({
                   <div className="flex items-center gap-2">
                     <AlertTriangle className="h-4 w-4 text-amber-600 dark:text-amber-400" />
                     <p className="text-sm text-amber-700 dark:text-amber-300 font-medium">
-                      Full outstanding balance required to reinstate:
-                      <strong className="font-mono">{formatCurrency(totalOutstanding)}</strong>
+                      Total amount due required to reinstate:
+                      <strong className="font-mono">{formatCurrency(dueNowTotal)}</strong>
                     </p>
                   </div>
                 </div>
@@ -542,7 +671,7 @@ const ProcessPaymentModal = ({
                       (isInactive && reinstatementUsed) ||
                       !formData.amount_paid ||
                       parseFloat(formData.amount_paid) <= 0 ||
-                      (isInactive && parseFloat(formData.amount_paid) < totalOutstanding - 0.009)
+                      (isInactive && parseFloat(formData.amount_paid) < dueNowTotal - 0.009)
                     }
                     className="flex-1 h-11 bg-green-600 hover:bg-green-700 dark:bg-green-600 dark:hover:bg-green-700 text-white"
                   >

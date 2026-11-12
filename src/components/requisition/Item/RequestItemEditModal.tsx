@@ -99,7 +99,6 @@ export default function RequestItemEditModal({
     const [selectedDetailId, setSelectedDetailId] = useState<string>("");
 
     const [newItemName, setNewItemName] = useState("");
-    const [newItemType, setNewItemType] = useState<"fixed" | "consumable" | "">("");
     const [newItemUnit, setNewItemUnit] = useState("");
     const [newItemDetailDescription, setNewItemDetailDescription] = useState("");
 
@@ -186,7 +185,6 @@ export default function RequestItemEditModal({
             setSelectedItemId("");
             setSelectedDetailId("");
             setNewItemName("");
-            setNewItemType("");
             setNewItemUnit("");
             setNewItemDetailDescription("");
             setNewDetailDescription("");
@@ -206,7 +204,6 @@ export default function RequestItemEditModal({
         setSelectedItemId(parentItemId);
         setSelectedDetailId(String(item.item_detail_id ?? ""));
         setNewItemName("");
-        setNewItemType("");
         setNewItemUnit("");
         setNewItemDetailDescription("");
         setNewDetailDescription("");
@@ -336,13 +333,12 @@ export default function RequestItemEditModal({
 
         // Case 1: brand-new item + detail
         if (selectedItemId === OTHER) {
-            if (!newItemName.trim() || !newItemType || !newItemUnit.trim()) return null;
+            if (!newItemName.trim() || !newItemUnit.trim()) return null;
             if (!newItemDetailDescription.trim()) return null;
             return {
                 ...base,
                 is_new_item: true,
                 item_name: newItemName.trim(),
-                item_type: newItemType,
                 item_unit: newItemUnit.trim(),
                 item_detail_description: newItemDetailDescription.trim(),
             };
@@ -368,7 +364,6 @@ export default function RequestItemEditModal({
         selectedItemId,
         selectedDetailId,
         newItemName,
-        newItemType,
         newItemUnit,
         newItemDetailDescription,
         newDetailDescription,
@@ -618,25 +613,6 @@ export default function RequestItemEditModal({
                                     placeholder="e.g., Ballpen"
                                     className="h-9"
                                 />
-                            </div>
-                            <div className="space-y-1.5">
-                                <Label className="text-xs">Item Type *</Label>
-                                <Select
-                                    value={newItemType}
-                                    onValueChange={(v) =>
-                                        setNewItemType(v as "fixed" | "consumable")
-                                    }
-                                >
-                                    <SelectTrigger className="w-full h-9">
-                                        <SelectValue placeholder="Select type" />
-                                    </SelectTrigger>
-                                    <SelectContent>
-                                        <SelectItem value="fixed">Fixed</SelectItem>
-                                        <SelectItem value="consumable">
-                                            Consumable
-                                        </SelectItem>
-                                    </SelectContent>
-                                </Select>
                             </div>
                             <div className="space-y-1.5">
                                 <Label className="text-xs">Unit *</Label>

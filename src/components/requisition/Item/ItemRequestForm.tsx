@@ -60,7 +60,6 @@ type StagedItem = {
     isOtherItem: boolean;
     isOtherDetail: boolean;
     item_name: string;
-    item_type: string;
     item_unit: string;
     item_detail_description: string;
     casket_request_id: string;
@@ -100,7 +99,6 @@ const emptyDraft = (): DraftItem => ({
     isOtherItem: false,
     isOtherDetail: false,
     item_name: "",
-    item_type: "",
     item_unit: "",
     item_detail_description: "",
     casket_request_id: "",
@@ -337,7 +335,6 @@ export default function RequestForm({ onSuccess }: Props) {
                 next.isOtherDetail = false;
                 if (value !== "others") {
                     next.item_name = "";
-                    next.item_type = "";
                     next.item_unit = "";
                     next.item_detail_description = "";
                 }
@@ -443,7 +440,6 @@ export default function RequestForm({ onSuccess }: Props) {
                     "This item name already exists. Pick it from the list instead.",
                 ];
             }
-            if (!draft.item_type) errs.item_type = ["Item type is required."];
             if (!draft.item_unit.trim()) errs.item_unit = ["Unit is required."];
             if (!draft.item_detail_description.trim())
                 errs.item_detail_description = ["Description is required."];
@@ -620,7 +616,6 @@ export default function RequestForm({ onSuccess }: Props) {
             if (item.isOtherItem) {
                 formData.append(`${base}[is_new_item]`, "1");
                 formData.append(`${base}[item_name]`, item.item_name);
-                formData.append(`${base}[item_type]`, item.item_type);
                 formData.append(`${base}[item_unit]`, item.item_unit);
                 formData.append(
                     `${base}[item_detail_description]`,
@@ -718,8 +713,14 @@ export default function RequestForm({ onSuccess }: Props) {
         }
     }
 
+    /* Dropdown choices exclude wake items: those are dispatched through
+       wake equipment, not requested through item requests. The unfiltered
+       list is still kept for the duplicate-name guard below. */
     const availableItems = () =>
-        items.filter((item) => item.id !== "others" && item.id !== "");
+        items.filter(
+            (item) =>
+                item.id !== "others" && item.id !== "" && !item.is_wake_item
+        );
 
     const getUsedItemDetailIds = (currentItemId: string) => {
         const used = new Set<string>();
@@ -951,30 +952,6 @@ export default function RequestForm({ onSuccess }: Props) {
                                         maxLength={100}
                                     />
                                     <FieldError message={errors?.item_name?.[0]} />
-                                </div>
-                                <div className="min-w-0 space-y-1.5">
-                                    <Label className="text-xs">Item Type *</Label>
-                                    <Select
-                                        value={draft.item_type}
-                                        onValueChange={(value) =>
-                                            updateDraft("item_type", value ?? "")
-                                        }
-                                    >
-                                        <TruncatedSelectTrigger
-                                            aria-invalid={!!errors?.item_type}
-                                        >
-                                            <SelectValue placeholder="Select item type">
-                                                {draft.item_type || "Select item type"}
-                                            </SelectValue>
-                                        </TruncatedSelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="fixed">Fixed</SelectItem>
-                                            <SelectItem value="consumable">
-                                                Consumable
-                                            </SelectItem>
-                                        </SelectContent>
-                                    </Select>
-                                    <FieldError message={errors?.item_type?.[0]} />
                                 </div>
                                 <div className="min-w-0 space-y-1.5">
                                     <Label className="text-xs">Unit *</Label>
