@@ -12,7 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card"
 import { getImageUrl } from "@/lib/utils"
-import type { ServicePackage } from "@/types/plan.type"
+import type { ServicePackage } from "@/types/service-package.type"
 
 interface ServicePackageSectionProps {
   servicePackages: ServicePackage[]
@@ -129,7 +129,7 @@ const ServicePackageSection: React.FC<ServicePackageSectionProps> = ({
                     className="group flex h-full cursor-pointer flex-col transition-all duration-300 hover:-translate-y-1 hover:border-primary/20 hover:shadow-xl focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 focus-visible:outline-none"
                   >
                     <CardHeader>
-                      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 transition-colors group-hover:bg-primary/20 sm:h-16 sm:w-16 overflow-hidden">
+                      <div className="mb-4 flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-primary/10 transition-colors group-hover:bg-primary/20 sm:h-16 sm:w-16">
                         {sp.casket?.image_path ? (
                           <img
                             src={getImageUrl(sp.casket.image_path)}
@@ -201,7 +201,6 @@ const ServicePackageSection: React.FC<ServicePackageSectionProps> = ({
           )}
         </div>
       </section>
-
     </>
   )
 }

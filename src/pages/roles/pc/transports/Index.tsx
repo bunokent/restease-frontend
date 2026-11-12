@@ -217,16 +217,16 @@ export default function TransportListPage() {
     window.scrollTo({ top: 0, behavior: "smooth" })
   }
 
-  const handleStatusChange = (newStatus: string) => {
+  const handleStatusChange = (newStatus: string | null) => {
     updateParams({
-      status: newStatus === "all" ? null : newStatus,
+      status: newStatus === null || newStatus === "all" ? null : newStatus,
       page: null,
     })
   }
 
-  const handlePerPageChange = (newPerPage: string) => {
+  const handlePerPageChange = (newPerPage: string | null) => {
     updateParams({
-      per_page: newPerPage === "15" ? null : newPerPage,
+      per_page: newPerPage === null || newPerPage === "15" ? null : newPerPage,
       page: null,
     })
   }
@@ -338,7 +338,7 @@ export default function TransportListPage() {
           <div className="relative flex-1">
             <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <Input
-              placeholder="Search transport number or recipient…"
+              placeholder="Search transport number, recipient, or rider…"
               value={searchInput}
               onChange={(e) => setSearchInput(e.target.value)}
               className="h-9 pr-9 pl-9"

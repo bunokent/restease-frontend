@@ -1,5 +1,6 @@
 // components/plan/ServicePackageFormDialog.tsx
 import { useEffect, useState } from "react"
+import { Package } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
   Dialog,
@@ -24,15 +25,14 @@ import {
 import CasketSelect from "./CasketSelect"
 import PaymentFrequencySelect from "./PaymentFrequencySelect"
 import InclusionMultiSelect from "./InclusionMultiSelect"
+import { getImageUrl } from "@/lib/utils"
 import type {
   ServicePackage,
   Casket,
   Inclusion,
   PaymentFrequency,
-} from "@/types/plan.type"
-import type {
-  CreateServicePackageRequest,
-} from "@/types/service-package.type.ts"
+} from "@/types/service-package.type"
+import type { CreateServicePackageRequest } from "@/types/service-package.type.ts"
 
 interface ServicePackageFormDialogProps {
   open: boolean
@@ -102,9 +102,10 @@ const ServicePackageFormDialog = ({
         available_payment_frequencies:
           servicePackage.available_payment_frequencies ?? [],
         base_price: String(Math.max(0, storedBasePrice - casketPrice)),
-        discount: storedBasePrice > 0
-          ? String(Math.max(0, (1 - storedPrice / storedBasePrice) * 100))
-          : "0",
+        discount:
+          storedBasePrice > 0
+            ? String(Math.max(0, (1 - storedPrice / storedBasePrice) * 100))
+            : "0",
         inclusion_ids: servicePackage.inclusions?.map((i) => i.id) ?? [],
       })
     } else {
@@ -259,6 +260,57 @@ const ServicePackageFormDialog = ({
               error={errors.casket_id}
             />
 
+            {/* Selected casket images */}
+            {form.casket_id && caskets.length > 0 && (
+              <div className="mt-4 space-y-2">
+                <Label>Casket Images</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  {(() => {
+                    const selectedCasket = caskets.find(
+                      (c) => c.id === form.casket_id
+                    )
+                    const imagePaths: string[] = []
+                    if (selectedCasket?.image_paths?.length) {
+                      imagePaths.push(...selectedCasket.image_paths)
+                    } else if (selectedCasket?.image_path) {
+                      imagePaths.push(selectedCasket.image_path)
+                    }
+                    if (!selectedCasket || imagePaths.length === 0) {
+                      return (
+                        <div className="col-span-2 flex h-32 items-center justify-center rounded-lg border border-dashed bg-muted/50">
+                          <Package className="h-6 w-6 text-muted-foreground" />
+                          <span className="ml-2 text-xs text-muted-foreground">
+                            No images available
+                          </span>
+                        </div>
+                      )
+                    }
+                    return imagePaths.map((src, i) => {
+                      const url = getImageUrl(src)
+                      return (
+                        <div
+                          key={i}
+                          className="relative aspect-square overflow-hidden rounded-lg border bg-muted"
+                        >
+                          {url ? (
+                            <img
+                              src={url}
+                              alt={`Casket image ${i + 1}`}
+                              className="h-full w-full object-cover"
+                              loading="lazy"
+                            />
+                          ) : null}
+                          <span className="absolute inset-0 flex items-center justify-center bg-black/20 text-sm font-medium text-white">
+                            {i + 1}
+                          </span>
+                        </div>
+                      )
+                    })
+                  })()}
+                </div>
+              </div>
+            )}
+
             {/* Includes cremation — when true, no casket is carried by the
                 package. The casket field becomes optional. */}
             <div className="space-y-2">
@@ -277,9 +329,7 @@ const ServicePackageFormDialog = ({
                 </span>
               </div>
               {form.includes_cremation && errors.casket_id && (
-                <p className="text-xs text-destructive">
-                  {errors.casket_id}
-                </p>
+                <p className="text-xs text-destructive">{errors.casket_id}</p>
               )}
             </div>
 
@@ -340,8 +390,8 @@ const ServicePackageFormDialog = ({
             <div className="space-y-2">
               <Label htmlFor="base_price">Base Price (₱)</Label>
               <p className="text-xs text-muted-foreground">
-                The actual base price of the service package is calculated
-                using the casket price plus the inputted base price.
+                The actual base price of the service package is calculated using
+                the casket price plus the inputted base price.
               </p>
               <Input
                 id="base_price"
@@ -353,9 +403,7 @@ const ServicePackageFormDialog = ({
                 placeholder="120000"
               />
               {errors.base_price && (
-                <p className="text-sm text-destructive">
-                  {errors.base_price}
-                </p>
+                <p className="text-sm text-destructive">{errors.base_price}</p>
               )}
             </div>
 
@@ -377,9 +425,7 @@ const ServicePackageFormDialog = ({
                 placeholder="0"
               />
               {errors.discount && (
-                <p className="text-sm text-destructive">
-                  {errors.discount}
-                </p>
+                <p className="text-sm text-destructive">{errors.discount}</p>
               )}
             </div>
 

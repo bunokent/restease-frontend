@@ -6,7 +6,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
-import type { Casket } from "@/types/plan.type"
+import type { Casket } from "@/types/service-package.type"
 
 interface CasketSelectProps {
   caskets: Casket[]

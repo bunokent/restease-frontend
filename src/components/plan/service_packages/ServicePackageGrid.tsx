@@ -10,7 +10,7 @@ import {
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
-import type { ServicePackage } from "@/types/plan.type"
+import type { ServicePackage } from "@/types/service-package.type"
 
 interface ServicePackageGridProps {
   servicePackages: ServicePackage[]

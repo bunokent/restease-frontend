@@ -11,8 +11,8 @@ import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
-import { Check, Package, Wallet, Calendar, Layers } from "lucide-react"
-import type { ServicePackage } from "@/types/plan.type"
+import { Check, Package, Wallet, Layers } from "lucide-react"
+import type { ServicePackage } from "@/types/service-package.type"
 
 interface ServicePackageDetailDialogProps {
   servicePackage: ServicePackage | null

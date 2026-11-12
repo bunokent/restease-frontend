@@ -2,7 +2,7 @@
 import { Check } from "lucide-react"
 import { Label } from "@/components/ui/label"
 import { cn } from "@/lib/utils"
-import type { PaymentFrequency } from "@/types/plan.type"
+import type { PaymentFrequency } from "@/types/service-package.type"
 
 const FREQUENCY_OPTIONS: {
   value: PaymentFrequency

@@ -30,6 +30,7 @@ import {
 } from "@/components/ui/select"
 import { fetchServicePackages } from "@/services/service-package.service"
 import type { ServicePackage } from "@/types/plan.type"
+import { getImageUrl } from "@/lib/utils"
 
 /* ─────────────────────────────────────────────
    Payment frequency labels
@@ -131,7 +132,6 @@ const ServicesPage = () => {
           <Button
             variant="ghost"
             size="sm"
-            asChild
             className="mb-3 -ml-2 h-7 text-muted-foreground hover:text-foreground"
           >
             <Link to="/">
@@ -329,8 +329,16 @@ const ServicesPage = () => {
                       className="group flex h-full cursor-pointer flex-col transition-all duration-300 hover:-translate-y-1 hover:border-primary/20 hover:shadow-xl focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
                     >
                       <CardHeader>
-                        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 transition-colors group-hover:bg-primary/20">
-                          <Package className="h-7 w-7 text-primary" />
+                        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 transition-colors group-hover:bg-primary/20 overflow-hidden">
+                          {sp.casket?.image_path ? (
+                            <img
+                              src={getImageUrl(sp.casket.image_path)}
+                              alt={sp.casket.type}
+                              className="h-full w-full object-cover"
+                            />
+                          ) : (
+                            <Package className="h-7 w-7 text-primary" />
+                          )}
                         </div>
                         <CardTitle className="text-xl">{sp.name}</CardTitle>
                         <CardDescription className="line-clamp-3">
