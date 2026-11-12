@@ -205,15 +205,25 @@ export const fetchPurchaseRequests = async ({
   status,
   page,
   search,
+  year,
+  month,
 }: {
   status: Request["status"]
   page: string | number
   search: string | number
+  year?: string
+  month?: string
 }) => {
   try {
-    const response = await api.get(
-      `api/purchase-requests?status=${status}&page=${page}&search=${search}`
-    )
+    const response = await api.get("api/purchase-requests", {
+      params: {
+        status,
+        page,
+        search,
+        year: year ?? "all",
+        month: month ?? "all",
+      },
+    })
 
     if (response.status === 200) {
       return response.data
@@ -373,15 +383,25 @@ export const fetchAllPO = async ({
   status,
   page,
   search,
+  year,
+  month,
 }: {
   status: PurchaseOrder["status"] | null
   page: string | null
   search: string | null
+  year?: string
+  month?: string
 }) => {
   try {
-    const response = await api.get(
-      `api/purchase-orders?status=${status}&page=${page}&search=${search}`
-    )
+    const response = await api.get("api/purchase-orders", {
+      params: {
+        status,
+        page,
+        search,
+        year: year ?? "all",
+        month: month ?? "all",
+      },
+    })
 
     if (response.status === 200) {
       return response.data
@@ -647,14 +667,23 @@ export const fetchPendingPOCount = async () => {
 export const fetchDeliveryIndex = async ({
   dnSearch,
   page,
+  year,
+  month,
 }: {
   dnSearch: string
   page: string | null
+  year?: string
+  month?: string
 }) => {
   try {
-    const response = await api.get(
-      `api/deliveries?dn-search=${dnSearch}&page=${page}`
-    )
+    const response = await api.get("api/deliveries", {
+      params: {
+        "dn-search": dnSearch,
+        page,
+        year: year ?? "all",
+        month: month ?? "all",
+      },
+    })
 
     if (response.status === 200) {
       return response.data
@@ -772,10 +801,20 @@ export const fetchDeliveriesByPo = async (purchaseOrderId: string) => {
   }
 }
 
-export const fetchReturnSlips = async (search: string, page: string) => {
+export const fetchReturnSlips = async ({
+  search,
+  page,
+  year,
+  month,
+}: {
+  search: string
+  page: string
+  year?: string
+  month?: string
+}) => {
   try {
     const response = await api.get("api/return-slips", {
-      params: { search, page },
+      params: { search, page, year: year ?? "all", month: month ?? "all" },
     })
     if (response.status === 200) return response.data
   } catch (error) {
@@ -860,6 +899,9 @@ export const updateReturnSlip = async (
 const buildRefundFormData = (data: CreateRefundRequest | UpdateRefundRequest) => {
   const formData = new FormData()
   formData.append("receipt_number", data.receipt_number)
+  if (data.refunded_at) {
+    formData.append("refunded_at", data.refunded_at)
+  }
   data.refund_items.forEach((item, index) => {
     formData.append(`refund_items[${index}][return_item_id]`, item.return_item_id)
     formData.append(`refund_items[${index}][refunded_amount]`, String(item.refunded_amount))
@@ -933,7 +975,6 @@ export const fetchProcessingReturnsCount = async () => {
 
 export const fetchPurchasePayments = async (params?: {
   payment_terms?: string
-  status?: string
   search?: string
   page?: string | number
   year?: string
@@ -943,7 +984,6 @@ export const fetchPurchasePayments = async (params?: {
     const response = await api.get("api/purchase-payments", {
       params: {
         payment_terms: params?.payment_terms ?? "on_purchase",
-        status: params?.status ?? "all",
         search: params?.search ?? "",
         page: params?.page ?? 1,
         year: params?.year ?? "all",

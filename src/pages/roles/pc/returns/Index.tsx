@@ -1,4 +1,5 @@
 import ReturnSlipTable from "@/components/purchasing/returns/ReturnSlipTable"
+import { YearMonthFilter } from "@/components/shared/YearMonthFilter"
 import { fetchReturnSlips } from "@/services/purchasing.service"
 import type { ReturnSlipPagination } from "@/types/purchasing.type"
 import { Badge } from "@/components/ui/badge"
@@ -29,7 +30,9 @@ export const returnSlipIndexLoader = async ({ url }: LoaderFunctionArgs) => {
   try {
     const search = url.searchParams.get("search") ?? ""
     const page = url.searchParams.get("page") ?? "1"
-    const response = await fetchReturnSlips(search, page)
+    const year = url.searchParams.get("year") ?? "all"
+    const month = url.searchParams.get("month") ?? "all"
+    const response = await fetchReturnSlips({ search, page, year, month })
 
     return response.data as ReturnSlipPagination
   } catch (error) {
@@ -68,6 +71,17 @@ const Index = () => {
 
   const handlePageChange = (page: number) => {
     updateSearchParams({ page: String(page) })
+  }
+
+  const activeYear = searchParams.get("year") ?? "all"
+  const activeMonth = searchParams.get("month") ?? "all"
+
+  const handleYearChange = (year: string) => {
+    updateSearchParams({ year: year === "all" ? null : year, page: "1" })
+  }
+
+  const handleMonthChange = (month: string) => {
+    updateSearchParams({ month: month === "all" ? null : month, page: "1" })
   }
 
   // ── Stats from the backend ──
@@ -164,6 +178,15 @@ const Index = () => {
             dot="bg-violet-500"
           />
         </div>
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-end justify-end gap-3">
+        <YearMonthFilter
+          year={activeYear}
+          month={activeMonth}
+          onYearChange={handleYearChange}
+          onMonthChange={handleMonthChange}
+        />
       </div>
 
       <ReturnSlipTable

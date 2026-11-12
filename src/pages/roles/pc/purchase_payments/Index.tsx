@@ -26,6 +26,7 @@ import type {
 } from "@/types/purchasing.type.ts"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { YearMonthFilter } from "@/components/shared/YearMonthFilter"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Select,
@@ -71,7 +72,6 @@ interface PurchasePaymentsLoaderData {
 export const purchasePaymentsLoader = async ({ request }: LoaderFunctionArgs) => {
   try {
     const url = new URL(request.url)
-    const status = url.searchParams.get("status") ?? "all"
     const search = url.searchParams.get("search") ?? ""
     const year = url.searchParams.get("year") ?? "all"
     const month = url.searchParams.get("month") ?? "all"
@@ -94,7 +94,6 @@ export const purchasePaymentsLoader = async ({ request }: LoaderFunctionArgs) =>
     ] = await Promise.all([
       fetchPurchasePayments({
         payment_terms: "on_purchase",
-        status,
         search,
         year,
         month,
@@ -149,7 +148,6 @@ const PurchasePaymentsIndex = () => {
   const activeTab = canSeeNet
     ? (searchParams.get("tab") ?? (isAdmin ? "net_15" : "on_purchase"))
     : "on_purchase"
-  const activeStatus = searchParams.get("status") ?? "all"
   const searchParam = searchParams.get("search") ?? ""
   const activeYear = searchParams.get("year") ?? "all"
   const activeMonth = searchParams.get("month") ?? "all"
@@ -191,10 +189,6 @@ const PurchasePaymentsIndex = () => {
 
   const handleTabChange = (tab: string) => {
     updateSearchParams({ tab, page: null, batch_page: null })
-  }
-
-  const handleStatusChange = (status: string | null) => {
-    updateSearchParams({ status: status === "all" ? null : status, page: null })
   }
 
   const handleYearChange = (year: string | null) => {
@@ -396,51 +390,13 @@ const PurchasePaymentsIndex = () => {
 
         {/* ── Pay on Purchase tab ── */}
         <TabsContent value="on_purchase" className="space-y-6">
-          <div className="flex flex-wrap items-center gap-3 sm:justify-end">
-            <Select value={activeYear} onValueChange={handleYearChange}>
-              <SelectTrigger className="w-[120px]">
-                <SelectValue placeholder="Year" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Years</SelectItem>
-                <SelectItem value="2026">2026</SelectItem>
-                <SelectItem value="2025">2025</SelectItem>
-                <SelectItem value="2024">2024</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select value={activeMonth} onValueChange={handleMonthChange}>
-              <SelectTrigger className="w-[130px] capitalize">
-                <SelectValue placeholder="Month" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Months</SelectItem>
-                <SelectItem value="january">January</SelectItem>
-                <SelectItem value="february">February</SelectItem>
-                <SelectItem value="march">March</SelectItem>
-                <SelectItem value="april">April</SelectItem>
-                <SelectItem value="may">May</SelectItem>
-                <SelectItem value="june">June</SelectItem>
-                <SelectItem value="july">July</SelectItem>
-                <SelectItem value="august">August</SelectItem>
-                <SelectItem value="september">September</SelectItem>
-                <SelectItem value="october">October</SelectItem>
-                <SelectItem value="november">November</SelectItem>
-                <SelectItem value="december">December</SelectItem>
-              </SelectContent>
-            </Select>
-
-            <Select value={activeStatus} onValueChange={handleStatusChange}>
-              <SelectTrigger className="w-[140px]">
-                <SelectValue placeholder="Status" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="pending">Pending</SelectItem>
-                <SelectItem value="ongoing">Ongoing</SelectItem>
-                <SelectItem value="paid">Paid</SelectItem>
-              </SelectContent>
-            </Select>
+          <div className="flex flex-wrap items-end gap-3 sm:justify-end">
+            <YearMonthFilter
+              year={activeYear}
+              month={activeMonth}
+              onYearChange={handleYearChange}
+              onMonthChange={handleMonthChange}
+            />
           </div>
 
           {payments ? (

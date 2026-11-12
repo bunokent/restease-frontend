@@ -40,6 +40,57 @@ export function isFutureDateTimeInput(value?: string | null): boolean {
 }
 
 /**
+ * The start of the previous local day as a native `datetime-local` value — the
+ * earliest a delivery may be recorded for.
+ */
+export function oneDayAgoLocalDateTimeInput(): string {
+  const date = new Date()
+  date.setDate(date.getDate() - 1)
+  date.setHours(0, 0, 0, 0)
+
+  return toLocalDateTimeInput(date.toISOString())
+}
+
+/** Whether a native `datetime-local` value is before the start of yesterday. */
+export function isBeforeDeliveryWindowInput(value?: string | null): boolean {
+  if (!value) return false
+
+  const date = new Date(value)
+  if (Number.isNaN(date.getTime())) return false
+
+  const earliest = new Date()
+  earliest.setDate(earliest.getDate() - 1)
+  earliest.setHours(0, 0, 0, 0)
+
+  return date.getTime() < earliest.getTime()
+}
+
+/**
+ * The start of the previous local day as a native `date` value (YYYY-MM-DD) —
+ * the earliest a return or refund may be dated for.
+ */
+export function oneDayAgoLocalDateInput(): string {
+  const date = new Date()
+  date.setDate(date.getDate() - 1)
+
+  return toLocalDateInput(date.toISOString())
+}
+
+/** Today as a native `date` value (YYYY-MM-DD). */
+export function todayLocalDateInput(): string {
+  return toLocalDateInput(new Date().toISOString())
+}
+
+/** Whether a native `date` value falls outside the yesterday-to-today window. */
+export function isOutsideDeliveryWindowDateInput(
+  value?: string | null
+): boolean {
+  if (!value) return false
+
+  return value < oneDayAgoLocalDateInput() || value > todayLocalDateInput()
+}
+
+/**
  * An ISO (or "Y-m-d H:i:s") string → the value a `<input type="date">`
  * expects (`YYYY-MM-DD`, local).
  */

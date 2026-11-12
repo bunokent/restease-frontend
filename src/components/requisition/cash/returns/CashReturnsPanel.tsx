@@ -23,6 +23,7 @@ import {
 
 import { fetchCashReturns, receiveCashReturn } from "@/services/requisition.service"
 import type { CashReturn, CashReturnPagination } from "@/types/requisition.type"
+import { YearMonthFilter } from "@/components/shared/YearMonthFilter"
 import { cn } from "@/lib/utils"
 
 import CashReturnTable from "./CashReturnTable"
@@ -84,6 +85,8 @@ export default function CashReturnsPanel({
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
   const [page, setPage] = useState(1)
+  const [year, setYear] = useState("all")
+  const [month, setMonth] = useState("all")
   const [viewReturn, setViewReturn] = useState<CashReturn | null>(null)
   const [confirmReceive, setConfirmReceive] = useState<CashReturn | null>(null)
   const [receiving, setReceiving] = useState(false)
@@ -96,6 +99,8 @@ export default function CashReturnsPanel({
         search: search || undefined,
         page,
         per_page: PAGE_SIZE,
+        year,
+        month,
       })
       setData(result)
     } catch (error) {
@@ -104,7 +109,7 @@ export default function CashReturnsPanel({
     } finally {
       setLoading(false)
     }
-  }, [search, page])
+  }, [search, page, year, month])
 
   useEffect(() => {
     // Data fetch — the state updates happen inside the request callbacks.
@@ -179,6 +184,21 @@ export default function CashReturnsPanel({
             dot="bg-blue-500"
           />
         </div>
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-end justify-end gap-3">
+        <YearMonthFilter
+          year={year}
+          month={month}
+          onYearChange={(value) => {
+            setPage(1)
+            setYear(value)
+          }}
+          onMonthChange={(value) => {
+            setPage(1)
+            setMonth(value)
+          }}
+        />
       </div>
 
       <CashReturnTable
