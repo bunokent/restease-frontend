@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import {
   Search,
   RefreshCw,
@@ -8,6 +8,8 @@ import {
   Pin,
   X,
   Megaphone,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -143,27 +145,66 @@ export default function AnnouncementPortal() {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
   const [typeFilter, setTypeFilter] = useState<TypeFilter>("all")
+  const [page, setPage] = useState(1)
+  const [meta, setMeta] = useState<{
+    current_page: number
+    last_page: number
+    per_page: number
+    total: number
+  } | null>(null)
+
   const [selected, setSelected] = useState<Announcement | null>(null)
   const [modalOpen, setModalOpen] = useState(false)
 
   /* ─────────── Fetch ─────────── */
 
+  const load = useCallback(async () => {
+    setLoading(true)
+    try {
+      const response = await getActiveAnnouncements({
+        limit: 10,
+        page,
+      })
+      const list = response?.data?.announcements ?? []
+
+      const sorted = [...list].sort((a, b) => {
+        if (a.is_pinned !== b.is_pinned) return a.is_pinned ? -1 : 1
+        return (
+          new Date(b.created_at).getTime() -
+          new Date(a.created_at).getTime()
+        )
+      })
+
+      setAnnouncements(sorted)
+      setMeta(response?.meta ?? null)
+    } catch (error) {
+      console.error("Failed to load announcements:", error)
+      setAnnouncements([])
+    } finally {
+      setLoading(false)
+    }
+  }, [page])
+
   useEffect(() => {
-    const load = async () => {
+    const loadInitial = async () => {
       setLoading(true)
       try {
-        const response = await getActiveAnnouncements()
+        const response = await getActiveAnnouncements({
+          limit: 10,
+          page,
+        })
         const list = response?.data?.announcements ?? []
 
         const sorted = [...list].sort((a, b) => {
           if (a.is_pinned !== b.is_pinned) return a.is_pinned ? -1 : 1
           return (
-            new Date(b.publish_date).getTime() -
-            new Date(a.publish_date).getTime()
+            new Date(b.created_at).getTime() -
+            new Date(a.created_at).getTime()
           )
         })
 
         setAnnouncements(sorted)
+        setMeta(response?.meta ?? null)
       } catch (error) {
         console.error("Failed to load announcements:", error)
         setAnnouncements([])
@@ -172,8 +213,8 @@ export default function AnnouncementPortal() {
       }
     }
 
-    load()
-  }, [])
+    void loadInitial()
+  }, [page])
 
   /* ─────────── Filter ─────────── */
 
@@ -258,6 +299,8 @@ export default function AnnouncementPortal() {
           onClick={() => {
             setSearch("")
             setTypeFilter("all")
+            setPage(1)
+            load()
           }}
           disabled={loading}
           aria-label="Refresh announcements"
@@ -461,9 +504,69 @@ export default function AnnouncementPortal() {
                 </Card>
               )
             })}
-          </div>
-        </>
-      )}
+              </div>
+            </>
+          )}
+
+          {/* Pagination */}
+          {!loading && meta && meta.last_page > 1 && (
+            <div className="flex flex-col items-stretch gap-3 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground sm:justify-start">
+                <span className="hidden sm:inline">
+                  Showing{" "}
+                  <span className="font-medium text-foreground tabular-nums">
+                    {((meta.current_page - 1) * meta.per_page + 1)}–{" "}
+                    {Math.min(meta.current_page * meta.per_page, meta.total)}
+                  </span>{" "}
+                  of{" "}
+                  <span className="font-medium text-foreground tabular-nums">
+                    {meta.total}
+                  </span>
+                </span>
+              </div>
+
+              <div className="flex items-center justify-center gap-1">
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-8 w-8"
+                  disabled={meta.current_page === 1}
+                  onClick={() => setPage(meta.current_page - 1)}
+                  aria-label="Previous page"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+
+                {Array.from(
+                  { length: meta.last_page },
+                  (_, i) => i + 1
+                ).map((p) => (
+                  <Button
+                    key={p}
+                    variant={p === meta.current_page ? "default" : "outline"}
+                    size="icon"
+                    className="h-8 w-8 text-xs tabular-nums"
+                    onClick={() => setPage(p)}
+                    aria-label={`Go to page ${p}`}
+                    aria-current={p === meta.current_page ? "page" : undefined}
+                  >
+                    {p}
+                  </Button>
+                ))}
+
+                <Button
+                  variant="outline"
+                  size="icon"
+                  className="h-8 w-8"
+                  disabled={meta.current_page === meta.last_page}
+                  onClick={() => setPage(meta.current_page + 1)}
+                  aria-label="Next page"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
+            </div>
+          )}
 
       {/* Detail Modal — bottom sheet on mobile, centered on desktop */}
       <Dialog open={modalOpen} onOpenChange={setModalOpen}>

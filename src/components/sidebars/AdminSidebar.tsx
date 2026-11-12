@@ -92,6 +92,13 @@ const sidebarGroups: SidebarNavGroup[] = [
         data: "company",
         permission: AdminPermission.CAN_MANAGE_CASES,
       },
+      {
+        name: "Announcements",
+        url: "/admin/announcements",
+        icon: <Megaphone />,
+        data: "announcements",
+        permission: AdminPermission.CAN_MANAGE_ANNOUNCEMENTS,
+      },
     ],
   },
   {
@@ -178,13 +185,6 @@ const sidebarGroups: SidebarNavGroup[] = [
         icon: <UserCheck />,
         data: "embalmer-assignment",
         permission: AdminPermission.CAN_MANAGE_ASSIGNMENT,
-      },
-      {
-        name: "Announcements",
-        url: "/admin/announcements",
-        icon: <Megaphone />,
-        data: "announcements",
-        permission: AdminPermission.CAN_MANAGE_ANNOUNCEMENTS,
       },
     ],
   },
@@ -479,7 +479,8 @@ const AdminSidebar = () => {
       <SidebarContent>
         {orderedSidebarGroups.map((group) => {
           const items = group.items.filter(
-            (item) => !item.permission || userPermissions.includes(item.permission)
+            (item) =>
+              !item.permission || userPermissions.includes(item.permission)
           )
 
           if (items.length === 0) return null
@@ -517,8 +518,7 @@ const AdminSidebar = () => {
                       {items.map((item) => {
                         const excluded = (item.exclude ?? []).some(
                           (path) =>
-                            pathname === path ||
-                            pathname.startsWith(path + "/")
+                            pathname === path || pathname.startsWith(path + "/")
                         )
                         const isActive =
                           !excluded &&

@@ -42,10 +42,14 @@ export const getAnnouncements = async (filters?: AnnouncementFilters) => {
 /**
  * Get active announcements
  */
-export const getActiveAnnouncements = async () => {
+export const getActiveAnnouncements = async (filters?: {
+  limit?: number
+  page?: number
+}) => {
   try {
     const response = await api.get<AnnouncementListResponse>(
-      "/api/announcements/active"
+      "/api/announcements/active",
+      { params: filters },
     )
 
     if (response.status === 200) {

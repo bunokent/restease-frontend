@@ -49,8 +49,8 @@ const PropertyCustodianAnnouncementsIndex = () => {
         if (a.is_pinned && !b.is_pinned) return -1
         if (!a.is_pinned && b.is_pinned) return 1
         return (
-          new Date(b.publish_date).getTime() -
-          new Date(a.publish_date).getTime()
+          new Date(b.created_at).getTime() -
+          new Date(a.created_at).getTime()
         )
       })
   }, [announcements, search, typeFilter])

@@ -1,6 +1,12 @@
 // components/announcements/AnnouncementsManager.tsx
 import { useCallback, useEffect, useState } from "react"
-import { Plus, RefreshCw, Search } from "lucide-react"
+import {
+  Plus,
+  RefreshCw,
+  Search,
+  ChevronLeft,
+  ChevronRight,
+} from "lucide-react"
 import { toast } from "sonner"
 import type { AxiosError } from "axios"
 
@@ -56,6 +62,13 @@ const AnnouncementsManager = () => {
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all")
+  const [page, setPage] = useState(1)
+  const [meta, setMeta] = useState<{
+    current_page: number
+    last_page: number
+    per_page: number
+    total: number
+  } | null>(null)
   const [selectedId, setSelectedId] = useState<string | number | null>(null)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
   const [showFormDialog, setShowFormDialog] = useState(false)
@@ -67,29 +80,66 @@ const AnnouncementsManager = () => {
   const [formKey, setFormKey] = useState(0)
   const [submitting, setSubmitting] = useState(false)
 
-  const fetchAnnouncements = useCallback(async (silent = false) => {
-    if (!silent) setLoading(true)
-    try {
-      const response = await getAnnouncements()
-      setAnnouncements(response?.data?.announcements ?? [])
-    } catch (error) {
-      const axiosError = error as AxiosError<{ message?: string }>
-      toast.error(
-        axiosError.response?.data?.message ?? "Failed to load announcements"
-      )
-      setAnnouncements([])
-    } finally {
-      if (!silent) setLoading(false)
-    }
-  }, [])
+  const fetchAnnouncements = useCallback(
+    async (silent = false) => {
+      if (!silent) setLoading(true)
+      try {
+        const response = await getAnnouncements({
+          limit: 10,
+          page,
+          sort_by: "created_at",
+          sort_order: "desc",
+        })
+        const list = response?.data?.announcements ?? []
+
+        const sorted = [...list].sort((a, b) => {
+          if (a.is_pinned && !b.is_pinned) return -1
+          if (!a.is_pinned && b.is_pinned) return 1
+          return (
+            new Date(b.created_at).getTime() -
+            new Date(a.created_at).getTime()
+          )
+        })
+
+        setAnnouncements(sorted)
+        setMeta(response?.meta ?? null)
+      } catch (error) {
+        const axiosError = error as AxiosError<{ message?: string }>
+        toast.error(
+          axiosError.response?.data?.message ?? "Failed to load announcements"
+        )
+        setAnnouncements([])
+      } finally {
+        if (!silent) setLoading(false)
+      }
+    },
+    [page]
+  )
 
   useEffect(() => {
     // Initial load. State is only touched after the request resolves, which
     // keeps this out of the set-state-in-effect lint rule's crosshairs.
     const load = async () => {
       try {
-        const response = await getAnnouncements()
-        setAnnouncements(response?.data?.announcements ?? [])
+        const response = await getAnnouncements({
+          limit: 10,
+          page,
+          sort_by: "created_at",
+          sort_order: "desc",
+        })
+        const list = response?.data?.announcements ?? []
+
+        const sorted = [...list].sort((a, b) => {
+          if (a.is_pinned && !b.is_pinned) return -1
+          if (!a.is_pinned && b.is_pinned) return 1
+          return (
+            new Date(b.created_at).getTime() -
+            new Date(a.created_at).getTime()
+          )
+        })
+
+        setAnnouncements(sorted)
+        setMeta(response?.meta ?? null)
       } catch (error) {
         const axiosError = error as AxiosError<{ message?: string }>
         toast.error(
@@ -102,7 +152,7 @@ const AnnouncementsManager = () => {
     }
 
     void load()
-  }, [])
+  }, [page])
 
   const handleCreateClick = () => {
     setEditingAnnouncement(null)
@@ -178,7 +228,7 @@ const AnnouncementsManager = () => {
       if (a.is_pinned && !b.is_pinned) return -1
       if (!a.is_pinned && b.is_pinned) return 1
       return (
-        new Date(b.publish_date).getTime() - new Date(a.publish_date).getTime()
+        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
       )
     })
 
@@ -269,6 +319,66 @@ const AnnouncementsManager = () => {
         }
         skeletonCount={3}
       />
+
+      {/* Pagination */}
+      {!loading && meta && meta.last_page > 1 && (
+        <div className="flex flex-col items-stretch gap-3 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between mt-6">
+          <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground sm:justify-start">
+            <span className="hidden sm:inline">
+              Showing{" "}
+              <span className="font-medium text-foreground tabular-nums">
+                {((meta.current_page - 1) * meta.per_page + 1)}–{" "}
+                {Math.min(meta.current_page * meta.per_page, meta.total)}
+              </span>{" "}
+              of{" "}
+              <span className="font-medium text-foreground tabular-nums">
+                {meta.total}
+              </span>
+            </span>
+          </div>
+
+          <div className="flex items-center justify-center gap-1">
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-8 w-8"
+              disabled={meta.current_page === 1}
+              onClick={() => setPage(meta.current_page - 1)}
+              aria-label="Previous page"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </Button>
+
+            {Array.from(
+              { length: meta.last_page },
+              (_, i) => i + 1
+            ).map((p) => (
+              <Button
+                key={p}
+                variant={p === meta.current_page ? "default" : "outline"}
+                size="icon"
+                className="h-8 w-8 text-xs tabular-nums"
+                onClick={() => setPage(p)}
+                aria-label={`Go to page ${p}`}
+                aria-current={p === meta.current_page ? "page" : undefined}
+              >
+                {p}
+              </Button>
+            ))}
+
+            <Button
+              variant="outline"
+              size="icon"
+              className="h-8 w-8"
+              disabled={meta.current_page === meta.last_page}
+              onClick={() => setPage(meta.current_page + 1)}
+              aria-label="Next page"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </Button>
+          </div>
+        </div>
+      )}
 
       {/* Delete Dialog */}
       <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
