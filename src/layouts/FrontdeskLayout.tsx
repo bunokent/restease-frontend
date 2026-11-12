@@ -1,6 +1,6 @@
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar.tsx"
 import { Outlet, useLocation, useNavigation, useNavigate } from "react-router-dom"
-import { LoaderPinwheel, LogOut, ChevronDown, WifiOff, Bell, KeyRound } from "lucide-react"
+import { LoaderPinwheel, LogOut, ChevronDown, WifiOff, KeyRound } from "lucide-react"
 import FrontdeskSidebar from "@/components/sidebars/FrontdeskSidebar.tsx"
 import ChangePasswordDialog from "@/components/auth/ChangePasswordDialog"
 import {
@@ -214,26 +214,6 @@ const FrontdeskLayout = () => {
                     {isOnline ? "Online" : "Offline"}
                   </span>
                 </div>
-
-                <DropdownMenuSeparator />
-
-                {/*  NOTIFICATIONS LINK IN DROPDOWN */}
-                <DropdownMenuItem
-                  onClick={() => navigate("/frontdesk/notifications")}
-                  className="cursor-pointer font-medium flex items-center justify-between"
-                >
-                  <div className="flex items-center">
-                    <Bell className="mr-2 h-4 w-4 text-muted-foreground" />
-                    Notifications
-                  </div>
-                  {unreadCount > 0 && (
-                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">
-                      {unreadCount > 99 ? "99+" : unreadCount}
-                    </span>
-                  )}
-                </DropdownMenuItem>
-
-                <DropdownMenuSeparator />
 
                 <DropdownMenuItem
                   onClick={() => setOpenChangePassword(true)}
