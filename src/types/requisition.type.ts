@@ -25,7 +25,8 @@ export interface ItemDetail {
 export type CreateRequestItemNew = {
     is_new_item: true;
     item_name: string;
-    item_type: string;
+    /** Ignored by the API: new request items are always created as "standard". */
+    item_type?: string;
     item_unit: string;
     item_detail_description: string;
     quantity: number;
