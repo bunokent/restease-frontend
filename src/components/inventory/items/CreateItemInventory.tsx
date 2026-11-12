@@ -493,6 +493,7 @@ export function CreateItemInventory({
                   <ImagePicker
                     value={current.image ?? null}
                     onChange={handleImageChange}
+                    showCamera={false}
                   />
 
                   <p className="text-xs text-muted-foreground">

@@ -15,6 +15,7 @@ import {
   ThumbsDown,
   RotateCcw,
   Percent,
+  PackageX,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -52,6 +53,7 @@ const ICONS: Record<string, React.ReactNode> = {
   request_item_approved: <CheckCircle2 className="h-4 w-4" />,
   request_item_declined: <XCircle className="h-4 w-4" />,
   request_item_changed: <Info className="h-4 w-4" />,
+  inventory_stock_alert: <PackageX className="h-4 w-4" />,
 }
 
 const COLORS: Record<string, string> = {
@@ -78,6 +80,7 @@ const COLORS: Record<string, string> = {
   request_item_approved: "bg-green-500/10 text-green-500",
   request_item_declined: "bg-red-500/10 text-red-500",
   request_item_changed: "bg-amber-500/10 text-amber-500",
+  inventory_stock_alert: "bg-amber-500/10 text-amber-600",
 }
 
 function formatTimeAgo(iso: string) {

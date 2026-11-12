@@ -554,7 +554,6 @@ export function CasketDetailsInventory({
           open={openEdit}
           setOpen={setOpenEdit}
           casket={casket}
-          onSuccess={() => window.location.reload()} 
         />
       )}
 

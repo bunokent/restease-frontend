@@ -108,14 +108,19 @@ export function UpdateItemInventory({
   )
 
   useEffect(() => {
-    const load = async () => {
-      if (!open || !item_detail_id) return
+    if (!open || !item_detail_id) return
 
+    let active = true
+
+    const load = async () => {
       try {
         const res = await fetchItemDetail(item_detail_id)
         const item: ItemDetail | null = res?.data || null
 
-        if (!item) return
+        // Bail out if the dialog closed (or the target item changed) while the
+        // request was in flight, and never touch the user's selected image so a
+        // slow response cannot wipe a freshly picked file.
+        if (!item || !active) return
 
         setData({
           item_detail_id: item.id,
@@ -126,14 +131,17 @@ export function UpdateItemInventory({
           unit: item.item?.unit ?? "",
           is_wake_item: item.item?.is_wake_item ?? false,
         })
-        setImage(null)
-        setRemoveImage(false)
         setExistingImage(item.image ?? null)
       } catch {
         // leave the form empty when the item cannot be loaded
       }
     }
+
     load()
+
+    return () => {
+      active = false
+    }
   }, [open, item_detail_id])
 
   const canSubmit = useMemo(
@@ -322,6 +330,10 @@ export function UpdateItemInventory({
           <div className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-3.5">
             <Label>Item Image (Optional)</Label>
 
+            {errors?.image && (
+              <p className="text-sm text-red-400">{errors.image}</p>
+            )}
+
             {existingImage && !removeImage && !image && (
               <div className="relative overflow-hidden rounded-md border">
                 <div className="h-44 w-full bg-muted">
@@ -360,7 +372,11 @@ export function UpdateItemInventory({
               </div>
             )}
 
-            <ImagePicker value={image} onChange={handleImageChange} />
+            <ImagePicker
+              value={image}
+              onChange={handleImageChange}
+              showCamera={false}
+            />
 
             <p className="text-xs text-muted-foreground">
               JPG, PNG, GIF or WebP, up to 5MB. Leave empty to keep the current
