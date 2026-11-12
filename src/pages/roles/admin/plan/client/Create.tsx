@@ -73,6 +73,13 @@ const PAYMENT_MODE_LABELS: Record<string, string> = {
   one_time_payment: "One-Time Payment",
 }
 
+const PAYMENT_METHOD_LABELS: Record<string, string> = {
+  cash: "Cash",
+  gcash: "GCash",
+  credit_card: "Credit Card",
+  bank_transfer: "Bank Transfer",
+}
+
 const labelize = (v: string) =>
   v.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())
 
@@ -80,6 +87,21 @@ const todayISO = () => {
   const d = new Date()
   const tzOffset = d.getTimezoneOffset() * 60000
   return new Date(d.getTime() - tzOffset).toISOString().split("T")[0]
+}
+
+/**
+ * Renders the first backend validation error for a given dot-notated field name.
+ * Lifted out of the component body so it is not recreated on every render.
+ */
+const FieldError = ({ name, backendErrors }: { name: string; backendErrors: BackendErrors }) => {
+  const msg = backendErrors[name]?.[0]
+  if (!msg) return null
+  return (
+    <p className="flex items-start gap-1 text-xs text-red-600 mt-1">
+      <AlertCircle className="h-3 w-3 shrink-0 mt-px" />
+      <span>{msg}</span>
+    </p>
+  )
 }
 
 const EMPTY_BENEFICIARY: BeneficiaryInput = {
@@ -101,7 +123,11 @@ const DEFAULT_FORM_DATA: CreateClientRequest = {
   service_package_id: 0,
   installment_term: null,
   payment_frequency: "monthly",
-  payment_start_date: "",
+  initial_payment: {
+    payment_method: "cash",
+    reference_number: "",
+    notes: "",
+  },
   beneficiary: null,
 }
 
@@ -248,6 +274,38 @@ const Create = () => {
     })
   }
 
+  // ---- Initial payment handlers ----
+  const handleInitialPaymentChange = (
+    field: "payment_method" | "reference_number" | "notes",
+    value: string
+  ) => {
+    clearFieldError(`initial_payment.${field}`)
+    setFormData((prev) => ({
+      ...prev,
+      initial_payment: {
+        ...prev.initial_payment,
+        ...(field === "payment_method"
+          ? {
+              payment_method:
+                value as CreateClientRequest["initial_payment"]["payment_method"],
+            }
+          : { [field]: value }),
+      },
+    }))
+  }
+
+  // Full amount for one-time plans, otherwise the first monthly installment.
+  const initialPaymentAmount = useMemo(() => {
+    // Coerce price to a finite number; guard against NaN/undefined so the
+    // displayed initial payment never renders as "NaN".
+    const price = Number(selectedPackage?.price) || 0
+    if (formData.payment_frequency === "one_time_payment") {
+      return Math.round(price * 100) / 100
+    }
+    const months = (formData.installment_term ?? 1) * 12
+    return Math.round((price / Math.max(1, months)) * 100) / 100
+  }, [selectedPackage, formData.payment_frequency, formData.installment_term])
+
   // ---- Beneficiary handlers (single) ----
   const handleBeneficiaryChange = (
     field: keyof BeneficiaryInput,
@@ -296,16 +354,14 @@ const Create = () => {
     if (formData.service_package_id === 0) {
       errors.service_package_id = ["Please select a service package"]
     }
-    if (!formData.payment_start_date) {
-      errors.payment_start_date = ["Please select payment start date"]
-    } else if (formData.payment_start_date < todayISO()) {
-      errors.payment_start_date = ["Payment start date cannot be in the past"]
-    }
     if (
       formData.payment_frequency !== "one_time_payment" &&
       !formData.installment_term
     ) {
       errors.installment_term = ["Please select installment term"]
+    }
+    if (!formData.initial_payment.payment_method) {
+      errors["initial_payment.payment_method"] = ["Please select a payment method"]
     }
 
     const b = formData.beneficiary
@@ -453,17 +509,6 @@ const Create = () => {
   const selectClass = (name: string, extra = "") =>
     `h-10! w-full ${hasError(name) ? "border-red-500 focus-visible:ring-red-500" : ""} ${extra}`
 
-  const FieldError = ({ name }: { name: string }) => {
-    const msg = backendErrors[name]?.[0]
-    if (!msg) return null
-    return (
-      <p className="flex items-start gap-1 text-xs text-red-600 mt-1">
-        <AlertCircle className="h-3 w-3 shrink-0 mt-px" />
-        <span>{msg}</span>
-      </p>
-    )
-  }
-
   const beneficiary = formData.beneficiary ?? EMPTY_BENEFICIARY
 
   const {user} = useAuth();
@@ -559,7 +604,7 @@ const Create = () => {
                   aria-invalid={hasError("f_name")}
                   className={fieldClass("f_name")}
                 />
-                <FieldError name="f_name" />
+                <FieldError backendErrors={backendErrors} name="f_name" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="l_name" className="text-xs font-medium">
@@ -574,7 +619,7 @@ const Create = () => {
                   aria-invalid={hasError("l_name")}
                   className={fieldClass("l_name")}
                 />
-                <FieldError name="l_name" />
+                <FieldError backendErrors={backendErrors} name="l_name" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="m_name" className="text-xs font-medium">
@@ -589,7 +634,7 @@ const Create = () => {
                   aria-invalid={hasError("m_name")}
                   className={fieldClass("m_name")}
                 />
-                <FieldError name="m_name" />
+                <FieldError backendErrors={backendErrors} name="m_name" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="sex" className="text-xs font-medium">
@@ -612,7 +657,7 @@ const Create = () => {
                     <SelectItem value="female">Female</SelectItem>
                   </SelectContent>
                 </Select>
-                <FieldError name="sex" />
+                <FieldError backendErrors={backendErrors} name="sex" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="dob" className="text-xs font-medium">
@@ -627,7 +672,7 @@ const Create = () => {
                   aria-invalid={hasError("dob")}
                   className={fieldClass("dob")}
                 />
-                <FieldError name="dob" />
+                <FieldError backendErrors={backendErrors} name="dob" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="civil_status" className="text-xs font-medium">
@@ -653,7 +698,7 @@ const Create = () => {
                     <SelectItem value="widowed">Widowed</SelectItem>
                   </SelectContent>
                 </Select>
-                <FieldError name="civil_status" />
+                <FieldError backendErrors={backendErrors} name="civil_status" />
               </div>
               <div className="space-y-2 sm:col-span-2">
                 <Label htmlFor="address" className="text-xs font-medium">
@@ -668,7 +713,7 @@ const Create = () => {
                   aria-invalid={hasError("address")}
                   className={fieldClass("address")}
                 />
-                <FieldError name="address" />
+                <FieldError backendErrors={backendErrors} name="address" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="contact_number" className="text-xs font-medium">
@@ -683,7 +728,7 @@ const Create = () => {
                   aria-invalid={hasError("contact_number")}
                   className={fieldClass("contact_number")}
                 />
-                <FieldError name="contact_number" />
+                <FieldError backendErrors={backendErrors} name="contact_number" />
               </div>
               <div className="space-y-2">
                 <Label htmlFor="email" className="text-xs font-medium">
@@ -699,7 +744,7 @@ const Create = () => {
                   aria-invalid={hasError("email")}
                   className={fieldClass("email")}
                 />
-                <FieldError name="email" />
+                <FieldError backendErrors={backendErrors} name="email" />
               </div>
             </div>
           </CardContent>
@@ -763,7 +808,7 @@ const Create = () => {
               {selectedPackage?.casket && (
                 <CasketPreview casket={selectedPackage.casket} />
               )}
-              <FieldError name="service_package_id" />
+              <FieldError backendErrors={backendErrors} name="service_package_id" />
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -805,7 +850,7 @@ const Create = () => {
                     )}
                   </SelectContent>
                 </Select>
-                <FieldError name="payment_frequency" />
+                <FieldError backendErrors={backendErrors} name="payment_frequency" />
               </div>
 
               {formData.payment_frequency !== "one_time_payment" && (
@@ -846,41 +891,96 @@ const Create = () => {
                   <p className="text-xs text-muted-foreground">
                     Number of years to pay the full amount
                   </p>
-                  <FieldError name="installment_term" />
+                  <FieldError backendErrors={backendErrors} name="installment_term" />
                 </div>
               )}
 
-              <div className="space-y-2">
-                <Label htmlFor="payment_start_date" className="text-xs font-medium">
-                  Payment Start Date <span className="text-red-500">*</span>
-                </Label>
-                <div className="flex gap-2">
-                  <Input
-                    id="payment_start_date"
-                    name="payment_start_date"
-                    type="date"
-                    min={todayISO()}
-                    value={formData.payment_start_date}
-                    onChange={handleInputChange}
-                    aria-invalid={hasError("payment_start_date")}
-                    className={fieldClass("payment_start_date", "flex-1")}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    className="h-10 shrink-0"
-                    onClick={() => {
-                      clearFieldError("payment_start_date")
-                      setFormData((prev) => ({
-                        ...prev,
-                        payment_start_date: todayISO(),
-                      }))
-                    }}
-                  >
-                    Start Now
-                  </Button>
+            </div>
+
+            {/* Initial payment — collected on enrollment */}
+            <div className="space-y-3 rounded-lg border bg-muted/30 p-4">
+              <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <Label className="text-xs font-medium">
+                    Initial Payment <span className="text-red-500">*</span>
+                  </Label>
+                  <p className="text-[11px] text-muted-foreground">
+                    {formData.payment_frequency === "one_time_payment"
+                      ? "Full payment is required upon enrollment."
+                      : "No downpayment — one month is required upon enrollment."}{" "}
+                    Payment start date is set to today.
+                  </p>
                 </div>
-                <FieldError name="payment_start_date" />
+                <p className="shrink-0 text-lg font-semibold tabular-nums">
+                  ₱{initialPaymentAmount.toLocaleString(undefined, {
+                    minimumFractionDigits: 2,
+                    maximumFractionDigits: 2,
+                  })}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-2">
+                  <Label htmlFor="initial_payment_method" className="text-xs font-medium">
+                    Payment Method <span className="text-red-500">*</span>
+                  </Label>
+                  <Select
+                    value={formData.initial_payment.payment_method}
+                    onValueChange={(value) =>
+                      handleInitialPaymentChange("payment_method", value || "cash")
+                    }
+                  >
+                    <SelectTrigger
+                      aria-invalid={hasError("initial_payment.payment_method")}
+                      className={selectClass("initial_payment.payment_method")}
+                    >
+                      <SelectValue placeholder="Select payment method" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.entries(PAYMENT_METHOD_LABELS).map(([value, label]) => (
+                        <SelectItem key={value} value={value}>
+                          {label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FieldError backendErrors={backendErrors} name="initial_payment.payment_method" />
+                </div>
+
+                {formData.initial_payment.payment_method !== "cash" && (
+                  <div className="space-y-2">
+                    <Label htmlFor="initial_reference_number" className="text-xs font-medium">
+                      Reference Number
+                    </Label>
+                    <Input
+                      id="initial_reference_number"
+                      value={formData.initial_payment.reference_number ?? ""}
+                      onChange={(e) =>
+                        handleInitialPaymentChange("reference_number", e.target.value)
+                      }
+                      placeholder="Enter reference number"
+                      aria-invalid={hasError("initial_payment.reference_number")}
+                      className={fieldClass("initial_payment.reference_number")}
+                    />
+                    <FieldError backendErrors={backendErrors} name="initial_payment.reference_number" />
+                  </div>
+                )}
+
+                <div className="space-y-2 sm:col-span-2">
+                  <Label htmlFor="initial_payment_notes" className="text-xs font-medium">
+                    Notes{" "}
+                    <span className="font-normal text-muted-foreground">(optional)</span>
+                  </Label>
+                  <Input
+                    id="initial_payment_notes"
+                    value={formData.initial_payment.notes ?? ""}
+                    onChange={(e) => handleInitialPaymentChange("notes", e.target.value)}
+                    placeholder="Add any payment notes"
+                    aria-invalid={hasError("initial_payment.notes")}
+                    className={fieldClass("initial_payment.notes")}
+                  />
+                  <FieldError backendErrors={backendErrors} name="initial_payment.notes" />
+                </div>
               </div>
             </div>
           </CardContent>
@@ -966,7 +1066,7 @@ const Create = () => {
                         Lastname, Firstname, Middlename
                       </span>
                     </p>
-                    <FieldError name="beneficiary.name" />
+                    <FieldError backendErrors={backendErrors} name="beneficiary.name" />
                   </div>
                   <div className="space-y-1.5">
                     <Label className="text-xs font-medium">
@@ -984,7 +1084,7 @@ const Create = () => {
                       aria-invalid={hasError("beneficiary.beneficiary_birthdate")}
                       className={`h-9 ${hasError("beneficiary.beneficiary_birthdate") ? "border-red-500 focus-visible:ring-red-500" : ""}`}
                     />
-                    <FieldError name="beneficiary.beneficiary_birthdate" />
+                    <FieldError backendErrors={backendErrors} name="beneficiary.beneficiary_birthdate" />
                   </div>
                   <div className="space-y-1.5 sm:col-span-2">
                     <Label className="text-xs font-medium">
@@ -1002,7 +1102,7 @@ const Create = () => {
                       aria-invalid={hasError("beneficiary.beneficiary_relationship")}
                       className={`h-9 ${hasError("beneficiary.beneficiary_relationship") ? "border-red-500 focus-visible:ring-red-500" : ""}`}
                     />
-                    <FieldError name="beneficiary.beneficiary_relationship" />
+                    <FieldError backendErrors={backendErrors} name="beneficiary.beneficiary_relationship" />
                   </div>
                 </div>
               </div>
