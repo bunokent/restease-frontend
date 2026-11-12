@@ -5,6 +5,7 @@ import CreateCaseForm from "@/components/case/create/CreateCaseForm"
 import type { Client } from "@/types/plan.type"
 import { fetchClientById, fetchClients } from "@/services/plan.service"
 import { useAuth } from "@/contexts/AuthContext.tsx"
+import { invalidateCache, DASHBOARD_CACHE_KEYS } from "@/lib/apiCache"
 
 /* ============================================================
  * LOADER
@@ -86,7 +87,10 @@ const Create = () => {
           clientId={clientId}
           clients={loaded.clients}
           onCancel={backToCases}
-          onSuccess={backToCases}
+          onSuccess={() => {
+            invalidateCache(DASHBOARD_CACHE_KEYS.cases)
+            backToCases()
+          }}
         />
       </div>
     </div>

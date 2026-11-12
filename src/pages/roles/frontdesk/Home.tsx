@@ -36,12 +36,19 @@ import {
 } from "lucide-react"
 import { format, parseISO } from "date-fns"
 import { cn } from "@/lib/utils"
+import { getCache, setCache, DASHBOARD_CACHE_KEYS } from "@/lib/apiCache"
 
 // --- Services ---
 import { fetchClients } from "@/services/plan.service"
-import { fetchFuneralCase } from "@/services/case.service"
+import { fetchCases} from "@/services/case.service"
 import { fetchBodyRetrievals } from "@/services/bodyRetrieval.service"
 import { getActiveAnnouncements } from "@/services/announcement.service"
+
+// Cache keys
+const CACHE_KEYS = DASHBOARD_CACHE_KEYS
+
+// TTL: 10 seconds — fresh enough for a dashboard, instant on revisit
+const CACHE_TTL = 10000
 
 const TYPE_ICONS = {
   general: Megaphone,
@@ -50,21 +57,39 @@ const TYPE_ICONS = {
   event: CalendarDays,
 } as const
 
-// 🚨 EXACT MATCH TO HRIS THEMES
+// 🚨 ORANGE THEME — MATCH PROPERTY CUSTODIAN DASHBOARD
 const TYPE_THEMES = {
-  general: "bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/20",
+  general: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
   special_offer: "bg-purple-500/10 text-purple-600 dark:text-purple-400 border-purple-500/20",
-  update: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
-  event: "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20",
+  update: "bg-orange-500/10 text-orange-600 dark:text-orange-400 border-orange-500/20",
+  event: "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20",
 } as const
 
 const AVATAR_THEMES = [
-  { bg: "bg-blue-500/15 text-blue-600 dark:text-blue-400", border: "border-l-blue-500" },
-  { bg: "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400", border: "border-l-emerald-500" },
-  { bg: "bg-violet-500/15 text-violet-600 dark:text-violet-400", border: "border-l-violet-500" },
   { bg: "bg-amber-500/15 text-amber-600 dark:text-amber-400", border: "border-l-amber-500" },
+  { bg: "bg-orange-500/15 text-orange-600 dark:text-orange-400", border: "border-l-orange-500" },
+  { bg: "bg-yellow-500/15 text-yellow-600 dark:text-yellow-400", border: "border-l-yellow-500" },
   { bg: "bg-rose-500/15 text-rose-600 dark:text-rose-400", border: "border-l-rose-500" },
 ]
+
+// Safe date formatter that never throws
+const safeFormatDate = (dateString: string | null | undefined, fallback = "—"): string => {
+  if (!dateString) return fallback
+  try {
+    return format(parseISO(dateString), "MMM d")
+  } catch {
+    return fallback
+  }
+}
+
+const safeFormatDateFull = (dateString: string | null | undefined, fallback = "—"): string => {
+  if (!dateString) return fallback
+  try {
+    return format(parseISO(dateString), "MMM d, yyyy")
+  } catch {
+    return fallback
+  }
+}
 
 const extractData = (res: any): { items: any[]; stats: Record<string, number>; total: number } => {
   if (!res) return { items: [], stats: {}, total: 0 }
@@ -112,11 +137,38 @@ const Home = () => {
     let isMounted = true
 
     const loadData = async () => {
+      // ── 1. CACHE FIRST: Show cached data instantly (0ms) ──
+      const cachedClients = getCache<any>(CACHE_KEYS.clients)
+      const cachedCases = getCache<any>(CACHE_KEYS.cases)
+      const cachedRetrievals = getCache<any>(CACHE_KEYS.retrievals)
+      const cachedAnnouncements = getCache<any>(CACHE_KEYS.announcements)
+
+      const hasCache = cachedClients && cachedCases && cachedRetrievals && cachedAnnouncements
+
+      if (hasCache && isMounted) {
+        const cStats = (cachedCases.stats || {})
+        const rStats = (cachedRetrievals.stats || {})
+        setStats({
+          totalClients: cachedClients.total,
+          activeCases: Number(cStats.ongoing || 0) + Number(cStats.pending || 0),
+          pendingRetrievals: Number(rStats.pending_profiles || 0),
+          totalRetrievals: cachedRetrievals.total,
+        })
+        setRecentClients(cachedClients.items.slice(0, 4))
+        setRecentCases(cachedCases.items)
+        const annArray = cachedAnnouncements.items || []
+        setAnnouncements(Array.isArray(annArray) ? annArray.slice(0, 3) : [])
+        if (isMounted) setLoading(false)
+      }
+
+      // ── 2. BACKGROUND REFRESH: Fetch fresh data ──
       try {
-        const clientsRes: any = await fetchClients("?page=1&per_page=5").catch(e => e)
-        const casesRes: any = await fetchFuneralCase("?page=1&per_page=30").catch(e => e)
-        const retrievalsRes: any = await fetchBodyRetrievals("?page=1").catch(e => e)
-        const annRes: any = await getActiveAnnouncements().catch(e => e)
+        const [clientsRes, casesRes, retrievalsRes, annRes] = await Promise.all([
+          fetchClients("?page=1&per_page=5").catch(e => e),
+          fetchCases("?page=1&per_page=30").catch(e => e),
+          fetchBodyRetrievals("?page=1").catch(e => e),
+          getActiveAnnouncements().catch(e => e),
+        ])
 
         if (!isMounted) return
 
@@ -125,22 +177,27 @@ const Home = () => {
         const retrievalsData = extractData(retrievalsRes)
         const annData = extractData(annRes)
 
+        // Cache the fresh results
+        setCache(CACHE_KEYS.clients, clientsData, CACHE_TTL)
+        setCache(CACHE_KEYS.cases, casesData, CACHE_TTL)
+        setCache(CACHE_KEYS.retrievals, retrievalsData, CACHE_TTL)
+        setCache(CACHE_KEYS.announcements, annData, CACHE_TTL)
+
         const cStats = casesData.stats || {}
         const rStats = retrievalsData.stats || {}
 
         setStats({
           totalClients: clientsData.total,
-          activeCases: (cStats.ongoing || 0) + (cStats.pending || 0),
-          pendingRetrievals: rStats.pending_profiles || 0,
+          activeCases: Number(cStats.ongoing || 0) + Number(cStats.pending || 0),
+          pendingRetrievals: Number(rStats.pending_profiles || 0),
           totalRetrievals: retrievalsData.total,
         })
 
         setRecentClients(clientsData.items.slice(0, 4))
         setRecentCases(casesData.items)
-        
+
         const annArray = annRes?.data?.announcements || annRes?.data?.data?.announcements || annData.items || []
         setAnnouncements(Array.isArray(annArray) ? annArray.slice(0, 3) : [])
-        
       } catch (error) {
         console.error("❌ Dashboard Fetch Error:", error)
       } finally {
@@ -154,15 +211,15 @@ const Home = () => {
 
   // ─── Chart Data ───
   const groupedCases = recentCases.reduce((acc: Record<string, number>, curr: any) => {
-    const date = format(parseISO(curr.created_at), "MMM d");
-    acc[date] = (acc[date] || 0) + 1;
-    return acc;
-  }, {});
+    const date = curr.created_at ? safeFormatDate(curr.created_at) : "Unknown"
+    acc[date] = (acc[date] || 0) + 1
+    return acc
+  }, {})
 
   const chartData = Object.keys(groupedCases).map(date => ({
     name: date,
     cases: groupedCases[date]
-  })).reverse();
+  })).reverse()
 
   const CustomAreaTooltip = ({ active, payload, label }: any) => {
     if (active && payload && payload.length) {
@@ -170,7 +227,7 @@ const Home = () => {
         <div className="rounded-lg border border-border/50 bg-background p-3 shadow-xl">
           <p className="mb-1 text-sm font-semibold text-foreground">{label}</p>
           <p className="text-xs text-muted-foreground">
-            Cases Filed: <span className="font-bold text-emerald-500">{payload[0].value}</span>
+            Cases Filed: <span className="font-bold text-amber-500">{payload[0].value}</span>
           </p>
         </div>
       )
@@ -182,23 +239,23 @@ const Home = () => {
     <div className="container mx-auto max-w-7xl p-6 space-y-6">
       
       {/* ─── 1. Hero Header ─── */}
-      <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-emerald-500/10 via-background to-background p-6 sm:p-8">
-        <div aria-hidden className="pointer-events-none absolute -top-16 -right-16 h-64 w-64 rounded-full bg-emerald-500 opacity-20 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-16 -left-16 h-64 w-64 rounded-full bg-teal-500 opacity-10 blur-3xl" />
+      <div className="relative overflow-hidden rounded-2xl border border-amber-500/20 bg-gradient-to-br from-amber-500/10 via-background to-background p-6 sm:p-8">
+        <div aria-hidden className="pointer-events-none absolute -top-16 -right-16 h-64 w-64 rounded-full bg-amber-500 opacity-20 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-16 -left-16 h-64 w-64 rounded-full bg-orange-500 opacity-10 blur-3xl" />
         
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight">Frontdesk Overview</h1>
+            <h1 className="text-3xl font-bold tracking-tight text-white">Frontdesk Overview</h1>
             <p className="mt-1 text-sm text-muted-foreground">
               Welcome back. Here is a snapshot of your operations today.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button className="shadow-sm bg-emerald-600 hover:bg-emerald-700 text-white" onClick={() => navigate("/frontdesk/clients/create")}>
+            <Button className="shadow-sm bg-amber-600 hover:bg-amber-700 text-white" onClick={() => navigate("/frontdesk/clients/create")}>
               <UserPlus className="mr-2 h-4 w-4" /> New Client
             </Button>
-            <Button variant="outline" className="bg-background/50 backdrop-blur border-emerald-500/20 hover:bg-emerald-500/10" onClick={() => navigate("/frontdesk/cases/new")}>
-              <Archive className="mr-2 h-4 w-4 text-emerald-600" /> File Case
+            <Button variant="outline" className="bg-background/50 backdrop-blur border-amber-500/20 hover:bg-amber-500/10" onClick={() => navigate("/frontdesk/cases/new")}>
+              <Archive className="mr-2 h-4 w-4 text-amber-600" /> File Case
             </Button>
           </div>
         </div>
@@ -206,24 +263,24 @@ const Home = () => {
 
       {/* ─── 2. Stats Grid ─── */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard label="Total Clients" value={String(stats.totalClients)} icon={Users} iconColorClass="bg-blue-500/15 text-blue-600" onClick={() => navigate("/frontdesk/clients")} />
-        <StatCard label="Active Cases" value={String(stats.activeCases)} icon={Archive} iconColorClass="bg-emerald-500/15 text-emerald-600" valueClassName="text-emerald-600" onClick={() => navigate("/frontdesk/cases")} />
-        <StatCard label="Pending Retrievals" value={String(stats.pendingRetrievals)} icon={MapPin} iconColorClass="bg-amber-500/15 text-amber-600" valueClassName="text-amber-600" onClick={() => navigate("/frontdesk/body-retrievals")} />
-        <StatCard label="Total Retrievals" value={String(stats.totalRetrievals)} icon={Clock} iconColorClass="bg-indigo-500/15 text-indigo-600" valueClassName="text-indigo-600" onClick={() => navigate("/frontdesk/body-retrievals")} />
+        <StatCard label="Total Clients" value={String(stats.totalClients)} icon={Users} iconColorClass="bg-amber-500/15 text-amber-600" valueClassName="text-amber-600" onClick={() => navigate("/frontdesk/clients")} />
+        <StatCard label="Active Cases" value={String(stats.activeCases)} icon={Archive} iconColorClass="bg-orange-500/15 text-orange-600" valueClassName="text-orange-600" onClick={() => navigate("/frontdesk/cases")} />
+        <StatCard label="Pending Retrievals" value={String(stats.pendingRetrievals)} icon={MapPin} iconColorClass="bg-yellow-500/15 text-yellow-600" valueClassName="text-yellow-600" onClick={() => navigate("/frontdesk/body-retrievals")} />
+        <StatCard label="Total Retrievals" value={String(stats.totalRetrievals)} icon={Clock} iconColorClass="bg-rose-500/15 text-rose-600" valueClassName="text-rose-600" onClick={() => navigate("/frontdesk/body-retrievals")} />
       </div>
 
       {/* ─── 3. Charts & Recent Clients Grid ─── */}
       <div className="grid gap-6 lg:grid-cols-7">
         
         {/* Case Volume Area Chart */}
-        <Card className="lg:col-span-4 shadow-sm border-emerald-500/20 bg-gradient-to-b from-emerald-500/[0.02] to-transparent">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold">Case Volume Trend</CardTitle>
-            <CardDescription>Recent funeral cases filed over time</CardDescription>
+        <Card className="lg:col-span-4 shadow-sm border-amber-500/20 bg-gradient-to-b from-amber-500/[0.02] to-transparent flex flex-col">
+          <CardHeader className="pb-2 border-b border-amber-500/20">
+            <CardTitle className="text-base font-semibold text-white">Case Volume Trend</CardTitle>
+            <CardDescription className="text-amber-500 dark:text-amber-300/70">Recent funeral cases filed over time</CardDescription>
           </CardHeader>
-          <CardContent className="h-[280px] pt-4 outline-none">
+          <CardContent className="h-[280px] pt-4 outline-none flex-1">
             {chartData.length === 0 ? (
-              <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+              <div className="flex h-full items-center justify-center text-sm text-amber-500 dark:text-amber-400">
                 No case data available yet.
               </div>
             ) : (
@@ -231,8 +288,8 @@ const Home = () => {
                 <AreaChart data={chartData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }} style={{ outline: 'none' }}>
                   <defs>
                     <linearGradient id="colorCases" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#10b981" stopOpacity={0.5}/>
-                      <stop offset="95%" stopColor="#10b981" stopOpacity={0}/>
+                      <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.5}/>
+                      <stop offset="95%" stopColor="#f59e0b" stopOpacity={0}/>
                     </linearGradient>
                   </defs>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
@@ -251,15 +308,15 @@ const Home = () => {
                     allowDecimals={false}
                     tick={{ fill: '#ffffff', fontWeight: 600 }}
                   />
-                  <RechartsTooltip content={<CustomAreaTooltip />} cursor={{ stroke: '#10b981', strokeWidth: 1, strokeDasharray: '4 4' }} />
+                  <RechartsTooltip content={<CustomAreaTooltip />} cursor={{ stroke: '#f59e0b', strokeWidth: 1, strokeDasharray: '4 4' }} />
                   <Area 
                     type="monotone" 
                     dataKey="cases" 
-                    stroke="#10b981" 
+                    stroke="#f59e0b" 
                     strokeWidth={3} 
                     fillOpacity={1} 
                     fill="url(#colorCases)" 
-                    activeDot={{ r: 6, fill: "#10b981", stroke: "#fff", strokeWidth: 2 }} 
+                    activeDot={{ r: 6, fill: "#f59e0b", stroke: "#fff", strokeWidth: 2 }} 
                   />
                 </AreaChart>
               </ResponsiveContainer>
@@ -268,22 +325,22 @@ const Home = () => {
         </Card>
 
         {/* Recent Clients List */}
-        <Card className="lg:col-span-3 shadow-sm flex flex-col bg-gradient-to-b from-blue-500/[0.02] to-transparent">
-          <CardHeader className="flex flex-row items-center justify-between pb-3">
+        <Card className="lg:col-span-3 shadow-sm flex flex-col border-amber-500/20 bg-gradient-to-b from-amber-500/[0.02] to-transparent">
+          <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-amber-500/20">
             <div>
               <CardTitle className="text-base flex items-center gap-2">
-                <Users className="h-4 w-4 text-blue-500" /> Recent Clients
+                <Users className="h-4 w-4 text-amber-500" /> Recent Clients
               </CardTitle>
             </div>
-            <Button size="sm" variant="ghost" className="text-xs hover:bg-blue-500/10 hover:text-blue-600" onClick={() => navigate("/frontdesk/clients")}>
+            <Button size="sm" variant="ghost" className="text-xs hover:bg-amber-500/10 hover:text-amber-600" onClick={() => navigate("/frontdesk/clients")}>
               View All <ArrowRight className="ml-1 h-3 w-3" />
             </Button>
           </CardHeader>
           <CardContent className="flex-1 space-y-2">
             {loading ? (
-              <div className="flex justify-center py-6"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>
+              <div className="flex justify-center py-6"><Loader2 className="h-6 w-6 animate-spin text-amber-500" /></div>
             ) : recentClients.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-4">No clients found.</p>
+              <p className="text-sm text-amber-500 dark:text-amber-400 text-center py-4">No clients found.</p>
             ) : (
               recentClients.map((client: any, index: number) => {
                 const initials = `${client.f_name?.[0] || ''}${client.l_name?.[0] || ''}`.toUpperCase()
@@ -317,7 +374,7 @@ const Home = () => {
                       className={cn(
                         "text-[10px] capitalize shrink-0", 
                         isActive 
-                          ? "text-emerald-600 border-emerald-600/30 bg-emerald-500/10" 
+                          ? "text-amber-600 border-amber-600/30 bg-amber-500/10" 
                           : "text-muted-foreground border-muted-foreground/30 bg-muted/20"
                       )}
                     >
@@ -335,14 +392,14 @@ const Home = () => {
       <div className="grid gap-6 lg:grid-cols-7">
         
         {/* Recent Announcements */}
-        <Card className="lg:col-span-3 shadow-sm flex flex-col">
-          <CardHeader className="flex flex-row items-center justify-between pb-3">
+        <Card className="lg:col-span-3 shadow-sm border-amber-500/20 flex flex-col">
+          <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-amber-500/20">
             <div>
               <CardTitle className="text-base flex items-center gap-2">
-                <Megaphone className="h-4 w-4 text-blue-500" /> Announcements
+                <Megaphone className="h-4 w-4 text-amber-500" /> Announcements
               </CardTitle>
             </div>
-            <Button size="sm" variant="ghost" className="text-xs hover:bg-blue-500/10 hover:text-blue-600" onClick={() => navigate("/frontdesk/announcements")}>
+            <Button size="sm" variant="ghost" className="text-xs hover:bg-amber-500/10 hover:text-amber-600" onClick={() => navigate("/frontdesk/announcements")}>
               View All <ArrowRight className="ml-1 h-3 w-3" />
             </Button>
           </CardHeader>
@@ -356,10 +413,9 @@ const Home = () => {
                   key={announcement.id} 
                   className={cn(
                     "flex items-start gap-3 rounded-lg border p-3 transition-all hover:shadow-sm hover:-translate-y-0.5 cursor-pointer group",
-                    // 🚨 EXACT MATCH TO HRIS
-                    announcement.type === 'general' ? "bg-gradient-to-r from-blue-500/5 to-transparent hover:border-blue-500/30" :
-                    announcement.type === 'update' ? "bg-gradient-to-r from-amber-500/5 to-transparent hover:border-amber-500/30" :
-                    announcement.type === 'event' ? "bg-gradient-to-r from-emerald-500/5 to-transparent hover:border-emerald-500/30" :
+                    announcement.type === 'general' ? "bg-gradient-to-r from-amber-500/5 to-transparent hover:border-amber-500/30" :
+                    announcement.type === 'update' ? "bg-gradient-to-r from-orange-500/5 to-transparent hover:border-orange-500/30" :
+                    announcement.type === 'event' ? "bg-gradient-to-r from-amber-500/5 to-transparent hover:border-amber-500/30" :
                     "bg-gradient-to-r from-purple-500/5 to-transparent hover:border-purple-500/30"
                   )}
                   onClick={() => navigate("/frontdesk/announcements")}
@@ -379,7 +435,7 @@ const Home = () => {
                     </p>
                     <div className="mt-2 flex items-center text-[10px] text-muted-foreground">
                       <CalendarDays className="mr-1 h-3 w-3" />
-                      {format(parseISO(announcement.publish_date), "MMM d, yyyy")}
+                      {safeFormatDateFull(announcement.publish_date)}
                     </div>
                   </div>
                 </div>
@@ -389,14 +445,14 @@ const Home = () => {
         </Card>
 
         {/* Recent Cases Table */}
-        <Card className="lg:col-span-4 shadow-sm flex flex-col">
-          <CardHeader className="flex flex-row items-center justify-between pb-3">
+        <Card className="lg:col-span-4 shadow-sm border-amber-500/20 flex flex-col">
+          <CardHeader className="flex flex-row items-center justify-between pb-3 border-b border-amber-500/20">
             <div>
               <CardTitle className="text-base flex items-center gap-2">
-                <Archive className="h-4 w-4 text-emerald-500" /> Recent Funeral Cases
+                <Archive className="h-4 w-4 text-amber-500" /> Recent Funeral Cases
               </CardTitle>
             </div>
-            <Button size="sm" variant="ghost" className="text-xs hover:bg-emerald-500/10 hover:text-emerald-600" onClick={() => navigate("/frontdesk/cases")}>
+            <Button size="sm" variant="ghost" className="text-xs hover:bg-amber-500/10 hover:text-amber-600" onClick={() => navigate("/frontdesk/cases")}>
               View All <ArrowRight className="ml-1 h-3 w-3" />
             </Button>
           </CardHeader>
@@ -404,27 +460,27 @@ const Home = () => {
             <Table>
               <TableHeader>
                 <TableRow className="hover:bg-transparent">
-                  <TableHead className="h-8 text-xs">Case No.</TableHead>
-                  <TableHead className="h-8 text-xs">Deceased</TableHead>
-                  <TableHead className="h-8 text-xs text-right">Status</TableHead>
+                  <TableHead className="h-8 text-xs text-amber-600 dark:text-amber-400">Case No.</TableHead>
+                  <TableHead className="h-8 text-xs text-muted-foreground">Deceased</TableHead>
+                  <TableHead className="h-8 text-xs text-right text-muted-foreground">Status</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {recentCases.slice(0, 5).map((c: any) => (
-                  <TableRow key={c.id} className="cursor-pointer hover:bg-emerald-500/5 transition-colors" onClick={() => navigate(`/frontdesk/cases`)}>
-                    <TableCell className="py-3 text-sm font-medium text-emerald-600 dark:text-emerald-400">
-                      {c.case_number}
+                  <TableRow key={c.id} className="cursor-pointer hover:bg-amber-500/5 transition-colors border-b border-amber-500/50" onClick={() => navigate(`/frontdesk/cases`)}>
+                    <TableCell className="py-3 text-sm font-medium text-amber-600 dark:text-amber-400">
+                      {c.case_number || "N/A"}
                     </TableCell>
-                    <TableCell className="py-3 text-sm font-medium">
-                      {c.deceased_profile?.f_name} {c.deceased_profile?.l_name}
+                    <TableCell className="py-3 text-sm font-medium text-foreground">
+                      {(c.deceased_profile?.f_name || "")} {(c.deceased_profile?.l_name || "")}
                     </TableCell>
                     <TableCell className="py-3 text-right">
                       <Badge variant="outline" className={cn("text-[10px] capitalize", 
                         c.status === "completed" ? "text-blue-600 border-blue-600/30 bg-blue-500/10" : 
-                        c.status === "ongoing" ? "text-emerald-600 border-emerald-600/30 bg-emerald-500/10" : 
+                        c.status === "ongoing" ? "text-amber-600 border-amber-600/30 bg-amber-500/10" : 
                         "text-amber-600 border-amber-600/30 bg-amber-500/10"
                       )}>
-                        {c.status}
+                        {c.status || "—"}
                       </Badge>
                     </TableCell>
                   </TableRow>
@@ -444,7 +500,7 @@ const Home = () => {
 // ─────────────────────────────────────────────────────────────
 function StatCard({ label, value, icon: Icon, iconColorClass, valueClassName, onClick }: { label: string; value: string; icon: ComponentType<{ className?: string }>; iconColorClass?: string; valueClassName?: string; onClick?: () => void }) {
   return (
-    <Card className={cn("transition-all hover:shadow-md cursor-pointer hover:-translate-y-0.5 hover:border-primary/30 relative overflow-hidden group", valueClassName)} onClick={onClick}>
+    <Card className={cn("transition-all hover:shadow-md cursor-pointer hover:-translate-y-0.5 hover:border-amber-500/30 relative overflow-hidden group", valueClassName)} onClick={onClick}>
       <div className={cn("absolute inset-0 opacity-0 group-hover:opacity-10 transition-opacity duration-500 bg-gradient-to-br", iconColorClass?.split(' ')[0])} />
       
       <CardContent className="flex items-center gap-4 p-5 relative z-10">
