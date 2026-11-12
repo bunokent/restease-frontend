@@ -385,9 +385,12 @@ export function CasketDetailsInventory({
           Transaction History
         </h2>
         <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-muted-foreground">Month</span>
           <Select value={currentMonth} onValueChange={handleMonthChange}>
             <SelectTrigger className="h-9 w-[130px]">
-              <SelectValue placeholder="Month" />
+              <SelectValue>
+                {(value) => (value === "all" ? "All Months" : value)}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Months</SelectItem>
@@ -406,9 +409,12 @@ export function CasketDetailsInventory({
             </SelectContent>
           </Select>
 
+          <span className="text-xs font-medium text-muted-foreground">Year</span>
           <Select value={currentYear} onValueChange={handleYearChange}>
             <SelectTrigger className="h-9 w-[110px]">
-              <SelectValue placeholder="Year" />
+              <SelectValue>
+                {(value) => (value === "all" ? "All Years" : value)}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Years</SelectItem>

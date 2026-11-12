@@ -327,6 +327,7 @@ export function UpdateItemInventory({
             />
           </div>
 
+          {data.type !== "casket" && (
           <div className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-3.5">
             <Label>Item Image (Optional)</Label>
 
@@ -383,6 +384,7 @@ export function UpdateItemInventory({
               image.
             </p>
           </div>
+          )}
 
           {data.type !== "casket" && (
             <div className="flex items-center space-x-3 rounded-lg border border-border/60 p-3.5 bg-muted/20">

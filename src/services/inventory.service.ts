@@ -141,10 +141,22 @@ export const fetchCasketsOutOfStockCount = async () => {
   }
 }
 
-export const fetchCaskets = async (search: string, page: string) => {
+export const fetchCaskets = async (params?: {
+  search?: string
+  page?: string | number
+  sort?: string
+  dir?: string
+  kind?: string
+}) => {
   try {
     const response = await api.get("api/inventory/caskets", {
-      params: { search: search, page: page },
+      params: {
+        search: params?.search ?? "",
+        page: params?.page,
+        sort: params?.sort ?? "",
+        dir: params?.dir ?? "",
+        kind: params?.kind ?? "",
+      },
     })
 
     if (response.status === 200) {

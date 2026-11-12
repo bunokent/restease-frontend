@@ -19,6 +19,13 @@ import {
   PackageSearch,
   ShoppingCart,
 } from "lucide-react"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/contexts/AuthContext"
 
@@ -30,8 +37,11 @@ export const casketsInventoryLoader = async ({
     const url = new URL(request.url)
     const search = url.searchParams.get("search") ?? ""
     const page = url.searchParams.get("page") ?? "1"
+    const sort = url.searchParams.get("sort") ?? ""
+    const dir = url.searchParams.get("dir") ?? ""
+    const kind = url.searchParams.get("kind") ?? ""
 
-    const response = await fetchCaskets(search, page)
+    const response = await fetchCaskets({ search, page, sort, dir, kind })
 
     return response.data as CasketPagination
   } catch (error) {
@@ -60,6 +70,41 @@ const Index = () => {
       params.set("search", term)
     } else {
       params.delete("search")
+    }
+
+    params.delete("page")
+    navigate(`?${params.toString()}`, { replace: true })
+  }
+
+  const kind = searchParams.get("kind") ?? "all"
+
+  const handleKindChange = (value: string | null) => {
+    const params = new URLSearchParams(searchParams)
+
+    if (!value || value === "all") {
+      params.delete("kind")
+    } else {
+      params.set("kind", value)
+    }
+
+    params.delete("page")
+    navigate(`?${params.toString()}`, { replace: true })
+  }
+
+  // Cycle a column: ascending -> descending -> default (type ascending).
+  const handleSort = (field: string) => {
+    const params = new URLSearchParams(searchParams)
+    const currentSort = params.get("sort")
+    const currentDir = params.get("dir") ?? "asc"
+
+    if (currentSort !== field) {
+      params.set("sort", field)
+      params.set("dir", "asc")
+    } else if (currentDir === "asc") {
+      params.set("dir", "desc")
+    } else {
+      params.delete("sort")
+      params.delete("dir")
     }
 
     params.delete("page")
@@ -207,10 +252,37 @@ const Index = () => {
         </p>
       </div>
 
+      {/* Filters (outside the table, right-aligned) */}
+      <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+        <span className="text-xs font-medium text-muted-foreground">
+          Casket source
+        </span>
+        <Select value={kind} onValueChange={handleKindChange}>
+          <SelectTrigger className="h-9 w-[180px]">
+            <SelectValue>
+              {(value) =>
+                value === "purchasable"
+                  ? "Purchased"
+                  : value === "manufactured"
+                    ? "Manufactured"
+                    : "All Caskets"
+              }
+            </SelectValue>
+          </SelectTrigger>
+
+          <SelectContent>
+            <SelectItem value="all">All Caskets</SelectItem>
+            <SelectItem value="purchasable">Purchased</SelectItem>
+            <SelectItem value="manufactured">Manufactured</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
       <CasketInventoryTable
         caskets={caskets}
         setCaskets={setCaskets}
         onSearch={handleSearch}
+        onSort={handleSort}
         initialSearch={searchParam}
       />
     </div>
