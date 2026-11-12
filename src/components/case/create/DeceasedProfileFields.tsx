@@ -48,7 +48,9 @@ type DeceasedField = keyof Pick<
   | "occupation"
   | "name_of_father"
   | "mother_maid_name"
+  | "informant_name"
   | "relationship"
+  | "phone_number"
   | "interment_type"
 >
 
@@ -81,9 +83,22 @@ interface Props {
    * are owned by that record, so they are shown read-only here.
    */
   locked?: boolean
+  /**
+   * True when the deceased is the plan holder. The informant block (name,
+   * phone, relationship) stays editable then — the client cannot be the
+   * informant of their own funeral, so it starts blank and the user fills
+   * it in (the informant name is required).
+   */
+  isPlanHolderDeceased?: boolean
 }
 
-const DeceasedProfileFields = ({ values, onChange, errors, locked }: Props) => {
+const DeceasedProfileFields = ({
+  values,
+  onChange,
+  errors,
+  locked,
+  isPlanHolderDeceased = false,
+}: Props) => {
   return (
     <div className="space-y-4">
       {locked && (
@@ -257,7 +272,35 @@ const DeceasedProfileFields = ({ values, onChange, errors, locked }: Props) => {
             placeholder="e.g. Father, Mother, Spouse"
             value={values.relationship ?? ""}
             onChange={(e) => onChange("relationship", e.target.value)}
-            disabled={locked}
+            disabled={locked && !isPlanHolderDeceased}
+          />
+        </div>
+
+        <div className="col-span-2 space-y-2">
+          <FieldLabel
+            optional={!isPlanHolderDeceased}
+            required={isPlanHolderDeceased}
+          >
+            Informant Name
+          </FieldLabel>
+          <Input
+            placeholder="e.g. Juan Dela Cruz"
+            value={values.informant_name ?? ""}
+            onChange={(e) => onChange("informant_name", e.target.value)}
+            disabled={locked && !isPlanHolderDeceased}
+          />
+          {errors?.informant_name && (
+            <p className="text-xs text-destructive">{errors.informant_name}</p>
+          )}
+        </div>
+
+        <div className="col-span-2 space-y-2">
+          <FieldLabel optional>Informant Phone Number</FieldLabel>
+          <Input
+            placeholder="e.g. 09123456789"
+            value={values.phone_number ?? ""}
+            onChange={(e) => onChange("phone_number", e.target.value)}
+            disabled={locked && !isPlanHolderDeceased}
           />
         </div>
 

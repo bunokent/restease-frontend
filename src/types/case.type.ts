@@ -130,7 +130,9 @@ export interface CreateFuneralCaseRequest {
   occupation?: string | null
   name_of_father?: string | null
   mother_maid_name?: string | null
+  informant_name?: string | null
   relationship?: string | null
+  phone_number?: string | null
 
   // Funeral Case — optional; the wake board schedules all of it later
   address?: string | null
