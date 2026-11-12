@@ -21,7 +21,8 @@ export type NotificationType =
   | "request_item_approved"
   | "request_item_declined"
   | "request_item_changed"
-  
+  | "transport_dispatched"
+
 export interface AppNotification {
   id: string
   type: NotificationType
