@@ -163,6 +163,10 @@ const PackageCard = ({
   const totalPaid = detail?.total_paid ?? 0
   const totalAmount = detail?.total_amount ?? 0
   const isFullyPaid = paymentStatus === "fully_paid"
+  // Only surface the detail's payment status when it needs attention
+  // (overdue) or the package is done (fully paid).
+  const showPaymentStatus =
+    paymentStatus === "overdue" || paymentStatus === "fully_paid"
 
   const packageName =
     pkg.service_package?.name || pkg.package_no || `Package ${pkg.id}`
@@ -262,8 +266,9 @@ const PackageCard = ({
                 </Badge>
               )}
 
-              {/* Only show payment badge for non-transferred packages */}
-              {detail && !transferred && (
+              {/* Only show payment badge for non-transferred packages whose
+                  payment status is overdue or fully paid */}
+              {detail && !transferred && showPaymentStatus && (
                 <Badge
                   variant={paymentStatusVariant(paymentStatus)}
                   className="gap-1"

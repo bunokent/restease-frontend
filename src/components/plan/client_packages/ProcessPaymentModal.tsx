@@ -12,6 +12,11 @@ import {
 } from "@/components/ui/select"
 import { Alert, AlertDescription } from "@/components/ui/alert"
 import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible"
+import {
   LoaderPinwheel,
   CheckCircle,
   AlertCircle,
@@ -22,6 +27,7 @@ import {
   AlertTriangle,
   Clock,
   RotateCcw,
+  ChevronDown,
 } from "lucide-react"
 import type { ClientPackage, PaymentInvoice } from "@/types/plan.type"
 import { processPayment } from "@/services/plan.service"
@@ -45,6 +51,38 @@ interface FormData {
 const isInvoicePending = (invoice: PaymentInvoice): boolean => {
   return invoice.status === 'pending' || invoice.status === 'overdue'
 }
+
+const isInvoiceOverdue = (invoice: PaymentInvoice): boolean => {
+  if (invoice.is_overdue || invoice.status === 'overdue') return true
+  if (!invoice.due_date) return false
+
+  const dueDate = new Date(invoice.due_date)
+  if (Number.isNaN(dueDate.getTime())) return false
+
+  dueDate.setHours(0, 0, 0, 0)
+  const today = new Date()
+  today.setHours(0, 0, 0, 0)
+
+  return dueDate < today
+}
+
+const isDueThisMonth = (invoice: PaymentInvoice): boolean => {
+  if (!invoice.due_date) return false
+
+  const dueDate = new Date(invoice.due_date)
+  if (Number.isNaN(dueDate.getTime())) return false
+
+  const today = new Date()
+  return (
+    dueDate.getFullYear() === today.getFullYear() &&
+    dueDate.getMonth() === today.getMonth()
+  )
+}
+
+// The backend exposes `amount_due` as the invoice's remaining amount, so it is
+// already net of any partial payments.
+const invoiceRemaining = (invoice: PaymentInvoice): number =>
+  Number(invoice.remaining_balance ?? invoice.amount_due) || 0
 
 const statusBadgeVariant = (status: string): string => {
   switch (status?.toLowerCase()) {
@@ -73,6 +111,7 @@ const ProcessPaymentModal = ({
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
   const [pendingInvoice, setPendingInvoice] = useState<PaymentInvoice | null>(null)
+  const [showInvoices, setShowInvoices] = useState(false)
 
   const pkgDetail = selectedPackage?.details?.[0]
   const packageStatus = (selectedPackage?.status || '').toLowerCase()
@@ -86,12 +125,19 @@ const ProcessPaymentModal = ({
   const hasPendingInvoice = pendingInvoice !== null
   const isFullyPaid = Number(remainingBalance) === 0
 
-  // All unpaid invoices (pending or overdue) for the detail — the overdue breakdown.
+  // All unpaid invoices (pending or overdue) for the detail.
   const unpaidInvoices = (pkgDetail?.payment_invoices || []).filter(isInvoicePending)
   const totalOutstanding = unpaidInvoices.reduce(
-    (sum, inv) => sum + ((Number(inv.amount_due) || 0) - (Number(inv.amount_paid) || 0)),
+    (sum, inv) => sum + invoiceRemaining(inv),
     0
   )
+
+  // Only surface invoices that need attention now: every overdue invoice plus
+  // the pending invoice(s) due in the current month. Future pending
+  // installments are intentionally left out.
+  const shownInvoices = unpaidInvoices
+    .filter((inv) => isInvoiceOverdue(inv) || isDueThisMonth(inv))
+    .sort((a, b) => a.installment_number - b.installment_number)
 
   // IMPORTANT: every hook below must run on every render, before any early
   // return. Calling a hook after the `if (!selectedPackage) return null` guard
@@ -124,6 +170,7 @@ const ProcessPaymentModal = ({
     if (open && selectedPackage) {
       setError(null)
       setSuccess(false)
+      setShowInvoices(false)
       setFormData({
         amount_paid: defaultAmount.toFixed(2),
         payment_method: 'cash',
@@ -332,74 +379,73 @@ const ProcessPaymentModal = ({
             </Alert>
           )}
 
-          {/* Overdue Breakdown */}
-          {unpaidInvoices.length > 0 && !success && !isLapsed && (
-            <div className="border border-border/50 rounded-lg p-4 bg-muted/30 dark:bg-muted/20">
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">
-                  Outstanding Overdue Balance
-                </h3>
-                <span className={`font-mono font-semibold text-sm ${
-                  totalOutstanding > 0 ? 'text-destructive' : 'text-foreground'
-                }`}>
-                  {formatCurrency(totalOutstanding)}
+          {/* Overdue and current-month invoices, collapsed by default */}
+          {shownInvoices.length > 0 && !success && !isLapsed && (
+            <Collapsible
+              open={showInvoices}
+              onOpenChange={setShowInvoices}
+              className="rounded-lg border border-border/50 bg-muted/30 dark:bg-muted/20"
+            >
+              <CollapsibleTrigger className="flex w-full items-center justify-between gap-3 p-4 text-left">
+                <span className="flex items-center gap-2">
+                  <Clock className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+                  <span className="text-sm font-semibold text-foreground">
+                    Overdue &amp; This Month's Invoices ({shownInvoices.length})
+                  </span>
                 </span>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="text-xs text-muted-foreground border-b border-border/50">
-                      <th className="text-left pb-2">Installment</th>
-                      <th className="text-left pb-2">Due Date</th>
-                      <th className="text-right pb-2">Amount Due</th>
-                      <th className="text-right pb-2">Amount Paid</th>
-                      <th className="text-right pb-2">Outstanding</th>
-                      <th className="text-center pb-2">Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/50">
-                    {unpaidInvoices.map((inv) => {
-                      const outstanding = (Number(inv.amount_due) || 0) - (Number(inv.amount_paid) || 0)
-                      const isOverdue = inv.status === 'overdue' || Boolean(inv.is_overdue)
-                      return (
-                        <tr key={inv.id} className="group">
-                          <td className="py-2 font-mono text-xs">
-                            #{inv.installment_number}
-                          </td>
-                          <td className="py-2 text-xs">
-                            {inv.due_date ? new Date(inv.due_date).toLocaleDateString() : '—'}
-                            {isOverdue && <span className="text-red-500 ml-1 text-[10px]">(Overdue)</span>}
-                          </td>
-                          <td className="py-2 text-right text-xs tabular-nums">
+                <span className="flex items-center gap-1 text-xs font-medium text-muted-foreground">
+                  {showInvoices ? 'Hide' : 'Show'}
+                  <ChevronDown
+                    className={`h-4 w-4 transition-transform ${showInvoices ? 'rotate-180' : ''}`}
+                  />
+                </span>
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <div className="divide-y divide-border/50 border-t border-border/50">
+                  {shownInvoices.map((inv) => {
+                    const overdue = isInvoiceOverdue(inv)
+                    return (
+                      <div
+                        key={inv.id}
+                        className="flex items-center justify-between gap-3 px-4 py-3"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-medium text-muted-foreground">
+                            Installment #{inv.installment_number}
+                          </p>
+                          <p className="text-sm text-foreground">
+                            Due{' '}
+                            {inv.due_date
+                              ? new Date(inv.due_date).toLocaleDateString(undefined, {
+                                  month: 'short',
+                                  day: 'numeric',
+                                  year: 'numeric',
+                                })
+                              : '—'}
+                          </p>
+                        </div>
+                        <div className="flex shrink-0 items-center gap-2">
+                          <span className="text-sm font-semibold tabular-nums text-foreground">
                             {formatCurrency(inv.amount_due)}
-                          </td>
-                          <td className="py-2 text-right text-xs tabular-nums text-muted-foreground">
-                            {formatCurrency(inv.amount_paid)}
-                          </td>
-                          <td className="py-2 text-right text-xs tabular-nums font-medium">
-                            {formatCurrency(outstanding)}
-                          </td>
-                          <td className="py-2 text-center">
-                            <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${statusBadgeVariant(inv.status)}`}>
-                              {inv.status?.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase())}
-                            </span>
-                          </td>
-                        </tr>
-                      )
-                    })}
-                    <tr className="bg-muted/50 border-t border-border/50">
-                      <td className="py-2 text-xs font-semibold text-muted-foreground text-right">
-                        Total Outstanding
-                      </td>
-                      <td className="py-2 text-right text-xs font-semibold tabular-nums text-destructive">
-                        {formatCurrency(totalOutstanding)}
-                      </td>
-                      <td className="py-2"></td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
+                          </span>
+                          <span
+                            className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-medium border ${statusBadgeVariant(
+                              overdue ? 'overdue' : inv.status
+                            )}`}
+                          >
+                            {overdue
+                              ? 'Overdue'
+                              : inv.status
+                                  ?.replace(/_/g, ' ')
+                                  .replace(/\b\w/g, (c) => c.toUpperCase())}
+                          </span>
+                        </div>
+                      </div>
+                    )
+                  })}
+                </div>
+              </CollapsibleContent>
+            </Collapsible>
           )}
 
           {/* Payment Form */}
