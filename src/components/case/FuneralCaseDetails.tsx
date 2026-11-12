@@ -915,6 +915,7 @@ const FuneralCaseDetails = () => {
                 onOpenChange={setApproveOpen}
                 caseNumber={funeralCase.case_number}
                 loading={approving}
+                isFullyPaid={isFullyPaid}
                 requiresCremationExpense={
                     funeralCase.interment_type === "cremation" &&
                     !funeralCase.client_package?.service_package

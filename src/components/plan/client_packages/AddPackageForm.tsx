@@ -3,6 +3,16 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import {
     Select,
     SelectContent,
     SelectItem,
@@ -94,6 +104,7 @@ const FieldError = ({ name, backendErrors }: { name: string; backendErrors: Back
 
 const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
     const [loading, setLoading] = React.useState(false)
+    const [showPaymentConfirm, setShowPaymentConfirm] = React.useState(false)
     const [servicePackages, setServicePackages] = React.useState<ServicePackage[]>([])
     const [loadingPackages, setLoadingPackages] = React.useState(false)
     const [selectedPackage, setSelectedPackage] = React.useState<ServicePackage | null>(null)
@@ -304,20 +315,26 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
             return
         }
 
-        // Only send beneficiary if it has any content
-        const b = formData.beneficiary
-        const cleanedBeneficiary =
-            b && (b.name || b.beneficiary_birthdate || b.beneficiary_relationship)
-                ? b
-                : null
+        // Validation passed — show confirmation modal with the initial
+        // payment amount before adding the package.
+        setShowPaymentConfirm(true)
+        return
+    }
 
-        const payload: AddPackageRequest = {
-            ...formData,
-            beneficiary: cleanedBeneficiary,
-        }
-
+    const handleConfirmAddPackage = async () => {
+        setShowPaymentConfirm(false)
+        setLoading(true)
         try {
-            setLoading(true)
+            const b = formData.beneficiary
+            const cleanedBeneficiary =
+                b && (b.name || b.beneficiary_birthdate || b.beneficiary_relationship)
+                    ? b
+                    : null
+
+            const payload: AddPackageRequest = {
+                ...formData,
+                beneficiary: cleanedBeneficiary,
+            }
             await addPackage(clientId, payload)
             toast.success("Package added successfully")
             onSuccess?.()
@@ -351,7 +368,8 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
     const beneficiary = formData.beneficiary ?? EMPTY_BENEFICIARY
 
     return (
-        <form onSubmit={handleSubmit} className={embedded ? "space-y-5" : "space-y-6"}>
+        <>
+            <form onSubmit={handleSubmit} className={embedded ? "space-y-5" : "space-y-6"}>
             {/* Package Information */}
             <div className="space-y-4">
                 <h4 className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
@@ -717,7 +735,38 @@ const AddPackageForm = ({ clientId, onSuccess, onCancel, embedded }: Props) => {
                 </Button>
             </div>
         </form>
-    )
+
+        {/* Initial payment confirmation modal */}
+        <AlertDialog open={showPaymentConfirm} onOpenChange={setShowPaymentConfirm}>
+            <AlertDialogContent className="max-w-sm!">
+                <AlertDialogHeader>
+                    <AlertDialogTitle>Confirm Initial Payment</AlertDialogTitle>
+                    <AlertDialogDescription>
+                        You are about to add this package with an initial payment of{' '}
+                        <span className="font-semibold tabular-nums">
+                            ₱{initialPaymentAmount.toLocaleString(undefined, {
+                                minimumFractionDigits: 2,
+                                maximumFractionDigits: 2,
+                            })}
+                        </span>{" "}
+                        ({formData.payment_frequency === "one_time_payment"
+                            ? "full payment"
+                            : "one month — no downpayment"}). The payment start date
+                        will be set to today.
+                    </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter className="gap-2">
+                    <AlertDialogCancel onClick={() => setShowPaymentConfirm(false)}>
+                        Cancel
+                    </AlertDialogCancel>
+                    <AlertDialogAction onClick={handleConfirmAddPackage}>
+                        Confirm Add Package
+                    </AlertDialogAction>
+                </AlertDialogFooter>
+            </AlertDialogContent>
+        </AlertDialog>
+    </>
+)
 }
 
 export default AddPackageForm

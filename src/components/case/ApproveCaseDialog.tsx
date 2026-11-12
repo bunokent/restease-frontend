@@ -61,6 +61,9 @@ interface Props {
     onOpenChange: (open: boolean) => void
     caseNumber?: string | null
     loading?: boolean
+    /** When true, the client package linked to this case is already fully
+     *  paid. Approval proceeds with a normal confirmation. */
+    isFullyPaid?: boolean
     /** When true, the case is a cremation whose package does not include
      *  cremation and no cremation additional expense has been recorded.
      *  Approval is blocked until the expense is added. */
@@ -91,6 +94,7 @@ const ApproveCaseDialog = ({
     onOpenChange,
     caseNumber,
     loading = false,
+    isFullyPaid = false,
     requiresCremationExpense = false,
     requiresCasketStock = false,
     onConfirm,
@@ -321,11 +325,21 @@ const ApproveCaseDialog = ({
                     >
                         <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                         <span>
-                            This is a state change. Once approved, further
-                            edits will be locked. Verify the details before
-                            continuing.
+                            Approving this will update the <strong>client package status</strong> and lock further edits. Please verify that all details are correct before proceeding.
                         </span>
                     </div>
+
+                    {!isFullyPaid && (
+                        <div
+                            role="alert"
+                            className="flex items-start gap-2.5 rounded-lg border border-red-200 bg-red-50 p-3 text-xs leading-relaxed text-red-900 dark:border-red-900/60 dark:bg-red-950/40 dark:text-red-200"
+                        >
+                            <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                            <span>
+                                Are you sure you want to proceed? Please confirm that the <strong>payment has already been received</strong>. Approving this case will <strong>record the full payment</strong> and mark the client package as <strong>ready for use</strong>.
+                            </span>
+                        </div>
+                    )}
 
                     {requiresCremationExpense && (
                         <div

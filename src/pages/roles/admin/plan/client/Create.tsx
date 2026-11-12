@@ -148,6 +148,7 @@ const Create = () => {
 
   const [showLeaveDialog, setShowLeaveDialog] = useState(false)
   const [pendingNavigate, setPendingNavigate] = useState<string | null>(null)
+  const [showPaymentConfirm, setShowPaymentConfirm] = useState(false)
 
   const [hasBeneficiary, setHasBeneficiary] = useState(false)
 
@@ -440,6 +441,35 @@ const Create = () => {
 
     try {
       setLoading(true)
+
+      // Validation passed — show confirmation modal with the initial payment
+      // amount before enrolling the client.
+      setShowPaymentConfirm(true)
+      setLoading(false)
+      return
+    } catch (error: any) {
+      const response = error?.response?.data
+      const status = error?.response?.status
+
+      if (status === 422 && response?.errors) {
+        const errors: BackendErrors = response.errors
+        setBackendErrors(errors)
+        toast.error(response?.message || "Please fix the highlighted fields")
+        scrollToFirstError(errors)
+      } else {
+        const message =
+          response?.message || error?.message || "Failed to enroll client"
+        toast.error(message)
+      }
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleConfirmCreateClient = async () => {
+    setShowPaymentConfirm(false)
+    setLoading(true)
+    try {
       const payload: CreateClientRequest = {
         ...formData,
         beneficiary:
@@ -1187,6 +1217,36 @@ const Create = () => {
             </Button>
             <AlertDialogAction onClick={() => handleConfirmLeave("save")}>
               Save draft &amp; leave
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Initial payment confirmation modal */}
+      <AlertDialog open={showPaymentConfirm} onOpenChange={setShowPaymentConfirm}>
+        <AlertDialogContent className="max-w-sm!">
+          <AlertDialogHeader>
+            <AlertDialogTitle>Confirm Initial Payment</AlertDialogTitle>
+            <AlertDialogDescription>
+              You are about to enroll this client with an initial payment of{' '}
+              <span className="font-semibold tabular-nums">
+                ₱{initialPaymentAmount.toLocaleString(undefined, {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })}
+              </span>{" "}
+              ({formData.payment_frequency === "one_time_payment"
+                ? "full payment"
+                : "one month — no downpayment"}). The payment start date will be
+              set to today.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="gap-2">
+            <AlertDialogCancel onClick={() => setShowPaymentConfirm(false)}>
+              Cancel
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={handleConfirmCreateClient}>
+              Confirm Enrollment
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
