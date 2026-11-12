@@ -460,6 +460,30 @@ const EditPackageModal = ({
       errors.installment_term = ["Please select an installment term"]
     }
 
+    // Beneficiary is optional, but once the section is filled in every field
+    // is required — otherwise the backend rejects the save (or a mostly empty
+    // object silently removes the existing beneficiary).
+    const b = formData.beneficiary
+    if (b) {
+      if (!b.name.trim()) {
+        errors["beneficiary.name"] = ["Beneficiary name is required"]
+      }
+      if (!b.beneficiary_birthdate) {
+        errors["beneficiary.beneficiary_birthdate"] = [
+          "Beneficiary birthdate is required",
+        ]
+      } else if (b.beneficiary_birthdate > todayISO()) {
+        errors["beneficiary.beneficiary_birthdate"] = [
+          "Beneficiary birthdate must be before today",
+        ]
+      }
+      if (!b.beneficiary_relationship.trim()) {
+        errors["beneficiary.beneficiary_relationship"] = [
+          "Beneficiary relationship is required",
+        ]
+      }
+    }
+
     return errors
   }
 
