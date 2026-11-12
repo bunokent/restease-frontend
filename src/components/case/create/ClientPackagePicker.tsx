@@ -146,9 +146,13 @@ const ClientPackagePicker = ({
       ?.map((d) => d.beneficiary)
       .filter((b): b is Beneficiary => !!b && b.status === "active") ?? []
 
-  /* Always include the plan holder as a selectable option */
-  const planHolderAsBeneficiary: BeneficiaryOption | null = client
-    ? {
+  /* Include the plan holder as a selectable option — unless deceased.
+   * A deceased plan holder must not appear here, otherwise they could be
+   * picked as the deceased on a new case and create a duplicate deceased
+   * profile record. */
+  const planHolderAsBeneficiary: BeneficiaryOption | null =
+    client && client.status !== "deceased"
+      ? {
         id: -client.id,
         name:
           [client.l_name ?? "", client.f_name ?? "", client.m_name ?? ""]

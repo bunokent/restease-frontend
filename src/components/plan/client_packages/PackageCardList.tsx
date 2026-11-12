@@ -193,6 +193,7 @@ const PackageCard = ({
 
   const statusLower = (pkg.status || "").toLowerCase()
   const transferred = statusLower === "transferred"
+  const isUsed = statusLower === "used"
   const isInactive = statusLower === "inactive"
   const isLapsed = statusLower === "lapsed"
   const isActive = statusLower === "active" || statusLower === "ready_for_use"
@@ -525,8 +526,8 @@ const PackageCard = ({
             </Button>
           )}
 
-          {/* Certificate: only for fully paid, non-transferred packages */}
-          {!transferred && isFullyPaid && onDownloadCertificate && (
+          {/* Certificate: only for fully paid, non-transferred, non-used packages */}
+          {!transferred && !isUsed && isFullyPaid && onDownloadCertificate && (
             <Button
               variant="outline"
               size="sm"

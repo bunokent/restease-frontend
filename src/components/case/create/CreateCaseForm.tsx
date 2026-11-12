@@ -582,9 +582,11 @@ const CreateCaseForm = ({
   const handleBeneficiarySelect = (b: BeneficiaryOption) => {
     const isPlanHolder = Boolean(b.isPlanHolder)
 
-    // Only track an ID for real beneficiaries — not the synthetic plan holder
-    setSelectedBeneficiaryId(isPlanHolder ? null : b.id)
-    setSelectedBeneficiary(isPlanHolder ? null : b)
+    // Track the picked person's ID so the ring indicator shows in the picker,
+    // including the synthetic plan holder (negative id). Only real
+    // beneficiaries (positive id) get sent as beneficiary_id to the API.
+    setSelectedBeneficiaryId(b.id)
+    setSelectedBeneficiary(b)
     setManualPlanHolder(isPlanHolder)
 
     setForm((prev) => {
@@ -699,8 +701,10 @@ const CreateCaseForm = ({
             }
           : {}),
 
-        // beneficiary (only when an existing package is used)
-        ...(selectedBeneficiaryId && !hasNewPackage
+        // beneficiary (only when an existing package is used) — only real
+        // beneficiaries carry a positive id; the plan holder uses a negative
+        // synthetic id and is tracked via is_plan_holder instead.
+        ...(selectedBeneficiaryId > 0 && !hasNewPackage
           ? { beneficiary_id: selectedBeneficiaryId }
           : {}),
 
