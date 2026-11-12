@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { cn } from "@/lib/utils"
-import type { Inclusion } from "@/types/plan.type"
+import type { Inclusion } from "@/types/service-package.type"
 
 interface InclusionMultiSelectProps {
   inclusions: Inclusion[]
