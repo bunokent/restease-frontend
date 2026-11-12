@@ -42,6 +42,7 @@ import { approveFuneralCase, fetchCaseById } from "@/services/case.service"
 import AdditionalExpensesCard from "@/components/case/AdditionalExpensesCard"
 import ApproveCaseDialog from "@/components/case/ApproveCaseDialog"
 import EditDeceasedProfileDialog from "@/components/case/EditDeceasedProfileDialog"
+import UpdateCaseCasketDialog from "@/components/case/UpdateCaseCasketDialog"
 import { useAuth } from "@/contexts/AuthContext"
 
 /* ============================================================
@@ -330,6 +331,7 @@ const FuneralCaseDetails = () => {
     const [approveOpen, setApproveOpen] = useState(false)
     const [approving, setApproving] = useState(false)
     const [editOpen, setEditOpen] = useState(false)
+    const [updateCasketOpen, setUpdateCasketOpen] = useState(false)
 
     /**
      * Case expenses, reported by the AdditionalExpensesCard below. Null until
@@ -402,19 +404,38 @@ const FuneralCaseDetails = () => {
         ? `/${role}/service-packages/${servicePackage.id}`
         : null
 
-    // Casket upgrade visibility: the casket included in the service
-    // package vs. the upgraded casket carried by this client package.
+    // Casket swap visibility: the casket included in the service package
+    // vs. the casket this client package currently carries.
     const originalCasket = servicePackage?.casket ?? null
-    const upgradedCasket = clientPackage?.casket ?? null
-    const isCasketUpgraded = Boolean(
-      upgradedCasket && originalCasket && upgradedCasket.id !== originalCasket.id,
+    const carriedCasket = clientPackage?.casket ?? null
+    const hasCasketSwap = Boolean(
+      carriedCasket && originalCasket && carriedCasket.id !== originalCasket.id,
     )
 
-    const newPackageTotal = isCasketUpgraded
+    const projectedSwapTotal = hasCasketSwap
       ? toMoney(servicePackage?.price) -
         toMoney(originalCasket?.price) +
-        toMoney(upgradedCasket?.price)
+        toMoney(carriedCasket?.price)
       : null
+
+    /*
+     * The package detail is what the client actually owes. A re-priced
+     * swap (casket upgrade at filing or through the plan editor) matches
+     * the casket-price projection, so the breakdown below may explain it.
+     * A stock-fix replacement keeps the old price, so the projection must
+     * not be presented as the package total.
+     */
+    const detailTotal = pkgDetail ? toMoney(pkgDetail.total_amount) : null
+    const casketSwapRepriced =
+      projectedSwapTotal !== null &&
+      detailTotal !== null &&
+      Math.abs(detailTotal - projectedSwapTotal) < 0.01
+    const casketSwapUnpriced =
+      hasCasketSwap &&
+      projectedSwapTotal !== null &&
+      detailTotal !== null &&
+      !casketSwapRepriced
+
     const inclusions = servicePackage?.inclusions ?? []
 
     const paymentProgress = Math.min(Math.max(pkgDetail?.payment_progress ?? 0, 0), 100)
@@ -632,7 +653,7 @@ const FuneralCaseDetails = () => {
                                     <StatCard label="Quantity" value={clientPackage.quantity} />
                                     <StatCard label="Base Price" value={formatCurrency(servicePackage?.base_price)} />
                                 </div>
-                                {isCasketUpgraded ? (
+                                {hasCasketSwap ? (
                                   <>
                                     <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1">
                                       Original / Included Casket
@@ -641,10 +662,16 @@ const FuneralCaseDetails = () => {
                                       <CasketCard casket={originalCasket} />
                                     )}
                                     <div className="text-[10px] font-semibold text-muted-foreground uppercase tracking-wider mb-1 mt-3">
-                                      Upgraded Casket
+                                      Current Casket
                                     </div>
-                                    {upgradedCasket && (
-                                      <CasketCard casket={upgradedCasket} />
+                                    {carriedCasket && (
+                                      <CasketCard casket={carriedCasket} />
+                                    )}
+                                    {casketSwapUnpriced && (
+                                      <p className="text-xs text-muted-foreground">
+                                        This casket replacement did not change
+                                        the package price.
+                                      </p>
                                     )}
                                   </>
                                 ) : (
@@ -652,7 +679,7 @@ const FuneralCaseDetails = () => {
                                 )}
 
                                 {/* Package price breakdown */}
-                                {isCasketUpgraded && newPackageTotal !== null && (
+                                {casketSwapRepriced && projectedSwapTotal !== null && (
                                   <div className="rounded-lg border bg-muted/30 p-3 mb-1">
                                     <div className="flex items-center gap-2 mb-2">
                                       <RefreshCw className="h-3.5 w-3.5 text-amber-600" />
@@ -685,13 +712,13 @@ const FuneralCaseDetails = () => {
                                       </div>
                                       <div className="flex items-center justify-between">
                                         <span className="text-muted-foreground">
-                                          Plus: Upgraded Casket{" "}
-                                          {upgradedCasket?.type ?? "—"}
+                                          Plus: Current Casket{" "}
+                                          {carriedCasket?.type ?? "—"}
                                         </span>
                                         <span className="tabular-nums text-emerald-600 font-medium">
                                           +{" "}
                                           {formatCurrency(
-                                            toMoney(upgradedCasket?.price),
+                                            toMoney(carriedCasket?.price),
                                           )}
                                         </span>
                                       </div>
@@ -699,7 +726,7 @@ const FuneralCaseDetails = () => {
                                       <div className="flex items-center justify-between font-medium text-foreground">
                                         <span>Revised Package Total</span>
                                         <span className="tabular-nums">
-                                          {formatCurrency(newPackageTotal)}
+                                          {formatCurrency(projectedSwapTotal)}
                                         </span>
                                       </div>
                                     </div>
@@ -862,17 +889,31 @@ const FuneralCaseDetails = () => {
                     {casketOutOfStock && (
                         <div
                             role="alert"
-                            className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-5 text-xs leading-relaxed text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
+                            className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-5 text-xs leading-relaxed text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200"
                         >
                             <div className="flex items-start gap-2.5">
                                 <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                                 <span>
                                     Cannot approve this case: the casket linked
                                     to this case <strong>{casket?.type}</strong>
-                                    is out of stock. Add casket stock
-                                    before approving.
+                                    is out of stock.{" "}
+                                    {isAdmin && canApprove
+                                        ? "Update the casket or add stock before approving."
+                                        : "Add casket stock before approving."}
                                 </span>
                             </div>
+                            {isAdmin && canApprove && (
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={() => setUpdateCasketOpen(true)}
+                                    className="w-full gap-1.5 border-amber-300 bg-amber-100/70 text-amber-900 hover:bg-amber-100 hover:text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/40 dark:text-amber-200 dark:hover:bg-amber-950/70"
+                                >
+                                    <Box className="h-3.5 w-3.5" />
+                                    Update Casket
+                                </Button>
+                            )}
                         </div>
                     )}
 
@@ -915,6 +956,7 @@ const FuneralCaseDetails = () => {
                 onOpenChange={setApproveOpen}
                 caseNumber={funeralCase.case_number}
                 loading={approving}
+                isFullyPaid={isFullyPaid}
                 requiresCremationExpense={
                     funeralCase.interment_type === "cremation" &&
                     !funeralCase.client_package?.service_package
@@ -931,6 +973,13 @@ const FuneralCaseDetails = () => {
                 onOpenChange={setEditOpen}
                 funeralCase={funeralCase}
                 profile={profile}
+                onSaved={handleSaved}
+            />
+
+            <UpdateCaseCasketDialog
+                open={updateCasketOpen}
+                onOpenChange={setUpdateCasketOpen}
+                funeralCase={funeralCase}
                 onSaved={handleSaved}
             />
         </div>

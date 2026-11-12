@@ -131,7 +131,9 @@ export interface CreateFuneralCaseRequest {
   occupation?: string | null
   name_of_father?: string | null
   mother_maid_name?: string | null
+  informant_name?: string | null
   relationship?: string | null
+  phone_number?: string | null
 
   // Funeral Case — optional; the wake board schedules all of it later
   address?: string | null
@@ -161,6 +163,15 @@ export interface CreateFuneralCaseRequest {
    * plan holder status then becomes "deceased".
    */
   is_plan_holder?: boolean
+}
+
+/**
+ * Replacement of a pending case's casket when the linked casket has run
+ * out of stock. The package keeps its price — this is a stock fix, not a
+ * paid upgrade.
+ */
+export interface UpdateCaseCasketPayload {
+  casket_id: number
 }
 
 /* ============================================================

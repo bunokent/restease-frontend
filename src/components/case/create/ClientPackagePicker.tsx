@@ -20,8 +20,17 @@ import type { Beneficiary, Client, ClientPackage } from "@/types/plan.type"
 import type { CasketOption } from "@/types/manufacturing.type"
 import NewPackageForm, { type NewPackageValue } from "./NewPackageForm"
 
-/** A synthetic Beneficiary built from the plan holder (client) */
-export type BeneficiaryOption = Beneficiary & { isPlanHolder?: boolean }
+/**
+ * A synthetic Beneficiary built from the plan holder (client).
+ *
+ * Real beneficiaries carry their numeric id; the plan holder row carries
+ * the `plan_holder_<client-uuid>` sentinel so the ring in the picker can
+ * match it without colliding with a real id.
+ */
+export type BeneficiaryOption = Omit<Beneficiary, "id"> & {
+  id: number | string
+  isPlanHolder?: boolean
+}
 
 /** API prices may arrive as "12,000.00" — read them as numbers. */
 const toNumber = (value: unknown): number => {
@@ -75,7 +84,7 @@ interface Props {
   /** The deceased on the retrieval record, used for the hint. */
   deceasedName?: string | null
 
-  selectedBeneficiaryId?: number | null
+  selectedBeneficiaryId?: number | string | null
   errors?: Record<string, string>
 }
 
@@ -146,10 +155,14 @@ const ClientPackagePicker = ({
       ?.map((d) => d.beneficiary)
       .filter((b): b is Beneficiary => !!b && b.status === "active") ?? []
 
-  /* Always include the plan holder as a selectable option */
-  const planHolderAsBeneficiary: BeneficiaryOption | null = client
-    ? {
-        id: -client.id,
+  /* Include the plan holder as a selectable option — unless deceased.
+   * A deceased plan holder must not appear here, otherwise they could be
+   * picked as the deceased on a new case and create a duplicate deceased
+   * profile record. */
+  const planHolderAsBeneficiary: BeneficiaryOption | null =
+    client && client.status !== "deceased"
+      ? {
+        id: `plan_holder_${client.id}`,
         name:
           [client.l_name ?? "", client.f_name ?? "", client.m_name ?? ""]
 

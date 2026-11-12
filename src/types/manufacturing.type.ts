@@ -170,4 +170,6 @@ export interface CasketOption {
   color: string
   size: string
   price: number
+  /** Pieces on hand; 0 (or less) means out of stock. */
+  stock: number
 }

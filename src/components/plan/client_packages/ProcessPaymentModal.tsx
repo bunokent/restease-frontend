@@ -1,5 +1,15 @@
 import { useState, useEffect, useMemo, useCallback } from "react"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -124,6 +134,7 @@ const ProcessPaymentModal = ({
   const [success, setSuccess] = useState(false)
   const [pendingInvoice, setPendingInvoice] = useState<PaymentInvoice | null>(null)
   const [showInvoices, setShowInvoices] = useState(false)
+  const [showConfirm, setShowConfirm] = useState(false)
 
   const pkgDetail = selectedPackage?.details?.[0]
   const packageStatus = (selectedPackage?.status || '').toLowerCase()
@@ -296,10 +307,19 @@ const ProcessPaymentModal = ({
       return
     }
 
+    // Validation passed — show confirmation modal with the amount before processing.
+    setShowConfirm(true)
+  }
+
+  const handleConfirmPayment = async () => {
+    if (!pendingInvoice) return
+
+    setShowConfirm(false)
     setIsLoading(true)
     setError(null)
 
     try {
+      const amountPaid = parseFloat(formData.amount_paid)
       const paymentData: ProcessPaymentRequest = {
         amount_paid: amountPaid,
         payment_method: formData.payment_method,
@@ -348,6 +368,7 @@ const ProcessPaymentModal = ({
 
 
   return (
+    <>
     <Dialog open={open} onOpenChange={handleClose}>
       <DialogContent className="max-w-2xl! max-h-[90vh] overflow-y-auto">
         <DialogHeader>
@@ -707,6 +728,31 @@ const ProcessPaymentModal = ({
         </div>
       </DialogContent>
     </Dialog>
+
+    {/* Confirmation modal — shows the amount before processing the payment */}
+    <AlertDialog open={showConfirm} onOpenChange={setShowConfirm}>
+      <AlertDialogContent className="max-w-sm!">
+        <AlertDialogHeader>
+          <AlertDialogTitle>Confirm Payment</AlertDialogTitle>
+          <AlertDialogDescription>
+            You are about to process a payment of{' '}
+            <span className="font-semibold tabular-nums">
+              ₱{parseFloat(formData.amount_paid).toFixed(2)}
+            </span>{' '}
+            for <span className="font-medium">{selectedPackage?.service_package?.name}</span>.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        <AlertDialogFooter className="gap-2">
+          <AlertDialogCancel onClick={() => setShowConfirm(false)}>
+            Cancel
+          </AlertDialogCancel>
+          <AlertDialogAction onClick={handleConfirmPayment}>
+            Confirm Payment
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+    </>
   )
 }
 

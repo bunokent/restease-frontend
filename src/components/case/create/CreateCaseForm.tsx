@@ -206,7 +206,7 @@ const CreateCaseForm = ({
 
   /* ---------- Who the deceased is ---------- */
   const [selectedBeneficiaryId, setSelectedBeneficiaryId] = useState<
-    number | null
+    string | number | null
   >(null)
   /** The picked beneficiary — kept so its identity can be compared. */
   const [selectedBeneficiary, setSelectedBeneficiary] =
@@ -529,6 +529,8 @@ const CreateCaseForm = ({
       name_of_father: p?.name_of_father ?? "",
       mother_maid_name: p?.mother_maid_name ?? "",
       relationship: p?.relationship ?? "",
+      informant_name: p?.informant_name ?? "",
+      phone_number: p?.phone_number ?? "",
     }))
   }
 
@@ -569,6 +571,12 @@ const CreateCaseForm = ({
     if (!form.l_name?.trim()) next.l_name = "Last name is required"
     if (!form.sex) next.sex = "Sex is required"
 
+    // Informant name is required when the deceased is the plan holder —
+    // the client fallback would be the deceased themselves.
+    if (isPlanHolderDeceased && !form.informant_name?.trim()) {
+      next.informant_name = "Informant name is required"
+    }
+
     // The linked person has to be the deceased on the retrieval record.
     if (identityError && !next[identityError.field]) {
       next[identityError.field] = identityError.message
@@ -582,33 +590,54 @@ const CreateCaseForm = ({
   const handleBeneficiarySelect = (b: BeneficiaryOption) => {
     const isPlanHolder = Boolean(b.isPlanHolder)
 
-    // Only track an ID for real beneficiaries — not the synthetic plan holder
-    setSelectedBeneficiaryId(isPlanHolder ? null : b.id)
-    setSelectedBeneficiary(isPlanHolder ? null : b)
+    // Track the picked person's id so the ring shows in the picker — real
+    // beneficiaries carry their numeric id, the synthetic plan holder the
+    // `plan_holder_<client-uuid>` sentinel. Only a numeric id is sent to
+    // the API as beneficiary_id.
+    setSelectedBeneficiaryId(b.id)
+    setSelectedBeneficiary(b)
     setManualPlanHolder(isPlanHolder)
 
     setForm((prev) => {
-      const relationship = isPlanHolder
-        ? "Plan Holder"
-        : b.beneficiary_relationship || prev.relationship
-
-      // A retrieval record owns the deceased's details — the person
-      // only contributes the relationship to the client.
+      // A retrieval record owns the deceased's details — the person only
+      // links the case, it does not seed the profile. The informant block
+      // starts blank when the plan holder is the deceased: it is editable
+      // (and required) then, and the client cannot be their own informant.
       if (retrievalRecord) {
-        return { ...prev, relationship }
+        return isPlanHolder
+          ? { ...prev, informant_name: "", phone_number: "", relationship: "" }
+          : prev
       }
 
       // Filed without a retrieval record: the picked person is the
       // deceased, so seed the profile with what the package knows.
       const parts = parseInlineName(b.name)
-      return {
+      const next: CreateFuneralCaseRequest = {
         ...prev,
         f_name: parts.f_name ?? "",
         m_name: parts.m_name ?? "",
         l_name: parts.l_name ?? "",
         dob: b.beneficiary_birthdate || prev.dob,
-        relationship,
       }
+
+      if (isPlanHolder) {
+        // The plan holder is the deceased — leave the informant block
+        // blank for the user to fill in (the name is required).
+        next.informant_name = ""
+        next.phone_number = ""
+        next.relationship = ""
+      } else if (activeClient) {
+        // The plan holder (client) arranges the funeral, so their details
+        // are the informant's. The relationship is not pre-filled.
+        next.informant_name =
+          [activeClient.f_name, activeClient.m_name, activeClient.l_name]
+            .filter(Boolean)
+            .join(" ") || prev.informant_name
+        next.phone_number =
+          activeClient.contact_number ?? prev.phone_number
+      }
+
+      return next
     })
 
     // The auto-filled fields are no longer missing.
@@ -636,7 +665,14 @@ const CreateCaseForm = ({
     if (checked) {
       setSelectedBeneficiaryId(null)
       setSelectedBeneficiary(null)
-      setForm((prev) => ({ ...prev, relationship: "Plan Holder" }))
+      // The deceased is the plan holder — the informant block cannot
+      // default to the client, so it starts blank (name required).
+      setForm((prev) => ({
+        ...prev,
+        informant_name: "",
+        phone_number: "",
+        relationship: "",
+      }))
     }
   }
 
@@ -666,6 +702,11 @@ const CreateCaseForm = ({
         name_of_father: form.name_of_father?.trim() || null,
         mother_maid_name: form.mother_maid_name?.trim() || null,
         relationship: form.relationship?.trim() || null,
+        // The informant block: when the deceased is the plan holder the
+        // client fallback would be the deceased themselves, so whatever
+        // the user typed here is what has to be stored.
+        informant_name: form.informant_name?.trim() || null,
+        phone_number: form.phone_number?.trim() || null,
         interment_type: form.interment_type ?? null,
 
         // The wake is scheduled from the wake board afterwards, so the
@@ -699,8 +740,12 @@ const CreateCaseForm = ({
             }
           : {}),
 
-        // beneficiary (only when an existing package is used)
-        ...(selectedBeneficiaryId && !hasNewPackage
+        // beneficiary (only when an existing package is used) — only real
+        // beneficiaries carry their numeric id; the plan holder uses the
+        // `plan_holder_<uuid>` sentinel and is tracked via is_plan_holder.
+        ...(typeof selectedBeneficiaryId === "number" &&
+        selectedBeneficiaryId > 0 &&
+        !hasNewPackage
           ? { beneficiary_id: selectedBeneficiaryId }
           : {}),
 
@@ -942,6 +987,7 @@ const CreateCaseForm = ({
                   onChange={setField}
                   errors={errors}
                   locked={Boolean(retrievalRecord)}
+                  isPlanHolderDeceased={isPlanHolderDeceased}
                 />
             </div>
           </section>

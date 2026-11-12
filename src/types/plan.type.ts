@@ -151,6 +151,19 @@ export interface PaymentInvoice {
 }
 
 // ============ CLIENT REQUEST TYPES ============
+export type PaymentMethod = 'gcash' | 'credit_card' | 'cash' | 'bank_transfer'
+
+/**
+ * The first payment is collected when a package is enrolled. The backend
+ * computes the amount (full price for one-time, one month for monthly) and
+ * stamps the payment start date as today.
+ */
+export interface InitialPaymentRequest {
+    payment_method: PaymentMethod;
+    reference_number?: string | null;
+    notes?: string | null;
+}
+
 export interface CreateClientRequest {
     // Client
     f_name: string;
@@ -167,7 +180,9 @@ export interface CreateClientRequest {
     service_package_id: number;
     installment_term: number | null;
     payment_frequency: 'monthly' | 'one_time_payment';
-    payment_start_date: string;
+
+    // Collected upon enrollment; payment start date is set to today by the API
+    initial_payment: InitialPaymentRequest;
 
     // Beneficiary
     beneficiary: {
@@ -181,7 +196,9 @@ export interface AddPackageRequest {
     service_package_id: number;
     installment_term: number | null;
     payment_frequency: 'monthly' | 'one_time_payment';
-    payment_start_date: string;
+
+    // Collected upon enrollment; payment start date is set to today by the API
+    initial_payment: InitialPaymentRequest;
 
     // Beneficiary
    beneficiary?: {
