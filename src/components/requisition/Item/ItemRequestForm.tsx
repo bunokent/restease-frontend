@@ -718,8 +718,14 @@ export default function RequestForm({ onSuccess }: Props) {
         }
     }
 
+    /* Dropdown choices exclude wake items: those are dispatched through
+       wake equipment, not requested through item requests. The unfiltered
+       list is still kept for the duplicate-name guard below. */
     const availableItems = () =>
-        items.filter((item) => item.id !== "others" && item.id !== "");
+        items.filter(
+            (item) =>
+                item.id !== "others" && item.id !== "" && !item.is_wake_item
+        );
 
     const getUsedItemDetailIds = (currentItemId: string) => {
         const used = new Set<string>();

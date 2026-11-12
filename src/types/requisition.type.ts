@@ -6,6 +6,8 @@ import type { FuneralCase } from "@/types/case.type";
 export interface Item {
     id: string;
     name: string;
+    /** Wake items are dispatched via wake equipment, not item requests. */
+    is_wake_item?: boolean;
 }
 
 export interface ItemDetail {
