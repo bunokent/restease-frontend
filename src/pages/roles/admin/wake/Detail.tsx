@@ -17,6 +17,8 @@ import {
   ArrowLeft,
   Box,
   CalendarDays,
+  ChevronDown,
+  ChevronUp,
   Church,
   Clock,
   Flame,
@@ -214,6 +216,7 @@ const WakeScheduleDetail = () => {
   const [showEditInternment, setShowEditInternment] = React.useState(false)
   const [showAssignInterment, setShowAssignInterment] = React.useState(false)
   const [showCompletionPhoto, setShowCompletionPhoto] = React.useState(false)
+  const [showAssignmentHistory, setShowAssignmentHistory] = React.useState(false)
 
   const load = React.useCallback(async () => {
     if (!id) return
@@ -455,7 +458,13 @@ const WakeScheduleDetail = () => {
                       onClick={() => setShowAssignInterment(true)}
                       disabled={
                         !!funeralCase.interment_assignment &&
-                        funeralCase.interment_assignment.status !== "assigned"
+                        ![
+                          "assigned",
+                          "refused",
+                          "failed",
+                        ].includes(
+                          funeralCase.interment_assignment.status
+                        )
                       }
                     >
                       <Truck className="h-3.5 w-3.5" />
@@ -469,7 +478,10 @@ const WakeScheduleDetail = () => {
               />
             </CardHeader>
             <CardContent className="px-5">
-              {funeralCase.interment_assignment ? (
+              {funeralCase.interment_assignment &&
+              ["assigned", "picked_up", "in_transit", "completed"].includes(
+                funeralCase.interment_assignment.status
+              ) ? (
                 <div className="space-y-3">
                   <div className="grid gap-3 sm:grid-cols-2">
                     <div className="flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-2">
@@ -551,6 +563,77 @@ const WakeScheduleDetail = () => {
                 </p>
               )}
             </CardContent>
+          </Card>
+
+          {/* Assignment History */}
+          <Card>
+            <CardHeader
+              className="cursor-pointer select-none"
+              onClick={() => setShowAssignmentHistory((prev) => !prev)}
+            >
+              <div className="flex items-center justify-between w-full">
+                <SectionTitle icon={Clock} title="Assignment History" />
+                {showAssignmentHistory ? (
+                  <ChevronUp className="h-4 w-4 text-muted-foreground" />
+                ) : (
+                  <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                )}
+              </div>
+            </CardHeader>
+            {showAssignmentHistory && funeralCase.interment_assignments && (
+              <CardContent className="px-5 py-4">
+                {funeralCase.interment_assignments.length === 0 ? (
+                  <p className="text-sm text-muted-foreground">
+                    No assignment history yet.
+                  </p>
+                ) : (
+                  <div className="space-y-3">
+                    {funeralCase.interment_assignments.map((a) => (
+                      <div
+                        key={a.id}
+                        className="rounded-lg border bg-muted/40 p-3"
+                      >
+                        <div className="flex items-center justify-between mb-1">
+                          <div className="flex items-center gap-2">
+                            <Truck
+                              className="h-3.5 w-3.5 shrink-0 text-blue-600"
+                            />
+                            <span className="text-sm font-medium">
+                              {a.driver?.name ?? "—"}
+                            </span>
+                          </div>
+                          <Badge
+                            variant={
+                              a.status === "completed"
+                                ? "default"
+                                : a.status === "failed" ||
+                                  a.status === "refused"
+                                ? "destructive"
+                                : "outline"
+                            }
+                            className="text-xs"
+                          >
+                            {a.status.charAt(0).toUpperCase() +
+                              a.status.slice(1).replace(/_/g, " ")}
+                          </Badge>
+                        </div>
+                        {a.failure_reason && (
+                          <div className="text-xs text-muted-foreground">
+                            {a.failure_reason}
+                          </div>
+                        )}
+                        <div className="flex items-center gap-2 text-xs text-muted-foreground mt-1">
+                          <Clock className="h-3 w-3 shrink-0" />
+                          <span>
+                            {formatDateTime(a.assigned_at)}
+                          </span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </CardContent>
+            )}
           </Card>
 
           {/* Deceased */}
