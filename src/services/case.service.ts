@@ -16,6 +16,8 @@ import type {
   AssignIntermentPayload,
   CompleteIntermentPayload,
   FailIntermentPayload,
+  RefuseIntermentPayload,
+  ReassignIntermentPayload,
   Vehicle,
   VehicleListResponse,
   VehicleResponse,
@@ -513,6 +515,42 @@ export const failInterment = async (
   try {
     const response = await api.post(
       `/api/driver/interment-assignments/${id}/fail`,
+      payload
+    )
+    return response.data.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+/**
+ * POST /driver/interment-assignments/{id}/refuse — assigned → refused.
+ */
+export const refuseInterment = async (
+  id: string,
+  payload: RefuseIntermentPayload
+): Promise<IntermentAssignment> => {
+  try {
+    const response = await api.post(
+      `/api/driver/interment-assignments/${id}/refuse`,
+      payload
+    )
+    return response.data.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+/**
+ * POST /driver/interment-assignments/{id}/reassign — request re-assignment.
+ */
+export const reassignInterment = async (
+  id: string,
+  payload: ReassignIntermentPayload
+): Promise<IntermentAssignment> => {
+  try {
+    const response = await api.post(
+      `/api/driver/interment-assignments/${id}/reassign`,
       payload
     )
     return response.data.data

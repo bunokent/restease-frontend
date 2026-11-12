@@ -373,6 +373,14 @@ export interface FailIntermentPayload {
   failure_reason: string
 }
 
+export interface RefuseIntermentPayload {
+  refusal_reason: string
+}
+
+export interface ReassignIntermentPayload {
+  reassign_reason?: string | null
+}
+
 /**
  *  =============== VEHICLE ======================= 
  */

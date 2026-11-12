@@ -22,6 +22,8 @@ export type NotificationType =
   | "request_item_declined"
   | "request_item_changed"
   | "transport_dispatched"
+  | "interment_refused"
+  | "interment_reassignment_requested"
 
 export interface AppNotification {
   id: string
