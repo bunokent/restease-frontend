@@ -66,6 +66,7 @@ const Index = () => {
   const [searchParams] = useSearchParams()
 
   const activeStatus = searchParams.get("status") ?? "pending"
+  const poSearchParam = searchParams.get("search") ?? ""
 
   const [openPO, setOpenPO] = useState<boolean>(false)
   const [openBulkPO, setOpenBulkPO] = useState<boolean>(false)
@@ -97,6 +98,8 @@ const Index = () => {
     const params = new URLSearchParams(searchParams)
     params.set("status", status)
     params.delete("page") // reset to page 1 when status changes
+    // Reset the search when switching tabs so the full list shows per status.
+    params.delete("search")
     navigate(`?${params.toString()}`)
   }
 
@@ -104,6 +107,21 @@ const Index = () => {
     const params = new URLSearchParams(searchParams)
     params.set("page", String(page))
     navigate(`?${params.toString()}`)
+  }
+
+  const handleSearch = (term: string) => {
+    const params = new URLSearchParams(searchParams)
+
+    if (term) {
+      params.set("search", term)
+    } else {
+      params.delete("search")
+    }
+
+    // Reset to page 1 on every new search.
+    params.delete("page")
+
+    navigate(`?${params.toString()}`, { replace: true })
   }
 
   const activeYear = searchParams.get("year") ?? "all"
@@ -258,6 +276,8 @@ const Index = () => {
       <PurchaseOrderTable
         purchaseOrders={data}
         onPageChange={handlePageChange}
+        onSearch={handleSearch}
+        initialSearch={poSearchParam}
       />
 
       <SelectPRDialog
