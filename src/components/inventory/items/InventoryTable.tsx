@@ -15,7 +15,17 @@ import {
   CardTitle,
 } from "@/components/ui/card.tsx"
 import { Input } from "@/components/ui/input.tsx"
-import { Package, Eye, Pencil, Edit, Search, X } from "lucide-react"
+import {
+  Package,
+  Eye,
+  Pencil,
+  Edit,
+  Search,
+  X,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpDown,
+} from "lucide-react"
 import type { ItemDetailPagination } from "@/types/inventory.type.ts"
 import { AxiosError } from "axios"
 import { toast } from "sonner"
@@ -39,6 +49,7 @@ export function InventoryTable({
   setOpenAdjust,
   setOpenUpdate,
   onSearch,
+  onSort,
   initialSearch = "",
 }: {
   items: ItemDetailPagination
@@ -47,10 +58,14 @@ export function InventoryTable({
   setOpenAdjust: React.Dispatch<SetStateAction<boolean>>
   setOpenUpdate: React.Dispatch<SetStateAction<boolean>>
   onSearch?: (term: string) => void
+  onSort?: (field: string) => void
   initialSearch?: string
 }) {
   const [searchParams] = useSearchParams()
   const { data } = items
+
+  const sort = searchParams.get("sort") ?? ""
+  const dir = searchParams.get("dir") ?? ""
 
   const [page, setPage] = useState<number>(
     Number(searchParams.get("page") || 1)
@@ -149,6 +164,21 @@ export function InventoryTable({
       params.set("search", searchVal)
     }
 
+    const sortVal = searchParams.get("sort")
+    if (sortVal) {
+      params.set("sort", sortVal)
+    }
+
+    const dirVal = searchParams.get("dir")
+    if (dirVal) {
+      params.set("dir", dirVal)
+    }
+
+    const wakeVal = searchParams.get("wake")
+    if (wakeVal) {
+      params.set("wake", wakeVal)
+    }
+
     const query = params.toString()
     return query ? `?${query}` : ""
   }
@@ -231,11 +261,14 @@ export function InventoryTable({
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50 hover:bg-muted/50">
-                <TableHead className="pl-6">
-                  <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                    Item Name
-                  </span>
-                </TableHead>
+                <SortableHead
+                  label="Item Name"
+                  field="name"
+                  className="pl-6"
+                  sort={sort}
+                  dir={dir}
+                  onSort={onSort}
+                />
                 <TableHead>
                   <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                     Item Number
@@ -246,16 +279,21 @@ export function InventoryTable({
                     Unit
                   </span>
                 </TableHead>
-                <TableHead>
-                  <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                    Description
-                  </span>
-                </TableHead>
-                <TableHead className="text-center">
-                  <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                    Stock
-                  </span>
-                </TableHead>
+                <SortableHead
+                  label="Description"
+                  field="description"
+                  sort={sort}
+                  dir={dir}
+                  onSort={onSort}
+                />
+                <SortableHead
+                  label="Stock"
+                  field="stock"
+                  className="text-center"
+                  sort={sort}
+                  dir={dir}
+                  onSort={onSort}
+                />
                 <TableHead className="pr-6 text-right">
                   <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                     Actions
@@ -437,5 +475,48 @@ export function InventoryTable({
         )}
       </Card>
     </div>
+  )
+}
+
+function SortableHead({
+  label,
+  field,
+  sort,
+  dir,
+  onSort,
+  className,
+}: {
+  label: string
+  field: string
+  sort: string
+  dir: string
+  onSort?: (field: string) => void
+  className?: string
+}) {
+  const active = sort === field
+
+  return (
+    <TableHead className={className}>
+      <button
+        type="button"
+        onClick={() => onSort?.(field)}
+        title={`Sort by ${label.toLowerCase()}`}
+        className={cn(
+          "inline-flex cursor-pointer items-center gap-1 text-xs font-medium tracking-wider uppercase transition-colors hover:text-foreground",
+          active ? "text-foreground" : "text-muted-foreground"
+        )}
+      >
+        {label}
+        {active ? (
+          dir === "asc" ? (
+            <ArrowUp className="h-3.5 w-3.5" />
+          ) : (
+            <ArrowDown className="h-3.5 w-3.5" />
+          )
+        ) : (
+          <ArrowUpDown className="h-3.5 w-3.5 opacity-40" />
+        )}
+      </button>
+    </TableHead>
   )
 }

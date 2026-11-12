@@ -15,7 +15,16 @@ import {
   CardTitle,
 } from "@/components/ui/card.tsx"
 import { Input } from "@/components/ui/input.tsx"
-import { Boxes, Eye, RefreshCw, Search, X } from "lucide-react"
+import {
+  Boxes,
+  Eye,
+  RefreshCw,
+  Search,
+  X,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpDown,
+} from "lucide-react"
 import type { Casket, CasketPagination } from "@/types/inventory.type.ts"
 import { AxiosError } from "axios"
 import { toast } from "sonner"
@@ -31,19 +40,31 @@ import React, {
 import { Link, useSearchParams } from "react-router-dom"
 import { cn } from "@/lib/utils"
 
+/** Build the public URL for a stored casket image path. */
+function getImageUrl(path: string | null | undefined): string | null {
+  if (!path) return null
+  const backendUrl = import.meta.env.VITE_API_URL || "http://localhost:8000"
+  return `${backendUrl}/storage/${path}`
+}
+
 export function CasketInventoryTable({
   caskets,
   setCaskets,
   onSearch,
+  onSort,
   initialSearch = "",
 }: {
   caskets: CasketPagination
   setCaskets: React.Dispatch<SetStateAction<CasketPagination>>
   onSearch?: (term: string) => void
+  onSort?: (field: string) => void
   initialSearch?: string
 }) {
   const [searchParams] = useSearchParams()
   const { data } = caskets
+
+  const sort = searchParams.get("sort") ?? ""
+  const dir = searchParams.get("dir") ?? ""
 
   const [page, setPage] = useState<number>(
     Number(searchParams.get("page") || 1)
@@ -145,7 +166,13 @@ export function CasketInventoryTable({
 
   async function fetchCasketsWithFilters(pageNum: number) {
     try {
-      const response = await fetchCaskets(search.trim(), pageNum)
+      const response = await fetchCaskets({
+        search: searchParams.get("search") ?? "",
+        page: pageNum,
+        sort: searchParams.get("sort") ?? "",
+        dir: searchParams.get("dir") ?? "",
+        kind: searchParams.get("kind") ?? "",
+      })
       setCaskets(response.data)
     } catch (error) {
       const axiosError = error as AxiosError
@@ -222,11 +249,14 @@ export function CasketInventoryTable({
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/50 hover:bg-muted/50">
-                <TableHead className="pl-6">
-                  <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                    Type
-                  </span>
-                </TableHead>
+                <SortableHead
+                  label="Type"
+                  field="type"
+                  className="pl-6"
+                  sort={sort}
+                  dir={dir}
+                  onSort={onSort}
+                />
                 <TableHead>
                   <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                     Color
@@ -237,11 +267,14 @@ export function CasketInventoryTable({
                     Size
                   </span>
                 </TableHead>
-                <TableHead className="text-center">
-                  <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
-                    Stock
-                  </span>
-                </TableHead>
+                <SortableHead
+                  label="Stock"
+                  field="stock"
+                  className="text-center"
+                  sort={sort}
+                  dir={dir}
+                  onSort={onSort}
+                />
                 <TableHead className="pr-6 text-right">
                   <span className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
                     Actions
@@ -277,6 +310,10 @@ export function CasketInventoryTable({
                 data.map((casket) => {
                   const stockNum = Number(casket.stock)
                   const ropNum = getReorderPoint(casket)
+                  // Show only the first image (if the casket has any).
+                  const imageUrl = getImageUrl(
+                    casket.image_paths?.[0] ?? casket.image_path ?? null
+                  )
 
                   return (
                     <TableRow
@@ -285,8 +322,19 @@ export function CasketInventoryTable({
                     >
                       <TableCell className="pl-6">
                         <div className="flex items-center gap-3">
-                          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
-                            <Boxes className="h-4 w-4" />
+                          <div className="h-9 w-9 shrink-0 overflow-hidden rounded-lg border bg-muted">
+                            {imageUrl ? (
+                              <img
+                                src={imageUrl}
+                                alt={casket.type || "Casket"}
+                                loading="lazy"
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <div className="flex h-full w-full items-center justify-center text-muted-foreground transition-colors group-hover:bg-primary/10 group-hover:text-primary">
+                                <Boxes className="h-4 w-4" />
+                              </div>
+                            )}
                           </div>
                           <Badge
                             variant={getTypeBadgeVariant(casket.type || "")}
@@ -400,5 +448,48 @@ export function CasketInventoryTable({
         currentCasket={selectedCasket}
       />
     </div>
+  )
+}
+
+function SortableHead({
+  label,
+  field,
+  sort,
+  dir,
+  onSort,
+  className,
+}: {
+  label: string
+  field: string
+  sort: string
+  dir: string
+  onSort?: (field: string) => void
+  className?: string
+}) {
+  const active = sort === field
+
+  return (
+    <TableHead className={className}>
+      <button
+        type="button"
+        onClick={() => onSort?.(field)}
+        title={`Sort by ${label.toLowerCase()}`}
+        className={cn(
+          "inline-flex cursor-pointer items-center gap-1 text-xs font-medium tracking-wider uppercase transition-colors hover:text-foreground",
+          active ? "text-foreground" : "text-muted-foreground"
+        )}
+      >
+        {label}
+        {active ? (
+          dir === "asc" ? (
+            <ArrowUp className="h-3.5 w-3.5" />
+          ) : (
+            <ArrowDown className="h-3.5 w-3.5" />
+          )
+        ) : (
+          <ArrowUpDown className="h-3.5 w-3.5 opacity-40" />
+        )}
+      </button>
+    </TableHead>
   )
 }

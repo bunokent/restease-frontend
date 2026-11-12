@@ -24,6 +24,13 @@ import {
   PackageSearch,
   ShoppingCart,
 } from "lucide-react"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 import { cn } from "@/lib/utils"
 import { useAuth } from "@/contexts/AuthContext"
 
@@ -31,16 +38,18 @@ import { useAuth } from "@/contexts/AuthContext"
 export const inventoryItemsLoader = async ({ request }: LoaderFunctionArgs) => {
   try {
     const url = new URL(request.url)
-    const page = url.searchParams.get("page") ?? 1
+    const page = url.searchParams.get("page") ?? "1"
     const search = url.searchParams.get("search") ?? ""
-    const nameDir = url.searchParams.get("sort-name") ?? "asc"
-    const descriptionDir = url.searchParams.get("sort-description") ?? "asc"
+    const sort = url.searchParams.get("sort") ?? ""
+    const dir = url.searchParams.get("dir") ?? ""
+    const wake = url.searchParams.get("wake") ?? ""
 
     const params = new URLSearchParams()
-    params.set("page", String(page))
-    params.set("sort-name", nameDir)
-    params.set("sort-description", descriptionDir)
+    params.set("page", page)
     if (search) params.set("search", search)
+    if (sort) params.set("sort", sort)
+    if (dir) params.set("dir", dir)
+    if (wake) params.set("wake", wake)
 
     const response = await fetchItems(`?${params.toString()}`)
 
@@ -80,6 +89,41 @@ const Index = () => {
     // Reset to page 1 on every new search
     params.delete("page")
 
+    navigate(`?${params.toString()}`, { replace: true })
+  }
+
+  const wake = searchParams.get("wake") ?? "all"
+
+  const handleWakeChange = (value: string | null) => {
+    const params = new URLSearchParams(searchParams)
+
+    if (!value || value === "all") {
+      params.delete("wake")
+    } else {
+      params.set("wake", value)
+    }
+
+    params.delete("page")
+    navigate(`?${params.toString()}`, { replace: true })
+  }
+
+  // Cycle a column: ascending -> descending -> default (stock-first).
+  const handleSort = (field: string) => {
+    const params = new URLSearchParams(searchParams)
+    const currentSort = params.get("sort")
+    const currentDir = params.get("dir") ?? "asc"
+
+    if (currentSort !== field) {
+      params.set("sort", field)
+      params.set("dir", "asc")
+    } else if (currentDir === "asc") {
+      params.set("dir", "desc")
+    } else {
+      params.delete("sort")
+      params.delete("dir")
+    }
+
+    params.delete("page")
     navigate(`?${params.toString()}`, { replace: true })
   }
 
@@ -228,6 +272,30 @@ const Index = () => {
         </p>
       </div>
 
+      {/* Filters (outside the table, right-aligned) */}
+      <div className="mb-4 flex flex-wrap items-center justify-end gap-2">
+        <span className="text-xs font-medium text-muted-foreground">Item type</span>
+        <Select value={wake} onValueChange={handleWakeChange}>
+          <SelectTrigger className="h-9 w-[170px]">
+            <SelectValue>
+              {(value) =>
+                value === "wake"
+                  ? "Wake Items"
+                  : value === "non_wake"
+                    ? "Non-Wake Items"
+                    : "All Items"
+              }
+            </SelectValue>
+          </SelectTrigger>
+
+          <SelectContent>
+            <SelectItem value="all">All Items</SelectItem>
+            <SelectItem value="wake">Wake Items</SelectItem>
+            <SelectItem value="non_wake">Non-Wake Items</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+
       <InventoryTable
         items={items}
         setItems={setItems}
@@ -235,6 +303,7 @@ const Index = () => {
         setOpenAdjust={setOpenAdjust}
         setOpenUpdate={setOpenUpdate}
         onSearch={handleSearch}
+        onSort={handleSort}
         initialSearch={searchParam}
       />
 

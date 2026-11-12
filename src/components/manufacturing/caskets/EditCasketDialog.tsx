@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from "react"
+import { useRevalidator } from "react-router-dom"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFooter } from "@/components/ui/dialog"
@@ -33,6 +34,7 @@ interface EditCasketDialogProps {
 const MAX_IMAGES = 5
 
 export function EditCasketDialog({ open, setOpen, casket, onSuccess }: EditCasketDialogProps) {
+  const revalidator = useRevalidator()
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   // Newly selected files to upload (managed by MultiImagePicker)
@@ -128,6 +130,8 @@ export function EditCasketDialog({ open, setOpen, casket, onSuccess }: EditCaske
 
       toast.success(`Casket "${form.type}" updated successfully!`)
       setOpen(false)
+      // Refresh the underlying route loaders in place instead of a full reload.
+      revalidator.revalidate()
       onSuccess?.()
     } catch (error) {
       const axiosError = error as AxiosError<{ message?: string }>
@@ -218,7 +222,7 @@ export function EditCasketDialog({ open, setOpen, casket, onSuccess }: EditCaske
             )}
 
             {/* Add new images (MultiImagePicker handles its own previews & removal) */}
-            <MultiImagePicker value={newImages} onChange={setNewImages} max={remainingSlots} />
+            <MultiImagePicker value={newImages} onChange={setNewImages} max={remainingSlots} showCamera={false} />
 
             {keptExisting.length === 0 && newImages.length === 0 && (
               <p className="text-xs text-muted-foreground mt-1">

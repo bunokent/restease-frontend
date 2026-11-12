@@ -1,17 +1,25 @@
-import { useEffect, useMemo, useRef } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { Camera, Folder, ImagePlus, X } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import {
+    ALLOWED_IMAGE_ACCEPT,
+    SUPPORTED_IMAGE_FORMATS_LABEL,
+    isSupportedImage,
+} from "@/lib/imageUpload"
 
 interface MultiImagePickerProps {
     value: File[]
     onChange: (files: File[]) => void
     /** Maximum number of images that can be selected. Defaults to 5. */
     max?: number
+    /** Show the camera capture button. Set to false for file-upload only. */
+    showCamera?: boolean
 }
 
-export function MultiImagePicker({ value, onChange, max = 5 }: MultiImagePickerProps) {
+export function MultiImagePicker({ value, onChange, max = 5, showCamera = true }: MultiImagePickerProps) {
     const cameraInputRef = useRef<HTMLInputElement>(null)
     const fileInputRef = useRef<HTMLInputElement>(null)
+    const [error, setError] = useState<string | null>(null)
 
     const previews = useMemo(
         () => value.map((file) => ({ url: URL.createObjectURL(file) })),
@@ -28,16 +36,29 @@ export function MultiImagePicker({ value, onChange, max = 5 }: MultiImagePickerP
     function addFiles(files: FileList | null) {
         if (!files?.length) return
 
+        const rejected: string[] = []
         const next = [...value]
+
         for (const file of Array.from(files)) {
             if (next.length >= max) break
-            if (!file.type.startsWith("image/")) continue
+            if (!isSupportedImage(file)) {
+                rejected.push(file.name)
+                continue
+            }
             next.push(file)
         }
+
+        setError(
+            rejected.length
+                ? `Unsupported file${rejected.length > 1 ? "s" : ""}: ${rejected.join(", ")}. Upload ${SUPPORTED_IMAGE_FORMATS_LABEL} images.`
+                : null
+        )
+
         onChange(next)
     }
 
     function removeAt(index: number) {
+        setError(null)
         onChange(value.filter((_, i) => i !== index))
     }
 
@@ -47,21 +68,23 @@ export function MultiImagePicker({ value, onChange, max = 5 }: MultiImagePickerP
 
     return (
         <div className="space-y-3">
-            <input
-                ref={cameraInputRef}
-                type="file"
-                accept="image/*,dummy/allowAndroidCamera"
-                capture="environment"
-                className="hidden"
-                onChange={(e) => {
-                    addFiles(e.target.files)
-                    resetInput(e.target)
-                }}
-            />
+            {showCamera && (
+                <input
+                    ref={cameraInputRef}
+                    type="file"
+                    accept={`${ALLOWED_IMAGE_ACCEPT},dummy/allowAndroidCamera`}
+                    capture="environment"
+                    className="hidden"
+                    onChange={(e) => {
+                        addFiles(e.target.files)
+                        resetInput(e.target)
+                    }}
+                />
+            )}
             <input
                 ref={fileInputRef}
                 type="file"
-                accept="image/*"
+                accept={ALLOWED_IMAGE_ACCEPT}
                 multiple
                 className="hidden"
                 onChange={(e) => {
@@ -71,15 +94,17 @@ export function MultiImagePicker({ value, onChange, max = 5 }: MultiImagePickerP
             />
 
             <div className="flex gap-2">
-                <Button
-                    type="button"
-                    variant="outline"
-                    className="flex-1"
-                    disabled={atLimit}
-                    onClick={() => cameraInputRef.current?.click()}
-                >
-                    <Camera className="mr-1.5 h-4 w-4" /> Camera
-                </Button>
+                {showCamera && (
+                    <Button
+                        type="button"
+                        variant="outline"
+                        className="flex-1"
+                        disabled={atLimit}
+                        onClick={() => cameraInputRef.current?.click()}
+                    >
+                        <Camera className="mr-1.5 h-4 w-4" /> Camera
+                    </Button>
+                )}
                 <Button
                     type="button"
                     variant="outline"
@@ -90,6 +115,10 @@ export function MultiImagePicker({ value, onChange, max = 5 }: MultiImagePickerP
                     <Folder className="mr-1.5 h-4 w-4" /> File
                 </Button>
             </div>
+
+            {error && (
+                <p className="text-xs font-medium text-destructive">{error}</p>
+            )}
 
             <p className="text-xs text-muted-foreground">
                 {value.length} of {max} images selected

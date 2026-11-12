@@ -1,4 +1,4 @@
-import React from "react"
+import React, { useState } from "react"
 import { Link, useSearchParams } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -35,6 +35,8 @@ import {
   Hash,
   AlertTriangle,
   Barcode,
+  Image as ImageIcon,
+  Maximize2,
 } from "lucide-react"
 import type { ItemDetail } from "@/types/purchasing.type.ts"
 import { format } from "date-fns"
@@ -42,7 +44,15 @@ import { useAuth } from "@/contexts/AuthContext"
 import { AdjustItemInventoryDialog } from "./AdjustItemInventoryDialog"
 import UpdateItemInventory from "./UpdateItemInventory"
 import { ItemImage } from "@/components/inventory/items/ItemImage"
+import { ImageLightbox } from "@/components/ui/imageLightbox"
 import { cn } from "@/lib/utils"
+
+/** Build the public URL for a stored item image path. */
+function getStoredItemImageUrl(path: string | null | undefined): string | null {
+  if (!path) return null
+  const backendUrl = import.meta.env.VITE_API_URL || "http://localhost:8000"
+  return `${backendUrl}/storage/${path}`
+}
 
 interface ItemDetailsInventoryProps {
   item: ItemDetail | null
@@ -62,6 +72,7 @@ export function ItemDetailsInventory({
   setOpenAdjust,
 }: ItemDetailsInventoryProps) {
   const [searchParams, setSearchParams] = useSearchParams()
+  const [lightboxOpen, setLightboxOpen] = useState(false)
 
   const currentMonth = searchParams.get("month") || "all"
   const currentYear = searchParams.get("year") || "all"
@@ -223,6 +234,7 @@ export function ItemDetailsInventory({
   const isLowStock =
     item?.rop != null && item?.stock != null && item.stock <= item.rop
   const accentColor = isLowStock ? "bg-destructive" : "bg-primary"
+  const imageUrl = getStoredItemImageUrl(item?.image)
 
   return (
     <div className="container mx-auto max-w-6xl px-4 py-8">
@@ -237,12 +249,35 @@ export function ItemDetailsInventory({
 
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="flex flex-col gap-5 sm:flex-row sm:items-start">
-            <div className="h-32 w-32 shrink-0 overflow-hidden rounded-xl border bg-muted shadow-sm sm:h-40 sm:w-40">
-              <ItemImage
-                path={item?.image}
-                alt={item?.item?.name || "Item image"}
-              />
-            </div>
+            <button
+              type="button"
+              onClick={() => imageUrl && setLightboxOpen(true)}
+              disabled={!imageUrl}
+              aria-label={imageUrl ? "View full image" : "No image available"}
+              className={cn(
+                "group relative flex h-32 w-32 shrink-0 items-center justify-center overflow-hidden rounded-xl border bg-muted shadow-sm sm:h-40 sm:w-40",
+                imageUrl ? "cursor-zoom-in" : "cursor-default"
+              )}
+            >
+              {imageUrl ? (
+                <>
+                  <ItemImage
+                    path={item?.image}
+                    alt={item?.item?.name || "Item image"}
+                  />
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-opacity group-hover:bg-black/30 group-hover:opacity-100">
+                    <Maximize2 className="h-6 w-6 text-white" />
+                  </span>
+                </>
+              ) : (
+                <span className="flex flex-col items-center justify-center text-muted-foreground/50">
+                  <ImageIcon className="mb-1 h-8 w-8" />
+                  <span className="text-[10px] font-medium uppercase">
+                    No Image
+                  </span>
+                </span>
+              )}
+            </button>
 
             <div className="space-y-3">
               <div className="flex items-center gap-2">
@@ -397,9 +432,12 @@ export function ItemDetailsInventory({
         </h2>
         <div className="flex flex-wrap items-center gap-2">
           {/* Month Select */}
+          <span className="text-xs font-medium text-muted-foreground">Month</span>
           <Select value={currentMonth} onValueChange={handleMonthChange}>
             <SelectTrigger className="h-9 w-[130px]">
-              <SelectValue placeholder="Month" />
+              <SelectValue>
+                {(value) => (value === "all" ? "All Months" : value)}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Months</SelectItem>
@@ -419,9 +457,12 @@ export function ItemDetailsInventory({
           </Select>
 
           {/* Year Select */}
+          <span className="text-xs font-medium text-muted-foreground">Year</span>
           <Select value={currentYear} onValueChange={handleYearChange}>
             <SelectTrigger className="h-9 w-[110px]">
-              <SelectValue placeholder="Year" />
+              <SelectValue>
+                {(value) => (value === "all" ? "All Years" : value)}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Years</SelectItem>
@@ -648,6 +689,15 @@ export function ItemDetailsInventory({
         open={openUpdate}
         setOpen={setOpenUpdate}
       />
+
+      {lightboxOpen && imageUrl && (
+        <ImageLightbox
+          images={[imageUrl]}
+          index={0}
+          alt={`${item?.item?.name ?? "Item"} image`}
+          onClose={() => setLightboxOpen(false)}
+        />
+      )}
     </div>
   )
 }
