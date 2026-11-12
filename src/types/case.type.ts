@@ -164,6 +164,15 @@ export interface CreateFuneralCaseRequest {
   is_plan_holder?: boolean
 }
 
+/**
+ * Replacement of a pending case's casket when the linked casket has run
+ * out of stock. The package keeps its price — this is a stock fix, not a
+ * paid upgrade.
+ */
+export interface UpdateCaseCasketPayload {
+  casket_id: number
+}
+
 /* ============================================================
  * UPDATES — admin edits made from the wake schedule detail view
  * ============================================================ */

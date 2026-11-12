@@ -4,6 +4,7 @@ import type {
   FuneralCase,
   CreateFuneralCaseRequest,
   ApproveFuneralCasePayload,
+  UpdateCaseCasketPayload,
   FuneralCaseEquipmentDispatch,
   FixedItemDetail,
   DispatchEquipmentPayload,
@@ -92,6 +93,23 @@ export const approveFuneralCase = async (
     return response.status === 200 || response.status === 201
       ? response.data
       : null
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+/**
+ * PUT /api/case/{caseId}/casket — replace the casket linked to a pending
+ * case whose current casket is out of stock. Admin only; returns the
+ * refreshed case.
+ */
+export const updateCaseCasket = async (
+  caseId: string,
+  payload: UpdateCaseCasketPayload
+): Promise<FuneralCase> => {
+  try {
+    const response = await api.put(`/api/case/${caseId}/casket`, payload)
+    return response.data.data
   } catch (error) {
     throw error as AxiosError
   }
