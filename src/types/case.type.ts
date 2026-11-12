@@ -85,6 +85,7 @@ export interface FuneralCase {
   client_package?: ClientPackage
   chapel?: Chapel | null
   interment_assignment?: IntermentAssignment | null
+  interment_assignments?: IntermentAssignment[]
 }
 
 /**
@@ -309,15 +310,16 @@ export interface ReturnEquipmentPayload {
 }
 
 /**
- *  =============== INTERMENT ASSIGNMENT ======================= 
+ *  =============== INTERMENT ASSIGNMENT =======================
  */
 
 export type IntermentAssignmentStatus =
-  | 'assigned'
-  | 'picked_up'
-  | 'in_transit'
-  | 'completed'
-  | 'failed';
+  | "assigned"
+  | "picked_up"
+  | "in_transit"
+  | "completed"
+  | "failed"
+  | "refused";
 
 export interface IntermentAssignmentDriver {
   id: string
@@ -373,15 +375,19 @@ export interface FailIntermentPayload {
   failure_reason: string
 }
 
+export interface RefuseIntermentPayload {
+  refusal_reason: string
+}
+
+export interface ReassignIntermentPayload {
+  reassign_reason?: string | null
+}
+
 /**
- *  =============== VEHICLE ======================= 
+ *  =============== VEHICLE =======================
  */
 
-export type VehicleStatus =
-  | 'available'
-  | 'in_use'
-  | 'maintenance'
-  | 'inactive';
+export type VehicleStatus = "available" | "in_use" | "maintenance" | "inactive"
 
 export interface Vehicle {
   id: string | number
@@ -425,7 +431,7 @@ export interface VehicleResponse {
 }
 
 /**
- *  =============== WAKE SCHEDULE BOARD ======================= 
+ *  =============== WAKE SCHEDULE BOARD =======================
  */
 
 export interface WakeScheduleEntry {
@@ -447,7 +453,12 @@ export interface WakeScheduleEntry {
     id: string
     status: IntermentAssignmentStatus
     driver: { id: string; name: string } | null
-    vehicle: { id: string; name: string; type: string; plate_number: string } | null
+    vehicle: {
+      id: string
+      name: string
+      type: string
+      plate_number: string
+    } | null
     picked_up_at: string | null
     completed_at: string | null
     completion_photo_path: string | null

@@ -6,6 +6,8 @@ import {
   Truck,
   CheckCircle2,
   ChevronRight,
+  X,
+  RefreshCw,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -18,6 +20,8 @@ interface Props {
   onStartTransit: (assignment: IntermentAssignment) => void
   onComplete: (assignment: IntermentAssignment) => void
   onFail: (assignment: IntermentAssignment) => void
+  onRefuse: (assignment: IntermentAssignment) => void
+  onReassign: (assignment: IntermentAssignment) => void
   onViewDetails: (assignment: IntermentAssignment) => void
 }
 
@@ -79,6 +83,8 @@ export function IntermentAssignmentCard({
   onStartTransit,
   onComplete,
   onFail,
+  onRefuse,
+  onReassign,
   onViewDetails,
 }: Props) {
   const badge = STATUS_BADGE[assignment.status] ?? STATUS_BADGE.assigned
@@ -171,18 +177,44 @@ export function IntermentAssignmentCard({
         {/* Actions per status */}
         <div className="flex flex-wrap gap-2 pt-1">
           {assignment.status === "assigned" && (
-            <Button
-              size="sm"
-              className="flex-1"
-              disabled={!canUpdate}
-              onClick={(e) => {
-                e.stopPropagation()
-                onPickUp(assignment)
-              }}
-            >
-              <Truck className="mr-1.5 h-4 w-4" />
-              Confirm Pick Up
-            </Button>
+            <>
+              <Button
+                size="sm"
+                className="flex-1"
+                disabled={!canUpdate}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onPickUp(assignment)
+                }}
+              >
+                <Truck className="mr-1.5 h-4 w-4" />
+                Confirm Pick Up
+              </Button>
+              <Button
+                size="sm"
+                variant="destructive"
+                className="flex-1"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onRefuse(assignment)
+                }}
+              >
+                <X className="mr-1.5 h-4 w-4" />
+                Refuse
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                className="flex-1"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onReassign(assignment)
+                }}
+              >
+                <RefreshCw className="mr-1.5 h-4 w-4" />
+                Re-assign
+              </Button>
+            </>
           )}
           {assignment.status === "picked_up" && (
             <Button

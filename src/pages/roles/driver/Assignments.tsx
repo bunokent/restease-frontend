@@ -2,6 +2,8 @@ import { useCallback, useEffect, useState } from "react"
 import { Inbox, LoaderPinwheel, Truck, CheckCircle2, Search } from "lucide-react"
 import { IntermentAssignmentCard } from "@/components/interment/IntermentAssignmentCard"
 import { CompleteIntermentDialog } from "@/components/interment/CompleteIntermentDialog"
+import { RefuseIntermentDialog } from "@/components/interment/RefuseIntermentDialog"
+import { ReassignIntermentDialog } from "@/components/interment/ReassignIntermentDialog"
 import { ReportIntermentDialog } from "@/components/interment/ReportIntermentDialog"
 import {
   fetchDriverAssignments,
@@ -12,7 +14,7 @@ import type { IntermentAssignment } from "@/types/case.type"
 import { IntermentAssignmentDetailsModal } from "@/components/interment/IntermentAssignmentDetailsModal"
 import { toast } from "sonner"
 
-type DialogType = "complete" | "fail" | null
+type DialogType = "complete" | "fail" | "refuse" | "reassign" | null
 type Scope = "active" | "history"
 
 const ACTIVE_STATUSES = ["assigned", "picked_up", "in_transit"] as const
@@ -95,6 +97,16 @@ export default function DriverAssignments() {
     } catch (err) {
       setError(getErrorMessage(err, "Failed to start transit."))
     }
+  }
+
+  const handleRefuse = async (assignment: IntermentAssignment) => {
+    setActiveAssignment(assignment)
+    setActiveDialog("refuse")
+  }
+
+  const handleReassign = async (assignment: IntermentAssignment) => {
+    setActiveAssignment(assignment)
+    setActiveDialog("reassign")
   }
 
   const openComplete = (assignment: IntermentAssignment) => {
@@ -257,6 +269,8 @@ export default function DriverAssignments() {
               onStartTransit={handleStartTransit}
               onComplete={openComplete}
               onFail={openFail}
+              onRefuse={handleRefuse}
+              onReassign={handleReassign}
               onViewDetails={openViewDetails}
             />
           ))}
@@ -283,6 +297,28 @@ export default function DriverAssignments() {
           closeDialog()
           await load(scope)
           toast.error("Interment marked as failed.")
+        }}
+      />
+
+      <RefuseIntermentDialog
+        open={activeDialog === "refuse"}
+        onOpenChange={(o) => !o && closeDialog()}
+        assignment={activeAssignment ?? null}
+        onSuccess={async () => {
+          closeDialog()
+          await load(scope)
+          toast.success("Assignment refused.")
+        }}
+      />
+
+      <ReassignIntermentDialog
+        open={activeDialog === "reassign"}
+        onOpenChange={(o) => !o && closeDialog()}
+        assignment={activeAssignment ?? null}
+        onSuccess={async () => {
+          closeDialog()
+          await load(scope)
+          toast.success("Re-assignment requested.")
         }}
       />
 
