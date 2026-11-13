@@ -280,9 +280,6 @@ export function PaymentBatchTable({
                         {isAdmin &&
                           batch.status !== "paid" &&
                           remaining > 0 &&
-                          !!batch.interest_start_date &&
-                          batch.late_rate_percent !== null &&
-                          batch.late_rate_percent !== undefined &&
                           onRecordPayment && (
                             <Button
                               size="sm"

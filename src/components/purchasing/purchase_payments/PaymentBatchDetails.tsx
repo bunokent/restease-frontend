@@ -124,20 +124,12 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
     total + Number(batch.late_interest_amount ?? 0) - remaining
   )
 
-  const hasTerms =
-    !!batch.interest_start_date &&
-    batch.late_rate_percent !== null &&
-    batch.late_rate_percent !== undefined
-
   // Recording a payment is administrator-only; a fully paid batch is locked.
   const isAdmin = user?.active_role === "admin"
 
-  // Payments can be recorded as soon as the batch exists (pending or partial),
-  // provided the interest terms are set.
-  const canRecordPayment =
-    isAdmin && status !== "paid" && remaining > 0 && hasTerms
-  const needsTermsForPayment =
-    isAdmin && status !== "paid" && remaining > 0 && !hasTerms
+  // Payments can be recorded as soon as the batch exists (pending or partial).
+  // Late interest is optional, so no terms are required to record a payment.
+  const canRecordPayment = isAdmin && status !== "paid" && remaining > 0
 
   const formatCurrency = (value: number) =>
     new Intl.NumberFormat("en-PH", {
@@ -225,12 +217,6 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
               </div>
             )}
 
-            {needsTermsForPayment && (
-              <p className="text-right text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                Set the interest start date &amp; late interest before recording payments.
-              </p>
-            )}
-
             <div className="flex items-center gap-3 rounded-lg border bg-background/70 px-3 py-2.5 backdrop-blur">
               <Avatar className="h-10 w-10 shrink-0 ring-2 ring-background">
                 <AvatarFallback className="bg-primary/10 text-xs font-semibold text-primary">
@@ -295,9 +281,10 @@ export function PaymentBatchDetails({ paymentBatch }: PaymentBatchDetailsProps) 
           <Stat
             label="Late Interest"
             value={
-              batch.late_rate_percent
+              batch.late_rate_percent !== null &&
+              batch.late_rate_percent !== undefined
                 ? `${Number(batch.late_rate_percent)}% / month`
-                : "—"
+                : "Not set"
             }
             icon={Percent}
           />
