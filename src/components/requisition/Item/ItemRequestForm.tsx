@@ -162,20 +162,20 @@ function ImagePicker({
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="flex-1"
+                    className={cn("flex-1", "max-sm:h-10")}
                     onClick={() => cameraInputRef.current?.click()}
                 >
-                    <Camera className="mr-1.5 h-4 w-4" />
+                    <Camera className="mr-1.5 h-4 w-4 max-sm:h-5 max-sm:w-5" />
                     Camera
                 </Button>
                 <Button
                     type="button"
                     variant="outline"
                     size="sm"
-                    className="flex-1"
+                    className={cn("flex-1", "max-sm:h-10")}
                     onClick={() => fileInputRef.current?.click()}
                 >
-                    <Folder className="mr-1.5 h-4 w-4" />
+                    <Folder className="mr-1.5 h-4 w-4 max-sm:h-5 max-sm:w-5" />
                     File
                 </Button>
             </div>
@@ -191,7 +191,7 @@ function ImagePicker({
                         type="button"
                         variant="destructive"
                         size="sm"
-                        className="absolute right-2 top-2 h-7 px-2"
+                        className="absolute right-2 top-2 h-7 px-2 max-sm:h-9 max-sm:w-8 max-sm:px-1.5 max-sm:py-1"
                         onClick={() => onChange(null)}
                     >
                         Remove
@@ -798,9 +798,11 @@ export default function RequestForm({ onSuccess }: Props) {
     return (
         <form
             onSubmit={handleSubmit}
-            className="flex h-full min-h-0 w-full flex-1 flex-col overflow-hidden"
+            className="flex min-h-0 w-full flex-1 flex-col overflow-hidden"
         >
-            <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto overscroll-contain">
+            {/* Single scrollable region: the whole dialog no longer scrolls,
+                this area does — so wheel/touch works anywhere over the content. */}
+            <div className="min-h-0 min-w-0 flex-1 space-y-4 overflow-y-auto overscroll-contain">
                 <p className="text-xs text-muted-foreground">
                     Fill out an item, add it to the list, then submit all at once.
                 </p>
@@ -838,7 +840,7 @@ export default function RequestForm({ onSuccess }: Props) {
                                 type="button"
                                 variant="ghost"
                                 size="sm"
-                                className="h-7 px-2 text-xs"
+                                className={cn("h-7 px-2 text-xs", "max-sm:h-10 max-sm:px-3")}
                                 onClick={cancelEdit}
                             >
                                 Cancel Edit
@@ -1215,23 +1217,23 @@ export default function RequestForm({ onSuccess }: Props) {
                                                 type="button"
                                                 variant="ghost"
                                                 size="icon"
-                                                className="h-7 w-7"
+                                                className="h-7 w-7 max-sm:h-10 max-sm:w-10"
                                                 onClick={() => editStaged(s.uid)}
                                                 disabled={submitting}
                                                 aria-label={`Edit item ${idx + 1}`}
                                             >
-                                                <Pencil className="h-3.5 w-3.5" />
+                                                <Pencil className="h-4 w-4 max-sm:h-5 max-sm:w-5" />
                                             </Button>
                                             <Button
                                                 type="button"
                                                 variant="ghost"
                                                 size="icon"
-                                                className="h-7 w-7 text-destructive"
+                                                className="h-7 w-7 text-destructive max-sm:h-10 max-sm:w-10"
                                                 onClick={() => removeStaged(s.uid)}
                                                 disabled={submitting}
                                                 aria-label={`Remove item ${idx + 1}`}
                                             >
-                                                <Trash2 className="h-3.5 w-3.5" />
+                                                <Trash2 className="h-4 w-4 max-sm:h-5 max-sm:w-5" />
                                             </Button>
                                         </div>
                                     </li>
@@ -1243,14 +1245,22 @@ export default function RequestForm({ onSuccess }: Props) {
             </div>
 
             {/* ---------- Sticky footer ---------- */}
-            <div className="shrink-0 border-t mt-4 px-4 py-3">
-                <div className="flex items-center gap-3">
+            {/* Pinned at the bottom of the scroll area; safe-area aware on mobile. */}
+            <div className={cn(
+                "sticky bottom-0 z-10 border-t",
+                "px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]",
+                "bg-background/95 backdrop-blur-sm"
+            )}>
+                <div className="flex items-center justify-between gap-3">
                     <div className="text-xs text-muted-foreground">
                         {staged.length} item{staged.length === 1 ? "" : "s"}
                     </div>
                     <Button
                         type="submit"
-                        className="flex-1"
+                        className={cn(
+                            "flex-1 min-w-[120px]",
+                            "max-sm:h-10 max-sm:text-sm"
+                        )}
                         disabled={submitting || staged.length === 0}
                     >
                         {submitting && (

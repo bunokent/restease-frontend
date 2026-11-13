@@ -206,30 +206,38 @@ const RequestPortal = () => {
 
             {/* Creation modal — bottom sheet on mobile, centered on desktop */}
             <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent className="max-h-[92vh] overflow-y-auto rounded-t-3xl max-sm:top-auto max-sm:bottom-0 max-sm:left-1/2 max-sm:w-[92vw] max-sm:max-w-[450px] max-sm:-translate-x-1/2 max-sm:translate-y-0 max-sm:rounded-b-none sm:max-w-lg">
+                <DialogContent
+                    className={cn(
+                        // Single column so each form owns its own scroll region;
+                        // overflow stays inside the dialog instead of leaking to the page.
+                        "flex max-h-[92dvh] flex-col gap-0 overflow-hidden rounded-t-3xl sm:max-w-lg",
+                        "max-sm:top-auto max-sm:bottom-0 max-sm:left-1/2 max-sm:w-[92vw] max-sm:max-w-[450px] max-sm:-translate-x-1/2 max-sm:translate-y-0 max-sm:rounded-b-none"
+                    )}
+                >
                     <DialogHeader className="shrink-0 border-b px-4 py-3 sm:px-6">
                         <DialogTitle>
                             New {TAB_TITLES[activeTab]} Request
                         </DialogTitle>
                     </DialogHeader>
 
-                    <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
-                        {activeTab === "items" && (
-                            <ItemRequestForm onSuccess={handleCreated} />
-                        )}
-                        {activeTab === "jobs" && (
-                            <JobRequestForm onSuccess={handleCreated} />
-                        )}
-                        {activeTab === "disbursements" && (
-                            <CashDisbursementForm onSuccess={handleCreated} />
-                        )}
-                        {activeTab === "reimbursements" && (
-                            <CashReimbursementForm onSuccess={handleCreated} />
-                        )}
-                        {activeTab === "advances" && (
-                            <CashAdvanceForm onSuccess={handleCreated} />
-                        )}
-                    </div>
+                    {activeTab === "items" ? (
+                        <ItemRequestForm onSuccess={handleCreated} />
+                    ) : (
+                        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">
+                            {activeTab === "jobs" && (
+                                <JobRequestForm onSuccess={handleCreated} />
+                            )}
+                            {activeTab === "disbursements" && (
+                                <CashDisbursementForm onSuccess={handleCreated} />
+                            )}
+                            {activeTab === "reimbursements" && (
+                                <CashReimbursementForm onSuccess={handleCreated} />
+                            )}
+                            {activeTab === "advances" && (
+                                <CashAdvanceForm onSuccess={handleCreated} />
+                            )}
+                        </div>
+                    )}
                 </DialogContent>
             </Dialog>
         </div>
