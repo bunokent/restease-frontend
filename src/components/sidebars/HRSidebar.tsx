@@ -21,12 +21,16 @@ import {
   Megaphone,
   Banknote,
   HandCoins,
+  FilePlus2,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
 import { useEffect, useState, type ReactNode } from "react"
 import { useAuth } from "@/contexts/AuthContext"
-import { HRPersonnelPermission } from "@/constants/Permissions"
+import {
+  HRPersonnelPermission,
+  REQUEST_PERMISSIONS,
+} from "@/constants/Permissions"
 import { fetchUnverifiedEmployeesCount } from "@/services/hris.service"
 
 interface SidebarNavigation {
@@ -35,6 +39,8 @@ interface SidebarNavigation {
   icon: ReactNode
   data: string
   permission: string | null
+  /** Entry is visible when the user holds any one of these permissions. */
+  permissions?: string[]
   /** Paths that start with `url` but should NOT mark this entry active. */
   exclude?: string[]
 }
@@ -53,6 +59,14 @@ const sidebarNavigations: SidebarNavigation[] = [
     icon: <Megaphone />,
     data: "announcements",
     permission: null,
+  },
+  {
+    name: "Request",
+    url: "/hr/request",
+    icon: <FilePlus2 />,
+    data: "request",
+    permission: null,
+    permissions: [...REQUEST_PERMISSIONS],
   },
   {
     name: "Employees",
@@ -141,7 +155,13 @@ const HRSidebar = () => {
     `${notif} unverified employee${notif === 1 ? "" : "s"}`
 
   const filteredNavigations = sidebarNavigations.filter(
-    (nav) => !nav.permission || userPermissions.includes(nav.permission)
+    (nav) =>
+      (!nav.permission && !nav.permissions) ||
+      (nav.permission ? userPermissions.includes(nav.permission) : false) ||
+      (nav.permissions?.some((permission) =>
+        userPermissions.includes(permission)
+      ) ??
+        false)
   )
 
   const dateStr = now.toLocaleDateString("en-US", {

@@ -4,6 +4,7 @@ import PermissionRoute from "@/routes/PermissionRoute.tsx"
 import { HRPersonnelPermission } from "@/constants/Permissions.ts"
 import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
 import HRDashboard, { hrDashboardLoader } from "@/pages/roles/hr/Dashboard"
+import HRRequest from "@/pages/roles/hr/Request.tsx"
 import HRLayout from "@/layouts/HRLayout.tsx"
 import EmpIndex, { empIndexLoader } from "@/pages/roles/hr/employees/Index.tsx"
 import HRNotification from "@/pages/roles/hr/Notification"
@@ -50,6 +51,10 @@ export const hrRoutes: RouteObject = {
           path: "dashboard",
           Component: HRDashboard,
           loader: hrDashboardLoader,
+        },
+        {
+          path: "request",
+          Component: HRRequest,
         },
         { 
           path: "notifications", 
