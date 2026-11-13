@@ -528,11 +528,17 @@ export const cancelRemainingPurchaseItem = async (
 
 /**
  * Cancel a whole purchase order that has not been delivered against yet. Every
- * linked request returns to the request pool.
+ * linked request returns to the request pool. `cancelReason` is stored on the
+ * order and shown in its details.
  */
-export const cancelPO = async (id: PurchaseOrder["id"]) => {
+export const cancelPO = async (
+  id: PurchaseOrder["id"],
+  cancelReason: string
+) => {
   try {
-    const response = await api.post(`api/purchase-orders/${id}/cancel`)
+    const response = await api.post(`api/purchase-orders/${id}/cancel`, {
+      cancel_reason: cancelReason,
+    })
 
     if (response.status === 200) {
       return response.data
