@@ -9,13 +9,13 @@ import type {
 import type { ApiItems } from "@/pages/roles/pc/supplier/items/Index"
 
 import {
-  Select,
-  SelectContent,
-  SelectGroup,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@/components/ui/combobox"
 import {
   Dialog,
   DialogContent,
@@ -54,10 +54,18 @@ interface SelectedItem {
   price: number
 }
 
+/** Case-insensitive "contains" matcher shared by both comboboxes. */
+function caseInsensitiveContains(
+  item: unknown,
+  query: string,
+  itemToString?: (value: unknown) => string
+) {
+  const label = itemToString?.(item) ?? ""
+  return label.toLowerCase().includes(query.trim().toLowerCase())
+}
+
 const SupplierItemCreateForm = ({ open, setOpen }: Props) => {
   const [itemStorage, setItemStorage] = useState<ApiItems[]>([])
-
-  const [resetKey, setResetKey] = useState(0)
 
   const params = useParams()
   const revalidator = useRevalidator()
@@ -134,19 +142,20 @@ const SupplierItemCreateForm = ({ open, setOpen }: Props) => {
     )
   }, [items, currentInput.item_id])
 
-  // Resolved display text for the triggers
-  const selectedItemName = useMemo(() => {
-    if (!currentInput.item_id) return undefined
-    return items.find((item) => item.id === currentInput.item_id)?.name
+  // Resolved selected entities for the comboboxes (objects, never raw ids)
+  const selectedItem = useMemo(() => {
+    if (!currentInput.item_id) return null
+    return items.find((item) => item.id === currentInput.item_id) ?? null
   }, [items, currentInput.item_id])
 
-  const selectedDetailDescription = useMemo(() => {
-    if (!currentInput.item_detail_id) return undefined
-    return items
-      .find((item) => item.id === currentInput.item_id)
-      ?.item_details.find((detail) => detail.id === currentInput.item_detail_id)
-      ?.description
-  }, [items, currentInput.item_id, currentInput.item_detail_id])
+  const selectedDetail = useMemo(() => {
+    if (!currentInput.item_detail_id) return null
+    return (
+      itemDetailsList.find(
+        (detail) => detail.id === currentInput.item_detail_id
+      ) ?? null
+    )
+  }, [itemDetailsList, currentInput.item_detail_id])
 
   const isItemSelected = currentInput.item_id !== ""
 
@@ -196,15 +205,12 @@ const SupplierItemCreateForm = ({ open, setOpen }: Props) => {
       ])
     }
 
-    // Reset the form fields
+    // Reset the form fields (both comboboxes return to their placeholder)
     setCurrentInput({
       item_id: "",
       item_detail_id: "",
       price: undefined,
     })
-
-    // Force both Selects to remount so they show the placeholder again
-    setResetKey((k) => k + 1)
   }
 
   function handleRemoveItem(index: number) {
@@ -260,7 +266,6 @@ const SupplierItemCreateForm = ({ open, setOpen }: Props) => {
         item_detail_id: "",
         price: undefined,
       })
-      setResetKey((k) => k + 1)
 
       toast.success(response.message ?? "Items added successfully.")
       setOpen(false)
@@ -312,26 +317,31 @@ const SupplierItemCreateForm = ({ open, setOpen }: Props) => {
                     <Label className="text-sm font-medium">
                       Item <span className="text-destructive">*</span>
                     </Label>
-                    <Select
-                      key={`item-${resetKey}`}
-                      value={currentInput.item_id || undefined}
-                      onValueChange={handleSelectedItem}
+                    <Combobox
+                      items={items}
+                      itemToStringValue={(item) => item.name}
+                      value={selectedItem}
+                      onValueChange={(item) =>
+                        handleSelectedItem(item?.id ?? "")
+                      }
+                      filter={caseInsensitiveContains}
+                      autoHighlight
                     >
-                      <SelectTrigger className="w-full">
-                        <SelectValue placeholder="Select an item">
-                          {selectedItemName}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {items?.map((item) => (
-                            <SelectItem key={item.id} value={item.id}>
+                      <ComboboxInput
+                        placeholder="Search item name..."
+                        className="w-full"
+                      />
+                      <ComboboxContent sideOffset={4}>
+                        <ComboboxEmpty>No item found.</ComboboxEmpty>
+                        <ComboboxList>
+                          {(item) => (
+                            <ComboboxItem key={item.id} value={item}>
                               {item.name}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
+                            </ComboboxItem>
+                          )}
+                        </ComboboxList>
+                      </ComboboxContent>
+                    </Combobox>
                   </div>
 
                   {/* Description Selection */}
@@ -340,33 +350,33 @@ const SupplierItemCreateForm = ({ open, setOpen }: Props) => {
                       <Layers className="h-3.5 w-3.5 text-muted-foreground" />
                       Description <span className="text-destructive">*</span>
                     </Label>
-                    <Select
-                      key={`detail-${resetKey}`}
-                      value={currentInput.item_detail_id || undefined}
-                      onValueChange={handleSelectedDetail}
+                    <Combobox
+                      items={itemDetailsList}
+                      itemToStringValue={(detail) => detail.description}
+                      value={selectedDetail}
+                      onValueChange={(detail) =>
+                        handleSelectedDetail(detail?.id ?? "")
+                      }
+                      filter={caseInsensitiveContains}
                       disabled={!isItemSelected}
+                      autoHighlight
                     >
-                      <SelectTrigger className="w-full">
-                        <SelectValue
-                          placeholder={
-                            !isItemSelected
-                              ? "Select an item first"
-                              : "Select a description"
-                          }
-                        >
-                          {selectedDetailDescription}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectGroup>
-                          {itemDetailsList.map((detail) => (
-                            <SelectItem key={detail.id} value={detail.id}>
+                      <ComboboxInput
+                        placeholder="Select Description"
+                        className="w-full"
+                        disabled={!isItemSelected}
+                      />
+                      <ComboboxContent sideOffset={4}>
+                        <ComboboxEmpty>No description found.</ComboboxEmpty>
+                        <ComboboxList>
+                          {(detail) => (
+                            <ComboboxItem key={detail.id} value={detail}>
                               {detail.description}
-                            </SelectItem>
-                          ))}
-                        </SelectGroup>
-                      </SelectContent>
-                    </Select>
+                            </ComboboxItem>
+                          )}
+                        </ComboboxList>
+                      </ComboboxContent>
+                    </Combobox>
                     {!isItemSelected && (
                       <p className="text-xs text-muted-foreground">
                         Please select an item first
