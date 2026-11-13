@@ -31,6 +31,7 @@ import {
   Megaphone,
   ChevronDown,
   HandCoins,
+  FilePlus2,
 } from "lucide-react"
 
 import { Link, useLocation, useRevalidator } from "react-router-dom"
@@ -45,7 +46,10 @@ import {
   fetchProcessingReturnsCount,
 } from "@/services/purchasing.service"
 import { useAuth } from "@/contexts/AuthContext"
-import { PropertyCustodianPermission } from "@/constants/Permissions"
+import {
+  PropertyCustodianPermission,
+  REQUEST_PERMISSIONS,
+} from "@/constants/Permissions"
 import { cn } from "@/lib/utils"
 
 interface SidebarNavItem {
@@ -55,6 +59,8 @@ interface SidebarNavItem {
   /** Key used to resolve a live notification count for this entry. */
   data: string
   permission: string | null
+  /** Entry is visible when the user holds any one of these permissions. */
+  permissions?: string[]
 }
 
 interface SidebarNavGroup {
@@ -72,6 +78,14 @@ const sidebarGroups: SidebarNavGroup[] = [
         icon: <LayoutDashboard />,
         data: "dashboard",
         permission: null,
+      },
+      {
+        name: "Request",
+        url: "/pc/request",
+        icon: <FilePlus2 />,
+        data: "request",
+        permission: null,
+        permissions: [...REQUEST_PERMISSIONS],
       },
       {
         name: "Announcements",
@@ -376,7 +390,15 @@ const PCSidebar = () => {
       <SidebarContent>
         {sidebarGroups.map((group) => {
           const items = group.items.filter(
-            (item) => !item.permission || userPermissions.includes(item.permission)
+            (item) =>
+              (!item.permission && !item.permissions) ||
+              (item.permission
+                ? userPermissions.includes(item.permission)
+                : false) ||
+              (item.permissions?.some((permission) =>
+                userPermissions.includes(permission)
+              ) ??
+                false)
           )
 
           if (items.length === 0) return null
