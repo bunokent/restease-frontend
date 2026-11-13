@@ -48,6 +48,10 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     title: "Cash Returns",
     subtitle: "Unused cash you returned against disbursements",
   },
+  request: {
+    title: "Requests",
+    subtitle: "Submit and track your requests",
+  },
 }
 
 function resolveMeta(pathname: string) {

@@ -35,6 +35,7 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
   "cash-requests": { title: "Cash Advances", subtitle: "Track released cash advances by payment status" },
   "cash_advance": { title: "Cash Advances", subtitle: "Track released cash advances by payment status" },
   "cash-returns": { title: "Cash Returns", subtitle: "Unused cash you returned against cash disbursements" },
+  request: { title: "Requests", subtitle: "Submit and track your requests" },
 }
 
 function resolveMeta(pathname: string) {

@@ -7,6 +7,7 @@ import {
     Wallet,
     ReceiptText,
     Banknote,
+    LockKeyhole,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,11 @@ import {
     DialogHeader,
     DialogTitle,
 } from "@/components/ui/dialog";
+import EmptyState from "@/components/EmptyState";
+
+import { useAuth } from "@/contexts/AuthContext";
+import { RequisitionPermission } from "@/constants/Permissions";
+import { cn } from "@/lib/utils";
 
 import ItemRequestForm from "./Item/ItemRequestForm";
 import JobRequestForm from "./Job/JobRequestForm";
@@ -24,7 +30,46 @@ import CashDisbursementForm from "./cash/CashDisbursementForm";
 import CashReimbursementForm from "./cash/CashReimbursementForm";
 import CashAdvanceForm from "./cash/CashAdvanceForm";
 import MyRequests, { type MyRequestsTab } from "./MyRequests";
-import { cn } from "@/lib/utils";
+
+type RequestTab = {
+    value: MyRequestsTab;
+    label: string;
+    icon: React.ElementType;
+    permission: string;
+};
+
+const REQUEST_TABS: RequestTab[] = [
+    {
+        value: "items",
+        label: "Items",
+        icon: Package,
+        permission: RequisitionPermission.CAN_REQUEST_ITEM,
+    },
+    {
+        value: "jobs",
+        label: "Jobs",
+        icon: Briefcase,
+        permission: RequisitionPermission.CAN_REQUEST_JOB,
+    },
+    {
+        value: "disbursements",
+        label: "Disburse",
+        icon: Wallet,
+        permission: RequisitionPermission.CAN_REQUEST_DISBURSEMENT,
+    },
+    {
+        value: "reimbursements",
+        label: "Reimburse",
+        icon: ReceiptText,
+        permission: RequisitionPermission.CAN_REQUEST_REIMBURSEMENT,
+    },
+    {
+        value: "advances",
+        label: "Cash Advance",
+        icon: Banknote,
+        permission: RequisitionPermission.CAN_REQUEST_CASH_ADVANCE,
+    },
+];
 
 const TAB_TITLES: Record<MyRequestsTab, string> = {
     items: "Item",
@@ -34,12 +79,36 @@ const TAB_TITLES: Record<MyRequestsTab, string> = {
     advances: "Cash Advance",
 };
 
+/** Keeps the tab strip full-width no matter how many tabs are unlocked. */
+const TAB_GRID_CLASSES: Record<number, string> = {
+    1: "grid-cols-1",
+    2: "grid-cols-2",
+    3: "grid-cols-2 sm:grid-cols-3",
+    4: "grid-cols-2 sm:grid-cols-4",
+    5: "grid-cols-2 sm:grid-cols-5",
+};
+
 const RequestPortal = () => {
     const [searchParams, setSearchParams] = useSearchParams();
-    const activeTab = (searchParams.get("tab") as MyRequestsTab) || "items";
+    const { user } = useAuth();
 
     const [open, setOpen] = useState(false);
     const [refreshKey, setRefreshKey] = useState(0);
+
+    // Only expose tabs the signed-in employee is allowed to use.
+    const userPermissions = new Set(
+        user?.permissions?.map((permission) => permission.name) ?? []
+    );
+    const allowedTabs = REQUEST_TABS.filter((tab) =>
+        userPermissions.has(tab.permission)
+    );
+    const allowedValues = allowedTabs.map((tab) => tab.value);
+
+    const requestedTab = searchParams.get("tab") as MyRequestsTab | null;
+    const activeTab =
+        requestedTab && allowedValues.includes(requestedTab)
+            ? requestedTab
+            : allowedValues[0];
 
     const handleCreated = () => {
         setOpen(false);
@@ -47,12 +116,26 @@ const RequestPortal = () => {
     };
 
     const handleTabChange = (value: string) => {
+        if (!allowedValues.includes(value as MyRequestsTab)) return;
+
         setSearchParams((prev) => {
             const next = new URLSearchParams(prev);
             next.set("tab", value);
             return next;
         });
     };
+
+    if (!activeTab) {
+        return (
+            <div className="mx-auto w-full max-w-2xl p-4">
+                <EmptyState
+                    icon={LockKeyhole}
+                    title="Requests unavailable"
+                    description="Your account does not have permission to submit any request type. Contact your administrator if you believe this is a mistake."
+                />
+            </div>
+        );
+    }
 
     return (
         <div className="mx-auto w-full max-w-2xl pb-32">
@@ -83,41 +166,33 @@ const RequestPortal = () => {
             >
                 <TabsList
                     className={cn(
-                        "grid w-full h-auto grid-cols-2 sm:grid-cols-5",
-                        "gap-1 p-1",
+                        "grid w-full h-auto gap-1 p-1",
                         // Override shadcn's default h-9/h-10 and rounded-md
                         "data-[orientation=horizontal]:h-auto",
+                        TAB_GRID_CLASSES[allowedTabs.length] ??
+                            "grid-cols-2 sm:grid-cols-5"
                     )}
                 >
-                    <TabsTrigger value="items" className="flex items-center gap-1.5">
-                        <Package className="h-4 w-4" />
-                        <span>Items</span>
-                    </TabsTrigger>
-                    <TabsTrigger value="jobs" className="flex items-center gap-1.5">
-                        <Briefcase className="h-4 w-4" />
-                        <span>Jobs</span>
-                    </TabsTrigger>
-                    <TabsTrigger
-                        value="disbursements"
-                        className="flex items-center gap-1.5"
-                    >
-                        <Wallet className="h-4 w-4" />
-                        <span>Disburse</span>
-                    </TabsTrigger>
-                    <TabsTrigger
-                        value="reimbursements"
-                        className="flex items-center gap-1.5"
-                    >
-                        <ReceiptText className="h-4 w-4" />
-                        <span>Reimburse</span>
-                    </TabsTrigger>
-                    <TabsTrigger
-                        value="advances"
-                        className="col-span-2 flex items-center justify-center gap-1.5 sm:col-span-1"
-                    >
-                        <Banknote className="h-4 w-4" />
-                        <span>Cash Advance</span>
-                    </TabsTrigger>
+                    {allowedTabs.map((tab) => {
+                        const Icon = tab.icon;
+                        const lastInFive =
+                            allowedTabs.length === 5 &&
+                            tab.value === allowedTabs[allowedTabs.length - 1].value;
+
+                        return (
+                            <TabsTrigger
+                                key={tab.value}
+                                value={tab.value}
+                                className={cn(
+                                    "flex items-center gap-1.5",
+                                    lastInFive && "col-span-2 sm:col-span-1"
+                                )}
+                            >
+                                <Icon className="h-4 w-4" />
+                                <span>{tab.label}</span>
+                            </TabsTrigger>
+                        );
+                    })}
                 </TabsList>
             </Tabs>
 
@@ -131,30 +206,38 @@ const RequestPortal = () => {
 
             {/* Creation modal — bottom sheet on mobile, centered on desktop */}
             <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent className="max-h-[92vh] overflow-y-auto rounded-t-3xl max-sm:top-auto max-sm:bottom-0 max-sm:left-1/2 max-sm:w-[92vw] max-sm:max-w-[450px] max-sm:-translate-x-1/2 max-sm:translate-y-0 max-sm:rounded-b-none sm:max-w-lg">
+                <DialogContent
+                    className={cn(
+                        // Single column so each form owns its own scroll region;
+                        // overflow stays inside the dialog instead of leaking to the page.
+                        "flex max-h-[92dvh] flex-col gap-0 overflow-hidden rounded-t-3xl sm:max-w-lg",
+                        "max-sm:top-auto max-sm:bottom-0 max-sm:left-1/2 max-sm:w-[92vw] max-sm:max-w-[450px] max-sm:-translate-x-1/2 max-sm:translate-y-0 max-sm:rounded-b-none"
+                    )}
+                >
                     <DialogHeader className="shrink-0 border-b px-4 py-3 sm:px-6">
                         <DialogTitle>
                             New {TAB_TITLES[activeTab]} Request
                         </DialogTitle>
                     </DialogHeader>
 
-                    <div className="min-h-0 min-w-0 flex-1 overflow-hidden">
-                        {activeTab === "items" && (
-                            <ItemRequestForm onSuccess={handleCreated} />
-                        )}
-                        {activeTab === "jobs" && (
-                            <JobRequestForm onSuccess={handleCreated} />
-                        )}
-                        {activeTab === "disbursements" && (
-                            <CashDisbursementForm onSuccess={handleCreated} />
-                        )}
-                        {activeTab === "reimbursements" && (
-                            <CashReimbursementForm onSuccess={handleCreated} />
-                        )}
-                        {activeTab === "advances" && (
-                            <CashAdvanceForm onSuccess={handleCreated} />
-                        )}
-                    </div>
+                    {activeTab === "items" ? (
+                        <ItemRequestForm onSuccess={handleCreated} />
+                    ) : (
+                        <div className="min-h-0 min-w-0 flex-1 overflow-y-auto overscroll-contain">
+                            {activeTab === "jobs" && (
+                                <JobRequestForm onSuccess={handleCreated} />
+                            )}
+                            {activeTab === "disbursements" && (
+                                <CashDisbursementForm onSuccess={handleCreated} />
+                            )}
+                            {activeTab === "reimbursements" && (
+                                <CashReimbursementForm onSuccess={handleCreated} />
+                            )}
+                            {activeTab === "advances" && (
+                                <CashAdvanceForm onSuccess={handleCreated} />
+                            )}
+                        </div>
+                    )}
                 </DialogContent>
             </Dialog>
         </div>

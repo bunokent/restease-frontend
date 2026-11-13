@@ -23,12 +23,16 @@ import {
   Truck,
   Package,
   UserCheck,
+  FilePlus2,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
 import { useEffect, useState, type ReactNode } from "react"
 import { useAuth } from "@/contexts/AuthContext"
-import { FrontdeskPermission } from "@/constants/Permissions"
+import {
+  FrontdeskPermission,
+  REQUEST_PERMISSIONS,
+} from "@/constants/Permissions"
 
 type SidebarNav = {
   name: string
@@ -36,6 +40,8 @@ type SidebarNav = {
   icon: ReactNode
   data: string
   permission?: string
+  /** Entry is visible when the user holds any one of these permissions. */
+  permissions?: string[]
 }
 
 const sidebarNavigations: SidebarNav[] = [
@@ -44,6 +50,13 @@ const sidebarNavigations: SidebarNav[] = [
     url: "/frontdesk/dashboard",
     icon: <LayoutDashboard />,
     data: "dashboard",
+  },
+  {
+    name: "Request",
+    url: "/frontdesk/request",
+    icon: <FilePlus2 />,
+    data: "request",
+    permissions: [...REQUEST_PERMISSIONS],
   },
   {
     name: "Clients",
@@ -129,7 +142,13 @@ const FrontdeskSidebar = () => {
   const userPermissions = user?.permissions?.map((p) => p.name) ?? []
 
   const filteredNavigations = sidebarNavigations.filter(
-    (nav) => !nav.permission || userPermissions.includes(nav.permission)
+    (nav) =>
+      (!nav.permission && !nav.permissions) ||
+      (nav.permission ? userPermissions.includes(nav.permission) : false) ||
+      (nav.permissions?.some((permission) =>
+        userPermissions.includes(permission)
+      ) ??
+        false)
   )
 
   return (

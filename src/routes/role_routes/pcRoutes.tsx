@@ -5,6 +5,7 @@ import { PropertyCustodianPermission } from "@/constants/Permissions.ts"
 import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
 import PCLayout from "@/layouts/PCLayout.tsx"
 import Dashboard from "@/pages/roles/pc/Dashboard.tsx"
+import PCRequest from "@/pages/roles/pc/Request.tsx"
 import PCNotificationsIndex from "@/pages/roles/pc/notifications/Index.tsx"
 import SupplierIndex, {
   suppliersLoader,
@@ -96,6 +97,10 @@ export const pcRoutes: RouteObject = {
         {
           path: "dashboard",
           Component: Dashboard,
+        },
+        {
+          path: "request",
+          Component: PCRequest,
         },
         {
           path: "notifications",

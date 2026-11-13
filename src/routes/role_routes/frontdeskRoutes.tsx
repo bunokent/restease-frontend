@@ -3,6 +3,7 @@ import RoleGuard from "@/routes/RoleGuard.tsx"
 import { LoadingAnimation } from "@/components/LoadingAnimation.tsx"
 import FrontdeskLayout from "@/layouts/FrontdeskLayout.tsx"
 import FrontdeskHome from "@/pages/roles/frontdesk/Home.tsx"
+import FrontdeskRequest from "@/pages/roles/frontdesk/Request.tsx"
 import ErrorBoundary from "@/pages/errors/ErrorBoundary.tsx"
 import FrontdeskNotification from "@/pages/roles/frontdesk/Notification"
 
@@ -58,6 +59,10 @@ export const frontdeskRoutes: RouteObject = {
         {
           path: "dashboard",
           Component: FrontdeskHome,
+        },
+        {
+          path: "request",
+          Component: FrontdeskRequest,
         },
         {
           path: "clients",

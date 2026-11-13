@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useAuth } from "@/contexts/AuthContext"
 import { echo } from "@/lib/echo.ts"
+import { resolveNotificationLink } from "@/lib/notificationLinks.ts"
 import type { AppNotification } from "@/types/notification.types.ts"
 import {
   fetchNotifications,
@@ -83,6 +84,17 @@ export function useNotifications() {
     return () => window.removeEventListener("focus", handleFocus)
   }, [load])
 
+  // Case/client links are stored with one role prefix; point them at the
+  // active role so admin and frontdesk can both open the notification.
+  const resolvedNotifications = useMemo(
+    () =>
+      notifications.map((notification) => ({
+        ...notification,
+        link: resolveNotificationLink(notification.link, user?.active_role),
+      })),
+    [notifications, user?.active_role],
+  )
+
   const unreadCount = notifications.filter((n) => !n.isRead).length
 
   async function handleMarkAsRead(id: string) {
@@ -106,7 +118,7 @@ export function useNotifications() {
   }
 
   return {
-    notifications,
+    notifications: resolvedNotifications,
     loading,
     unreadCount,
     reload: () => load(false),
