@@ -632,6 +632,8 @@ export interface PurchaseOrder {
   status: "draft" | "pending" | "approved" | "declined" | "completed" | "paid" | string
   remarks?: string
   declined_reason?: string
+  /** Why the custodian cancelled the order (only when status is "cancelled"). */
+  cancel_reason?: string
   needed_at: string | null
   approved_at: string | null
   completed_at: string | null
