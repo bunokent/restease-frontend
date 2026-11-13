@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useState } from "react"
-import { Inbox, LoaderPinwheel, Truck, CheckCircle2, Search } from "lucide-react"
+import {
+  Inbox,
+  LoaderPinwheel,
+  Truck,
+  CheckCircle2,
+  Search,
+} from "lucide-react"
 import { IntermentAssignmentCard } from "@/components/interment/IntermentAssignmentCard"
 import { CompleteIntermentDialog } from "@/components/interment/CompleteIntermentDialog"
 import { RefuseIntermentDialog } from "@/components/interment/RefuseIntermentDialog"
@@ -18,7 +24,7 @@ type DialogType = "complete" | "fail" | "refuse" | "reassign" | null
 type Scope = "active" | "history"
 
 const ACTIVE_STATUSES = ["assigned", "picked_up", "in_transit"] as const
-const HISTORY_STATUSES = ["completed", "failed"] as const
+const HISTORY_STATUSES = ["completed", "failed", "refused"] as const
 
 const getErrorMessage = (err: unknown, fallback: string) => {
   if (typeof err === "object" && err !== null && "response" in err) {
@@ -148,8 +154,7 @@ export default function DriverAssignments() {
       a.id?.toString().includes(term)
     )
   })
-  const currentList =
-    scope === "active" ? activeAssignments : filteredHistory
+  const currentList = scope === "active" ? activeAssignments : filteredHistory
 
   if (loading) {
     return (
@@ -202,20 +207,20 @@ export default function DriverAssignments() {
 
       {/* Search (history scope only) */}
       {scope === "history" && (
-        <div className="mb-4 flex w-full max-w-sm flex-col sm:flex-row sm:items-center gap-2">
+        <div className="mb-4 flex w-full max-w-sm flex-col gap-2 sm:flex-row sm:items-center">
           <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+            <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
             <input
               type="text"
               placeholder="Search by name, destination, or ID..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              className="h-10 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
+              className="h-10 w-full rounded-md border border-input bg-background pr-3 pl-9 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:outline-none"
             />
           </div>
           <button
             type="button"
-            className="h-10 px-4 rounded-md border border-input bg-secondary text-secondary-foreground font-medium hover:bg-secondary/80"
+            className="h-10 rounded-md border border-input bg-secondary px-4 font-medium text-secondary-foreground hover:bg-secondary/80"
           >
             Search
           </button>

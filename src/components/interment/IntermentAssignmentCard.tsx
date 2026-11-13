@@ -46,6 +46,10 @@ const STATUS_BADGE: Record<string, { label: string; className: string }> = {
     label: "Failed",
     className: "bg-destructive/10 text-destructive border-destructive/20",
   },
+  refused: {
+    label: "Refused",
+    className: "bg-rose-500/10 text-rose-600 border-rose-500/20",
+  },
 }
 
 const formatTime = (value: string | null) => {
