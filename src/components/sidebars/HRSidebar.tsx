@@ -18,6 +18,7 @@ import {
   ReceiptText,
   History,
   UserRound,
+  Megaphone,
   Banknote,
   HandCoins,
 } from "lucide-react"
@@ -44,6 +45,13 @@ const sidebarNavigations: SidebarNavigation[] = [
     url: "/hr/dashboard",
     icon: <LayoutDashboard />,
     data: "dashboard",
+    permission: null,
+  },
+  {
+    name: "Announcements",
+    url: "/hr/announcements",
+    icon: <Megaphone />,
+    data: "announcements",
     permission: null,
   },
   {

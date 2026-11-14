@@ -7,6 +7,7 @@ import HRDashboard, { hrDashboardLoader } from "@/pages/roles/hr/Dashboard"
 import HRLayout from "@/layouts/HRLayout.tsx"
 import EmpIndex, { empIndexLoader } from "@/pages/roles/hr/employees/Index.tsx"
 import HRNotification from "@/pages/roles/hr/Notification"
+import HRAnnouncements from "@/pages/roles/hr/Announcements"
 import EmpDetails, {
   empDetailsLoader,
 } from "@/pages/roles/hr/employees/Details.tsx"
@@ -53,6 +54,10 @@ export const hrRoutes: RouteObject = {
         { 
           path: "notifications", 
           element: <HRNotification /> 
+        },
+        {
+          path: "announcements",
+          Component: HRAnnouncements,
         },
         {
           path: "employees",
