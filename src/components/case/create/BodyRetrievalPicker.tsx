@@ -66,7 +66,14 @@ const BodyRetrievalPicker = ({ value, onSelect, error }: Props) => {
       fetchAvailableBodyRetrievals(search)
         .then((data) => {
           if (cancelled) return
-          setRecords(data)
+          /*
+           * A retrieval is already spent once its deceased profile is
+           * linked to a client — that client's package has been used for a
+           * case. The API filters these out, but keep the picker safe
+           * against a stale response so an already-used package can never
+           * be selected again.
+           */
+          setRecords(data.filter((record) => !record.deceased_profile?.client_id))
         })
         .catch(() => {
           if (cancelled) return
@@ -119,8 +126,9 @@ const BodyRetrievalPicker = ({ value, onSelect, error }: Props) => {
       </div>
 
       <p className="text-[11px] text-muted-foreground">
-        Pick the retrieval record this case is filed from. Without one, the
-        details of the deceased are entered by hand.
+        Pick the retrieval record this case is filed from. Only retrievals
+        whose deceased is not yet linked to a client are listed. Without one,
+        the details of the deceased are entered by hand.
       </p>
 
       <div className="relative">
@@ -143,7 +151,7 @@ const BodyRetrievalPicker = ({ value, onSelect, error }: Props) => {
           <div className="px-3 py-6 text-center text-xs text-muted-foreground">
             {search
               ? "No retrievals match your search."
-              : "No retrievals left to file a case from."}
+              : "No retrievals are available. A retrieval whose deceased is already linked to a client can no longer back a case."}
           </div>
         ) : (
           records.map((r) => {
