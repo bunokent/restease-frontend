@@ -5,7 +5,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter, DialogT
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Checkbox } from "@/components/ui/checkbox"
 import { createCasket } from "@/services/manufacturing.service"
 import type { CreateCasketRequest } from "@/types/manufacturing.type"
 import { MultiImagePicker } from "@/components/ui/multiImagePicker" // ✅ Up to 5 images
@@ -23,17 +22,16 @@ const AddCasketDialog = ({ onSuccess }: AddCasketDialogProps) => {
   // ✅ Added image state (up to 5 images)
   const [images, setImages] = useState<File[]>([])
 
-  const [form, setForm] = useState<Omit<CreateCasketRequest, "mfg_point"> & { is_purchasable: boolean }>({
+  const [form, setForm] = useState<Omit<CreateCasketRequest, "mfg_point">>({
     type: "",
     color: "",
     size: "",
     price: 0,
-    is_purchasable: false,
   })
 
   function resetForm() {
-    setForm({ type: "", color: "", size: "", price: 0, is_purchasable: false })
-    setImages([]) // ✅ Reset images
+    setForm({ type: "", color: "", size: "", price: 0 })
+    setImages([])
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -52,7 +50,6 @@ const AddCasketDialog = ({ onSuccess }: AddCasketDialogProps) => {
       formData.append("color", form.color)
       formData.append("size", form.size)
       formData.append("price", form.price.toString())
-      formData.append("is_purchasable", form.is_purchasable ? "1" : "0")
       
       // ✅ Append images if selected (max 5)
       images.forEach((image) => {
@@ -108,17 +105,6 @@ const AddCasketDialog = ({ onSuccess }: AddCasketDialogProps) => {
             <MultiImagePicker value={images} onChange={setImages} max={MAX_IMAGES} />
           </div>
 
-          <div className="flex flex-row items-center space-x-3 space-y-0 rounded-md border p-4">
-            <Checkbox
-              id="is_purchasable"
-              checked={form.is_purchasable}
-              onCheckedChange={(checked) => setForm({ ...form, is_purchasable: checked === true })}
-            />
-            <div className="space-y-1 leading-none">
-              <Label htmlFor="is_purchasable" className="cursor-pointer">Is Purchasable (Imported)</Label>
-              <p className="text-[0.8rem] text-muted-foreground">Check this if bought from suppliers. Leave unchecked if manufactured.</p>
-            </div>
-          </div>
           <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
             <Button type="submit" disabled={isSubmitting}>{isSubmitting ? "Saving..." : "Save Casket"}</Button>

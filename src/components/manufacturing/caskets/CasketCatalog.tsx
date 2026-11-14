@@ -3,7 +3,7 @@ import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Search, User, Eye, Boxes, RefreshCw, Plus, Factory, Ship } from "lucide-react"
+import { Search, User, Eye, Boxes, RefreshCw, Plus, Factory } from "lucide-react"
 import type { Casket, CasketRequest } from "@/types/manufacturing.type"
 import type { WorkerInfo } from "../workers/WorkerHistoryDialog"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
@@ -96,9 +96,7 @@ function CasketTable({ title, icon, caskets, jobOrders, onRequest, onAdjust, sho
               paginatedCaskets.map((casket: Casket) => {
                 const isImported = checkIsImported(casket)
                 const pending = jobOrders.filter((j: any) => j.casket?.id === casket.id && j.manufactured_casket?.status === "pending").length
-                const completedJobs = jobOrders.filter((j: any) => j.casket?.id === casket.id && j.manufactured_casket?.status === "done").length
                 let stockNum = Number((casket as Casket & { stock?: number | string | null }).stock ?? 0)
-                if (!isImported) stockNum += completedJobs
                 const ropNum = getReorderPoint(casket)
 
                 return (
@@ -185,7 +183,6 @@ export default function CasketCatalog({ caskets, jobOrders, workers, onRequest, 
   }, [caskets, term, isSearching])
 
   const manufacturedCaskets = useMemo(() => filteredCaskets.filter((c) => !checkIsImported(c)), [filteredCaskets])
-  const importedCaskets = useMemo(() => filteredCaskets.filter((c) => checkIsImported(c)), [filteredCaskets])
 
   const filteredWorkers = useMemo(() => {
     if (!isSearching) return []
@@ -222,16 +219,6 @@ export default function CasketCatalog({ caskets, jobOrders, workers, onRequest, 
           onRequest={onRequest} 
           onAdjust={onAdjust} 
           showPending={true} 
-        />
-
-        <CasketTable 
-          title="Imported Caskets" 
-          icon={<Ship className="h-4 w-4 text-orange-500" />} 
-          caskets={importedCaskets} 
-          jobOrders={jobOrders} 
-          onRequest={onRequest} 
-          onAdjust={onAdjust} 
-          showPending={false} 
         />
       </div>
     </div>

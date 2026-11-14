@@ -64,7 +64,7 @@ export default function EmbalmerNavbar() {
               )}
               aria-current={active ? "page" : undefined}
             >
-              <div className="relative">
+              <div className="relative overflow-visible">
                 <Icon
                   className={cn(
                     "h-5 w-5 sm:h-4.5 sm:w-4.5",
@@ -73,7 +73,7 @@ export default function EmbalmerNavbar() {
                 />
 
                 {nav.name === "Notifications" && unreadCount > 0 && (
-                  <span className="absolute -top-2 -right-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">
+                  <span className="absolute -top-2 -right-2 z-10 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">
                     {unreadCount > 99 ? "99+" : unreadCount}
                   </span>
                 )}
