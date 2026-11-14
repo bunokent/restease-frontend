@@ -19,6 +19,7 @@ import {
   Award,
   IdCard,
   UserPlus,
+  Signature,
 } from "lucide-react"
 
 import { Button } from "@/components/ui/button.tsx"
@@ -199,6 +200,28 @@ const EmployeeProfile = ({ employee }: Props) => {
                 />
               </div>
             </div>
+          </div>
+
+          <Separator />
+
+          <div>
+            <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold">
+              <Signature className="h-5 w-5 text-primary" />
+              Signature
+            </h3>
+            {employee.signature ? (
+              <div className="flex items-center justify-center rounded-lg border bg-muted/30 p-4">
+                <img
+                  src={employee.signature}
+                  alt={`${fullName} signature`}
+                  className="h-28 max-w-full rounded-md bg-white object-contain p-2"
+                />
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                No signature on file.
+              </p>
+            )}
           </div>
 
           <Separator />
