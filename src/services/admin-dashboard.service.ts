@@ -1,5 +1,5 @@
 import { fetchClients } from "@/services/plan.service"
-import { fetchFuneralCase, fetchWakeSchedule, fetchAllVehicles } from "@/services/case.service"
+import { fetchCases, fetchWakeSchedule, fetchAllVehicles } from "@/services/case.service"
 import {
   fetchEmployees,
   fetchPayrollPeriods,
@@ -100,13 +100,13 @@ export const loadTier12 = async (): Promise<AdminTier12> => {
     unverifiedEmployees,
     casketsData,
   ] = await Promise.all([
-    // Case fallback: If the backend crashes due to missing employee profile, fetch raw with empty strings
+    // Case list for dashboard stats and recent cases table
     safe(async () => {
       try {
-        return await fetchFuneralCase("")
+        return await fetchCases("")
       } catch (err) {
         // Fallback attempt straight to axios if service fails
-        const res = await axios.get("/api/funeral-cases")
+        const res = await axios.get("/api/case")
         return res.data
       }
     }),

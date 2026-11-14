@@ -383,12 +383,14 @@ export const fetchAllPO = async ({
   status,
   page,
   search,
+  per_page,
   year,
   month,
 }: {
   status: PurchaseOrder["status"] | null
   page: string | null
   search: string | null
+  per_page?: string | number
   year?: string
   month?: string
 }) => {
@@ -398,6 +400,7 @@ export const fetchAllPO = async ({
         status,
         page,
         search,
+        ...(per_page ? { per_page } : {}),
         year: year ?? "all",
         month: month ?? "all",
       },
@@ -1312,4 +1315,16 @@ export const recordInvoicePayment = async (
   }
 }
 
+/** Total amount actually disbursed across all completed disbursement requests. */
+export const fetchTotalDisbursed = async (): Promise<number> => {
+  try {
+    const response = await api.get("api/cash-disbursement-request/stats/total-disbursed")
+    if (response.status === 200) {
+      return Number(response.data?.data?.total_amount ?? response.data?.total_amount ?? 0)
+    }
+    return 0
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
 
