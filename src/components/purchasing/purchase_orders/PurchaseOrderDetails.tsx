@@ -11,6 +11,8 @@ import {
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
+import { Label } from "@/components/ui/label"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -173,6 +175,7 @@ export function PurchaseOrderDetails({
 
   const [openCancelPO, setOpenCancelPO] = useState(false)
   const [cancelConfirm, setCancelConfirm] = useState("")
+  const [cancelReason, setCancelReason] = useState("")
   const [isCancelling, setIsCancelling] = useState(false)
 
   const [viewPayment, setViewPayment] = useState<PaymentPurchase | null>(null)
@@ -195,21 +198,31 @@ export function PurchaseOrderDetails({
     }
   }
 
+  const cancelConfirmValid = cancelConfirm.trim().toUpperCase() === "CONFIRM"
+  const cancelReasonValid = cancelReason.trim().length >= 3
+
   const handleCancelPO = async () => {
-    if (cancelConfirm.trim().toUpperCase() !== "CONFIRM") return
+    if (!cancelConfirmValid || !cancelReasonValid) return
+
+    const reason = cancelReason.trim()
 
     try {
       setIsCancelling(true)
-      const response = await cancelPO(PO.id)
+      const response = await cancelPO(PO.id, reason)
       toast.success(response?.message ?? "Purchase order cancelled.")
       setOpenCancelPO(false)
       setCancelConfirm("")
-      setPO((prev) => ({ ...prev, status: "cancelled" }))
+      setCancelReason("")
+      setPO((prev) => ({ ...prev, status: "cancelled", cancel_reason: reason }))
       refresh()
     } catch (error) {
-      const axiosError = error as AxiosError<{ message?: string }>
+      const axiosError = error as AxiosError<{
+        message?: string
+        errors?: Record<string, string[]>
+      }>
       toast.error(
-        axiosError.response?.data?.message ??
+        axiosError.response?.data?.errors?.cancel_reason?.[0] ??
+          axiosError.response?.data?.message ??
           "Failed to cancel the purchase order."
       )
     } finally {
@@ -347,6 +360,7 @@ export function PurchaseOrderDetails({
 
   const isPending = status === "pending"
   const isRejected = status === "declined"
+  const isCancelled = status === "cancelled"
 
   const accentColor =
     statusBadgeVariant === "destructive" ? "bg-destructive" : "bg-primary"
@@ -669,6 +683,23 @@ export function PurchaseOrderDetails({
               </p>
               <p className="mt-0.5 text-sm leading-relaxed break-words text-destructive/90">
                 {PO.declined_reason}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* ─── PO-level cancellation reason banner ─── */}
+        {isCancelled && PO.cancel_reason && (
+          <div className="relative mt-6 flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-4">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-500/10">
+              <Ban className="h-4 w-4 text-amber-600 dark:text-amber-400" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="text-[10px] font-semibold tracking-wider text-amber-700 uppercase dark:text-amber-400">
+                Reason for Cancellation
+              </p>
+              <p className="mt-0.5 text-sm leading-relaxed break-words text-amber-700/90 dark:text-amber-400/90">
+                {PO.cancel_reason}
               </p>
             </div>
           </div>
@@ -1533,7 +1564,10 @@ export function PurchaseOrderDetails({
         onOpenChange={(open) => {
           if (isCancelling) return
           setOpenCancelPO(open)
-          if (!open) setCancelConfirm("")
+          if (!open) {
+            setCancelConfirm("")
+            setCancelReason("")
+          }
         }}
       >
         <AlertDialogContent>
@@ -1546,18 +1580,58 @@ export function PurchaseOrderDetails({
             </AlertDialogDescription>
           </AlertDialogHeader>
 
-          <div className="space-y-2">
-            <p className="text-sm text-muted-foreground">
-              Type <span className="font-mono font-semibold">CONFIRM</span> to
-              continue.
-            </p>
-            <Input
-              value={cancelConfirm}
-              onChange={(e) => setCancelConfirm(e.target.value)}
-              placeholder="CONFIRM"
-              autoComplete="off"
-              disabled={isCancelling}
-            />
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="po-cancel-reason" className="text-sm font-medium">
+                Reason for cancellation{" "}
+                <span className="text-destructive">*</span>
+              </Label>
+              <Textarea
+                id="po-cancel-reason"
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                placeholder="Explain why this purchase order is being cancelled…"
+                rows={3}
+                maxLength={1000}
+                autoComplete="off"
+                disabled={isCancelling}
+                className="resize-none"
+              />
+              <p className="text-xs text-muted-foreground">
+                Stored on the order and shown in its details for the record.
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-sm text-muted-foreground">
+                Type <span className="font-mono font-semibold">CONFIRM</span> to
+                continue.
+              </p>
+              <div className="relative">
+                <Input
+                  value={cancelConfirm}
+                  onChange={(e) => setCancelConfirm(e.target.value)}
+                  placeholder="CONFIRM"
+                  autoComplete="off"
+                  disabled={isCancelling}
+                  aria-invalid={cancelConfirm.length > 0 && !cancelConfirmValid}
+                  className={cn(
+                    "pr-9 font-mono tracking-wide",
+                    cancelConfirmValid &&
+                      "border-emerald-500/60 focus-visible:ring-emerald-500/30"
+                  )}
+                />
+                {cancelConfirmValid && (
+                  <CheckCircle2 className="pointer-events-none absolute top-1/2 right-3 h-4 w-4 -translate-y-1/2 text-emerald-600 dark:text-emerald-400" />
+                )}
+              </div>
+              {cancelConfirmValid && (
+                <p className="flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                  <ShieldCheck className="h-3.5 w-3.5" />
+                  Confirmation matches — you can now cancel the order.
+                </p>
+              )}
+            </div>
           </div>
 
           <AlertDialogFooter>
@@ -1574,7 +1648,7 @@ export function PurchaseOrderDetails({
                 void handleCancelPO()
               }}
               disabled={
-                isCancelling || cancelConfirm.trim().toUpperCase() !== "CONFIRM"
+                isCancelling || !cancelConfirmValid || !cancelReasonValid
               }
               className="cursor-pointer bg-destructive text-destructive-foreground hover:bg-destructive/90"
             >

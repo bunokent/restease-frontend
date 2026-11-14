@@ -82,7 +82,6 @@ const RETURN_REASON_OPTIONS = [
   "Damaged on delivery",
   "Defective / poor quality",
   "Wrong item delivered",
-  "Over-delivery",
   "Expired or near expiry",
   "Not as ordered / specified",
 ]

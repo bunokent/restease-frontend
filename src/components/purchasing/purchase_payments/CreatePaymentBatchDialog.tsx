@@ -32,7 +32,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
 import { toast } from "sonner"
-import { AlertCircle } from "lucide-react"
+import { AlertCircle, Plus, X } from "lucide-react"
 import type { AxiosError } from "axios"
 
 interface CreatePaymentBatchDialogProps {
@@ -46,8 +46,8 @@ const emptyForm: CreatePaymentBatchRequest = {
   supplier_id: "",
   start_date: "",
   end_date: "",
-  interest_start_date: "",
-  late_rate_percent: 0,
+  interest_start_date: null,
+  late_rate_percent: null,
 }
 
 export function CreatePaymentBatchDialog({
@@ -60,6 +60,8 @@ export function CreatePaymentBatchDialog({
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
   const [errors, setErrors] = useState<Record<string, string[]>>({})
   const [confirmOpen, setConfirmOpen] = useState<boolean>(false)
+  // Late interest is opt-in: the fields stay hidden until the custodian adds it.
+  const [interestEnabled, setInterestEnabled] = useState<boolean>(false)
 
   const supplierName =
     suppliers.find((supplier) => supplier.id === form.supplier_id)?.name ?? ""
@@ -69,8 +71,34 @@ export function CreatePaymentBatchDialog({
       setForm(emptyForm)
       setErrors({})
       setConfirmOpen(false)
+      setInterestEnabled(false)
     }
     onOpenChange(next)
+  }
+
+  const addInterest = () => {
+    setInterestEnabled(true)
+    setForm((prev) => ({
+      ...prev,
+      // Seed the interest start date with the cutoff date by default.
+      interest_start_date: prev.interest_start_date ?? prev.end_date ?? "",
+      late_rate_percent: prev.late_rate_percent ?? 0,
+    }))
+  }
+
+  const removeInterest = () => {
+    setInterestEnabled(false)
+    setErrors((prev) => {
+      const rest = { ...prev }
+      delete rest.interest_start_date
+      delete rest.late_rate_percent
+      return rest
+    })
+    setForm((prev) => ({
+      ...prev,
+      interest_start_date: null,
+      late_rate_percent: null,
+    }))
   }
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -89,21 +117,28 @@ export function CreatePaymentBatchDialog({
       localErrors.end_date = ["The end date must not be before the start date."]
     }
 
-    if (!form.interest_start_date) {
-      localErrors.interest_start_date = ["The interest start date is required."]
-    } else if (
-      form.end_date &&
-      form.interest_start_date < form.end_date
-    ) {
-      localErrors.interest_start_date = [
-        "The interest start date cannot be earlier than the batch period's end date.",
-      ]
-    }
+    // Only validate the interest terms when the custodian opted into them.
+    if (interestEnabled) {
+      if (!form.interest_start_date) {
+        localErrors.interest_start_date = ["The interest start date is required."]
+      } else if (form.end_date && form.interest_start_date < form.end_date) {
+        localErrors.interest_start_date = [
+          "The interest start date cannot be earlier than the batch period's end date.",
+        ]
+      }
 
-    if (form.late_rate_percent < 0 || form.late_rate_percent > 100) {
-      localErrors.late_rate_percent = [
-        "The late interest rate must be between 0 and 100.",
-      ]
+      const rate = Number(form.late_rate_percent)
+      if (
+        form.late_rate_percent === null ||
+        form.late_rate_percent === undefined ||
+        Number.isNaN(rate)
+      ) {
+        localErrors.late_rate_percent = ["The late interest rate is required."]
+      } else if (rate < 0 || rate > 100) {
+        localErrors.late_rate_percent = [
+          "The late interest rate must be between 0 and 100.",
+        ]
+      }
     }
 
     if (Object.keys(localErrors).length > 0) {
@@ -119,7 +154,14 @@ export function CreatePaymentBatchDialog({
   const confirmCreate = async () => {
     setIsSubmitting(true)
     try {
-      const response = await createPaymentBatch(form)
+      // Drop the interest terms entirely when the custodian did not add them.
+      const payload: CreatePaymentBatchRequest = { ...form }
+      if (!interestEnabled) {
+        delete payload.interest_start_date
+        delete payload.late_rate_percent
+      }
+
+      const response = await createPaymentBatch(payload)
       toast.success(response?.message ?? "Payment batch created successfully.")
       setConfirmOpen(false)
       onOpenChange(false)
@@ -149,9 +191,9 @@ export function CreatePaymentBatchDialog({
         <DialogHeader className="shrink-0 border-b bg-gradient-to-b from-muted/60 to-muted/20 px-6 py-5 text-left">
           <DialogTitle>Create Batch Period</DialogTitle>
           <DialogDescription>
-            Group a supplier's net 15 purchases into a cutoff period and set the
-            interest terms. Interest is charged once a month, starting on the
-            interest start date, on the outstanding balance.
+            Group a supplier's net 15 purchases into a cutoff period. Late
+            payment interest is optional — add it if the batch should be charged
+            monthly on its outstanding balance.
           </DialogDescription>
         </DialogHeader>
 
@@ -227,8 +269,11 @@ export function CreatePaymentBatchDialog({
                     setForm((prev) => ({
                       ...prev,
                       end_date: endDate,
-                      // Default the interest to start on the cutoff date.
-                      interest_start_date: endDate,
+                      // Default the interest to start on the cutoff date while
+                      // interest is enabled.
+                      interest_start_date: interestEnabled
+                        ? prev.interest_start_date || endDate
+                        : null,
                     }))
                   }}
                   aria-invalid={!!errors?.end_date}
@@ -243,71 +288,113 @@ export function CreatePaymentBatchDialog({
               </div>
             )}
 
-            {/* Payment terms — captured with the period */}
-            <div className="grid grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label htmlFor="interest_start_date">
-                  Interest Start Date
-                </Label>
-                <Input
-                  id="interest_start_date"
-                  type="date"
-                  min={form.end_date || undefined}
-                  value={form.interest_start_date}
-                  onChange={(e) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      interest_start_date: e.target.value,
-                    }))
-                  }
-                  aria-invalid={!!errors?.interest_start_date}
-                />
-                <p className="text-xs text-muted-foreground">
-                  Defaults to the cutoff date; cannot be earlier.
-                </p>
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="late_rate_percent">
-                  Late Interest (% / month)
-                </Label>
-                <Input
-                  id="late_rate_percent"
-                  type="number"
-                  min="0"
-                  max="100"
-                  step="0.01"
-                  value={form.late_rate_percent}
-                  onChange={(e) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      late_rate_percent:
-                        e.target.value === "" ? 0 : Number(e.target.value),
-                    }))
-                  }
-                  aria-invalid={!!errors?.late_rate_percent}
-                />
-              </div>
-            </div>
+            {/* Late payment interest is optional — added on demand. */}
+            {interestEnabled ? (
+              <div className="space-y-3 rounded-md border bg-muted/30 p-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-medium">Late payment interest</p>
+                    <p className="text-xs text-muted-foreground">
+                      Charged monthly on the outstanding balance.
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 shrink-0 px-2 text-xs text-muted-foreground hover:text-foreground"
+                    onClick={removeInterest}
+                  >
+                    <X className="mr-1 h-3.5 w-3.5" />
+                    Remove
+                  </Button>
+                </div>
 
-            {(errors?.interest_start_date || errors?.late_rate_percent) && (
-              <div className="flex items-start gap-2 rounded-md border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-600 dark:text-red-500">
-                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>
-                  {errors.interest_start_date?.[0] ??
-                    errors.late_rate_percent?.[0]}
-                </span>
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-2">
+                    <Label htmlFor="interest_start_date">
+                      Interest Start Date
+                    </Label>
+                    <Input
+                      id="interest_start_date"
+                      type="date"
+                      min={form.end_date || undefined}
+                      value={form.interest_start_date ?? ""}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          interest_start_date: e.target.value,
+                        }))
+                      }
+                      aria-invalid={!!errors?.interest_start_date}
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      Defaults to the cutoff date; cannot be earlier.
+                    </p>
+                  </div>
+                  <div className="space-y-2">
+                    <Label htmlFor="late_rate_percent">
+                      Late Interest (% / month)
+                    </Label>
+                    <Input
+                      id="late_rate_percent"
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="0.01"
+                      value={form.late_rate_percent ?? ""}
+                      onChange={(e) =>
+                        setForm((prev) => ({
+                          ...prev,
+                          late_rate_percent:
+                            e.target.value === "" ? null : Number(e.target.value),
+                        }))
+                      }
+                      aria-invalid={!!errors?.late_rate_percent}
+                    />
+                  </div>
+                </div>
+
+                {(errors?.interest_start_date || errors?.late_rate_percent) && (
+                  <div className="flex items-start gap-2 rounded-md border border-red-500/30 bg-red-500/10 p-3 text-xs text-red-600 dark:text-red-500">
+                    <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                    <span>
+                      {errors.interest_start_date?.[0] ??
+                        errors.late_rate_percent?.[0]}
+                    </span>
+                  </div>
+                )}
+
+                {/* These terms are fixed once the batch exists. */}
+                <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400">
+                  <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    The interest start date and interest rate are locked once the
+                    batch is created and cannot be edited — please review them
+                    carefully before saving.
+                  </span>
+                </div>
+              </div>
+            ) : (
+              <div className="flex items-center justify-between gap-3 rounded-md border border-dashed p-4">
+                <div>
+                  <p className="text-sm font-medium">Late payment interest</p>
+                  <p className="text-xs text-muted-foreground">
+                    No interest will be charged on this batch.
+                  </p>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="h-8 shrink-0"
+                  onClick={addInterest}
+                >
+                  <Plus className="mr-1 h-4 w-4" />
+                  Add late payment interest
+                </Button>
               </div>
             )}
-
-            {/* These terms are fixed once the batch exists. */}
-            <div className="flex items-start gap-2 rounded-md border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-400">
-              <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-              <span>
-                The interest start date and interest rate are locked once the
-                batch is created and cannot be edited — please review them
-                carefully before saving.
-              </span>
-            </div>
           </div>
 
           <DialogFooter className="mx-0 mb-0 shrink-0 border-t bg-muted/30 px-6 py-4">
@@ -337,7 +424,7 @@ export function CreatePaymentBatchDialog({
             <AlertDialogTitle>Create this payment batch?</AlertDialogTitle>
             <AlertDialogDescription>
               Please review the details below. Once created, the batch and its
-              interest terms cannot be edited.
+              interest terms (if any) cannot be edited.
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -352,18 +439,29 @@ export function CreatePaymentBatchDialog({
                 {form.start_date || "—"} – {form.end_date || "—"}
               </span>
             </div>
-            <div className="mt-2 flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">Interest Start Date</span>
-              <span className="font-medium">
-                {form.interest_start_date || "—"}
-              </span>
-            </div>
-            <div className="mt-2 flex items-center justify-between gap-4">
-              <span className="text-muted-foreground">Late Interest</span>
-              <span className="font-medium">
-                {form.late_rate_percent}% / month
-              </span>
-            </div>
+            {interestEnabled ? (
+              <>
+                <div className="mt-2 flex items-center justify-between gap-4">
+                  <span className="text-muted-foreground">
+                    Interest Start Date
+                  </span>
+                  <span className="font-medium">
+                    {form.interest_start_date || "—"}
+                  </span>
+                </div>
+                <div className="mt-2 flex items-center justify-between gap-4">
+                  <span className="text-muted-foreground">Late Interest</span>
+                  <span className="font-medium">
+                    {form.late_rate_percent ?? 0}% / month
+                  </span>
+                </div>
+              </>
+            ) : (
+              <div className="mt-2 flex items-center justify-between gap-4">
+                <span className="text-muted-foreground">Late Interest</span>
+                <span className="font-medium text-muted-foreground">None</span>
+              </div>
+            )}
           </div>
 
           <AlertDialogFooter>

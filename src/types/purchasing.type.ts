@@ -231,10 +231,10 @@ export interface CreatePaymentBatchRequest {
   supplier_id: Supplier["id"]
   start_date: string
   end_date: string
-  /** Interest start date for the batch (YYYY-MM-DD). */
-  interest_start_date: string
-  /** Per-month late-interest percentage charged on the outstanding balance. */
-  late_rate_percent: number
+  /** Interest start date for the batch (YYYY-MM-DD). Optional. */
+  interest_start_date?: string | null
+  /** Per-month late-interest percentage charged on the outstanding balance. Optional. */
+  late_rate_percent?: number | null
 }
 
 export interface UpdatePaymentBatchRequest {
@@ -632,6 +632,8 @@ export interface PurchaseOrder {
   status: "draft" | "pending" | "approved" | "declined" | "completed" | "paid" | string
   remarks?: string
   declined_reason?: string
+  /** Why the custodian cancelled the order (only when status is "cancelled"). */
+  cancel_reason?: string
   needed_at: string | null
   approved_at: string | null
   completed_at: string | null
