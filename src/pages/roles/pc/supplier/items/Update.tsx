@@ -1,11 +1,11 @@
 import { Link, useLoaderData } from "react-router-dom"
-import type { SupplierItems } from "@/pages/roles/pc/supplier/items/Index.tsx"
+import type { SupplierItemsPageData } from "@/pages/roles/pc/supplier/items/Index.tsx"
 import { SupplierItemsTable } from "@/components/purchasing/suppliers/items/SupplierItemEditForm.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { ArrowLeft } from "lucide-react"
 
 const Update = () => {
-  const data = useLoaderData<SupplierItems[]>()
+  const data = useLoaderData<SupplierItemsPageData>()
 
   return (
     <div className="p-5">
@@ -17,7 +17,7 @@ const Update = () => {
         </Link>
       </div>
       <div>
-        <SupplierItemsTable apiItems={data} />
+        <SupplierItemsTable apiItems={data.pagination?.data ?? []} />
       </div>
     </div>
   )

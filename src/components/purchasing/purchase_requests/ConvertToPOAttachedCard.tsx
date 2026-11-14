@@ -44,7 +44,6 @@ interface ConvertToPOAttachedCardProps {
 }
 
 export default function ConvertToPOAttachedCard({
-  supplierId,
   group,
   attachedPo,
   neededAt,

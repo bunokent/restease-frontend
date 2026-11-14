@@ -118,13 +118,17 @@ function resolveMeta(pathname: string) {
 }
 
 const AdminLayout = () => {
-  const { state } = useNavigation()
+  const navigation = useNavigation()
   const { pathname } = useLocation()
   const { user, setUser } = useAuth()
   const [loggingOut, setLoggingOut] = useState(false)
   const [openChangePassword, setOpenChangePassword] = useState(false)
   const isOnline = useOnlineStatus()
-  const isLoading = state === "loading"
+  // Only show the full-page loader when the route itself changes. A same-path
+  // navigation (search, filters, pagination) just refreshes the loader data, so
+  // the page and its table stay mounted instead of remounting.
+  const isLoading =
+    navigation.state === "loading" && navigation.location?.pathname !== pathname
 
   const meta = resolveMeta(pathname)
 

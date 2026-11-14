@@ -13,6 +13,7 @@ export interface CreateItemRequest {
   items: {
     item_id: Item["id"] | null
     item_name: Item["name"]
+    item_type?: string | null
     description: ItemDetail["description"]
     rop: ItemDetail["rop"] | null
     item_unit: Item["unit"]

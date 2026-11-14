@@ -14,7 +14,10 @@ import type { EducationalBackgroundInput } from "@/types/hris.type.ts"
 
 interface Props {
   education: EducationalBackgroundInput
-  updateEducationalBackground: (field: string, value: any) => void
+  updateEducationalBackground: (
+    field: keyof EducationalBackgroundInput,
+    value: EducationalBackgroundInput[keyof EducationalBackgroundInput]
+  ) => void
   errors?: Record<string, string[]> | null
 }
 

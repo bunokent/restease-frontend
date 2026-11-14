@@ -392,7 +392,7 @@ export function PRDetailView({ request }: PRDetailViewProps) {
                             <div className="leading-tight font-medium">
                               {item.item_detail?.id && roleSegment ? (() => {
                                 const isCasket = item.item_detail?.item?.type === "casket"
-                                const casketId = (item.item_detail as any).casket_id || (item.item_detail as any).casket?.id
+                                const casketId = item.item_detail.casket_id || item.item_detail.casket?.id
                                 const href = isCasket && casketId
                                   ? `/${roleSegment}/inventory/caskets/${casketId}`
                                   : `/${roleSegment}/inventory/items/${item.item_detail.id}`

@@ -160,7 +160,7 @@ export function UpdateItemInventory({
 
   function updateData(
     field: keyof UpdateItemRequest,
-    value: string | number | null
+    value: string | number | boolean | null
   ) {
     setData(function (prev) {
       return {

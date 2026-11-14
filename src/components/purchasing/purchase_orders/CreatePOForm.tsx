@@ -60,7 +60,7 @@ interface SupplierWithPivot extends Supplier {
     item_detail_id: string
     supplier_id: string
     price: string
-    id: number
+    id: string
   }
 }
 
@@ -158,6 +158,7 @@ export function CreatePOForm({
       return ((detail.suppliers ?? []) as SupplierWithPivot[])
         .filter((s) => !!s.pivot)
         .map((s) => {
+          // eslint-disable-next-line @typescript-eslint/no-unused-vars
           const { pivot: _pivot, ...plain } = s
           return { supplier: plain as Supplier, price: Number(s.pivot.price) }
         })
@@ -372,7 +373,7 @@ export function CreatePOForm({
     setAttachedPos((prev) => ({ ...prev, [supplierId]: po }))
 
     if (po.status === "draft" || po.status === "pending") {
-      setPoStatuses((prev) => ({ ...prev, [supplierId]: po.status }))
+      setPoStatuses((prev) => ({ ...prev, [supplierId]: po.status as PoStatus }))
     }
 
     const poTax = Number(
@@ -635,7 +636,7 @@ export function CreatePOForm({
                           <Select
                             value={row.itemId}
                             onValueChange={(val) =>
-                              handleItemChange(row.key, val)
+                              handleItemChange(row.key, val ?? "")
                             }
                           >
                             <SelectTrigger className="w-full min-w-40">
@@ -658,7 +659,7 @@ export function CreatePOForm({
                             <Select
                               value={row.detailId}
                               onValueChange={(val) =>
-                                handleDetailChange(row.key, val)
+                                handleDetailChange(row.key, val ?? "")
                               }
                             >
                               <SelectTrigger className="w-full min-w-64">
@@ -695,7 +696,7 @@ export function CreatePOForm({
                             <Select
                               value={row.supplierId}
                               onValueChange={(val) =>
-                                handleSupplierChange(row.key, val)
+                                handleSupplierChange(row.key, val ?? "")
                               }
                             >
                               <SelectTrigger className="w-full min-w-44">

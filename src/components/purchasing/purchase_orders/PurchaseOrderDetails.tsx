@@ -231,6 +231,7 @@ export function PurchaseOrderDetails({
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPO(purchaseOrder)
   }, [purchaseOrder])
 
@@ -408,13 +409,20 @@ export function PurchaseOrderDetails({
     status
   )
 
+  // The money already committed to pay for this order. Once it covers the
+  // order total there is nothing left to fund, so the fallback request is
+  // hidden.
+  const disbursedTotal = Number(PO.disbursed_total ?? 0)
+  const isFullyDisbursed = total > 0 && disbursedTotal + 1e-9 >= total
+
   // The manual fallback for a price mismatch — only pay-on-purchase orders
   // are settled by cash, only once approved, and only the property custodian
   // raises it (an administrator only views purchase orders).
   const canCreateDisbursement =
     status === "approved" &&
     PO.payment_terms === "on_purchase" &&
-    isPropertyCustodian
+    isPropertyCustodian &&
+    !isFullyDisbursed
 
   // A whole order can only be cancelled while it is still open for ordering
   // (pending/approved) and nothing has been delivered against it. Only the
@@ -553,7 +561,7 @@ export function PurchaseOrderDetails({
                   className="cursor-pointer gap-1.5 bg-blue-600 shadow-sm transition-all hover:bg-blue-700 hover:shadow-md active:scale-[0.98]"
                 >
                   <Truck className="h-4 w-4" />
-                  Create Delivery
+                  Record Delivery
                 </Button>
               )}
 
@@ -1001,7 +1009,7 @@ export function PurchaseOrderDetails({
                             <div className="leading-tight font-medium">
                               {itemDetail?.id && roleSegment ? (() => {
                                 const isCasket = itemDetail.item?.type === "casket"
-                                const casketId = (itemDetail as any).casket_id || (itemDetail as any).casket?.id
+                                const casketId = itemDetail.casket_id || itemDetail.casket?.id
                                 const href = isCasket && casketId
                                   ? `/${roleSegment}/inventory/caskets/${casketId}`
                                   : `/${roleSegment}/inventory/items/${itemDetail.id}`

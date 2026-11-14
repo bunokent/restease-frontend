@@ -178,6 +178,7 @@ function AddSupplierDialog({
   const [supplierId, setSupplierId] = useState(initial.supplierId)
   useEffect(() => {
     if (open) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setItemId(initial.itemId)
       setDetailId(initial.detailId)
       setSupplierId(initial.supplierId)
@@ -214,7 +215,7 @@ function AddSupplierDialog({
         <div className="space-y-4 py-2">
           <div className="space-y-2">
             <Label>Purchase Item</Label>
-            <Select value={itemId} onValueChange={changeItem}>
+            <Select value={itemId} onValueChange={(value) => changeItem(value ?? "")}>
               <SelectTrigger className="w-full">
                 <span className="truncate">
                   {itemOptions.find((option) => option.id === itemId)?.name ||
@@ -233,7 +234,7 @@ function AddSupplierDialog({
           <div className="space-y-2">
             <Label>Purchase Description</Label>
             {details.length ? (
-              <Select value={detailId} onValueChange={changeDetail}>
+              <Select value={detailId} onValueChange={(value) => changeDetail(value ?? "")}>
                 <SelectTrigger className="w-full">
                   <span className="truncate">
                     {details.find((detail) => detail.id === detailId)
@@ -257,7 +258,10 @@ function AddSupplierDialog({
           <div className="space-y-2">
             <Label>Supplier</Label>
             {supplierOptions.length ? (
-              <Select value={supplierId} onValueChange={setSupplierId}>
+              <Select
+                value={supplierId}
+                onValueChange={(value) => setSupplierId(value ?? "")}
+              >
                 <SelectTrigger className="w-full">
                   <span className="truncate">
                     {supplierId
@@ -497,6 +501,7 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
       detail[entry.index] = entry.selectedDetail
       supplier[entry.index] = entry.selectedSupplier
     }
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setIncluded(inc)
     setQuantities(qty)
     setSelectedItemId(item)
@@ -654,6 +659,7 @@ export function ConvertToPoForm({ request, suppliers }: ConvertToPoProps) {
     getPrice,
   ])
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPoNeededDates((previous) => {
       const next = { ...previous }
       for (const supplierId of Object.keys(supplierGroups))
