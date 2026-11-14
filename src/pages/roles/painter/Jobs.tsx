@@ -349,13 +349,13 @@ function JobsGrid({
   }
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div className="grid align-start gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {jobs.map((job) => {
         const mc = job.manufactured_casket
         const isUploading = uploadingJobId === job.id
 
         return (
-          <Card key={job.id}>
+          <Card key={job.id} className="align-self-start min-h-auto" style={{ alignSelf: 'start' }}>
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
                 <CardTitle className="font-mono text-base">

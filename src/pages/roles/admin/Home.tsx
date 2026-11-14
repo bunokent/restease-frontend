@@ -9,13 +9,12 @@ import {
 } from "@/services/admin-dashboard.service"
 
 // Fast Services for instant card updates
-import { fetchPendingPOCount, fetchTotalDisbursed } from "@/services/purchasing.service"
+import { fetchPendingPOCount } from "@/services/purchasing.service"
 import { fetchItemsLowStockCount, fetchCasketsOutOfStockCount } from "@/services/inventory.service"
-import { fetchUnverifiedEmployeesCount, fetchPayrollPeriods } from "@/services/hris.service"
+import { fetchUnverifiedEmployeesCount } from "@/services/hris.service"
 
 // Real Services for Analytics
-import { fetchCases } from "@/services/case.service"
-import { fetchAllPO } from "@/services/purchasing.service"
+import { fetchCaseTrend, fetchFinancialStats } from "@/services/dashboard.service"
 
 // UI Components
 import { Hero, type HeroAction } from "@/components/admin/dashboard/Hero"
@@ -121,22 +120,13 @@ export default function AdminHome() {
     // 3. ANALYTICS FETCH: Load the 4 charts
     const loadAnalytics = async () => {
       try {
-        const [casesRes, poRes, mfgRes, payrollRes, disbursedRes] =
-          await Promise.all([
-            fetchCases("?per_page=100").catch(() => null),
-            fetchAllPO({
-              status: "all",
-              page: "1",
-              search: "",
-              per_page: "100",
-            }).catch(() => null),
-            import("@/services/manufacturing.service").then(m => m.fetchJobOrders?.() || m.fetchCaskets()).catch(() => null),
-            fetchPayrollPeriods({ page: "1", per_page: "100" }).catch(() => null),
-            fetchTotalDisbursed().catch(() => 0),
-          ])
+        const [casesRes, financialRes] = await Promise.all([
+          fetchCaseTrend().catch(() => []),
+          fetchFinancialStats().catch(() => ({ disbursed: 0, pos: 0, payroll: 0 })),
+        ])
 
         // --- 1. Case Volume Trend ---
-        const cases = extractList(casesRes);
+        const cases = casesRes ?? [];
         const groupedCases = cases.reduce((acc: Record<string, number>, curr: any) => {
           if (!curr.created_at) return acc;
           const date = format(parseISO(curr.created_at), "MMM d");
@@ -156,6 +146,8 @@ export default function AdminHome() {
         }
 
         // --- 2. Purchase Order Trend ---
+        // PO trend still uses fetchAllPO for historical trend line (last 6 POs)
+        const poRes = await import("@/services/purchasing.service").then(m => m.fetchAllPO?.({ status: "all", page: "1", search: "" }).catch(() => null))
         const pos = extractList(poRes);
         let poTrend = [...pos]
           .reverse()
@@ -172,7 +164,8 @@ export default function AdminHome() {
         }
 
         // --- 3. Manufacturing Pipeline ---
-        const jobs = extractList(mfgRes);
+        const jobsRes = await import("@/services/manufacturing.service").then(m => m.fetchJobOrders?.({ all: true }) || m.fetchCaskets()).catch(() => null)
+        const jobs = extractList(jobsRes);
         const pipelineCounts = {
           pending: 0, carpenter_accepted: 0, carpented: 0, painter_accepted: 0, painted: 0, designer_accepted: 0, done: 0
         };
@@ -195,18 +188,12 @@ export default function AdminHome() {
         ];
 
         // --- 4. Financial Distribution ---
-        const totalPOAmount = pos.reduce((sum, p) => sum + (Number(p.total) || 0), 0);
-        
-        // Payroll total from backend stats (sum of all payslip net_amounts)
-        const payrollTotal = extractNum(payrollRes?.data?.stats?.total_amount) || 0;
-        
-        // Disbursed total from backend stats
-        const disbursedTotal = typeof disbursedRes === "number" ? disbursedRes : 0;
+        const { disbursed, pos: poTotal, payroll } = financialRes;
 
         const financialChart = [
-          { name: "Disbursed", amount: disbursedTotal, fill: "#10b981" },
-          { name: "POs", amount: totalPOAmount, fill: "#3b82f6" },
-          { name: "Payroll", amount: payrollTotal, fill: "#8b5cf6" },
+          { name: "Disbursed", amount: disbursed, fill: "#10b981" },
+          { name: "POs", amount: poTotal, fill: "#3b82f6" },
+          { name: "Payroll", amount: payroll, fill: "#8b5cf6" },
         ]
 
         if (mounted) {

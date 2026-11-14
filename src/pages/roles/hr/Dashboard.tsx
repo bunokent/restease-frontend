@@ -164,9 +164,9 @@ const HRDashboard = () => {
     <div className="container mx-auto max-w-7xl p-6 space-y-6">
       
       {/* ─── Hero Header ─── */}
-      <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-primary/10 via-background to-background p-6 sm:p-8">
-        <div aria-hidden className="pointer-events-none absolute -top-16 -right-16 h-64 w-64 rounded-full bg-primary opacity-20 blur-3xl" />
-        <div aria-hidden className="pointer-events-none absolute -bottom-16 -left-16 h-64 w-64 rounded-full bg-violet-500 opacity-10 blur-3xl" />
+      <div className="relative overflow-hidden rounded-2xl border border-violet-500/30 bg-gradient-to-br from-violet-500/20 via-background to-background p-6 sm:p-8">
+        <div aria-hidden className="pointer-events-none absolute -top-16 -right-16 h-64 w-64 rounded-full bg-violet-500/20 blur-3xl" />
+        <div aria-hidden className="pointer-events-none absolute -bottom-16 -left-16 h-64 w-64 rounded-full bg-violet-500/10 blur-3xl" />
         
         <div className="relative flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -176,10 +176,10 @@ const HRDashboard = () => {
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <Button className="shadow-sm" onClick={() => navigate("/hr/employees")}>
+            <Button className="shadow-sm bg-violet-600 hover:bg-violet-700 text-white" onClick={() => navigate("/hr/employees")}>
               <UserPlus className="mr-2 h-4 w-4" /> Add Employee
             </Button>
-            <Button variant="outline" className="bg-background/50 backdrop-blur" onClick={() => navigate("/hr/payroll")}>
+            <Button variant="outline" className="border-violet-500/30 text-violet-600 hover:bg-violet-500/10 hover:text-violet-700 dark:border-violet-500/50 dark:text-violet-400 dark:hover:bg-violet-500/20 dark:hover:text-violet-300" onClick={() => navigate("/hr/payroll")}>
               <ReceiptText className="mr-2 h-4 w-4" /> Create Payroll
             </Button>
           </div>
@@ -198,63 +198,56 @@ const HRDashboard = () => {
       <div className="grid gap-6 lg:grid-cols-7">
         
         {/* Payroll Trend Area Chart */}
-        <Card className="lg:col-span-4 shadow-sm border-violet-500/20 bg-gradient-to-b from-violet-500/[0.02] to-transparent">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-base font-semibold flex items-center gap-2">
-               Payroll Trend
-            </CardTitle>
-            <CardDescription>Total disbursed amount over recent periods</CardDescription>
+        <Card className="lg:col-span-4 shadow-sm border-border bg-background flex flex-col">
+          <CardHeader className="pb-2 border-b border-border/50">
+            <CardTitle className="text-sm font-semibold">Payroll Trend</CardTitle>
+            <CardDescription className="text-xs">Total disbursed amount over recent periods.</CardDescription>
           </CardHeader>
-          <CardContent className="h-[280px] pt-4 outline-none focus:outline-none focus-visible:outline-none">
-            {chartData.length === 0 ? (
-              <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                No payroll data available yet.
-              </div>
-            ) : (
-              <ResponsiveContainer width="100%" height="100%">
-                <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 10, bottom: 0 }} style={{ outline: 'none' }}>
-                  <defs>
-                    <linearGradient id="colorTotal" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#8b5cf6" stopOpacity={0.6}/>
-                      <stop offset="95%" stopColor="#8b5cf6" stopOpacity={0}/>
-                    </linearGradient>
-                  </defs>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                  
-                  {/* 🚨 FIX: Changed fill to #ffffff for pure white text */}
-                  <XAxis 
-                    dataKey="name" 
-                    fontSize={12} 
-                    tickLine={false} 
-                    axisLine={false} 
-                    tickMargin={10}
-                    tick={{ fill: '#ffffff', fontWeight: 600 }}
-                  />
-                  
-                  {/* 🚨 FIX: Changed fill to #ffffff for pure white text */}
-                  <YAxis 
-                    fontSize={12} 
-                    tickLine={false} 
-                    axisLine={false} 
-                    tickFormatter={(value) => value === 0 ? '0' : `₱${(value / 1000).toFixed(0)}k`} 
-                    width={60}
-                    domain={[0, 'auto']}
-                    tick={{ fill: '#ffffff', fontWeight: 600 }}
-                  />
-                  
-                  <RechartsTooltip content={<CustomAreaTooltip />} cursor={{ stroke: '#8b5cf6', strokeWidth: 1, strokeDasharray: '4 4' }} />
-                  <Area 
-                    type="monotone" 
-                    dataKey="total" 
-                    stroke="#8b5cf6" 
-                    strokeWidth={3} 
-                    fillOpacity={1} 
-                    fill="url(#colorTotal)" 
-                    activeDot={{ r: 6, fill: "#8b5cf6", stroke: "#fff", strokeWidth: 2 }} 
-                  />
-                </AreaChart>
-              </ResponsiveContainer>
-            )}
+          <CardContent className="pt-2">
+            <div className="h-[250px] w-full outline-none focus:outline-none overflow-hidden" tabIndex={-1}>
+              {chartData.length === 0 ? (
+                <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
+                  No payroll data available yet.
+                </div>
+              ) : (
+                <ResponsiveContainer width="100%" height="100%">
+                  <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }} style={{ outline: 'none' }}>
+                    <defs>
+                      <linearGradient id="colorTotal" x1="0" y1="0" x2="0" y2="1">
+                        <stop offset="5%" stopColor="#a855f7" stopOpacity={0.5}/>
+                        <stop offset="95%" stopColor="#a855f7" stopOpacity={0}/>
+                      </linearGradient>
+                    </defs>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
+                    <XAxis 
+                      dataKey="name" 
+                      fontSize={12} 
+                      tickLine={false} 
+                      axisLine={false} 
+                      tick={{ fill: 'currentColor', fontWeight: 600 }}
+                    />
+                    <YAxis 
+                      fontSize={12} 
+                      tickLine={false} 
+                      axisLine={false} 
+                      width={60}
+                      allowDecimals={false}
+                      tick={{ fill: 'currentColor', fontWeight: 600 }}
+                    />
+                    <RechartsTooltip cursor={{ stroke: '#a855f7', strokeWidth: 1, strokeDasharray: '4 4' }} contentStyle={{ borderRadius: 8, border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
+                    <Area 
+                      type="monotone" 
+                      dataKey="total" 
+                      stroke="#a855f7" 
+                      strokeWidth={3} 
+                      fillOpacity={1} 
+                      fill="url(#colorTotal)" 
+                      activeDot={{ r: 6, fill: "#a855f7", stroke: "#fff", strokeWidth: 2 }} 
+                    />
+                  </AreaChart>
+                </ResponsiveContainer>
+              )}
+            </div>
           </CardContent>
         </Card>
 
@@ -433,7 +426,7 @@ const HRDashboard = () => {
 
 function StatCard({ label, value, icon: Icon, iconColorClass, valueClassName, onClick }: { label: string; value: string; icon: ComponentType<{ className?: string }>; iconColorClass?: string; valueClassName?: string; onClick?: () => void }) {
   return (
-    <Card className={cn("transition-all hover:shadow-md cursor-pointer hover:-translate-y-0.5 hover:border-primary/30 relative overflow-hidden group", valueClassName)} onClick={onClick}>
+    <Card className={cn("transition-all hover:shadow-md cursor-pointer hover:-translate-y-0.5 hover:border-violet-500/30 relative overflow-hidden group border-violet-500/10 bg-background border border-border/50", valueClassName)} onClick={onClick}>
       <div className={cn("absolute inset-0 opacity-0 group-hover:opacity-10 transition-opacity duration-500 bg-gradient-to-br", iconColorClass?.split(' ')[0])} />
       
       <CardContent className="flex items-center gap-4 p-5 relative z-10">
