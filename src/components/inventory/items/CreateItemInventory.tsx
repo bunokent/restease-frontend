@@ -186,7 +186,10 @@ export function CreateItemInventory({
     [current, isExistingItem, isNewItem]
   )
 
-  function updateCurrent(field: keyof NewItem, value: string | number | null) {
+  function updateCurrent(
+    field: keyof NewItem,
+    value: string | number | boolean | null
+  ) {
     setCurrent(function (prev) {
       return {
         ...prev,

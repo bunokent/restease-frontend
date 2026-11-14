@@ -58,6 +58,7 @@ const Index = () => {
   const [caskets, setCaskets] = useState<CasketPagination>(data)
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (data) setCaskets(data)
   }, [data])
 

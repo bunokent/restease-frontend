@@ -42,6 +42,7 @@ import {
 } from "@/services/hris.service.ts"
 import { getActiveAnnouncements } from "@/services/announcement.service"
 import type { Announcement } from "@/types/announcement.type"
+import type { Employee, Payslip } from "@/types/hris.type"
 import type { AxiosError } from "axios"
 import { format, parseISO } from "date-fns"
 import { cn } from "@/lib/utils"
@@ -67,6 +68,35 @@ const AVATAR_THEMES = [
   { bg: "bg-amber-500/15 text-amber-600 dark:text-amber-400", border: "border-l-amber-500" },
   { bg: "bg-rose-500/15 text-rose-600 dark:text-rose-400", border: "border-l-rose-500" },
 ]
+
+interface ChartTooltipProps {
+  active?: boolean
+  payload?: { value?: number | string }[]
+  label?: string | number
+}
+
+interface DashboardPayrollPeriod {
+  end_date: string
+  total_amount?: number | string | null
+  payslips?: { net_amount: string | number }[]
+  payslips_count?: number
+}
+
+function CustomAreaTooltip({ active, payload, label }: ChartTooltipProps) {
+  if (active && payload && payload.length) {
+    return (
+      <div className="rounded-lg border border-border/50 bg-background p-3 shadow-xl">
+        <p className="mb-1 text-sm font-semibold text-foreground">{label}</p>
+        <p className="text-xs text-muted-foreground">
+          Total: <span className="font-bold text-violet-600 dark:text-violet-400">
+            ₱{Number(payload[0].value).toLocaleString("en-PH", { minimumFractionDigits: 2 })}
+          </span>
+        </p>
+      </div>
+    )
+  }
+  return null
+}
 
 // eslint-disable-next-line react-refresh/only-export-components
 export const hrDashboardLoader = async () => {
@@ -109,19 +139,19 @@ const HRDashboard = () => {
   const empStats = data.employees.stats || { total: 0, active: 0 }
   const payrollStats = data.payrollPeriods.stats || { total: 0, open: 0, closed: 0 }
   
-  const recentPayslips = data.payslips.data.slice(0, 4)
+  const recentPayslips = (data.payslips.data as Payslip[]).slice(0, 4)
   const recentAnnouncements = (data.announcements as Announcement[]).slice(0, 3)
-  const recentEmployees = data.employees.data.slice(0, 4)
+  const recentEmployees = (data.employees.data as Employee[]).slice(0, 4)
 
   // ─── Chart Data Generation ───
-  const chartData = [...data.payrollPeriods.data].reverse().map((period: any) => {
+  const chartData = [...(data.payrollPeriods.data as DashboardPayrollPeriod[])].reverse().map((period) => {
     let amount = Number(period.total_amount) || 0;
 
     if (amount === 0 && period.payslips && Array.isArray(period.payslips)) {
-      amount = period.payslips.reduce((sum: number, slip: any) => sum + Number(slip.net_amount), 0);
+      amount = period.payslips.reduce((sum: number, slip) => sum + Number(slip.net_amount), 0);
     }
-    if (amount === 0 && period.payslips_count > 0) {
-      amount = period.payslips_count * 15000;
+    if (amount === 0 && (period.payslips_count ?? 0) > 0) {
+      amount = (period.payslips_count ?? 0) * 15000;
     }
 
     return {
@@ -129,23 +159,6 @@ const HRDashboard = () => {
       total: amount
     }
   })
-
-  // Custom Tooltip for the Chart
-  const CustomAreaTooltip = ({ active, payload, label }: any) => {
-    if (active && payload && payload.length) {
-      return (
-        <div className="rounded-lg border border-border/50 bg-background p-3 shadow-xl">
-          <p className="mb-1 text-sm font-semibold text-foreground">{label}</p>
-          <p className="text-xs text-muted-foreground">
-            Total: <span className="font-bold text-violet-600 dark:text-violet-400">
-              ₱{Number(payload[0].value).toLocaleString("en-PH", { minimumFractionDigits: 2 })}
-            </span>
-          </p>
-        </div>
-      )
-    }
-    return null
-  }
 
   return (
     <div className="container mx-auto max-w-7xl p-6 space-y-6">
@@ -261,7 +274,7 @@ const HRDashboard = () => {
             {recentEmployees.length === 0 ? (
               <p className="text-sm text-muted-foreground text-center py-4">No employees found.</p>
             ) : (
-              recentEmployees.map((emp: any, index: number) => {
+              recentEmployees.map((emp, index) => {
                 const initials = `${emp.f_name?.[0] || ''}${emp.l_name?.[0] || ''}`.toUpperCase()
                 const theme = AVATAR_THEMES[index % AVATAR_THEMES.length]
                 const isActive = emp.employment_status === "active"
@@ -390,7 +403,7 @@ const HRDashboard = () => {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {recentPayslips.map((slip: any) => (
+                {recentPayslips.map((slip) => (
                   <TableRow key={slip.id} className="cursor-pointer hover:bg-indigo-500/5 transition-colors" onClick={() => navigate(`/hr/payslips/${slip.id}`)}>
                     <TableCell className="py-3 text-sm font-medium">
                       {slip.employee?.f_name} {slip.employee?.l_name}

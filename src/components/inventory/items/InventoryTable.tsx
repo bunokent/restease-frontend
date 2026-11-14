@@ -127,17 +127,6 @@ export function InventoryTable({
     inputRef.current?.focus()
   }
 
-  const getTypeBadgeVariant = (type: string) => {
-    switch (type) {
-      case "standard":
-        return "default"
-      case "casket":
-        return "secondary"
-      default:
-        return "outline"
-    }
-  }
-
   // red when out of stock, orange when > 0 and <= rop, green when above rop
   const getStockColor = (stock: number, rop: number) => {
     if (stock <= 0) return "text-red-500"
@@ -214,6 +203,7 @@ export function InventoryTable({
 
   useEffect(() => {
     const newPage = Number(searchParams.get("page") || 1)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (newPage !== page) setPage(newPage)
 
     fetchItemsWithFilters(newPage)

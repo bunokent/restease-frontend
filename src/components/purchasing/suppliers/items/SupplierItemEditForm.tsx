@@ -9,7 +9,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Loader2, Package, RotateCcw, Save, Trash2 } from "lucide-react"
 import { Input } from "@/components/ui/input.tsx"
-import type { SupplierItem } from "@/types/purchasing.type.ts"
+import type { ItemDetail } from "@/types/purchasing.type.ts"
 import { useState } from "react"
 import type { CreateSupplierItemRequest } from "@/types/purchasing.type.ts"
 import type { AxiosError } from "axios"
@@ -18,17 +18,17 @@ import { bulkUpdateSupplierItemPrice } from "@/services/purchasing.service.ts"
 import { useParams } from "react-router-dom"
 
 interface SupplierItemsTableProps {
-  apiItems: SupplierItem[]
-  onDelete?: (item: SupplierItem) => void
+  apiItems: ItemDetail[]
+  onDelete?: (item: ItemDetail) => void
 }
 
 export function SupplierItemsTable({ apiItems }: SupplierItemsTableProps) {
-  const [items, setItems] = useState<SupplierItem[]>(apiItems)
-  const [itemsDisplay, setItemsDisplay] = useState<SupplierItem[]>(items)
+  const [items, setItems] = useState<ItemDetail[]>(apiItems)
+  const [itemsDisplay, setItemsDisplay] = useState<ItemDetail[]>(items)
   const oldData: CreateSupplierItemRequest = {
     items: items.map((item) => ({
       item_detail_id: item.id,
-      price: parseFloat(item.supplier_item.price),
+      price: parseFloat(item.pivot?.price ?? item.supplier_item?.price ?? "0"),
     })),
   }
   const [data, setData] = useState<CreateSupplierItemRequest>(oldData)
@@ -155,9 +155,9 @@ export function SupplierItemsTable({ apiItems }: SupplierItemsTableProps) {
                         <Package className="h-4 w-4 text-muted-foreground" />
                       </div>
                       <div>
-                        <p className="text-sm font-medium">{item.item.name}</p>
+                        <p className="text-sm font-medium">{item.item?.name}</p>
                         <p className="text-xs text-muted-foreground">
-                          {item.item.unit}
+                          {item.item?.unit}
                         </p>
                       </div>
                     </div>

@@ -36,7 +36,7 @@ interface Props {
 
 type PayslipStatus = "draft" | "finalized" | "received" | "void"
 
-const STATUS_STYLES: Record<PayslipStatus, string> = {
+const STATUS_STYLES: Record<PayslipStatus, string> & { paid?: string } = {
   draft: "bg-amber-500/10 text-amber-700 ring-amber-500/20 dark:text-amber-400",
   finalized: "bg-blue-500/10 text-blue-700 ring-blue-500/20 dark:text-blue-400",
   received:

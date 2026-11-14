@@ -6,6 +6,7 @@ import type { Item } from "@/types/purchasing.type"
 import { ArrowLeftIcon } from "lucide-react"
 import { useLoaderData } from "react-router-dom"
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const restockLoader = async () => {
   try {
     const response = await restockIndex()

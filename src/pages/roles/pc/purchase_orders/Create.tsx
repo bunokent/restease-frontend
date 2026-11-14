@@ -6,12 +6,15 @@ import type { Item } from "@/types/purchasing.type"
 import { ArrowLeftIcon } from "lucide-react"
 import { useLoaderData } from "react-router-dom"
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const createPOLoader = async () => {
   try {
     const response = await fetchCreatePOIndex()
 
     return response.data as Item[]
-  } catch (error) {}
+  } catch {
+    // loaders swallow errors -> the page null-guards
+  }
 }
 const Create = () => {
   const data = useLoaderData<Item[]>()

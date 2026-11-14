@@ -58,6 +58,7 @@ export default function PurchaseOrderOnPurchaseDeliveriesTable({
   const safePage = Math.min(page, totalPages)
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (page > totalPages) setPage(totalPages)
   }, [page, totalPages])
 

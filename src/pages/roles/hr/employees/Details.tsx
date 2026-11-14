@@ -1,7 +1,7 @@
 import type { Employee } from "@/types/hris.type.ts"
 import { ArchiveX, ArrowLeft } from "lucide-react"
 import { Button } from "@/components/ui/button.tsx"
-import { Link, type LoaderFunctionArgs, useLoaderData } from "react-router-dom"
+import { type LoaderFunctionArgs, useLoaderData } from "react-router-dom"
 import EmployeeProfile from "@/components/hris/EmployeeProfile.tsx"
 import { fetchEmployee } from "@/services/hris.service.ts"
 import type { AxiosError } from "axios"

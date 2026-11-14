@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { type ComponentProps, useEffect, useMemo, useState } from "react";
 import { Banknote, CheckCircle2, Clock, Wallet } from "lucide-react";
 
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -7,14 +7,21 @@ import CashAdvanceTable from "@/components/hr/cash_advance/CashAdvanceTable";
 
 const PAGE_SIZE = 10;
 
+interface CashAdvanceMeta {
+    current_page?: number;
+    last_page?: number;
+    total?: number;
+    stats?: { all?: number; ongoing?: number; paid?: number };
+}
+
 export default function HRCashAdvanceIndex() {
     const [activeTab, setActiveTab] = useState<"all" | "ongoing" | "paid">("ongoing");
     const [search, setSearch] = useState("");
     const [query, setQuery] = useState("");
     const [page, setPage] = useState(1);
     const [loading, setLoading] = useState(true);
-    const [data, setData] = useState<any[]>([]);
-    const [meta, setMeta] = useState<any>(null);
+    const [data, setData] = useState<ComponentProps<typeof CashAdvanceTable>["data"]>([]);
+    const [meta, setMeta] = useState<CashAdvanceMeta | null>(null);
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -25,6 +32,7 @@ export default function HRCashAdvanceIndex() {
     }, [search]);
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/immutability
         load();
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeTab, query, page]);
@@ -73,7 +81,7 @@ export default function HRCashAdvanceIndex() {
             </div>
 
             <div className="px-6 py-4 space-y-4">
-                <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
+                <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "all" | "ongoing" | "paid")}>
                     <TabsList>
                         <TabsTrigger value="all" className="gap-2">
                             <Banknote className="h-4 w-4" />

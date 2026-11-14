@@ -566,6 +566,7 @@ export function BulkCreatePOForm({
   ])
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPoNeededDates((prev) => {
       const next = { ...prev }
       let changed = false
@@ -1267,7 +1268,7 @@ export function BulkCreatePOForm({
                         <Select
                           value={paymentMethod}
                           onValueChange={(val) =>
-                            handlePaymentMethodChange(supplierId, val)
+                            handlePaymentMethodChange(supplierId, val ?? "")
                           }
                         >
                           <SelectTrigger className="h-8 w-full">
@@ -1293,7 +1294,7 @@ export function BulkCreatePOForm({
                         <Select
                           value={paymentTerm}
                           onValueChange={(val) =>
-                            handlePaymentTermsChange(supplierId, val)
+                            handlePaymentTermsChange(supplierId, val ?? "")
                           }
                         >
                           <SelectTrigger className="h-8 w-full">

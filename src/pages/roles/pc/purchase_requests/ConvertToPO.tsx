@@ -11,6 +11,7 @@ type ResponseAPI = {
   suppliers: Supplier[]
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const convertToPOLoader = async ({ url }: LoaderFunctionArgs) => {
   try {
     const newURL = new URL(url)

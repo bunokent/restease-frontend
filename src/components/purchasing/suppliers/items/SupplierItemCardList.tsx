@@ -60,6 +60,7 @@ export function SupplierItemCardList({
   const [items, setItems] = useState<ItemDetail[]>(pagination.data)
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setItems(pagination.data)
   }, [pagination.data])
 
@@ -120,6 +121,7 @@ export function SupplierItemCardList({
 
   // Keep input in sync when parent (URL) changes — e.g. back/forward nav
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSearch(initialSearch)
     lastSubmittedRef.current = initialSearch
   }, [initialSearch])
@@ -323,7 +325,7 @@ export function SupplierItemCardList({
                     <TableCell className="pl-6">
                       {(() => {
                         const isCasket = item?.type === "casket"
-                        const casketId = (itemData as any).casket_id || (itemData as any).casket?.id
+                        const casketId = itemData.casket_id || itemData.casket?.id
                         const href = isCasket && casketId
                           ? `/${roleSegment}/inventory/caskets/${casketId}`
                           : `/${roleSegment}/inventory/items/${id}`
@@ -341,7 +343,7 @@ export function SupplierItemCardList({
                     <TableCell>
                       <Badge
                         variant={
-                          item?.type === "consumable" ? "default" : "secondary"
+                          (item?.type as string) === "consumable" ? "default" : "secondary"
                         }
                         className="capitalize"
                       >

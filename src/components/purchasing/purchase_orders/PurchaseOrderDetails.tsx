@@ -231,6 +231,7 @@ export function PurchaseOrderDetails({
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPO(purchaseOrder)
   }, [purchaseOrder])
 
@@ -1001,7 +1002,7 @@ export function PurchaseOrderDetails({
                             <div className="leading-tight font-medium">
                               {itemDetail?.id && roleSegment ? (() => {
                                 const isCasket = itemDetail.item?.type === "casket"
-                                const casketId = (itemDetail as any).casket_id || (itemDetail as any).casket?.id
+                                const casketId = itemDetail.casket_id || itemDetail.casket?.id
                                 const href = isCasket && casketId
                                   ? `/${roleSegment}/inventory/caskets/${casketId}`
                                   : `/${roleSegment}/inventory/items/${itemDetail.id}`

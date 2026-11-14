@@ -38,7 +38,11 @@ import {
   Check,
   Download,
 } from "lucide-react"
-import type { ReturnSlip, ReturnItem } from "@/types/purchasing.type"
+import type {
+  ItemDetail,
+  ReturnSlip,
+  ReturnItem,
+} from "@/types/purchasing.type"
 import { Link } from "react-router-dom"
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
@@ -249,7 +253,7 @@ export function ReturnSlipDetails({
 
   const accentColor = refundedCount > 0 ? "bg-emerald-500" : "bg-primary"
 
-  const itemHref = (itemId?: string | null, itemDetail?: any) => {
+  const itemHref = (itemId?: string | null, itemDetail?: ItemDetail | null) => {
     if (!itemId) return null
     const isCasket = itemDetail?.item?.type === "casket"
     const casketId = itemDetail?.casket_id || itemDetail?.casket?.id
