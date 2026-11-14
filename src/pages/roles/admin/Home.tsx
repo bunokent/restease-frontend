@@ -9,12 +9,12 @@ import {
 } from "@/services/admin-dashboard.service"
 
 // Fast Services for instant card updates
-import { fetchPendingPOCount } from "@/services/purchasing.service"
+import { fetchPendingPOCount, fetchTotalDisbursed } from "@/services/purchasing.service"
 import { fetchItemsLowStockCount, fetchCasketsOutOfStockCount } from "@/services/inventory.service"
-import { fetchUnverifiedEmployeesCount } from "@/services/hris.service"
+import { fetchUnverifiedEmployeesCount, fetchPayrollPeriods } from "@/services/hris.service"
 
 // Real Services for Analytics
-import { fetchFuneralCase } from "@/services/case.service"
+import { fetchCases } from "@/services/case.service"
 import { fetchAllPO } from "@/services/purchasing.service"
 
 // UI Components
@@ -121,11 +121,19 @@ export default function AdminHome() {
     // 3. ANALYTICS FETCH: Load the 4 charts
     const loadAnalytics = async () => {
       try {
-        const [casesRes, poRes, mfgRes] = await Promise.all([
-          fetchFuneralCase("").catch(() => null),
-          fetchAllPO({ status: "all", page: "1", search: "" }).catch(() => null),
-          import("@/services/manufacturing.service").then(m => m.fetchJobOrders?.() || m.fetchCaskets()).catch(() => null)
-        ])
+        const [casesRes, poRes, mfgRes, payrollRes, disbursedRes] =
+          await Promise.all([
+            fetchCases("?per_page=100").catch(() => null),
+            fetchAllPO({
+              status: "all",
+              page: "1",
+              search: "",
+              per_page: "100",
+            }).catch(() => null),
+            import("@/services/manufacturing.service").then(m => m.fetchJobOrders?.() || m.fetchCaskets()).catch(() => null),
+            fetchPayrollPeriods({ page: "1", per_page: "100" }).catch(() => null),
+            fetchTotalDisbursed().catch(() => 0),
+          ])
 
         // --- 1. Case Volume Trend ---
         const cases = extractList(casesRes);
@@ -188,10 +196,17 @@ export default function AdminHome() {
 
         // --- 4. Financial Distribution ---
         const totalPOAmount = pos.reduce((sum, p) => sum + (Number(p.total) || 0), 0);
+        
+        // Payroll total from backend stats (sum of all payslip net_amounts)
+        const payrollTotal = extractNum(payrollRes?.data?.stats?.total_amount) || 0;
+        
+        // Disbursed total from backend stats
+        const disbursedTotal = typeof disbursedRes === "number" ? disbursedRes : 0;
+
         const financialChart = [
-          { name: "Disbursed", amount: 0, fill: "#10b981" },
+          { name: "Disbursed", amount: disbursedTotal, fill: "#10b981" },
           { name: "POs", amount: totalPOAmount, fill: "#3b82f6" },
-          { name: "Payroll", amount: 0, fill: "#8b5cf6" },
+          { name: "Payroll", amount: payrollTotal, fill: "#8b5cf6" },
         ]
 
         if (mounted) {
@@ -225,7 +240,7 @@ export default function AdminHome() {
   // ── Attention Strip ────────────────────────────────────────────────
   const attentionItems: AttentionItem[] = [
     { key: "po", label: "Pending POs", count: tier12.counts.pendingPO, icon: ReceiptText, severity: "warning", onClick: () => navigate("/admin/purchase-orders") },
-    { key: "unverified", label: "Unverified Employees", count: tier12.counts.unverifiedEmployees, icon: UserCheck, severity: "info", onClick: () => navigate("/admin/employees") },
+    { key: "unverified", label: "Verified Employees", count: tier12.counts.unverifiedEmployees, icon: UserCheck, severity: "info", onClick: () => navigate("/admin/employees") },
     { key: "lowstock", label: "Low-Stock Items", count: tier12.counts.lowStockItems, icon: Warehouse, severity: "warning", onClick: () => navigate("/admin/inventory/items") },
     { key: "outofstock", label: "Out-of-Stock Caskets", count: tier12.casketStats.out, icon: Boxes, severity: "danger", onClick: () => navigate("/admin/inventory/caskets") },
   ]

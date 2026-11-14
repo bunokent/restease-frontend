@@ -32,7 +32,7 @@ export const PrimaryCards = ({ data, navigate }: Props) => {
         onClick={() => navigate("/admin/purchase-orders")}
       />
       <StatCard
-        label="Unverified Employees"
+        label="Verified Employees"
         value={String(data.counts.unverifiedEmployees)}
         icon={UserCheck}
         iconColorClass="bg-indigo-500/15 text-indigo-600"
