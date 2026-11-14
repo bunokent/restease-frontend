@@ -41,8 +41,9 @@ export const fetchBodyRetrieval = async (
 }
 
 /**
- * Retrieval records that can still back a funeral case — the ones already
- * used by a case are left out.
+ * Retrieval records that can still back a funeral case. Records already
+ * used by a case — or whose deceased is already linked to a client — are
+ * left out.
  */
 export const fetchAvailableBodyRetrievals = async (
     search = "",
