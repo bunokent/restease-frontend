@@ -651,6 +651,11 @@ export interface PurchaseOrder {
   updates?: PurchaseOrderUpdate[]
   /** Cash disbursement requests raised to pay for this order (paginated). */
   cash_disbursements?: CashDisbursementPagination
+  /**
+   * Total requested across the order's non-rejected disbursement requests.
+   * When it reaches the order total the fallback request is hidden.
+   */
+  disbursed_total?: number | string
 
   purchase_items_count?: number
 }

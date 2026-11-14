@@ -253,14 +253,6 @@ export function SupplierItemCardList({
                 ? `Nothing matches "${search}".`
                 : "Get started by adding your first item"}
             </p>
-            {!search && (
-              <Link to="create">
-                <Button className="inline-flex cursor-pointer items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition-all hover:bg-blue-700 focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 focus:outline-none dark:focus:ring-offset-gray-900">
-                  <Plus className="h-4 w-4" />
-                  Add New Item
-                </Button>
-              </Link>
-            )}
           </div>
         </CardContent>
       </Card>
@@ -325,10 +317,12 @@ export function SupplierItemCardList({
                     <TableCell className="pl-6">
                       {(() => {
                         const isCasket = item?.type === "casket"
-                        const casketId = itemData.casket_id || itemData.casket?.id
-                        const href = isCasket && casketId
-                          ? `/${roleSegment}/inventory/caskets/${casketId}`
-                          : `/${roleSegment}/inventory/items/${id}`
+                        const casketId =
+                          itemData.casket_id || itemData.casket?.id
+                        const href =
+                          isCasket && casketId
+                            ? `/${roleSegment}/inventory/caskets/${casketId}`
+                            : `/${roleSegment}/inventory/items/${id}`
                         return (
                           <Link
                             to={href}
@@ -343,7 +337,9 @@ export function SupplierItemCardList({
                     <TableCell>
                       <Badge
                         variant={
-                          (item?.type as string) === "consumable" ? "default" : "secondary"
+                          (item?.type as string) === "consumable"
+                            ? "default"
+                            : "secondary"
                         }
                         className="capitalize"
                       >
