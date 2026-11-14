@@ -1,6 +1,11 @@
 // src/pages/roles/rider/Trip.tsx
 import { useCallback, useEffect, useState } from "react"
-import { Inbox, LoaderPinwheel, Truck, CheckCircle2, Search } from "lucide-react"
+import {
+  Inbox,
+  LoaderPinwheel,
+  Truck,
+  CheckCircle2,
+} from "lucide-react"
 import { useAuth } from "@/contexts/AuthContext"
 import { RiderTripCard } from "@/components/transport/RiderTripCard"
 import { HandOverDialog } from "@/components/transport/HandOverDialog"
@@ -17,7 +22,16 @@ type DialogType = "hand-over" | "fail" | null
 type Scope = "active" | "history"
 
 const ACTIVE_STATUSES = ["assigned", "picked_up", "in_transit"] as const
-const HISTORY_STATUSES = ["completed", "delivered", "failed", "cancelled"] as const
+const HISTORY_STATUSES = [
+  "completed",
+  "delivered",
+  "failed",
+  "cancelled",
+] as const
+
+type Filter = "all" | (typeof HISTORY_STATUSES)[number]
+
+const HISTORY_FILTERS: Filter[] = ["all", "completed", "delivered", "failed", "cancelled"]
 
 const getErrorMessage = (err: unknown, fallback: string) => {
   if (typeof err === "object" && err !== null && "response" in err) {
@@ -36,35 +50,38 @@ export default function RiderTrip() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [scope, setScope] = useState<Scope>("active")
-  const [search, setSearch] = useState("")
+  const [filter, setFilter] = useState<Filter>("all")
 
   const [activeTrip, setActiveTrip] = useState<Transport | null>(null)
   const [activeDialog, setActiveDialog] = useState<DialogType>(null)
 
-  const load = useCallback(async (currentScope: Scope) => {
-    if (!riderId) {
-      setLoading(false)
-      setError("No rider profile linked to your account.")
-      return
-    }
+  const load = useCallback(
+    async (currentScope: Scope) => {
+      if (!riderId) {
+        setLoading(false)
+        setError("No rider profile linked to your account.")
+        return
+      }
 
-    setLoading(true)
-    setError(null)
-    try {
-      const res = await fetchMyTrips(riderId, currentScope)
-      const data = res?.data
-      setTrips(
-        res?.data?.transports ??
-          (Array.isArray(data) ? data : []) ??
-          (Array.isArray(res) ? res : [])
-      )
-    } catch (err: any) {
-      setError(getErrorMessage(err, "Failed to load trips."))
-      setTrips([])
-    } finally {
-      setLoading(false)
-    }
-  }, [riderId])
+      setLoading(true)
+      setError(null)
+      try {
+        const res = await fetchMyTrips(riderId, currentScope)
+        const data = res?.data
+        setTrips(
+          res?.data?.transports ??
+            (Array.isArray(data) ? data : []) ??
+            (Array.isArray(res) ? res : [])
+        )
+      } catch (err: any) {
+        setError(getErrorMessage(err, "Failed to load trips."))
+        setTrips([])
+      } finally {
+        setLoading(false)
+      }
+    },
+    [riderId]
+  )
 
   useEffect(() => {
     void load(scope)
@@ -112,13 +129,14 @@ export default function RiderTrip() {
     HISTORY_STATUSES.includes(t.status as (typeof HISTORY_STATUSES)[number])
   )
   const filteredHistory = historyTrips.filter((t) => {
-    const term = search.toLowerCase()
-    return (
-      t.transport_number.toLowerCase().includes(term) ||
-      t.recipient_name.toLowerCase().includes(term) ||
-      t.delivery_address.toLowerCase().includes(term) ||
-      t.id?.toString().includes(term)
-    )
+    if (filter !== "all") {
+      if (filter === "completed") {
+        if (t.status !== "completed" && t.status !== "delivered") return false
+      } else if (t.status !== filter) {
+        return false
+      }
+    }
+    return true
   })
   const currentList = scope === "active" ? activeTrips : filteredHistory
 
@@ -142,11 +160,11 @@ export default function RiderTrip() {
             {scope === "active" ? "Active Transports" : "Transport History"}
           </h1>
           <p className="text-xs text-muted-foreground">
-            {currentList.length} {currentList.length === 1 ? "transport" : "transports"}
+            {currentList.length}{" "}
+            {currentList.length === 1 ? "transport" : "transports"}
           </p>
         </div>
       </div>
-
       {/* Scope toggle */}
       <div className="mb-4 flex gap-2">
         <button
@@ -172,49 +190,52 @@ export default function RiderTrip() {
           History
         </button>
       </div>
-
-      {/* Search (history scope only) */}
+      {/* History filter */}
       {scope === "history" && (
-        <div className="mb-4 flex w-full max-w-sm flex-col sm:flex-row sm:items-center gap-2">
-          <div className="relative flex-1">
-            <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="text"
-              placeholder="Search by transport number, recipient, or address..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="h-10 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500"
-            />
-          </div>
-          <button
-            type="button"
-            className="h-10 px-4 rounded-md border border-input bg-secondary text-secondary-foreground font-medium hover:bg-secondary/80"
-          >
-            Search
-          </button>
+        <div className="mb-4 flex flex-wrap gap-2">
+          {HISTORY_FILTERS.map((value) => (
+            <button
+              key={value}
+              type="button"
+              onClick={() => setFilter(value)}
+              className={`rounded-md px-3 py-1.5 text-xs font-medium transition-colors border ${
+                filter === value
+                  ? "bg-primary text-white border-primary"
+                  : "bg-muted text-muted-foreground border-transparent hover:bg-muted/80"
+              }`}
+            >
+              {value.charAt(0).toUpperCase() + value.slice(1).replace("_", " ")}
+            </button>
+          ))}
         </div>
       )}
-
       {/* Error */}
       {error && (
         <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
           {error}
         </div>
       )}
-
       {/* Empty */}
       {currentList.length === 0 && (
         <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed py-16 text-center">
           <div className="flex h-14 w-14 items-center justify-center rounded-full bg-muted">
             {scope === "active" ? (
-              <Inbox className="h-6 w-6 text-muted-foreground" strokeWidth={1.5} />
+              <Inbox
+                className="h-6 w-6 text-muted-foreground"
+                strokeWidth={1.5}
+              />
             ) : (
-              <CheckCircle2 className="h-6 w-6 text-muted-foreground" strokeWidth={1.5} />
+              <CheckCircle2
+                className="h-6 w-6 text-muted-foreground"
+                strokeWidth={1.5}
+              />
             )}
           </div>
           <div>
             <p className="text-sm font-medium">
-              {scope === "active" ? "No active transports" : "No transport history"}
+              {scope === "active"
+                ? "No active transports"
+                : "No transport history"}
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">
               {scope === "active"
@@ -224,7 +245,6 @@ export default function RiderTrip() {
           </div>
         </div>
       )}
-
       {/* List */}
       {currentList.length > 0 && (
         <div className="space-y-3">
@@ -240,7 +260,6 @@ export default function RiderTrip() {
           ))}
         </div>
       )}
-
       {/* Dialogs */}
       <HandOverDialog
         open={activeDialog === "hand-over"}
@@ -251,7 +270,6 @@ export default function RiderTrip() {
           await load(scope)
         }}
       />
-
       <ReportFailureDialog
         open={activeDialog === "fail"}
         onOpenChange={(o) => !o && closeDialog()}
