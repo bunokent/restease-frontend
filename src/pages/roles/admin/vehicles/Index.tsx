@@ -25,15 +25,13 @@ import {
   Plus,
   RefreshCw,
   Search,
+  X,
   Truck,
 } from "lucide-react"
 import EmptyState from "@/components/EmptyState"
 import VehicleFormDialog from "@/components/vehicle/VehicleFormDialog"
 import type { Vehicle, VehicleStatus } from "@/types/case.type"
-import {
-  fetchAllVehicles,
-  updateVehicleStatus,
-} from "@/services/case.service"
+import { fetchAllVehicles, updateVehicleStatus } from "@/services/case.service"
 import { extractApiError } from "@/lib/apiError"
 import { cn } from "@/lib/utils"
 import { toast } from "sonner"
@@ -440,15 +438,17 @@ const VehicleIndex = () => {
         }}
       />
 
-      <Dialog open={!!confirmStatus} onOpenChange={() => setConfirmStatus(null)}>
+      <Dialog
+        open={!!confirmStatus}
+        onOpenChange={() => setConfirmStatus(null)}
+      >
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Change Vehicle Status</DialogTitle>
             <DialogDescription>
               Change <strong>{confirmStatus?.vehicle.name}</strong> from{" "}
-              <strong>{labelForStatus(confirmStatus?.vehicle.status)}</strong>{" "}
-              to{" "}
-              <strong>{labelForStatus(confirmStatus?.status)}</strong>?
+              <strong>{labelForStatus(confirmStatus?.vehicle.status as VehicleStatus)}</strong>{" "}
+              to <strong>{labelForStatus(confirmStatus?.status as VehicleStatus)}</strong>?
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -475,10 +475,7 @@ const VehicleIndex = () => {
                   )
                 } catch (err: unknown) {
                   toast.error(
-                    extractApiError(
-                      err,
-                      "Failed to update vehicle status."
-                    )
+                    extractApiError(err, "Failed to update vehicle status.")
                   )
                 } finally {
                   setConfirmStatus(null)
