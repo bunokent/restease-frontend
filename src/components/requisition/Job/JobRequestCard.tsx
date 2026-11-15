@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
     Calendar,
-    CheckCircle2,
     CircleX,
     Clock,
     FileText,
@@ -20,22 +19,13 @@ import { cancelJobRequest } from "@/services/requisition.service";
 import type { AxiosError } from "axios";
 
 import JobRequestProofSheet from "./JobRequestProofSheet";
+import { statusPillClass } from "../statusPill";
 
 interface JobRequestCardProps {
     request: JobRequest;
     onUpdate: (updatedRequest: JobRequest) => void;
     onEdit: (request: JobRequest) => void;
 }
-
-const statusVariant: Record<JobRequestStatus, string> = {
-    pending: "bg-yellow-500/10 text-yellow-600 dark:text-yellow-500 border-yellow-500/20",
-    approved: "bg-blue-500/10 text-blue-600 dark:text-blue-500 border-blue-500/20",
-    disapproved: "bg-red-500/10 text-red-600 dark:text-red-500 border-red-500/20",
-    in_progress: "bg-blue-500/10 text-blue-600 dark:text-blue-500 border-blue-500/20",
-    pending_verification: "bg-amber-500/10 text-amber-600 dark:text-amber-500 border-amber-500/20",
-    completed: "bg-green-500/10 text-green-600 dark:text-green-500 border-green-500/20",
-    cancelled: "bg-red-500/10 text-red-600 dark:text-red-500 border-red-500/20",
-};
 
 const statusLabel: Record<JobRequestStatus, string> = {
     pending: "Pending",
@@ -90,12 +80,15 @@ export default function JobRequestCard({ request, onUpdate, onEdit }: JobRequest
                 <CardContent className="space-y-4 p-4">
                     {/* Header: ID, Status, and Date */}
                     <div className="flex items-start justify-between">
-                        <div>
-                            <span className="text-sm font-medium text-muted-foreground uppercase">
+                        <div className="min-w-0">
+                            <span className="block truncate font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground/80">
                                 #{request.id.slice(0, 8)}
                             </span>
                         </div>
-                        <Badge className={statusVariant[request.status]}>
+                        <Badge
+                            variant="outline"
+                            className={statusPillClass(request.status)}
+                        >
                             {statusLabel[request.status]}
                         </Badge>
                     </div>
@@ -197,76 +190,57 @@ export default function JobRequestCard({ request, onUpdate, onEdit }: JobRequest
                     )}
 
                     {/* Action Buttons */}
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-border/50">
-                        <div className="flex flex-wrap items-center gap-2">
-                            {request.status === 'pending' && (
-                                <>
+                    {(request.status === "pending" || canSubmitProof) && (
+                        <div className="flex flex-wrap items-center justify-between gap-2 pt-4 border-t border-border/50">
+                            <div className="flex flex-wrap items-center gap-2">
+                                {request.status === "pending" && (
+                                    <>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            className="flex-1 sm:flex-none text-sm h-8"
+                                            onClick={handleEditClick}
+                                            disabled={isUpdating}
+                                        >
+                                            <Pencil className="h-4 w-4 mr-1" />
+                                            Edit
+                                        </Button>
+                                        <Button
+                                            variant="destructive"
+                                            size="sm"
+                                            className="flex-1 sm:flex-none text-sm h-8"
+                                            onClick={handleCancel}
+                                            disabled={isUpdating}
+                                        >
+                                            {isUpdating ? (
+                                                <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                                            ) : (
+                                                <CircleX className="h-4 w-4 mr-1" />
+                                            )}
+                                            Cancel
+                                        </Button>
+                                    </>
+                                )}
+
+                                {canSubmitProof && (
                                     <Button
-                                        variant="outline"
                                         size="sm"
                                         className="flex-1 sm:flex-none text-sm h-8"
-                                        onClick={handleEditClick}
-                                        disabled={isUpdating}
+                                        onClick={(e) => {
+                                            e.stopPropagation();
+                                            setShowProofSheet(true);
+                                        }}
+                                        disabled={isUpdating || !fulfillment?.id}
                                     >
-                                        <Pencil className="h-4 w-4 mr-1" />
-                                        Edit
+                                        <Upload className="h-4 w-4 mr-1" />
+                                        {request.status === "pending_verification"
+                                            ? "Add More Proof"
+                                            : "Submit Completion Proof"}
                                     </Button>
-                                    <Button
-                                        variant="destructive"
-                                        size="sm"
-                                        className="flex-1 sm:flex-none text-sm h-8"
-                                        onClick={handleCancel}
-                                        disabled={isUpdating}
-                                    >
-                                        {isUpdating ? (
-                                            <Loader2 className="h-4 w-4 animate-spin mr-1" />
-                                        ) : (
-                                            <CircleX className="h-4 w-4 mr-1" />
-                                        )}
-                                        Cancel
-                                    </Button>
-                                </>
-                            )}
-
-                            {canSubmitProof && (
-                                <Button
-                                    size="sm"
-                                    className="flex-1 sm:flex-none text-sm h-8"
-                                    onClick={(e) => {
-                                        e.stopPropagation();
-                                        setShowProofSheet(true);
-                                    }}
-                                    disabled={isUpdating || !fulfillment?.id}
-                                >
-                                    <Upload className="h-4 w-4 mr-1" />
-                                    {request.status === "pending_verification"
-                                        ? "Add More Proof"
-                                        : "Submit Completion Proof"}
-                                </Button>
-                            )}
-
-                            {request.status === 'completed' && (
-                                <Badge variant="outline" className="text-sm border-green-500/30 text-green-600">
-                                    <CheckCircle2 className="h-4 w-4 mr-1" />
-                                    Completed
-                                </Badge>
-                            )}
-
-                            {request.status === 'cancelled' && (
-                                <Badge variant="outline" className="text-sm border-red-500/30 text-red-600">
-                                    <CircleX className="h-4 w-4 mr-1" />
-                                    Cancelled
-                                </Badge>
-                            )}
-
-                            {request.status === 'disapproved' && (
-                                <Badge variant="outline" className="text-sm border-red-500/30 text-red-600">
-                                    <CircleX className="h-4 w-4 mr-1" />
-                                    Disapproved
-                                </Badge>
-                            )}
+                                )}
+                            </div>
                         </div>
-                    </div>
+                    )}
                 </CardContent>
             </Card>
 

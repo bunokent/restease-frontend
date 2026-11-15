@@ -4,22 +4,13 @@ import { Badge } from "@/components/ui/badge"
 import { Card, CardContent } from "@/components/ui/card"
 
 import DispatchStatus from "../DispatchStatus"
+import { statusPillClass } from "../statusPill"
 
 import type { Request } from "@/types/requisition.type"
 
 interface Props {
   request: Request
   onClick?: () => void
-}
-
-const statusVariant = {
-  pending:
-    "bg-yellow-500/10 text-yellow-600 dark:text-yellow-500 border-yellow-500/20",
-  approved:
-    "bg-blue-500/10 text-blue-600 dark:text-blue-500 border-blue-500/20",
-  completed:
-    "bg-green-500/10 text-green-600 dark:text-green-500 border-green-500/20",
-  cancelled: "bg-red-500/10 text-red-600 dark:text-red-500 border-red-500/20",
 }
 
 export default function RequestCard({ request, onClick }: Props) {
@@ -35,17 +26,14 @@ export default function RequestCard({ request, onClick }: Props) {
       <CardContent className="p-3">
         {/* Header row: number + status + chevron */}
         <div className="flex items-center justify-between gap-2">
-          <h3 className="truncate text-sm font-semibold">
+          <h3 className="truncate font-mono text-[11px] font-medium uppercase tracking-wider text-muted-foreground/80">
             {request.request_number}
           </h3>
 
           <div className="flex shrink-0 items-center gap-1">
             <Badge
               variant="outline"
-              className={`px-1.5 py-0 text-[10px] capitalize ${
-                statusVariant[request.status as keyof typeof statusVariant] ??
-                ""
-              }`}
+              className={statusPillClass(request.status)}
             >
               {request.status}
             </Badge>
