@@ -7,6 +7,7 @@ import { ArrowLeftIcon } from "lucide-react"
 import { useEffect, useState } from "react"
 import { useLoaderData, type LoaderFunctionArgs } from "react-router-dom"
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const inventoryItemLoader = async ({
   request,
   params,
@@ -33,6 +34,7 @@ const Details = () => {
   const back = useGoBack()
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (data) setItem(data)
   }, [data])
 

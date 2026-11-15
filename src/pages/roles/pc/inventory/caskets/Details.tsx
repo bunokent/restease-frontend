@@ -6,6 +6,7 @@ import type { Casket } from "@/types/inventory.type"
 import { ArrowLeftIcon } from "lucide-react"
 import { useLoaderData, type LoaderFunctionArgs } from "react-router-dom"
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const inventoryCasketLoader = async ({
   request,
   params,

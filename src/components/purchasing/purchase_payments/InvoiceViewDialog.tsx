@@ -110,6 +110,7 @@ const InvoiceViewDialog = ({ open, onOpenChange, invoiceId }: Props) => {
   useEffect(() => {
     if (!open || !invoiceId) return
 
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setLoading(true)
     void loadInvoice().finally(() => setLoading(false))
   }, [open, invoiceId, loadInvoice])
@@ -232,11 +233,10 @@ const InvoiceViewDialog = ({ open, onOpenChange, invoiceId }: Props) => {
                       value={
                         <Button
                           variant="link"
-                          asChild
                           className="p-0 font-mono text-sm"
                         >
                           <a
-                            href={invoice.invoice_file_url}
+                            href={invoice.invoice_file_url ?? undefined}
                             target="_blank"
                             rel="noopener noreferrer"
                           >

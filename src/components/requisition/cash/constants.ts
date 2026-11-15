@@ -110,8 +110,8 @@ const STATUS_STYLES: Record<string, StatusStyle> = {
     cancelled: {
         label: "Cancelled",
         className:
-            "bg-gray-500/10 text-gray-600 dark:text-gray-400 border-gray-500/20",
-        accent: "bg-gray-400",
+            "bg-red-500/10 text-red-600 dark:text-red-500 border-red-500/20",
+        accent: "bg-red-500",
     },
 };
 

@@ -25,7 +25,36 @@ import { fetchHRCashAdvance } from "@/services/requisition.service";
 
 const PER_PAGE = 10;
 
-const formatCurrency = (amount: number | null) => {
+interface CashAdvancePayslip {
+    id: string;
+    payslip_number?: string | null;
+    status?: string | null;
+    payroll_period?: { start_date: string; end_date: string } | null;
+    gross_amount?: number | null;
+    total_deductions?: number | null;
+    net_amount?: number | null;
+    amount_deducted?: number | null;
+    received_at?: string | null;
+}
+
+interface CashAdvanceDetailsData {
+    cash_advance?: {
+        advance_number?: string;
+        payment_status?: string;
+        released_at?: string | null;
+        advance_amount?: number | null;
+        actual_released_amount?: number | null;
+        employee?: {
+            first_name?: string | null;
+            last_name?: string | null;
+            middle_name?: string | null;
+        } | null;
+    };
+    payslips?: CashAdvancePayslip[];
+    summary?: { total_deducted?: number };
+}
+
+const formatCurrency = (amount: number | null | undefined) => {
     if (amount === null || amount === undefined) return "—";
     return new Intl.NumberFormat("en-PH", {
         style: "currency",
@@ -33,17 +62,9 @@ const formatCurrency = (amount: number | null) => {
     }).format(amount);
 };
 
-const formatDate = (date: string | null) => {
+const formatDate = (date: string | null | undefined) => {
     if (!date) return "—";
     return new Date(date).toLocaleDateString("en-PH");
-};
-
-const formatMoment = (date: string) => {
-    return new Date(date).toLocaleDateString("en-PH", {
-        year: "numeric",
-        month: "long",
-        day: "numeric",
-    });
 };
 
 function Stat({
@@ -70,6 +91,7 @@ function Stat({
     );
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export const cashAdvanceDetailsLoader = async ({ params }: LoaderFunctionArgs) => {
     try {
         const id = params.id ?? "";
@@ -81,7 +103,7 @@ export const cashAdvanceDetailsLoader = async ({ params }: LoaderFunctionArgs) =
 };
 
 export default function HRCashAdvanceDetails() {
-    const data = useLoaderData<any>();
+    const data = useLoaderData<CashAdvanceDetailsData>();
     const navigate = useNavigate();
     const back = useGoBack();
     const [search, setSearch] = useState("");
@@ -104,7 +126,7 @@ export default function HRCashAdvanceDetails() {
     }
 
     const advance = data.cash_advance;
-    const filteredPayslips = (data.payslips || []).filter((ps: any) => {
+    const filteredPayslips = (data.payslips || []).filter((ps) => {
         if (!search.trim()) return true;
         const q = search.toLowerCase();
         return (
@@ -273,7 +295,7 @@ export default function HRCashAdvanceDetails() {
                                             </TableCell>
                                         </TableRow>
                                     ) : (
-                                        payslips.map((ps: any) => (
+                                        payslips.map((ps) => (
                                             <TableRow key={ps.id} className="cursor-pointer transition-colors hover:bg-muted/30" onClick={() => navigate(`/hr/payslips/${ps.id}`)}>
                                                 <TableCell className="pl-6 font-mono text-xs font-medium whitespace-nowrap">{ps.payslip_number || "—"}</TableCell>
                                                 <TableCell>

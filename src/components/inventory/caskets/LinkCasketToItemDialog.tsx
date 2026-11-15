@@ -63,6 +63,7 @@ export function LinkCasketToItemDialog({
         casket.size,
         casket.price ? `PHP ${casket.price}` : null,
       ].filter(Boolean)
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       setItemName(name)
       setDescription(descParts.join(" - "))
       setUnit("piece")

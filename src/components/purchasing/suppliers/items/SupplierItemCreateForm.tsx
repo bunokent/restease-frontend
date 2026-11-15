@@ -319,10 +319,10 @@ const SupplierItemCreateForm = ({ open, setOpen }: Props) => {
                     </Label>
                     <Combobox
                       items={items}
-                      itemToStringValue={(item) => item.name}
+                      itemToStringValue={(item) => (item as ApiItems).name}
                       value={selectedItem}
                       onValueChange={(item) =>
-                        handleSelectedItem(item?.id ?? "")
+                        handleSelectedItem((item as ApiItems | null)?.id ?? "")
                       }
                       filter={caseInsensitiveContains}
                       autoHighlight
@@ -352,10 +352,14 @@ const SupplierItemCreateForm = ({ open, setOpen }: Props) => {
                     </Label>
                     <Combobox
                       items={itemDetailsList}
-                      itemToStringValue={(detail) => detail.description}
+                      itemToStringValue={(detail) =>
+                        (detail as ItemDetail).description
+                      }
                       value={selectedDetail}
                       onValueChange={(detail) =>
-                        handleSelectedDetail(detail?.id ?? "")
+                        handleSelectedDetail(
+                          (detail as ItemDetail | null)?.id ?? ""
+                        )
                       }
                       filter={caseInsensitiveContains}
                       disabled={!isItemSelected}

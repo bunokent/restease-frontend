@@ -72,6 +72,7 @@ const Index = () => {
   const [openUpdate, setOpenUpdate] = useState<boolean>(false)
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (data) setItems(data)
   }, [data])
 

@@ -280,7 +280,7 @@ export function PRTable({
                   const canCreatePO = request.status === "pending"
 
                   //  Cast to DispatchableRequest — it has the extra fields
-                  const dispatchInfo = request as DispatchableRequest
+                  const dispatchInfo = request as unknown as DispatchableRequest
                   const canDispatch = dispatchInfo.dispatchable === true
                   const reason = dispatchInfo.dispatch_reason
 

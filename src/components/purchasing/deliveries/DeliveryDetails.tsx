@@ -31,6 +31,7 @@ import {
 import type {
   Delivery,
   DeliveryItem,
+  ItemDetail,
   PurchaseItem,
   ReturnSlip,
 } from "@/types/purchasing.type"
@@ -171,7 +172,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
   const accentColor =
     statusBadgeVariant === "destructive" ? "bg-destructive" : "bg-primary"
 
-  const itemHref = (itemId?: string | null, itemDetail?: any) => {
+  const itemHref = (itemId?: string | null, itemDetail?: ItemDetail | null) => {
     if (!itemId) return null
     const isCasket = itemDetail?.item?.type === "casket"
     const casketId = itemDetail?.casket_id || itemDetail?.casket?.id

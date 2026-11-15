@@ -1312,4 +1312,3 @@ export const recordInvoicePayment = async (
   }
 }
 
-

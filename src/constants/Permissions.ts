@@ -58,7 +58,6 @@ export const PropertyCustodianPermission = {
   CAN_REQUEST_JOB: RequisitionPermission.CAN_REQUEST_JOB,
   CAN_REQUEST_DISBURSEMENT: RequisitionPermission.CAN_REQUEST_DISBURSEMENT,
   CAN_REQUEST_REIMBURSEMENT: RequisitionPermission.CAN_REQUEST_REIMBURSEMENT,
-  CAN_REQUEST_CASH_ADVANCE: RequisitionPermission.CAN_REQUEST_CASH_ADVANCE,
 } as const
 
 export const FrontdeskPermission = {
@@ -70,7 +69,6 @@ export const FrontdeskPermission = {
   CAN_REQUEST_JOB: RequisitionPermission.CAN_REQUEST_JOB,
   CAN_REQUEST_DISBURSEMENT: RequisitionPermission.CAN_REQUEST_DISBURSEMENT,
   CAN_REQUEST_REIMBURSEMENT: RequisitionPermission.CAN_REQUEST_REIMBURSEMENT,
-  CAN_REQUEST_CASH_ADVANCE: RequisitionPermission.CAN_REQUEST_CASH_ADVANCE,
 } as const
 
 export const HRPersonnelPermission = {
@@ -82,7 +80,6 @@ export const HRPersonnelPermission = {
   CAN_REQUEST_JOB: RequisitionPermission.CAN_REQUEST_JOB,
   CAN_REQUEST_DISBURSEMENT: RequisitionPermission.CAN_REQUEST_DISBURSEMENT,
   CAN_REQUEST_REIMBURSEMENT: RequisitionPermission.CAN_REQUEST_REIMBURSEMENT,
-  CAN_REQUEST_CASH_ADVANCE: RequisitionPermission.CAN_REQUEST_CASH_ADVANCE,
 } as const
 
 export const CarpenterPermission = {
@@ -112,7 +109,6 @@ export const EmbalmerPermission = {
   CAN_REQUEST_JOB: RequisitionPermission.CAN_REQUEST_JOB,
   CAN_REQUEST_DISBURSEMENT: RequisitionPermission.CAN_REQUEST_DISBURSEMENT,
   CAN_REQUEST_REIMBURSEMENT: RequisitionPermission.CAN_REQUEST_REIMBURSEMENT,
-  CAN_REQUEST_CASH_ADVANCE: RequisitionPermission.CAN_REQUEST_CASH_ADVANCE,
   CAN_VIEW_HISTORY: "can.view.history",
   CAN_MANAGE_SETTINGS: "can.manage.settings",
   CAN_VIEW_ASSIGNED_DECEASED: "can.view.assigned.deceased",
@@ -145,7 +141,6 @@ export const RiderPermission = {
   CAN_REQUEST_JOB: RequisitionPermission.CAN_REQUEST_JOB,
   CAN_REQUEST_DISBURSEMENT: RequisitionPermission.CAN_REQUEST_DISBURSEMENT,
   CAN_REQUEST_REIMBURSEMENT: RequisitionPermission.CAN_REQUEST_REIMBURSEMENT,
-  CAN_REQUEST_CASH_ADVANCE: RequisitionPermission.CAN_REQUEST_CASH_ADVANCE,
   CAN_MANAGE_SETTINGS: "can.manage.settings",
 } as const
 

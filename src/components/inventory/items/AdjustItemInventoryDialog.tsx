@@ -142,7 +142,7 @@ export function AdjustItemInventoryDialog({
                 className={
                   "capitalize" +
                   " " +
-                  (currentItem.item?.type === "fixed" && "bg-primary")
+                  ((currentItem.item?.type as string) === "fixed" && "bg-primary")
                 }
               >
                 {currentItem.item?.type || "N/A"}

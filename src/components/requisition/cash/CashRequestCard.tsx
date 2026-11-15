@@ -8,6 +8,7 @@ import type {
     CashReimbursementRequest,
 } from "@/types/requisition.type";
 import { cashStatusStyle, money, shortDate } from "./constants";
+import { statusPillClass } from "../statusPill";
 
 type Props =
     | {
@@ -87,10 +88,7 @@ export default function CashRequestCard({ kind, request, onView }: Props) {
                 </span>
                 <Badge
                     variant="outline"
-                    className={cn(
-                        "h-5 shrink-0 rounded-full border-0 px-2 text-[10px] font-semibold uppercase tracking-wide",
-                        status.className,
-                    )}
+                    className={statusPillClass(request.status)}
                 >
                     {status.label}
                 </Badge>

@@ -59,7 +59,7 @@ const Index = () => {
   const [adjustOpen, setAdjustOpen] = useState(false)
   const [casketToAdjust, setCasketToAdjust] = useState<Casket | null>(null)
 
-  const existingTypes = useMemo(() => Array.from(new Set(caskets.map((c) => c.type))), [caskets])
+  const existingTypes = useMemo(() => Array.from(new Set(caskets.filter((c) => !c.is_purchasable).map((c) => c.type))), [caskets])
 
   const stats = useMemo(() => {
     const totalTypes = existingTypes.length

@@ -14,8 +14,7 @@ import { fetchItemsLowStockCount, fetchCasketsOutOfStockCount } from "@/services
 import { fetchUnverifiedEmployeesCount } from "@/services/hris.service"
 
 // Real Services for Analytics
-import { fetchFuneralCase } from "@/services/case.service"
-import { fetchAllPO } from "@/services/purchasing.service"
+import { fetchCaseTrend, fetchFinancialStats } from "@/services/dashboard.service"
 
 // UI Components
 import { Hero, type HeroAction } from "@/components/admin/dashboard/Hero"
@@ -121,14 +120,13 @@ export default function AdminHome() {
     // 3. ANALYTICS FETCH: Load the 4 charts
     const loadAnalytics = async () => {
       try {
-        const [casesRes, poRes, mfgRes] = await Promise.all([
-          fetchFuneralCase("").catch(() => null),
-          fetchAllPO({ status: "all", page: "1", search: "" }).catch(() => null),
-          import("@/services/manufacturing.service").then(m => m.fetchJobOrders?.() || m.fetchCaskets()).catch(() => null)
+        const [casesRes, financialRes] = await Promise.all([
+          fetchCaseTrend().catch(() => []),
+          fetchFinancialStats().catch(() => ({ disbursed: 0, pos: 0, payroll: 0 })),
         ])
 
         // --- 1. Case Volume Trend ---
-        const cases = extractList(casesRes);
+        const cases = casesRes ?? [];
         const groupedCases = cases.reduce((acc: Record<string, number>, curr: any) => {
           if (!curr.created_at) return acc;
           const date = format(parseISO(curr.created_at), "MMM d");
@@ -148,6 +146,8 @@ export default function AdminHome() {
         }
 
         // --- 2. Purchase Order Trend ---
+        // PO trend still uses fetchAllPO for historical trend line (last 6 POs)
+        const poRes = await import("@/services/purchasing.service").then(m => m.fetchAllPO?.({ status: "all", page: "1", search: "" }).catch(() => null))
         const pos = extractList(poRes);
         let poTrend = [...pos]
           .reverse()
@@ -164,7 +164,8 @@ export default function AdminHome() {
         }
 
         // --- 3. Manufacturing Pipeline ---
-        const jobs = extractList(mfgRes);
+        const jobsRes = await import("@/services/manufacturing.service").then(m => m.fetchJobOrders?.({ all: true }) || m.fetchCaskets()).catch(() => null)
+        const jobs = extractList(jobsRes);
         const pipelineCounts = {
           pending: 0, carpenter_accepted: 0, carpented: 0, painter_accepted: 0, painted: 0, designer_accepted: 0, done: 0
         };
@@ -187,11 +188,12 @@ export default function AdminHome() {
         ];
 
         // --- 4. Financial Distribution ---
-        const totalPOAmount = pos.reduce((sum, p) => sum + (Number(p.total) || 0), 0);
+        const { disbursed, pos: poTotal, payroll } = financialRes;
+
         const financialChart = [
-          { name: "Disbursed", amount: 0, fill: "#10b981" },
-          { name: "POs", amount: totalPOAmount, fill: "#3b82f6" },
-          { name: "Payroll", amount: 0, fill: "#8b5cf6" },
+          { name: "Disbursed", amount: disbursed, fill: "#10b981" },
+          { name: "POs", amount: poTotal, fill: "#3b82f6" },
+          { name: "Payroll", amount: payroll, fill: "#8b5cf6" },
         ]
 
         if (mounted) {
@@ -225,7 +227,7 @@ export default function AdminHome() {
   // ── Attention Strip ────────────────────────────────────────────────
   const attentionItems: AttentionItem[] = [
     { key: "po", label: "Pending POs", count: tier12.counts.pendingPO, icon: ReceiptText, severity: "warning", onClick: () => navigate("/admin/purchase-orders") },
-    { key: "unverified", label: "Unverified Employees", count: tier12.counts.unverifiedEmployees, icon: UserCheck, severity: "info", onClick: () => navigate("/admin/employees") },
+    { key: "unverified", label: "Verified Employees", count: tier12.counts.unverifiedEmployees, icon: UserCheck, severity: "info", onClick: () => navigate("/admin/employees") },
     { key: "lowstock", label: "Low-Stock Items", count: tier12.counts.lowStockItems, icon: Warehouse, severity: "warning", onClick: () => navigate("/admin/inventory/items") },
     { key: "outofstock", label: "Out-of-Stock Caskets", count: tier12.casketStats.out, icon: Boxes, severity: "danger", onClick: () => navigate("/admin/inventory/caskets") },
   ]

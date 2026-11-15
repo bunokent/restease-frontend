@@ -293,6 +293,7 @@ export function PurchaseOrderUpdateForm({
 
   // Sync purchase_item.quantity from the breakdown (requests + unattached)
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setFormData((prev) => {
       let changed = false
       const newItems = prev.purchase_items.map((item) => {
@@ -329,7 +330,6 @@ export function PurchaseOrderUpdateForm({
 
       return changed ? { ...prev, purchase_items: newItems } : prev
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quantityBreakdown])
 
   // Recompute totals
@@ -341,6 +341,7 @@ export function PurchaseOrderUpdateForm({
     )
     const taxAmount = subTotal * (formData.tax_percentage / 100)
     const total = subTotal + taxAmount + (formData.shipping_charge ?? 0)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setFormData((prev) => ({
       ...prev,
       sub_total: subTotal,
@@ -349,13 +350,13 @@ export function PurchaseOrderUpdateForm({
     }))
   }, [formData.purchase_items, formData.tax_percentage, formData.shipping_charge])
 
-  const updateHeader = (field: keyof UpdatePurchaseOrderRequest, value: any) =>
+  const updateHeader = (field: keyof UpdatePurchaseOrderRequest, value: string | number | null) =>
     setFormData((prev) => ({ ...prev, [field]: value }))
 
   const updateItem = (
     index: number,
     field: keyof UpdatePurchaseOrderRequest["purchase_items"][0],
-    value: any
+    value: string | number
   ) => {
     setFormData((prev) => {
       const newItems = [...prev.purchase_items]

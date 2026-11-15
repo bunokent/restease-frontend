@@ -1,6 +1,6 @@
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar.tsx"
 import { Outlet, useLocation, useNavigation, useNavigate } from "react-router-dom" 
-import { LoaderPinwheel, LogOut, ChevronDown, WifiOff, Bell, KeyRound } from "lucide-react" 
+import { LoaderPinwheel, LogOut, ChevronDown, WifiOff, KeyRound } from "lucide-react" 
 import HRSidebar from "@/components/sidebars/HRSidebar.tsx"
 import ChangePasswordDialog from "@/components/auth/ChangePasswordDialog"
 import {
@@ -18,7 +18,6 @@ import { useState } from "react"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
 import { useOnlineStatus } from "@/hooks/useOnlineStatus"
-import { useNotificationsContext } from "@/contexts/NotificationsContext"
 
 import { NotificationBell } from "@/components/NotificationBell"
 
@@ -64,7 +63,6 @@ const HRLayout = () => {
   const [loggingOut, setLoggingOut] = useState(false)
   const [openChangePassword, setOpenChangePassword] = useState(false)
   const isOnline = useOnlineStatus()
-  const { unreadCount } = useNotificationsContext()
   
   const isLoading = navigation.state === "loading" && navigation.location?.pathname !== pathname
 
@@ -195,24 +193,6 @@ const HRLayout = () => {
                     {isOnline ? "Online" : "Offline"}
                   </span>
                 </div>
-
-                <DropdownMenuSeparator />
-
-                {/*  2. NOTIFICATION BUTTON IN THE DROPDOWN */}
-                <DropdownMenuItem
-                  onClick={() => navigate("/hr/notifications")}
-                  className="cursor-pointer font-medium flex items-center justify-between"
-                >
-                  <div className="flex items-center">
-                    <Bell className="mr-2 h-4 w-4 text-muted-foreground" />
-                    Notifications
-                  </div>
-                  {unreadCount > 0 && (
-                    <span className="flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-[10px] font-bold text-white">
-                      {unreadCount > 99 ? "99+" : unreadCount}
-                    </span>
-                  )}
-                </DropdownMenuItem>
 
                 <DropdownMenuSeparator />
 

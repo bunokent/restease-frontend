@@ -202,6 +202,7 @@ export function CasketInventoryTable({
 
   useEffect(() => {
     const newPage = Number(searchParams.get("page") || 1)
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (newPage !== page) setPage(newPage)
 
     fetchCasketsWithFilters(newPage)

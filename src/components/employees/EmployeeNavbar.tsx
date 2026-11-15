@@ -41,8 +41,7 @@ export default function EmployeeNavbar() {
                         pathname === nav.url ||
                         pathname.startsWith(nav.url + "/");
                     
-                    // ✅ Fixed the check to match the new "Alerts" name
-                    const isAlerts = nav.name === "Alerts";
+                    const isAlerts = nav.name === "Notifications";
 
                     return (
                         <Link
@@ -58,7 +57,7 @@ export default function EmployeeNavbar() {
                             )}
                             aria-current={active ? "page" : undefined}
                         >
-                            <div className="relative">
+                            <div className="relative overflow-visible">
                                 <Icon
                                     className={cn(
                                         "h-5 w-5",
@@ -68,7 +67,7 @@ export default function EmployeeNavbar() {
 
                                 {/* ✅ Notification Badge */}
                                 {isAlerts && unreadCount > 0 && (
-                                    <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">
+                                    <span className="absolute -right-2 -top-2 z-10 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[9px] font-bold text-white">
                                         {unreadCount > 99 ? "99+" : unreadCount}
                                     </span>
                                 )}

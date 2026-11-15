@@ -293,6 +293,7 @@ export interface ItemDetail {
   casket?: Casket
   suppliers?: Supplier[]
   pivot?: SupplierItem
+  supplier_item?: SupplierItem | null
   item_inventory_logs?: ItemInventoryLogPagination | ItemInventoryLog[]
 }
 
@@ -378,6 +379,7 @@ export interface PaymentPurchase {
   reference_number?: string | null
   receipt_number?: string | null
   receipt_file?: string | null
+  receipt_file_name?: string | null
   receipt_url?: string | null
   bank_name?: string | null
   check_number?: string | null
@@ -649,6 +651,11 @@ export interface PurchaseOrder {
   updates?: PurchaseOrderUpdate[]
   /** Cash disbursement requests raised to pay for this order (paginated). */
   cash_disbursements?: CashDisbursementPagination
+  /**
+   * Total requested across the order's non-rejected disbursement requests.
+   * When it reaches the order total the fallback request is hidden.
+   */
+  disbursed_total?: number | string
 
   purchase_items_count?: number
 }

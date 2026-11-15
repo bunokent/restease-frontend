@@ -88,6 +88,7 @@ export default function PurchaseOrderDeliveriesTable({
   const safePage = Math.min(page, totalPages)
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     if (page > totalPages) setPage(totalPages)
   }, [page, totalPages])
 
@@ -195,7 +196,6 @@ export default function PurchaseOrderDeliveriesTable({
                       <TableCell className="pr-6">
                         <div className="flex flex-nowrap items-center justify-end gap-2 whitespace-nowrap">
                           <Button
-                            asChild
                             variant="outline"
                             size="sm"
                             className="shrink-0 cursor-pointer whitespace-nowrap"

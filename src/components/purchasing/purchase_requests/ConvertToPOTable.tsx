@@ -19,19 +19,10 @@ import { Button } from "@/components/ui/button"
 import { AlertCircle, RefreshCw, Trash2 } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { isDiscreteUnit, quantityError } from "@/lib/quantity"
-import type { ItemDetail, ItemOption, Supplier } from "@/types/purchasing.type"
+import type { ItemDetail, ItemRow, Supplier } from "@/types/purchasing.type"
 
 interface ConvertToPOTableProps {
-  itemsWithOptions: (ItemOption & {
-    index: number
-    originalQuantity: number
-    totalQuantity: number
-    originalDescriptions: string[]
-    hasOriginalSupplier: boolean
-    selectedItem: string
-    selectedDetail: string
-    selectedSupplier: string
-  })[]
+  itemsWithOptions: ItemRow[]
   suppliers: Supplier[]
   included: Record<number, boolean>
   quantities: Record<number, number>
@@ -236,7 +227,7 @@ export default function ConvertToPOTable({
                 <TableCell>
                   <Select
                     value={item.selectedItem}
-                    onValueChange={(value) => onItemChange(idx, value)}
+                    onValueChange={(value) => onItemChange(idx, value ?? "")}
                     disabled={disabled}
                   >
                     <SelectTrigger className="w-40">
@@ -285,7 +276,7 @@ export default function ConvertToPOTable({
                   {supplierOptions.length > 0 ? (
                     <Select
                       value={item.selectedSupplier}
-                      onValueChange={(value) => onSupplierChange(idx, value)}
+                      onValueChange={(value) => onSupplierChange(idx, value ?? "")}
                       disabled={disabled || !item.selectedDetail}
                     >
                       <SelectTrigger className="w-40">

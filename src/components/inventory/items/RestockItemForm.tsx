@@ -56,7 +56,7 @@ interface SupplierWithPivot extends Supplier {
     item_detail_id: string
     supplier_id: string
     price: string
-    id: number
+    id: string
   }
 }
 
@@ -180,6 +180,7 @@ export function RestockItemForm({
   >(null)
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setRows(buildInitialRows(items))
     setAttachedPos({})
     setTaxes({})
@@ -213,6 +214,7 @@ export function RestockItemForm({
       return ((detail.suppliers ?? []) as SupplierWithPivot[])
         .filter((s) => !!s.pivot)
         .map((s) => {
+          // eslint-disable-next-line @typescript-eslint/no-unused-vars
           const { pivot: _pivot, ...plain } = s
           return { supplier: plain as Supplier, price: Number(s.pivot.price) }
         })
@@ -406,7 +408,7 @@ export function RestockItemForm({
     setAttachedPos((prev) => ({ ...prev, [supplierId]: po }))
 
     if (po.status === "draft" || po.status === "pending") {
-      setPoStatuses((prev) => ({ ...prev, [supplierId]: po.status }))
+      setPoStatuses((prev) => ({ ...prev, [supplierId]: po.status as PoStatus }))
     }
 
     const poTax = Number(
@@ -743,7 +745,7 @@ export function RestockItemForm({
                             <Select
                               value={row.supplierId}
                               onValueChange={(val) =>
-                                handleSupplierChange(row.key, val)
+                                handleSupplierChange(row.key, val ?? "")
                               }
                             >
                               <SelectTrigger className="w-full min-w-44">

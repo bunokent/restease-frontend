@@ -133,10 +133,11 @@ export function PurchaseOrderTable({
   }
 
   useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setPO(purchaseOrders.data)
   }, [purchaseOrders.data])
 
-  const formatDate = (dateString?: string) => {
+  const formatDate = (dateString?: string | null) => {
     if (!dateString) return "—"
     const date = new Date(dateString)
     if (isNaN(date.getTime())) return "—"
