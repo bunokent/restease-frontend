@@ -33,6 +33,8 @@ import {
     SheetHeader,
     SheetTitle,
 } from "@/components/ui/sheet";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -119,6 +121,9 @@ export default function RequestItemEditModal({
     const [jobOrderId, setJobOrderId] = useState<string>("");
 
     const [saving, setSaving] = useState(false);
+
+    // Desktop gets a centered dialog; phones keep the bottom sheet.
+    const isDesktop = useMediaQuery("(min-width: 1024px)");
 
     const getDefaultNeededDate = () => {
         const date = new Date();
@@ -422,19 +427,15 @@ export default function RequestItemEditModal({
             ? itemDetails[selectedItemId] ?? []
             : [];
 
-    return (
-        <Sheet open={open} onOpenChange={onOpenChange}>
-            <SheetContent
-                side="bottom"
-                className="mx-3 mt-8 max-h-[92vh] rounded-2xl overflow-y-auto px-4 pt-2 flex flex-col"
-            >
-                <SheetHeader className="p-0 pr-10">
-                    <SheetTitle className="text-base">
-                        {isEditMode ? "Edit Item" : "Add Item"}
-                    </SheetTitle>
-                </SheetHeader>
+    const content = (
+        <>
+            <SheetHeader className="p-0 pr-10">
+                <SheetTitle className="text-base">
+                    {isEditMode ? "Edit Item" : "Add Item"}
+                </SheetTitle>
+            </SheetHeader>
 
-                <div className="pt-3 space-y-4 flex-1 pb-24">
+            <div className="pt-3 space-y-4 flex-1 pb-24 lg:pb-4">
                     {/* IMAGE SECTION */}
                     <div className="space-y-2">
                         <Label>Item Image</Label>
@@ -817,7 +818,7 @@ export default function RequestItemEditModal({
                 </div>
 
                 {/* Sticky footer */}
-                <div className="sticky bottom-0 -mx-4 px-4 pt-3 pb-2 bg-background border-t">
+                <div className="sticky bottom-0 -mx-4 px-4 pt-3 pb-2 bg-background border-t lg:-mx-6 lg:px-6">
                     <div className="flex gap-2">
                         <Button
                             type="button"
@@ -848,6 +849,28 @@ export default function RequestItemEditModal({
                         </Button>
                     </div>
                 </div>
+        </>
+    );
+
+    if (isDesktop) {
+        return (
+            <Dialog open={open} onOpenChange={onOpenChange}>
+                <DialogContent className="flex max-h-[85dvh] w-full max-w-2xl flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-2xl">
+                    <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-5 pb-6">
+                        {content}
+                    </div>
+                </DialogContent>
+            </Dialog>
+        );
+    }
+
+    return (
+        <Sheet open={open} onOpenChange={onOpenChange}>
+            <SheetContent
+                side="bottom"
+                className="mx-3 mt-8 max-h-[92vh] rounded-2xl overflow-y-auto px-4 pt-2 flex flex-col"
+            >
+                {content}
             </SheetContent>
         </Sheet>
     );

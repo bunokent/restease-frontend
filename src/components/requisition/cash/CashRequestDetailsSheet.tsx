@@ -17,6 +17,7 @@ import {
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import {
     Dialog,
     DialogContent,
@@ -212,6 +213,9 @@ export default function CashRequestDetailsSheet({
     const [previewOpen, setPreviewOpen] = useState(false);
     const [editOpen, setEditOpen] = useState(false);
 
+    // Desktop gets a centered dialog; phones keep the bottom sheet.
+    const isDesktop = useMediaQuery("(min-width: 1024px)");
+
     const isDisbursement = kind === "disbursement";
     const isAdvance = kind === "advance";
 
@@ -346,22 +350,17 @@ export default function CashRequestDetailsSheet({
         }
     }
 
-    return (
+    const content = (
         <>
-            <Sheet open onOpenChange={onOpenChange}>
-                <SheetContent
-                    side="bottom"
-                    className="flex max-h-[92vh] flex-col gap-0 rounded-t-3xl p-0"
-                >
                     {/* Grab handle — mobile affordance */}
-                    <div className="flex justify-center pt-3 pb-1">
+                    <div className="flex justify-center pt-3 pb-1 lg:hidden">
                         <span
                             className="h-1.5 w-10 rounded-full bg-muted-foreground/20"
                             aria-hidden="true"
                         />
                     </div>
 
-                    <SheetHeader className="border-b px-5 py-3 pr-12">
+                    <SheetHeader className="border-b px-5 py-3 pr-12 lg:px-6 lg:py-4 lg:pr-14">
                         <div className="flex items-center gap-3">
                             <span
                                 className={cn(
@@ -402,7 +401,7 @@ export default function CashRequestDetailsSheet({
                     </SheetHeader>
 
                     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                        <div className="px-5 py-4">
+                        <div className="px-5 py-4 lg:px-6 lg:py-6">
                             {/* Amount hero */}
                             <div className="rounded-2xl border border-border/60 bg-muted/40 p-4">
                                 <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
@@ -509,7 +508,7 @@ export default function CashRequestDetailsSheet({
                                                 "hover:border-primary/30",
                                             )}
                                         >
-                                            <div className="relative aspect-[4/3] w-full bg-muted/40">
+                                            <div className="relative aspect-[4/3] w-full bg-muted/40 lg:aspect-[16/9]">
                                                 <img
                                                     src={detail.documentUrl}
                                                     alt={detail.documentLabel}
@@ -672,14 +671,14 @@ export default function CashRequestDetailsSheet({
 
                     <SheetFooter
                         className={cn(
-                            "border-t bg-background/95 px-5 py-4 backdrop-blur",
+                            "border-t bg-background/95 px-5 py-4 backdrop-blur lg:px-6",
                             "pb-[max(1rem,env(safe-area-inset-bottom))]",
                         )}
                     >
-                        <div className="flex w-full flex-col gap-2">
+                        <div className="flex w-full flex-col gap-2 lg:flex-row lg:justify-end lg:gap-3">
                             {canDownloadForm && (
                                 <Button
-                                    className="h-12 w-full rounded-xl"
+                                    className="h-12 w-full rounded-xl lg:h-10 lg:w-auto lg:rounded-lg"
                                     onClick={downloadForm}
                                     disabled={loading}
                                 >
@@ -701,7 +700,7 @@ export default function CashRequestDetailsSheet({
                             {canEdit && (
                                 <Button
                                     variant="outline"
-                                    className="h-12 w-full rounded-xl"
+                                    className="h-12 w-full rounded-xl lg:h-10 lg:w-auto lg:rounded-lg"
                                     onClick={() => setEditOpen(true)}
                                     disabled={loading}
                                 >
@@ -713,7 +712,7 @@ export default function CashRequestDetailsSheet({
                             {isReturned && isOwner && (
                                 <Button
                                     variant={canEdit ? "outline" : "default"}
-                                    className="h-12 w-full rounded-xl"
+                                    className="h-12 w-full rounded-xl lg:h-10 lg:w-auto lg:rounded-lg"
                                     onClick={resubmit}
                                     disabled={loading}
                                 >
@@ -729,7 +728,7 @@ export default function CashRequestDetailsSheet({
                             {canCancel ? (
                                 <Button
                                     variant="outline"
-                                    className="h-12 w-full rounded-xl border-destructive/30 text-destructive hover:bg-destructive/5 hover:text-destructive active:bg-destructive/10"
+                                    className="h-12 w-full rounded-xl lg:h-10 lg:w-auto lg:rounded-lg border-destructive/30 text-destructive hover:bg-destructive/5 hover:text-destructive active:bg-destructive/10"
                                     onClick={cancel}
                                     disabled={loading}
                                 >
@@ -744,7 +743,7 @@ export default function CashRequestDetailsSheet({
                                 !canDownloadForm && !canEdit && (
                                     <Button
                                         variant="outline"
-                                        className="h-12 w-full rounded-xl"
+                                        className="h-12 w-full rounded-xl lg:h-10 lg:w-auto lg:rounded-lg"
                                         onClick={() => onOpenChange(false)}
                                     >
                                         Close
@@ -753,8 +752,27 @@ export default function CashRequestDetailsSheet({
                             )}
                         </div>
                     </SheetFooter>
-                </SheetContent>
-            </Sheet>
+        </>
+    );
+
+    return (
+        <>
+            {isDesktop ? (
+                <Dialog open onOpenChange={onOpenChange}>
+                    <DialogContent className="flex max-h-[85dvh] w-full max-w-2xl flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-2xl">
+                        {content}
+                    </DialogContent>
+                </Dialog>
+            ) : (
+                <Sheet open onOpenChange={onOpenChange}>
+                    <SheetContent
+                        side="bottom"
+                        className="flex max-h-[92vh] flex-col gap-0 rounded-t-3xl p-0"
+                    >
+                        {content}
+                    </SheetContent>
+                </Sheet>
+            )}
 
             {/* Edit dialog — create/edit share the same form component */}
             <Dialog open={editOpen} onOpenChange={setEditOpen}>
