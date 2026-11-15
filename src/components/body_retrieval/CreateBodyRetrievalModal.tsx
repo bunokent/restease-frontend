@@ -729,6 +729,7 @@ const CreateBodyRetrievalModal = ({
                       setForm((prev) => ({
                         ...prev,
                         death_certificate: null,
+                        death_certificate_received: false,
                       }))
                     }}
                   >
@@ -764,6 +765,8 @@ const CreateBodyRetrievalModal = ({
                       setForm((prev) => ({
                         ...prev,
                         death_certificate: file,
+                        // Adding a certificate means it has been received.
+                        death_certificate_received: true,
                       }))
                       setFileName(file.name)
                     }}
@@ -775,21 +778,6 @@ const CreateBodyRetrievalModal = ({
                   {errors.death_certificate}
                 </p>
               )}
-
-              <label className="flex cursor-pointer items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 rounded border-input"
-                  checked={form.death_certificate_received ?? false}
-                  onChange={(e) =>
-                    setForm((prev) => ({
-                      ...prev,
-                      death_certificate_received: e.target.checked,
-                    }))
-                  }
-                />
-                Death certificate already received
-              </label>
             </section>
 
             <Separator />

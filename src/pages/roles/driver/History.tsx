@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   XCircle,
   ArrowLeft,
-  Search,
   MapPin,
   Calendar,
   LoaderPinwheel,
@@ -22,7 +21,6 @@ const History = () => {
   const navigate = useNavigate()
   const [history, setHistory] = useState<IntermentAssignment[]>([])
   const [loading, setLoading] = useState(true)
-  const [search, setSearch] = useState("")
 
   useEffect(() => {
     async function loadHistory() {
@@ -38,18 +36,6 @@ const History = () => {
     }
     loadHistory()
   }, [])
-
-  const filteredHistory = history.filter((item: IntermentAssignment) => {
-    const term = search.toLowerCase()
-    return (
-      item.case_number?.toLowerCase().includes(term) ||
-      item.interment_place?.toLowerCase().includes(term) ||
-      item.id?.toString().includes(term) ||
-      item.failure_reason?.toLowerCase().includes(term) ||
-      item.vehicle?.plate_number?.toLowerCase().includes(term) ||
-      item.vehicle?.name?.toLowerCase().includes(term)
-    )
-  })
 
   return (
     <div className="mx-auto max-w-5xl space-y-6 p-5">
@@ -69,22 +55,11 @@ const History = () => {
         </div>
       </div>
 
-      <div className="relative w-full max-w-md">
-        <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-        <input
-          type="text"
-          placeholder="Search by case number, location, ID, reason, or vehicle..."
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          className="h-10 w-full rounded-md border border-input bg-background pr-4 pl-9 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:outline-none"
-        />
-      </div>
-
       {loading ? (
         <div className="flex h-64 items-center justify-center">
           <LoaderPinwheel className="h-8 w-8 animate-spin text-teal-500" />
         </div>
-      ) : filteredHistory.length === 0 ? (
+      ) : history.length === 0 ? (
         <Card>
           <CardContent className="flex flex-col items-center justify-center py-20 text-center">
             <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
@@ -92,15 +67,13 @@ const History = () => {
             </div>
             <p className="text-lg font-medium">No history found</p>
             <p className="text-sm text-muted-foreground">
-              {search
-                ? `No results match "${search}"`
-                : "You haven't completed any trips yet."}
+              You haven't completed any trips yet.
             </p>
           </CardContent>
         </Card>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2">
-          {filteredHistory.map((item: IntermentAssignment) => {
+          {history.map((item: IntermentAssignment) => {
             const isCompleted = item.status === "completed"
             const isFailed = item.status === "failed"
             const isRefused = item.status === "refused"

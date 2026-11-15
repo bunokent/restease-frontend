@@ -114,7 +114,7 @@ export function HandOverDialog({ open, onOpenChange, trip, onSuccess }: Props) {
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 py-2">
+        <div className="space-y-4 py-2 max-h-[calc(100vh-10rem)] overflow-y-auto">
           {error && (
             <div className="flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/10 p-3 text-xs text-destructive">
               <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
@@ -160,6 +160,7 @@ export function HandOverDialog({ open, onOpenChange, trip, onSuccess }: Props) {
                 if (error) setError(null)
               }}
               placeholder="Full name of who received it"
+              className="max-w-full break-words"
             />
           </div>
 
@@ -171,7 +172,7 @@ export function HandOverDialog({ open, onOpenChange, trip, onSuccess }: Props) {
               onChange={(e) => setNotes(e.target.value)}
               placeholder="Any additional remarks…"
               rows={3}
-              className="resize-none"
+              className="resize-none max-w-full break-words"
             />
           </div>
 

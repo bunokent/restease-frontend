@@ -4,7 +4,6 @@ import {
   LoaderPinwheel,
   Truck,
   CheckCircle2,
-  Search,
 } from "lucide-react"
 import { IntermentAssignmentCard } from "@/components/interment/IntermentAssignmentCard"
 import { CompleteIntermentDialog } from "@/components/interment/CompleteIntermentDialog"
@@ -40,7 +39,6 @@ export default function DriverAssignments() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [scope, setScope] = useState<Scope>("active")
-  const [search, setSearch] = useState("")
 
   const [activeAssignment, setActiveAssignment] =
     useState<IntermentAssignment | null>(null)
@@ -142,19 +140,7 @@ export default function DriverAssignments() {
   const historyAssignments = assignments.filter((a) =>
     HISTORY_STATUSES.includes(a.status as (typeof HISTORY_STATUSES)[number])
   )
-  const filteredHistory = historyAssignments.filter((a) => {
-    const term = search.toLowerCase()
-    return (
-      ("deceased_name" in a &&
-        typeof a.deceased_name === "string" &&
-        a.deceased_name.toLowerCase().includes(term)) ||
-      ("destination" in a &&
-        typeof a.destination === "string" &&
-        a.destination.toLowerCase().includes(term)) ||
-      a.id?.toString().includes(term)
-    )
-  })
-  const currentList = scope === "active" ? activeAssignments : filteredHistory
+  const currentList = scope === "active" ? activeAssignments : historyAssignments
 
   if (loading) {
     return (
@@ -204,28 +190,6 @@ export default function DriverAssignments() {
           History
         </button>
       </div>
-
-      {/* Search (history scope only) */}
-      {scope === "history" && (
-        <div className="mb-4 flex w-full max-w-sm flex-col gap-2 sm:flex-row sm:items-center">
-          <div className="relative flex-1">
-            <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-            <input
-              type="text"
-              placeholder="Search by name, destination, or ID..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="h-10 w-full rounded-md border border-input bg-background pr-3 pl-9 text-sm ring-offset-background placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-teal-500 focus-visible:outline-none"
-            />
-          </div>
-          <button
-            type="button"
-            className="h-10 rounded-md border border-input bg-secondary px-4 font-medium text-secondary-foreground hover:bg-secondary/80"
-          >
-            Search
-          </button>
-        </div>
-      )}
 
       {/* Error */}
       {error && (

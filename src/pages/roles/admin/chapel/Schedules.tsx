@@ -1,17 +1,9 @@
 import * as React from "react"
 import { useNavigate, useParams } from "react-router-dom"
-import {
-  ArrowLeft,
-  CalendarClock,
-  Church,
-  Loader2,
-  MapPin,
-  Phone,
-} from "lucide-react"
+import { ArrowLeft, CalendarClock, Church, Loader2, MapPin } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { Separator } from "@/components/ui/separator"
 import {
   Table,
   TableBody,
@@ -58,7 +50,10 @@ const getStatusBadge = (status: string) => {
     pending: "bg-amber-50 text-amber-700 border-amber-200",
   }
   return (
-    <Badge variant="outline" className={styles[status] || "bg-gray-50 text-gray-700 border-gray-200"}>
+    <Badge
+      variant="outline"
+      className={styles[status] || "border-gray-200 bg-gray-50 text-gray-700"}
+    >
       {status.charAt(0).toUpperCase() + status.slice(1)}
     </Badge>
   )
@@ -195,7 +190,8 @@ const ChapelSchedulesPage = () => {
             Schedules
           </CardTitle>
           <Badge variant="secondary">
-            {schedules.length} {schedules.length === 1 ? "schedule" : "schedules"}
+            {schedules.length}{" "}
+            {schedules.length === 1 ? "schedule" : "schedules"}
           </Badge>
         </CardHeader>
         <CardContent className="p-0">
@@ -234,9 +230,15 @@ const ChapelSchedulesPage = () => {
                             }`.trim() || "—"
                           : "—"}
                       </TableCell>
-                      <TableCell>{formatDate(schedule.wake_start_date)}</TableCell>
-                      <TableCell>{formatDate(schedule.interment_date)}</TableCell>
-                      <TableCell>{formatTime(schedule.interment_time)}</TableCell>
+                      <TableCell>
+                        {formatDate(schedule.wake_start_date)}
+                      </TableCell>
+                      <TableCell>
+                        {formatDate(schedule.interment_date)}
+                      </TableCell>
+                      <TableCell>
+                        {formatTime(schedule.interment_time)}
+                      </TableCell>
                       <TableCell className="max-w-[200px] truncate">
                         {schedule.interment_place || "—"}
                       </TableCell>
