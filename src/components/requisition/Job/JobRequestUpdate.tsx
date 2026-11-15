@@ -6,6 +6,8 @@ import {
     SheetTitle,
     SheetDescription,
 } from "@/components/ui/sheet";
+import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -51,6 +53,9 @@ export default function JobRequestUpdate({
     });
 
     const isOtherJobType = formData.job_type === OTHER_JOB_TYPE;
+
+    // Desktop gets a centered dialog; phones keep the bottom sheet.
+    const isDesktop = useMediaQuery("(min-width: 1024px)");
 
     // Set form data when request changes
     useEffect(() => {
@@ -105,17 +110,16 @@ export default function JobRequestUpdate({
         }
     };
 
-    return (
-        <Sheet open={open} onOpenChange={onOpenChange}>
-            <SheetContent side="bottom" className="mx-4 mb-4 max-h-[90vh] rounded-3xl overflow-y-auto px-6 py-4">
-                <SheetHeader>
-                    <SheetTitle>Update Job Request</SheetTitle>
-                    <SheetDescription>
-                        Update the details of your job request.
-                    </SheetDescription>
-                </SheetHeader>
+    const content = (
+        <>
+            <SheetHeader>
+                <SheetTitle>Update Job Request</SheetTitle>
+                <SheetDescription>
+                    Update the details of your job request.
+                </SheetDescription>
+            </SheetHeader>
 
-                <form onSubmit={handleSubmit} className="mt-6 space-y-4">
+            <form onSubmit={handleSubmit} className="mt-6 space-y-4">
                     {/* Job Type */}
                     <div className="space-y-2">
                         <Label className="text-sm font-medium">
@@ -233,6 +237,23 @@ export default function JobRequestUpdate({
                         </Button>
                     </div>
                 </form>
+        </>
+    );
+
+    if (isDesktop) {
+        return (
+            <Dialog open={open} onOpenChange={onOpenChange}>
+                <DialogContent className="max-h-[85dvh] w-full max-w-lg overflow-y-auto rounded-2xl p-6 sm:max-w-lg">
+                    {content}
+                </DialogContent>
+            </Dialog>
+        );
+    }
+
+    return (
+        <Sheet open={open} onOpenChange={onOpenChange}>
+            <SheetContent side="bottom" className="mx-4 mb-4 max-h-[90vh] rounded-3xl overflow-y-auto px-6 py-4">
+                {content}
             </SheetContent>
         </Sheet>
     );

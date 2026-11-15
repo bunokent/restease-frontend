@@ -127,7 +127,7 @@ const RequestPortal = () => {
 
     if (!activeTab) {
         return (
-            <div className="mx-auto w-full max-w-2xl p-4">
+            <div className="mx-auto w-full max-w-2xl p-4 lg:max-w-3xl xl:max-w-4xl">
                 <EmptyState
                     icon={LockKeyhole}
                     title="Requests unavailable"
@@ -138,7 +138,7 @@ const RequestPortal = () => {
     }
 
     return (
-        <div className="mx-auto w-full max-w-2xl pb-32">
+        <div className="mx-auto w-full max-w-2xl pb-32 lg:max-w-3xl lg:pb-12 xl:max-w-4xl">
             {/* Header + primary action */}
             <div className="mb-4 flex items-center justify-between gap-3">
                 <div className="min-w-0">

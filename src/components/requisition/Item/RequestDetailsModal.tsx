@@ -1,10 +1,16 @@
 import { useState, useEffect, useCallback } from "react"
+import type { ReactNode } from "react"
 import type { AxiosError } from "axios"
 import { toast } from "sonner"
 import { CalendarDays, ClipboardList, Loader2 } from "lucide-react"
 
 import type { Request, RequestItem } from "@/types/requisition.type"
 import { cancelRequest, fetchUserRequest } from "@/services/requisition.service"
+import {
+  Dialog,
+  DialogContent,
+} from "@/components/ui/dialog"
+import { useMediaQuery } from "@/hooks/useMediaQuery"
 import {
   Sheet,
   SheetContent,
@@ -47,6 +53,29 @@ export default function RequestDetailsModal({
   const [editingItem, setEditingItem] = useState<RequestItem | "new" | null>(
     null
   )
+
+  // Desktop gets a centered dialog; phones keep the bottom sheet.
+  const isDesktop = useMediaQuery("(min-width: 1024px)")
+
+  const renderShell = (children: ReactNode) =>
+    isDesktop ? (
+      <Dialog open={open} onOpenChange={onOpenChange}>
+        <DialogContent className="flex max-h-[85dvh] w-full max-w-3xl flex-col gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-3xl">
+          <div className="min-h-0 flex-1 overflow-y-auto px-6 pt-5 pb-6">
+            {children}
+          </div>
+        </DialogContent>
+      </Dialog>
+    ) : (
+      <Sheet open={open} onOpenChange={onOpenChange}>
+        <SheetContent
+          side="bottom"
+          className="mx-3 mt-8 max-h-[90dvh] overflow-y-auto rounded-2xl px-4 pt-2 pb-4"
+        >
+          {children}
+        </SheetContent>
+      </Sheet>
+    )
 
   // ---- Fetch request when sheet opens ----
   useEffect(() => {
@@ -95,17 +124,10 @@ export default function RequestDetailsModal({
   if (!requestId || !open) return null
 
   if (loading) {
-    return (
-      <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent
-          side="bottom"
-          className="mx-3 mb-3 max-h-[90vh] overflow-y-auto rounded-2xl px-4 pt-2 pb-4"
-        >
-          <div className="flex h-40 items-center justify-center">
-            <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-          </div>
-        </SheetContent>
-      </Sheet>
+    return renderShell(
+      <div className="flex h-40 items-center justify-center">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
     )
   }
 
@@ -143,11 +165,8 @@ export default function RequestDetailsModal({
 
   return (
     <>
-      <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent
-          side="bottom"
-          className="mx-3 mt-8 max-h-[90dvh] overflow-y-auto rounded-2xl px-4 pt-2 pb-4"
-        >
+      {renderShell(
+        <>
           {/* Compact header: title + status on one row */}
           <SheetHeader className="p-0 pr-10">
             <div className="flex min-w-0 items-center gap-2">
@@ -225,8 +244,8 @@ export default function RequestDetailsModal({
               </>
             )}
           </div>
-        </SheetContent>
-      </Sheet>
+        </>
+      )}
 
       {/* Nested single-item edit/add sheet */}
       {editingItem !== null && (
