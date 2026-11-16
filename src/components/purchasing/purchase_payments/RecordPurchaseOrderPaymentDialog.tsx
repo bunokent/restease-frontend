@@ -145,10 +145,10 @@ const RecordPurchaseOrderPaymentDialog = ({
         setReceiptNumber("")
         setReceiptFile(null)
         setReference("")
-        // Default to today, but never after the delivery date.
+        // Default to today, but never before the delivery date.
         const deliveryLimit = data.purchase_order?.delivery_date
         const t = today()
-        setPaidAt(deliveryLimit && deliveryLimit < t ? deliveryLimit : t)
+        setPaidAt(deliveryLimit && deliveryLimit > t ? deliveryLimit : t)
         setNotes("")
       })
       .catch(() => {
@@ -226,9 +226,9 @@ const RecordPurchaseOrderPaymentDialog = ({
       }
     })
 
-    if (po?.delivery_date && paidAt && paidAt > po.delivery_date) {
+    if (po?.delivery_date && paidAt && paidAt < po.delivery_date) {
       localErrors.paid_at = [
-        "The payment date cannot be later than the delivery date.",
+        "The payment date cannot be earlier than the delivery date.",
       ]
     }
 
@@ -617,7 +617,7 @@ const RecordPurchaseOrderPaymentDialog = ({
                         id="paid_at"
                         type="date"
                         value={paidAt}
-                        max={po?.delivery_date ?? undefined}
+                        min={po?.delivery_date ?? undefined}
                         onChange={(e) => setPaidAt(e.target.value)}
                         disabled={submitting}
                         className="pl-10"
@@ -625,7 +625,7 @@ const RecordPurchaseOrderPaymentDialog = ({
                     </div>
                     {po?.delivery_date ? (
                       <p className="text-[11px] text-muted-foreground">
-                        On or before the delivery date ({po.delivery_date}).
+                        On or after the delivery date ({po.delivery_date}).
                       </p>
                     ) : null}
                     {errors?.paid_at ? (

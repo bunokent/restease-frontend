@@ -63,7 +63,10 @@ interface Props {
 }
 
 function extractErrorMessage(error: unknown): string {
-  const axiosError = error as AxiosError<{ message?: string; errors?: Record<string, string[]> }>
+  const axiosError = error as AxiosError<{
+    message?: string
+    errors?: Record<string, string[]>
+  }>
   const data = axiosError.response?.data
 
   if (data?.errors) {
@@ -129,8 +132,7 @@ const HrCashDisbursementViewDialog = ({
   }
 
   const status = cashStatusStyle(request.status, "disbursement")
-  const isOwner =
-    !!currentUserId && request.employee?.user_id === currentUserId
+  const isOwner = !!currentUserId && request.employee?.user_id === currentUserId
   const isPending = request.status === "pending"
   const isReturned = request.status === "returned"
   const canCancel = isOwner && (isPending || isReturned)
@@ -166,329 +168,335 @@ const HrCashDisbursementViewDialog = ({
 
   return (
     <>
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        if (!loading) onOpenChange(next)
-      }}
-    >
-      <DialogContent className="max-h-[92vh] gap-0 overflow-hidden p-0 sm:max-w-xl">
-        {/* ── Hero header ─────────────────────────────────────── */}
-        <div className="relative overflow-hidden border-b bg-gradient-to-br from-muted/60 via-background to-background px-6 pt-6 pb-5">
-          <div
-            aria-hidden
-            className="pointer-events-none absolute -top-20 -right-16 h-44 w-44 rounded-full bg-primary opacity-20 blur-3xl"
-          />
+      <Dialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!loading) onOpenChange(next)
+        }}
+      >
+        <DialogContent className="max-h-[92vh] gap-0 overflow-hidden p-0 sm:max-w-xl">
+          {/* ── Hero header ─────────────────────────────────────── */}
+          <div className="relative overflow-hidden border-b bg-gradient-to-br from-muted/60 via-background to-background px-6 pt-6 pb-5">
+            <div
+              aria-hidden
+              className="pointer-events-none absolute -top-20 -right-16 h-44 w-44 rounded-full bg-primary opacity-20 blur-3xl"
+            />
 
-          <div className="relative flex items-start justify-between gap-4 pr-8">
-            <div className="flex min-w-0 items-start gap-3">
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <Wallet className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <DialogTitle className="truncate text-base leading-tight font-semibold">
-                  Cash Disbursement Request
-                </DialogTitle>
-                <DialogDescription className="mt-0.5 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
-                  {request.request_number}
-                </DialogDescription>
+            <div className="relative flex items-start justify-between gap-4 pr-8">
+              <div className="flex min-w-0 items-start gap-3">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
+                  <Wallet className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <DialogTitle className="truncate text-base leading-tight font-semibold">
+                    Cash Disbursement Request
+                  </DialogTitle>
+                  <DialogDescription className="mt-0.5 font-mono text-[11px] tracking-wider text-muted-foreground uppercase">
+                    {request.request_number}
+                  </DialogDescription>
+                </div>
               </div>
+
+              <Badge
+                variant="outline"
+                className={cn(
+                  "shrink-0 gap-1.5 rounded-full text-xs font-medium",
+                  status.className
+                )}
+              >
+                {status.label}
+              </Badge>
             </div>
 
-            <Badge
-              variant="outline"
-              className={cn(
-                "shrink-0 gap-1.5 rounded-full text-xs font-medium",
-                status.className
-              )}
-            >
-              {status.label}
-            </Badge>
+            {/* Amount hero */}
+            <div className="relative mt-4 rounded-xl border bg-background/70 p-4">
+              <p className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+                Requested amount
+              </p>
+              <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums">
+                {money(request.requested_amount)}
+              </p>
+              <p className="mt-1.5 line-clamp-2 text-sm leading-snug text-muted-foreground">
+                {request.purpose}
+              </p>
+            </div>
+
+            {showPayrollLink && (
+              <Button
+                variant="outline"
+                className="relative mt-3 w-full cursor-pointer border-primary/30 bg-primary/5 text-primary hover:bg-primary/10 hover:text-primary"
+                disabled={loading}
+                onClick={() => {
+                  onViewPayroll?.(payrollPeriodId as string)
+                  onOpenChange(false)
+                }}
+              >
+                <ReceiptText className="mr-2 h-4 w-4" />
+                View Payroll Details
+              </Button>
+            )}
           </div>
 
-          {/* Amount hero */}
-          <div className="relative mt-4 rounded-xl border bg-background/70 p-4">
-            <p className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
-              Requested amount
-            </p>
-            <p className="mt-1 text-3xl font-bold tracking-tight tabular-nums">
-              {money(request.requested_amount)}
-            </p>
-            <p className="mt-1.5 line-clamp-2 text-sm leading-snug text-muted-foreground">
-              {request.purpose}
-            </p>
-          </div>
-
-          {showPayrollLink && (
-            <Button
-              variant="outline"
-              className="relative mt-3 w-full cursor-pointer border-primary/30 bg-primary/5 text-primary hover:bg-primary/10 hover:text-primary"
-              disabled={loading}
-              onClick={() => {
-                onViewPayroll?.(payrollPeriodId as string)
-                onOpenChange(false)
-              }}
-            >
-              <ReceiptText className="mr-2 h-4 w-4" />
-              View Payroll Details
-            </Button>
-          )}
-        </div>
-
-        {/* ── Scrollable body ─────────────────────────────────── */}
-        <div className="max-h-[46vh] min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-6 py-5">
-          {/* Correction callouts */}
-          {isReturned && request.return_reason && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-orange-500/30 bg-orange-500/10 p-3">
-              <RotateCcw className="mt-0.5 h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400" />
-              <div>
-                <p className="text-xs font-semibold text-orange-700 dark:text-orange-300">
-                  Returned for correction
-                </p>
-                <p className="mt-0.5 text-xs text-orange-700/90 dark:text-orange-300/90">
-                  {request.return_reason}
-                </p>
+          {/* ── Scrollable body ─────────────────────────────────── */}
+          <div className="max-h-[46vh] min-h-0 flex-1 space-y-5 overflow-y-auto overscroll-contain px-6 py-5">
+            {/* Correction callouts */}
+            {isReturned && request.return_reason && (
+              <div className="flex items-start gap-2.5 rounded-xl border border-orange-500/30 bg-orange-500/10 p-3">
+                <RotateCcw className="mt-0.5 h-4 w-4 shrink-0 text-orange-600 dark:text-orange-400" />
+                <div>
+                  <p className="text-xs font-semibold text-orange-700 dark:text-orange-300">
+                    Returned for correction
+                  </p>
+                  <p className="mt-0.5 text-xs text-orange-700/90 dark:text-orange-300/90">
+                    {request.return_reason}
+                  </p>
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {request.status === "rejected" && request.rejection_reason && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 p-3">
-              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
-              <div>
-                <p className="text-xs font-semibold text-red-700 dark:text-red-300">
-                  Rejected
-                </p>
-                <p className="mt-0.5 text-xs text-red-700/90 dark:text-red-300/90">
-                  {request.rejection_reason}
-                </p>
+            {request.status === "rejected" && request.rejection_reason && (
+              <div className="flex items-start gap-2.5 rounded-xl border border-red-500/30 bg-red-500/10 p-3">
+                <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-red-600 dark:text-red-400" />
+                <div>
+                  <p className="text-xs font-semibold text-red-700 dark:text-red-300">
+                    Rejected
+                  </p>
+                  <p className="mt-0.5 text-xs text-red-700/90 dark:text-red-300/90">
+                    {request.rejection_reason}
+                  </p>
+                </div>
               </div>
-            </div>
-          )}
+            )}
 
-          {/* Details */}
-          <section>
-            <SectionLabel>Details</SectionLabel>
-            <div className="divide-y divide-border/60 rounded-xl border bg-card px-4">
-              <Row
-                label="Requested by"
-                value={request.employee ? employeeName(request.employee) : "—"}
-                icon={User}
-              />
-              <Row label="Category" value={request.expense_category} icon={Tag} />
-              <Row
-                label="Needed by"
-                value={shortDate(request.required_disbursement_date)}
-                icon={CalendarDays}
-              />
-              <Row
-                label="Payment method"
-                value={paymentMethodLabel(request.payment_method)}
-                icon={CreditCard}
-              />
-              <Row
-                label="Submitted"
-                value={dateTime(request.created_at)}
-                icon={Hash}
-              />
-              {request.reviewed_by && (
-                <Row
-                  label="Reviewed by"
-                  value={employeeName(request.reviewed_by)}
-                  icon={User}
-                />
-              )}
-            </div>
-          </section>
-
-          {/* Release details */}
-          {request.form_generated_at && (
+            {/* Details */}
             <section>
-              <SectionLabel>Disbursement</SectionLabel>
+              <SectionLabel>Details</SectionLabel>
               <div className="divide-y divide-border/60 rounded-xl border bg-card px-4">
                 <Row
-                  label="Actual amount"
+                  label="Requested by"
                   value={
-                    request.actual_disbursed_amount !== null
-                      ? money(request.actual_disbursed_amount)
-                      : "—"
+                    request.employee ? employeeName(request.employee) : "—"
                   }
-                  icon={Banknote}
+                  icon={User}
                 />
                 <Row
-                  label="Disbursed on"
-                  value={shortDate(request.disbursed_at)}
+                  label="Category"
+                  value={request.expense_category}
+                  icon={Tag}
+                />
+                <Row
+                  label="Needed by"
+                  value={shortDate(request.required_disbursement_date)}
                   icon={CalendarDays}
                 />
                 <Row
-                  label="Form generated"
-                  value={dateTime(request.form_generated_at)}
-                  icon={FileText}
+                  label="Payment method"
+                  value={paymentMethodLabel(request.payment_method)}
+                  icon={CreditCard}
                 />
+                <Row
+                  label="Submitted"
+                  value={dateTime(request.created_at)}
+                  icon={Hash}
+                />
+                {request.reviewed_by && (
+                  <Row
+                    label="Reviewed by"
+                    value={employeeName(request.reviewed_by)}
+                    icon={User}
+                  />
+                )}
               </div>
             </section>
-          )}
 
-          {request.remarks && (
-            <section>
-              <SectionLabel>Remarks</SectionLabel>
-              <p className="rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground">
-                {request.remarks}
-              </p>
-            </section>
-          )}
+            {/* Release details */}
+            {request.form_generated_at && (
+              <section>
+                <SectionLabel>Disbursement</SectionLabel>
+                <div className="divide-y divide-border/60 rounded-xl border bg-card px-4">
+                  <Row
+                    label="Actual amount"
+                    value={
+                      request.actual_disbursed_amount !== null
+                        ? money(request.actual_disbursed_amount)
+                        : "—"
+                    }
+                    icon={Banknote}
+                  />
+                  <Row
+                    label="Disbursed on"
+                    value={shortDate(request.disbursed_at)}
+                    icon={CalendarDays}
+                  />
+                  <Row
+                    label="Form generated"
+                    value={dateTime(request.form_generated_at)}
+                    icon={FileText}
+                  />
+                </div>
+              </section>
+            )}
 
-          {/* Attachment */}
-          {request.supporting_document_url && (
-            <section>
-              <SectionLabel>Attachment</SectionLabel>
-              <a
-                href={request.supporting_document_url}
-                target="_blank"
-                rel="noreferrer"
-                className="flex items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:border-primary/30 hover:bg-muted/30"
-              >
-                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                  <FileText className="h-4 w-4" />
-                </span>
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-sm font-medium">
-                    Supporting document
+            {request.remarks && (
+              <section>
+                <SectionLabel>Remarks</SectionLabel>
+                <p className="rounded-xl border bg-card px-4 py-3 text-sm text-muted-foreground">
+                  {request.remarks}
+                </p>
+              </section>
+            )}
+
+            {/* Attachment */}
+            {request.supporting_document_url && (
+              <section>
+                <SectionLabel>Attachment</SectionLabel>
+                <a
+                  href={request.supporting_document_url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex items-center gap-3 rounded-xl border bg-card p-3 transition-colors hover:border-primary/30 hover:bg-muted/30"
+                >
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                    <FileText className="h-4 w-4" />
                   </span>
-                  <span className="text-[11px] text-muted-foreground">
-                    Click to open
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-sm font-medium">
+                      Supporting document
+                    </span>
+                    <span className="text-[11px] text-muted-foreground">
+                      Click to open
+                    </span>
                   </span>
-                </span>
-              </a>
-            </section>
-          )}
-
-          {/* Lifetime trail */}
-          <CashRequestHistory
-            updates={request.updates}
-            currentEmployeeId={currentEmployeeId}
-            variant="admin"
-          />
-        </div>
-
-        {/* ── Footer actions ──────────────────────────────────── */}
-        <div className="flex flex-col-reverse gap-2 border-t bg-background/95 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-col-reverse gap-2 sm:flex-row">
-            {hasBalance && (
-              <Button
-                variant="outline"
-                className="cursor-pointer border-amber-500/40 text-amber-600 hover:bg-amber-50 hover:text-amber-700 dark:text-amber-400 dark:hover:bg-amber-950/30"
-                disabled={loading}
-                onClick={() => setOpenReturn(true)}
-              >
-                <RotateCcw className="mr-2 h-4 w-4" />
-                Issue Return
-              </Button>
+                </a>
+              </section>
             )}
 
-            {canCancel && (
-              <Button
-                variant="outline"
-                className="cursor-pointer border-destructive/30 text-destructive hover:bg-destructive/5 hover:text-destructive"
-                disabled={loading}
-                onClick={() =>
-                  run(
-                    () => cancelCashDisbursementRequest(request.id),
-                    "Request cancelled."
-                  )
-                }
-              >
-                {loading ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <XCircle className="mr-2 h-4 w-4" />
-                )}
-                Cancel Request
-              </Button>
-            )}
-
-            {canDownloadForm && (
-              <Button
-                variant="outline"
-                className="cursor-pointer"
-                disabled={loading}
-                onClick={() =>
-                  run(
-                    () =>
-                      downloadCashDisbursementForm(
-                        request.id,
-                        request.request_number
-                      ),
-                    "Form downloaded."
-                  )
-                }
-              >
-                {loading ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
-                  <Download className="mr-2 h-4 w-4" />
-                )}
-                Download Form
-              </Button>
-            )}
+            {/* Lifetime trail */}
+            <CashRequestHistory
+              updates={request.updates}
+              currentEmployeeId={currentEmployeeId}
+              variant="admin"
+            />
           </div>
 
-          <div className="flex flex-col-reverse gap-2 sm:flex-row">
-            <Button
-              variant="ghost"
-              className="cursor-pointer"
-              disabled={loading}
-              onClick={close}
-            >
-              Close
-            </Button>
-
-            {canEdit && (
-              <Button
-                variant="outline"
-                className="cursor-pointer"
-                disabled={loading}
-                onClick={() => onEdit(request)}
-              >
-                <Pencil className="mr-2 h-4 w-4" />
-                Update Request
-              </Button>
-            )}
-
-            {isReturned && isOwner && (
-              <Button
-                className="cursor-pointer"
-                disabled={loading}
-                onClick={() =>
-                  run(
-                    () => resubmitCashDisbursementRequest(request.id),
-                    "Request resubmitted for review."
-                  )
-                }
-              >
-                {loading ? (
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                ) : (
+          {/* ── Footer actions ──────────────────────────────────── */}
+          <div className="flex flex-col-reverse gap-2 border-t bg-background/95 px-6 py-4 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+              {hasBalance && (
+                <Button
+                  variant="outline"
+                  className="cursor-pointer border-amber-500/40 text-amber-600 hover:bg-amber-50 hover:text-amber-700 dark:text-amber-400 dark:hover:bg-amber-950/30"
+                  disabled={loading}
+                  onClick={() => setOpenReturn(true)}
+                >
                   <RotateCcw className="mr-2 h-4 w-4" />
-                )}
-                Resubmit Request
-              </Button>
-            )}
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
+                  Create Return
+                </Button>
+              )}
 
-    {/* Issue a cash return against the remaining balance. */}
-    <CashReturnForm
-      open={openReturn}
-      setOpen={setOpenReturn}
-      disbursement={request}
-      onSuccess={() => {
-        onChanged?.()
-        onOpenChange(false)
-      }}
-    />
+              {canCancel && (
+                <Button
+                  variant="outline"
+                  className="cursor-pointer border-destructive/30 text-destructive hover:bg-destructive/5 hover:text-destructive"
+                  disabled={loading}
+                  onClick={() =>
+                    run(
+                      () => cancelCashDisbursementRequest(request.id),
+                      "Request cancelled."
+                    )
+                  }
+                >
+                  {loading ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <XCircle className="mr-2 h-4 w-4" />
+                  )}
+                  Cancel Request
+                </Button>
+              )}
+
+              {canDownloadForm && (
+                <Button
+                  variant="outline"
+                  className="cursor-pointer"
+                  disabled={loading}
+                  onClick={() =>
+                    run(
+                      () =>
+                        downloadCashDisbursementForm(
+                          request.id,
+                          request.request_number
+                        ),
+                      "Form downloaded."
+                    )
+                  }
+                >
+                  {loading ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Download className="mr-2 h-4 w-4" />
+                  )}
+                  Download Form
+                </Button>
+              )}
+            </div>
+
+            <div className="flex flex-col-reverse gap-2 sm:flex-row">
+              <Button
+                variant="ghost"
+                className="cursor-pointer"
+                disabled={loading}
+                onClick={close}
+              >
+                Close
+              </Button>
+
+              {canEdit && (
+                <Button
+                  variant="outline"
+                  className="cursor-pointer"
+                  disabled={loading}
+                  onClick={() => onEdit(request)}
+                >
+                  <Pencil className="mr-2 h-4 w-4" />
+                  Update Request
+                </Button>
+              )}
+
+              {isReturned && isOwner && (
+                <Button
+                  className="cursor-pointer"
+                  disabled={loading}
+                  onClick={() =>
+                    run(
+                      () => resubmitCashDisbursementRequest(request.id),
+                      "Request resubmitted for review."
+                    )
+                  }
+                >
+                  {loading ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <RotateCcw className="mr-2 h-4 w-4" />
+                  )}
+                  Resubmit Request
+                </Button>
+              )}
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* Issue a cash return against the remaining balance. */}
+      <CashReturnForm
+        open={openReturn}
+        setOpen={setOpenReturn}
+        disbursement={request}
+        onSuccess={() => {
+          onChanged?.()
+          onOpenChange(false)
+        }}
+      />
     </>
   )
 }
