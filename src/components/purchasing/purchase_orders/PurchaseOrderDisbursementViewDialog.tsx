@@ -385,7 +385,7 @@ const PurchaseOrderDisbursementViewDialog = ({
                   onClick={() => setOpenReturn(true)}
                 >
                   <RotateCcw className="mr-2 h-4 w-4" />
-                  Issue Return
+                  Create Return
                 </Button>
               )}
 

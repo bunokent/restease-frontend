@@ -432,7 +432,7 @@ export interface PurchasePaymentForm {
     remaining_balance: number
     /** Spendable balance of the order's disbursed cash disbursements. */
     available_balance: number
-    /** Latest inbound delivery date — the payment date may not exceed it. */
+    /** Latest inbound delivery date — the payment date may not precede it. */
     delivery_date?: string | null
     supplier: { id: string; name: string } | null
   }
