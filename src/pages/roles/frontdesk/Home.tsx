@@ -43,6 +43,7 @@ import { fetchClients } from "@/services/plan.service"
 import { fetchCases} from "@/services/case.service"
 import { fetchBodyRetrievals } from "@/services/bodyRetrieval.service"
 import { getActiveAnnouncements } from "@/services/announcement.service"
+import { fetchCaseTrend } from "@/services/dashboard.service"
 
 // Cache keys
 const CACHE_KEYS = DASHBOARD_CACHE_KEYS
@@ -132,6 +133,8 @@ const Home = () => {
   })
   const [recentClients, setRecentClients] = useState<any[]>([])
   const [recentCases, setRecentCases] = useState<any[]>([])
+  const [caseTrend, setCaseTrend] = useState<any[]>([])
+  const [chartLoading, setChartLoading] = useState(true)
   const [announcements, setAnnouncements] = useState<any[]>([])
 
   useEffect(() => {
@@ -199,6 +202,39 @@ const Home = () => {
 
         const annArray = annRes?.data?.announcements || annRes?.data?.data?.announcements || annData.items || []
         setAnnouncements(Array.isArray(annArray) ? annArray.slice(0, 3) : [])
+
+        // ── Case Volume Trend (dedicated API endpoint, no pagination limit) ──
+        try {
+          const trendRes = await fetchCaseTrend().catch(() => [])
+          if (isMounted) {
+            const grouped = (trendRes ?? []).reduce((acc: Record<string, number>, curr: any) => {
+              if (!curr.created_at) return acc
+              const date = format(parseISO(curr.created_at), "MMM d")
+              acc[date] = (acc[date] || 0) + 1
+              return acc
+            }, {})
+
+            let trend = Object.keys(grouped).map(date => ({
+              name: date,
+              cases: grouped[date]
+            })).reverse()
+
+            if (trend.length === 0) {
+              trend = [{ name: "Jan 1", cases: 0 }, { name: "Today", cases: 0 }]
+            } else if (trend.length === 1) {
+              trend = [{ name: "Start", cases: 0 }, ...trend]
+            }
+
+            setCaseTrend(trend)
+            setChartLoading(false)
+          }
+        } catch (err) {
+          console.error("Failed to load case trend", err)
+          if (isMounted) {
+            setCaseTrend([{ name: "Jan 1", cases: 0 }, { name: "Today", cases: 0 }])
+            setChartLoading(false)
+          }
+        }
       } catch (error) {
         console.error("❌ Dashboard Fetch Error:", error)
       } finally {
@@ -210,31 +246,7 @@ const Home = () => {
     return () => { isMounted = false }
   }, [])
 
-  // ─── Chart Data ───
-  const groupedCases = recentCases.reduce((acc: Record<string, number>, curr: any) => {
-    const date = curr.created_at ? safeFormatDate(curr.created_at) : "Unknown"
-    acc[date] = (acc[date] || 0) + 1
-    return acc
-  }, {})
-
-  const chartData = Object.keys(groupedCases).map(date => ({
-    name: date,
-    cases: groupedCases[date]
-  })).reverse()
-
-  const CustomAreaTooltip = ({ active, payload, label }: any) => {
-    if (active && payload && payload.length) {
-      return (
-        <div className="rounded-lg border border-border/50 bg-background p-3 shadow-xl">
-          <p className="mb-1 text-sm font-semibold text-foreground">{label}</p>
-          <p className="text-xs text-muted-foreground">
-            Cases Filed: <span className="font-bold text-emerald-600 dark:text-emerald-400">{payload[0].value}</span>
-          </p>
-        </div>
-      )
-    }
-    return null
-  }
+  // ─── Chart Data (from dedicated case-trend API) ───
 
   return (
     <div className="container mx-auto max-w-7xl p-6 space-y-6">
@@ -280,14 +292,12 @@ const Home = () => {
             <CardDescription className="text-xs text-muted-foreground">Recent funeral cases filed over time</CardDescription>
           </CardHeader>
           <CardContent className="pt-2 outline-none flex-1">
-            <div className="h-[250px] w-full outline-none focus:outline-none overflow-hidden" tabIndex={-1}>
-              {chartData.length === 0 ? (
-                <div className="flex h-full items-center justify-center text-sm text-muted-foreground">
-                  No case data available yet.
-                </div>
+            <div className="h-[250px] w-full outline-none focus:outline-none" tabIndex={-1}>
+              {chartLoading ? (
+                <div className="h-full flex items-center justify-center animate-pulse text-muted-foreground text-sm">Loading chart...</div>
               ) : (
                 <ResponsiveContainer width="100%" height="100%">
-                  <AreaChart data={chartData} margin={{ top: 10, right: 10, left: 0, bottom: 0 }} style={{ outline: 'none' }}>
+                  <AreaChart data={caseTrend} margin={{ top: 10, right: 10, left: -20, bottom: 0 }} style={{ outline: 'none' }}>
                     <defs>
                       <linearGradient id="colorCases" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="5%" stopColor="#10b981" stopOpacity={0.5}/>
@@ -295,31 +305,10 @@ const Home = () => {
                       </linearGradient>
                     </defs>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="hsl(var(--border))" />
-                    <XAxis
-                      dataKey="name"
-                      fontSize={12}
-                      tickLine={false}
-                      axisLine={false}
-                      tick={{ fill: 'currentColor', fontWeight: 600 }}
-                    />
-                    <YAxis
-                      fontSize={12}
-                      tickLine={false}
-                      axisLine={false}
-                      width={60}
-                      allowDecimals={false}
-                      tick={{ fill: 'currentColor', fontWeight: 600 }}
-                    />
-                    <RechartsTooltip content={<CustomAreaTooltip />} cursor={{ stroke: '#10b981', strokeWidth: 1, strokeDasharray: '4 4' }} />
-                    <Area
-                      type="monotone"
-                      dataKey="cases"
-                      stroke="#10b981"
-                      strokeWidth={3}
-                      fillOpacity={1}
-                      fill="url(#colorCases)"
-                      activeDot={{ r: 6, fill: "#10b981", stroke: "#fff", strokeWidth: 2 }}
-                    />
+                    <XAxis dataKey="name" fontSize={12} tickLine={false} axisLine={false} tick={{ fill: '#ffffff' }} />
+                    <YAxis fontSize={12} tickLine={false} axisLine={false} tick={{ fill: '#ffffff' }} allowDecimals={false} />
+                    <RechartsTooltip cursor={{ stroke: '#10b981', strokeWidth: 1, strokeDasharray: '4 4' }} contentStyle={{ borderRadius: 8, border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }} />
+                    <Area type="monotone" dataKey="cases" stroke="#10b981" strokeWidth={3} fillOpacity={1} fill="url(#colorCases)" activeDot={{ r: 6, fill: "#10b981", stroke: "#fff", strokeWidth: 2 }} />
                   </AreaChart>
                 </ResponsiveContainer>
               )}

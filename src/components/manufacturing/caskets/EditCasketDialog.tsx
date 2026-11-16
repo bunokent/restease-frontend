@@ -6,7 +6,6 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogClose, DialogFo
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Checkbox } from "@/components/ui/checkbox"
 import { X } from "lucide-react"
 import { updateCasket } from "@/services/manufacturing.service"
 import type { Casket } from "@/types/inventory.type"
@@ -47,7 +46,6 @@ export function EditCasketDialog({ open, setOpen, casket, onSuccess }: EditCaske
     color: "",
     size: "",
     price: 0,
-    is_purchasable: false,
   })
 
   // ✅ Initialize form fields from the casket data so they are not empty
@@ -58,7 +56,6 @@ export function EditCasketDialog({ open, setOpen, casket, onSuccess }: EditCaske
         color: casket.color,
         size: casket.size,
         price: casket.price,
-        is_purchasable: casket.is_purchasable,
       })
       setNewImages([])
       setRemovedExistingPaths([])
@@ -111,7 +108,6 @@ export function EditCasketDialog({ open, setOpen, casket, onSuccess }: EditCaske
       formData.append("color", form.color)
       formData.append("size", form.size)
       formData.append("price", form.price.toString())
-      formData.append("is_purchasable", form.is_purchasable ? "1" : "0")
 
       // ✅ Tell the backend which existing image paths to delete
       removedExistingPaths.forEach((path) => {
@@ -229,18 +225,6 @@ export function EditCasketDialog({ open, setOpen, casket, onSuccess }: EditCaske
                 No images yet. Upload up to {MAX_IMAGES} images.
               </p>
             )}
-          </div>
-
-          <div className="flex flex-row items-center space-x-3 space-y-0 rounded-md border p-4">
-            <Checkbox
-              id="edit_is_purchasable"
-              checked={form.is_purchasable}
-              onCheckedChange={(checked) => setForm({ ...form, is_purchasable: checked === true })}
-            />
-            <div className="space-y-1 leading-none">
-              <Label htmlFor="edit_is_purchasable" className="cursor-pointer">Is Purchasable (Imported)</Label>
-              <p className="text-[0.8rem] text-muted-foreground">Check this if bought from suppliers.</p>
-            </div>
           </div>
 
           <DialogFooter>
