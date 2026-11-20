@@ -158,6 +158,8 @@ export interface CreateReturnDeliveryRequest {
   delivery_items: {
     return_item_id: ReturnItem["id"]
     quantity: number
+    warranty: number
+    warranty_unit: WarrantyUnit
   }[]
 }
 
@@ -182,6 +184,8 @@ export interface UpdateReturnDeliveryRequest {
   delivery_items: {
     return_item_id: ReturnItem["id"]
     quantity: number
+    warranty: number
+    warranty_unit: WarrantyUnit
   }[]
 }
 
