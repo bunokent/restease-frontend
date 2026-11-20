@@ -129,6 +129,9 @@ export interface UpdatePurchaseOrderRequest {
 
 export type DeliverySource = "supplier" | "in_house"
 
+/** Warranty period unit recorded per delivered line. */
+export type WarrantyUnit = "days" | "weeks" | "months" | "years"
+
 export interface CreateDeliveryRequest {
   purchase_order_id: string
   type?: "inbound" | "return"
@@ -140,6 +143,8 @@ export interface CreateDeliveryRequest {
   delivery_items: {
     purchase_item_id: PurchaseItem["id"]
     quantity: number
+    warranty: number
+    warranty_unit: WarrantyUnit
   }[]
 }
 
@@ -153,6 +158,8 @@ export interface CreateReturnDeliveryRequest {
   delivery_items: {
     return_item_id: ReturnItem["id"]
     quantity: number
+    warranty: number
+    warranty_unit: WarrantyUnit
   }[]
 }
 
@@ -177,6 +184,8 @@ export interface UpdateReturnDeliveryRequest {
   delivery_items: {
     return_item_id: ReturnItem["id"]
     quantity: number
+    warranty: number
+    warranty_unit: WarrantyUnit
   }[]
 }
 
@@ -743,6 +752,11 @@ export interface DeliveryItem {
   purchase_item_id: PurchaseItem["id"]
   quantity: number
   quantity_returned: number
+  /** Warranty period granted for this delivered line (with `warranty_unit`). */
+  warranty?: number | null
+  warranty_unit?: WarrantyUnit | null
+  /** Computed server-side on the return-slip create index. */
+  warranty_expires_at?: string | null
 
   purchase_item?: PurchaseItem
   delivery?: Delivery

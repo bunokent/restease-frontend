@@ -56,6 +56,7 @@ import {
   Loader2,
   Package,
   RotateCcw,
+  ShieldCheck,
   Truck,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -404,7 +405,7 @@ export function CreateReturnSlipFormDialog({
                       </p>
                       <p className="max-w-sm text-xs text-muted-foreground">
                         Every item in this delivery has already been fully
-                        returned.
+                        returned or is past its warranty period.
                       </p>
                     </div>
                   </div>
@@ -558,6 +559,19 @@ export function CreateReturnSlipFormDialog({
                                           {deliveryItem?.purchase_item
                                             ?.item_detail?.description ?? "—"}
                                         </p>
+                                        {deliveryItem?.warranty_expires_at && (
+                                          <p className="mt-0.5 flex items-center gap-1 text-[11px] text-muted-foreground">
+                                            <ShieldCheck className="h-3 w-3 text-primary" />
+                                            Warranty until{" "}
+                                            {new Date(
+                                              deliveryItem.warranty_expires_at
+                                            ).toLocaleDateString(undefined, {
+                                              year: "numeric",
+                                              month: "short",
+                                              day: "numeric",
+                                            })}
+                                          </p>
+                                        )}
                                       </div>
                                     </div>
                                   </TableCell>

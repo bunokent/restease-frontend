@@ -28,6 +28,13 @@ import {
 } from "@/lib/datetime"
 import { Badge } from "@/components/ui/badge"
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
   AlertCircle,
   Building2,
   CalendarIcon,
@@ -35,6 +42,7 @@ import {
   Package,
   PackageCheck,
   RotateCcw,
+  ShieldCheck,
   Truck,
   UserIcon,
 } from "lucide-react"
@@ -48,6 +56,7 @@ import type {
   ReturnItem,
   ReturnSlip,
   UpdateReturnDeliveryRequest,
+  WarrantyUnit,
 } from "@/types/purchasing.type"
 import type { RiderOption } from "@/types/transport.type"
 import {
@@ -74,7 +83,16 @@ interface DeliveryLine {
   include: boolean
   quantity: string
   maxQuantity: number
+  warranty: number
+  warranty_unit: WarrantyUnit
 }
+
+const WARRANTY_UNIT_OPTIONS: { value: WarrantyUnit; label: string }[] = [
+  { value: "days", label: "Days" },
+  { value: "weeks", label: "Weeks" },
+  { value: "months", label: "Months" },
+  { value: "years", label: "Years" },
+]
 
 const isReplaceResolution = (item: ReturnItem) =>
   (item.resolution ?? "").toLowerCase() === "replace"
@@ -198,6 +216,7 @@ export function RecordReturnDeliveryFormDialog({
                   0
                 )
                 const included = mine.length > 0
+                const existingLine = mine[0]
 
                 return {
                   returnItemID: item.id,
@@ -205,6 +224,9 @@ export function RecordReturnDeliveryFormDialog({
                   include: included,
                   quantity: String(included ? mineQuantity : maxQuantity),
                   maxQuantity,
+                  warranty: Number(existingLine?.warranty ?? 1) || 1,
+                  warranty_unit: (existingLine?.warranty_unit ??
+                    "years") as WarrantyUnit,
                 }
               })
               .filter((line) => line.include || line.maxQuantity > 0)
@@ -236,6 +258,8 @@ export function RecordReturnDeliveryFormDialog({
                   include: preselectItemID ? item.id === preselectItemID : true,
                   quantity: String(maxQuantity),
                   maxQuantity,
+                  warranty: 1,
+                  warranty_unit: "years" as WarrantyUnit,
                 }
               })
               .filter((line) => (preselectItemID ? true : line.maxQuantity > 0))
@@ -290,6 +314,9 @@ export function RecordReturnDeliveryFormDialog({
       quantity > line.maxQuantity
     )
   })
+  const hasInvalidWarranty = includedLines.some(
+    (line) => !(line.warranty >= 1) || !line.warranty_unit
+  )
 
   const itemOf = (line: DeliveryLine) =>
     slip?.return_items?.find((item) => item.id === line.returnItemID)
@@ -303,6 +330,10 @@ export function RecordReturnDeliveryFormDialog({
     }
     if (hasInvalidQuantity) {
       toast.error("Replacement quantities must be within the returned quantity.")
+      return
+    }
+    if (hasInvalidWarranty) {
+      toast.error("Every included item needs a warranty of at least 1.")
       return
     }
     const localErrors: Record<string, string[]> = {}
@@ -329,6 +360,8 @@ export function RecordReturnDeliveryFormDialog({
     const deliveryItems = includedLines.map((line) => ({
       return_item_id: line.returnItemID,
       quantity: Number(line.quantity),
+      warranty: line.warranty,
+      warranty_unit: line.warranty_unit,
     }))
 
     const deliveryFields = {
@@ -392,6 +425,9 @@ export function RecordReturnDeliveryFormDialog({
         : undefined)
   const lineError = (index: number) =>
     errors?.[`delivery_items.${index}.quantity`]?.[0]
+  const warrantyError = (index: number) =>
+    errors?.[`delivery_items.${index}.warranty`]?.[0] ??
+    errors?.[`delivery_items.${index}.warranty_unit`]?.[0]
 
   const canRender = !!slip && !loading && !loadError
   const supplier = slip?.delivery?.purchase_order?.supplier
@@ -401,7 +437,7 @@ export function RecordReturnDeliveryFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={close}>
-      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl">
+      <DialogContent className="flex max-h-[90vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-6xl">
         {/* ─── Header ─── */}
         <DialogHeader className="relative shrink-0 border-b bg-gradient-to-b from-muted/60 to-muted/20 px-6 py-5 text-left">
           <div className="flex items-start gap-3">
@@ -601,7 +637,7 @@ export function RecordReturnDeliveryFormDialog({
                   </div>
                 ) : (
                   <div className="overflow-x-auto rounded-xl border">
-                    <Table className="min-w-[680px]">
+                    <Table className="min-w-[980px]">
                       <TableHeader>
                         <TableRow className="bg-muted/40 hover:bg-muted/40">
                           <TableHead className="w-12" />
@@ -612,6 +648,12 @@ export function RecordReturnDeliveryFormDialog({
                           <TableHead className="w-[140px] text-center">
                             Replaced
                           </TableHead>
+                          <TableHead className="w-[240px] text-center">
+                            <span className="flex items-center justify-center gap-1">
+                              <ShieldCheck className="h-3.5 w-3.5 text-muted-foreground" />
+                              Warranty
+                            </span>
+                          </TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
@@ -621,12 +663,12 @@ export function RecordReturnDeliveryFormDialog({
                             ?.item_detail
                           const name = itemDetail?.item?.name ?? "Item"
                           const unit = itemDetail?.item?.unit
-                          const quantityError = lineError(
-                            includedLines.findIndex(
-                              (included) =>
-                                included.returnItemID === line.returnItemID
-                            )
+                          const includedIndex = includedLines.findIndex(
+                            (included) =>
+                              included.returnItemID === line.returnItemID
                           )
+                          const quantityError = lineError(includedIndex)
+                          const warrantyErr = warrantyError(includedIndex)
 
                           return (
                             <TableRow
@@ -697,6 +739,58 @@ export function RecordReturnDeliveryFormDialog({
                                   </p>
                                 )}
                               </TableCell>
+
+                              <TableCell className="py-3">
+                                <div className="flex items-center gap-1.5">
+                                  <Input
+                                    type="number"
+                                    min={1}
+                                    step={1}
+                                    disabled={!line.include}
+                                    value={line.warranty}
+                                    onChange={(event) => {
+                                      setErrors(null)
+                                      updateLine(line.returnItemID, {
+                                        warranty: Number(event.target.value),
+                                      })
+                                    }}
+                                    aria-invalid={!!warrantyErr}
+                                    className="w-[70px] text-center font-mono"
+                                  />
+                                  <Select
+                                    value={line.warranty_unit}
+                                    onValueChange={(value) => {
+                                      setErrors(null)
+                                      updateLine(line.returnItemID, {
+                                        warranty_unit: value as WarrantyUnit,
+                                      })
+                                    }}
+                                    disabled={!line.include}
+                                  >
+                                    <SelectTrigger
+                                      className="w-[110px]"
+                                      aria-invalid={!!warrantyErr}
+                                    >
+                                      <SelectValue placeholder="Unit" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                      {WARRANTY_UNIT_OPTIONS.map((option) => (
+                                        <SelectItem
+                                          key={option.value}
+                                          value={option.value}
+                                        >
+                                          {option.label}
+                                        </SelectItem>
+                                      ))}
+                                    </SelectContent>
+                                  </Select>
+                                </div>
+                                {warrantyErr && (
+                                  <p className="mt-1 text-xs text-destructive">
+                                    {warrantyErr}
+                                  </p>
+                                )}
+                              </TableCell>
                             </TableRow>
                           )
                         })}
@@ -726,7 +820,8 @@ export function RecordReturnDeliveryFormDialog({
               loading ||
               !canRender ||
               selectedCount === 0 ||
-              hasInvalidQuantity
+              hasInvalidQuantity ||
+              hasInvalidWarranty
             }
             className="gap-2 bg-sky-600 text-white hover:bg-sky-700"
           >
