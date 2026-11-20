@@ -28,6 +28,13 @@ import {
 } from "@/lib/datetime"
 import { Badge } from "@/components/ui/badge"
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
   AlertCircle,
   Building2,
   CalendarIcon,
@@ -35,6 +42,7 @@ import {
   Hash,
   Loader2,
   Package,
+  ShieldCheck,
   Truck,
 } from "lucide-react"
 import { toast } from "sonner"
@@ -44,6 +52,7 @@ import type {
   CreateDeliveryRequest,
   DeliverySource,
   PurchaseOrder,
+  WarrantyUnit,
 } from "@/types/purchasing.type"
 import type { RiderOption } from "@/types/transport.type"
 import {
@@ -63,8 +72,17 @@ interface Props {
 interface DeliveryRow {
   purchase_item_id: number
   quantity: number
+  warranty: number
+  warranty_unit: WarrantyUnit
   include: boolean
 }
+
+const WARRANTY_UNIT_OPTIONS: { value: WarrantyUnit; label: string }[] = [
+  { value: "days", label: "Days" },
+  { value: "weeks", label: "Weeks" },
+  { value: "months", label: "Months" },
+  { value: "years", label: "Years" },
+]
 
 export function CreateDeliveryFormDialog({
   purchase_order_id,
@@ -134,6 +152,8 @@ export function CreateDeliveryFormDialog({
           (po.purchase_items ?? []).map((item) => ({
             purchase_item_id: item.id,
             quantity: Number(item.remaining_quantity ?? item.quantity),
+            warranty: 1,
+            warranty_unit: "years" as WarrantyUnit,
             include: true,
           }))
         )
@@ -162,9 +182,11 @@ export function CreateDeliveryFormDialog({
       ...previous,
       delivery_items: rows
         .filter((row) => row.include)
-        .map(({ purchase_item_id, quantity }) => ({
+        .map(({ purchase_item_id, quantity, warranty, warranty_unit }) => ({
           purchase_item_id,
           quantity,
+          warranty,
+          warranty_unit,
         })),
     }))
   }, [rows])
@@ -190,6 +212,9 @@ export function CreateDeliveryFormDialog({
 
   const includedRows = rows.filter((row) => row.include)
   const hasInvalidQuantity = includedRows.some((row) => row.quantity < 1)
+  const hasInvalidWarranty = includedRows.some(
+    (row) => !(row.warranty >= 1) || !row.warranty_unit
+  )
 
   const deliveredAtError =
     errors?.delivered_at ??
@@ -206,6 +231,10 @@ export function CreateDeliveryFormDialog({
     }
     if (hasInvalidQuantity) {
       toast.error("Delivery quantities must be at least 1.")
+      return
+    }
+    if (hasInvalidWarranty) {
+      toast.error("Every included item needs a warranty of at least 1.")
       return
     }
     const localErrors: Record<string, string[]> = {}
@@ -433,7 +462,7 @@ export function CreateDeliveryFormDialog({
                 </div>
 
                 <div className="overflow-x-auto rounded-xl border">
-                  <Table className="min-w-[860px]">
+                  <Table className="min-w-[1100px]">
                     <TableHeader>
                       <TableRow className="bg-muted/40 hover:bg-muted/40">
                         <TableHead className="w-[80px] text-center">
@@ -449,6 +478,12 @@ export function CreateDeliveryFormDialog({
                         <TableHead className="w-[180px] text-center">
                           Delivered
                         </TableHead>
+                        <TableHead className="w-[240px] text-center">
+                          <span className="flex items-center justify-center gap-1">
+                            <ShieldCheck className="h-3.5 w-3.5 text-muted-foreground" />
+                            Warranty
+                          </span>
+                        </TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -461,6 +496,9 @@ export function CreateDeliveryFormDialog({
                         const unit = item?.item_detail?.item?.unit
                         const quantityError =
                           errors?.[`delivery_items.${index}.quantity`]?.[0]
+                        const warrantyError =
+                          errors?.[`delivery_items.${index}.warranty`]?.[0] ??
+                          errors?.[`delivery_items.${index}.warranty_unit`]?.[0]
                         const remaining = Number(
                           item?.remaining_quantity ?? item?.quantity ?? 0
                         )
@@ -554,6 +592,75 @@ export function CreateDeliveryFormDialog({
                                 </p>
                               )}
                             </TableCell>
+
+                            <TableCell className="py-3">
+                              <div className="flex items-center gap-1.5">
+                                <Input
+                                  type="number"
+                                  min={1}
+                                  step={1}
+                                  disabled={!row.include}
+                                  value={row.warranty}
+                                  onChange={(event) =>
+                                    setRows((previous) =>
+                                      previous.map((current) =>
+                                        current.purchase_item_id ===
+                                        row.purchase_item_id
+                                          ? {
+                                              ...current,
+                                              warranty: Number(
+                                                event.target.value
+                                              ),
+                                            }
+                                          : current
+                                      )
+                                    )
+                                  }
+                                  aria-invalid={!!warrantyError}
+                                  className="w-[70px] text-center font-mono"
+                                />
+                                <Select
+                                  value={row.warranty_unit}
+                                  onValueChange={(value) =>
+                                    setRows((previous) =>
+                                      previous.map((current) =>
+                                        current.purchase_item_id ===
+                                        row.purchase_item_id
+                                          ? {
+                                              ...current,
+                                              warranty_unit:
+                                                value as WarrantyUnit,
+                                            }
+                                          : current
+                                      )
+                                    )
+                                  }
+                                  disabled={!row.include}
+                                >
+                                  <SelectTrigger
+                                    className="w-[110px]"
+                                    aria-invalid={!!warrantyError}
+                                  >
+                                    <SelectValue placeholder="Unit" />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    {WARRANTY_UNIT_OPTIONS.map((option) => (
+                                      <SelectItem
+                                        key={option.value}
+                                        value={option.value}
+                                      >
+                                        {option.label}
+                                      </SelectItem>
+                                    ))}
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                              {warrantyError && (
+                                <p className="mt-1 text-xs text-destructive">
+                                  {warrantyError}
+                                </p>
+                              )}
+                            </TableCell>
                           </TableRow>
                         )
                       })}
@@ -576,7 +683,10 @@ export function CreateDeliveryFormDialog({
                 <Button
                   onClick={handleSubmit}
                   disabled={
-                    submitting || !includedRows.length || hasInvalidQuantity
+                    submitting ||
+                    !includedRows.length ||
+                    hasInvalidQuantity ||
+                    hasInvalidWarranty
                   }
                   className="gap-2"
                 >
