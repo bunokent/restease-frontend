@@ -124,7 +124,7 @@ export default function AnnouncementsPage() {
       })
 
       setAnnouncements(sorted)
-      setMeta(response?.meta ?? null)
+      setMeta(response?.data?.meta ?? null)
     } catch (err) {
       const error = err as { response?: { data?: { message?: string } } }
       setError(
@@ -156,7 +156,7 @@ export default function AnnouncementsPage() {
         })
 
         setAnnouncements(sorted)
-        setMeta(response?.meta ?? null)
+        setMeta(response?.data?.meta ?? null)
       } catch (err) {
         const error = err as { response?: { data?: { message?: string } } }
         setError(

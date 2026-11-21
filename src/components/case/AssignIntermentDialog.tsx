@@ -37,6 +37,7 @@ interface VehicleOption {
   name: string
   type: string | null
   plate_number: string | null
+  color: string | null
 }
 
 interface Props {
@@ -224,6 +225,9 @@ export function AssignIntermentDialog({
                         {selectedVehicle.type
                           ? ` · ${selectedVehicle.type}`
                           : ""}
+                        {selectedVehicle.color
+                          ? ` · ${selectedVehicle.color}`
+                          : ""}
                       </span>
                     </>
                   ) : (
@@ -257,6 +261,7 @@ export function AssignIntermentDialog({
                       <span className="mt-0.5 block text-xs text-muted-foreground">
                         {v.name}
                         {v.type ? ` · ${v.type}` : ""}
+                        {v.color ? ` · ${v.color}` : ""}
                       </span>
                     </SelectItem>
                   ))
