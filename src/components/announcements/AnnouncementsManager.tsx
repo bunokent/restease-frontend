@@ -84,9 +84,13 @@ const AnnouncementsManager = () => {
     async (silent = false) => {
       if (!silent) setLoading(true)
       try {
+        // Filters are sent to the backend so pagination counts and results
+        // reflect the filtered set (the backend paginates server-side).
+        const status = statusFilter === "all" ? undefined : statusFilter
         const response = await getAnnouncements({
-          limit: 10,
           page,
+          search: search || undefined,
+          status,
           sort_by: "created_at",
           sort_order: "desc",
         })
@@ -96,13 +100,13 @@ const AnnouncementsManager = () => {
           if (a.is_pinned && !b.is_pinned) return -1
           if (!a.is_pinned && b.is_pinned) return 1
           return (
-            new Date(b.created_at).getTime() -
-            new Date(a.created_at).getTime()
+            new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
           )
         })
 
         setAnnouncements(sorted)
-        setMeta(response?.meta ?? null)
+        // `meta` is nested under `data` in the API envelope.
+        setMeta(response?.data?.meta ?? null)
       } catch (error) {
         const axiosError = error as AxiosError<{ message?: string }>
         toast.error(
@@ -113,7 +117,7 @@ const AnnouncementsManager = () => {
         if (!silent) setLoading(false)
       }
     },
-    [page]
+    [page, search, statusFilter]
   )
 
   useEffect(() => {
@@ -121,9 +125,11 @@ const AnnouncementsManager = () => {
     // keeps this out of the set-state-in-effect lint rule's crosshairs.
     const load = async () => {
       try {
+        const status = statusFilter === "all" ? undefined : statusFilter
         const response = await getAnnouncements({
-          limit: 10,
           page,
+          search: search || undefined,
+          status,
           sort_by: "created_at",
           sort_order: "desc",
         })
@@ -133,13 +139,13 @@ const AnnouncementsManager = () => {
           if (a.is_pinned && !b.is_pinned) return -1
           if (!a.is_pinned && b.is_pinned) return 1
           return (
-            new Date(b.created_at).getTime() -
-            new Date(a.created_at).getTime()
+            new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
           )
         })
 
         setAnnouncements(sorted)
-        setMeta(response?.meta ?? null)
+        // `meta` is nested under `data` in the API envelope.
+        setMeta(response?.data?.meta ?? null)
       } catch (error) {
         const axiosError = error as AxiosError<{ message?: string }>
         toast.error(
@@ -152,7 +158,7 @@ const AnnouncementsManager = () => {
     }
 
     void load()
-  }, [page])
+  }, [page, search, statusFilter])
 
   const handleCreateClick = () => {
     setEditingAnnouncement(null)
@@ -213,24 +219,13 @@ const AnnouncementsManager = () => {
     }
   }
 
-  const filteredAnnouncements = announcements
-    .filter((a) => {
-      const q = search.toLowerCase()
-      const matchesSearch =
-        a.title.toLowerCase().includes(q) ||
-        a.content.toLowerCase().includes(q)
-
-      const matchesStatus = statusFilter === "all" || a.status === statusFilter
-
-      return matchesSearch && matchesStatus
-    })
-    .sort((a, b) => {
-      if (a.is_pinned && !b.is_pinned) return -1
-      if (!a.is_pinned && b.is_pinned) return 1
-      return (
-        new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
-      )
-    })
+  // `announcements` is already filtered and sorted by the backend; the client
+  // sort below keeps pinned items on top in case the backend order ever changes.
+  const sortedAnnouncements = [...announcements].sort((a, b) => {
+    if (a.is_pinned && !b.is_pinned) return -1
+    if (!a.is_pinned && b.is_pinned) return 1
+    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
+  })
 
   return (
     <div className="container mx-auto p-6">
@@ -282,15 +277,19 @@ const AnnouncementsManager = () => {
           <Input
             placeholder="Search announcements..."
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value)
+              setPage(1)
+            }}
             className="pl-9"
           />
         </div>
         <Select
           value={statusFilter}
-          onValueChange={(value) =>
+          onValueChange={(value) => {
             setStatusFilter((value as StatusFilter | null) ?? "all")
-          }
+            setPage(1)
+          }}
         >
           <SelectTrigger className="w-[180px]">
             <SelectValue placeholder="All Status" />
@@ -307,7 +306,7 @@ const AnnouncementsManager = () => {
 
       {/* Announcements Grid */}
       <AnnouncementsGrid
-        announcements={filteredAnnouncements}
+        announcements={sortedAnnouncements}
         loading={loading}
         onEdit={handleEdit}
         onDelete={handleDeleteClick}
@@ -322,12 +321,12 @@ const AnnouncementsManager = () => {
 
       {/* Pagination */}
       {!loading && meta && meta.last_page > 1 && (
-        <div className="flex flex-col items-stretch gap-3 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between mt-6">
+        <div className="mt-6 flex flex-col items-stretch gap-3 border-t px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground sm:justify-start">
             <span className="hidden sm:inline">
               Showing{" "}
               <span className="font-medium text-foreground tabular-nums">
-                {((meta.current_page - 1) * meta.per_page + 1)}–{" "}
+                {(meta.current_page - 1) * meta.per_page + 1}–{" "}
                 {Math.min(meta.current_page * meta.per_page, meta.total)}
               </span>{" "}
               of{" "}
@@ -349,22 +348,21 @@ const AnnouncementsManager = () => {
               <ChevronLeft className="h-4 w-4" />
             </Button>
 
-            {Array.from(
-              { length: meta.last_page },
-              (_, i) => i + 1
-            ).map((p) => (
-              <Button
-                key={p}
-                variant={p === meta.current_page ? "default" : "outline"}
-                size="icon"
-                className="h-8 w-8 text-xs tabular-nums"
-                onClick={() => setPage(p)}
-                aria-label={`Go to page ${p}`}
-                aria-current={p === meta.current_page ? "page" : undefined}
-              >
-                {p}
-              </Button>
-            ))}
+            {Array.from({ length: meta.last_page }, (_, i) => i + 1).map(
+              (p) => (
+                <Button
+                  key={p}
+                  variant={p === meta.current_page ? "default" : "outline"}
+                  size="icon"
+                  className="h-8 w-8 text-xs tabular-nums"
+                  onClick={() => setPage(p)}
+                  aria-label={`Go to page ${p}`}
+                  aria-current={p === meta.current_page ? "page" : undefined}
+                >
+                  {p}
+                </Button>
+              )
+            )}
 
             <Button
               variant="outline"
