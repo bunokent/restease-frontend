@@ -174,8 +174,8 @@ function buildStatements(invoices: any[]): any[] {
     )
   })
 
-  // Newest month first; undated statements fall to the bottom.
-  statements.sort((a: any, b: any) => b.sortValue - a.sortValue)
+  // Oldest month first; the farthest due date falls to the bottom.
+  statements.sort((a: any, b: any) => a.sortValue - b.sortValue)
 
   return statements
 }
