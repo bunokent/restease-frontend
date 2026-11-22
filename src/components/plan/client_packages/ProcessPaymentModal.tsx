@@ -135,6 +135,10 @@ const ProcessPaymentModal = ({
   const [pendingInvoice, setPendingInvoice] = useState<PaymentInvoice | null>(null)
   const [showInvoices, setShowInvoices] = useState(false)
   const [showConfirm, setShowConfirm] = useState(false)
+  // Kept as a string so the field can be selected/cleared while typing; the
+  // numeric value is derived from it for validation and amount calculation.
+  const [monthsInput, setMonthsInput] = useState('1')
+  const monthsToPay = Number.parseInt(monthsInput, 10) || 1
 
   const pkgDetail = selectedPackage?.details?.[0]
   const packageStatus = (selectedPackage?.status || '').toLowerCase()
@@ -228,21 +232,40 @@ const ProcessPaymentModal = ({
   // return. Calling a hook after the `if (!selectedPackage) return null` guard
   // makes the hook count change between renders, which throws
   // "Rendered more hooks than during the previous render."
-  const maxPaymentAmount = !pkgDetail
-    ? 0
-    : isInactive
-      ? remainingBalance
-      : Math.min(
-          remainingBalance,
-          parseAmount(pkgDetail.payment_amount) || remainingBalance
-        )
+  //
+  // Advance payments are applied by the backend across the unpaid invoices in
+  // installment order. Summing their remaining balances (instead of
+  // multiplying the installment amount) keeps the total exact even when a
+  // partial payment or a rounded final installment is involved.
+  const paymentInvoices = pkgDetail?.payment_invoices
+  const outstandingInvoices = useMemo(
+    () =>
+      (paymentInvoices || [])
+        .filter((inv) => isInvoicePending(inv) && invoiceRemaining(inv) > 0)
+        .sort((a, b) => a.installment_number - b.installment_number),
+    [paymentInvoices]
+  )
 
-  // Default amount = the amount currently due (overdue + this month's
-  // installment). Reinstatement also requires exactly this amount, not the
-  // package's entire remaining balance.
-  const defaultAmount = useMemo(() => {
-    return isInactive ? dueNowTotal : Math.min(dueNowTotal, maxPaymentAmount)
-  }, [isInactive, dueNowTotal, maxPaymentAmount])
+  const remainingMonths = outstandingInvoices.length
+
+  const amountForMonths = useCallback(
+    (months: number) => {
+      const count = Math.min(
+        Math.max(Math.floor(months) || 1, 1),
+        Math.max(remainingMonths, 1)
+      )
+
+      return outstandingInvoices
+        .slice(0, count)
+        .reduce((sum, inv) => sum + invoiceRemaining(inv), 0)
+    },
+    [outstandingInvoices, remainingMonths]
+  )
+
+  // One month is the default; the full outstanding balance is the ceiling so
+  // a client can pay several months in advance.
+  const initialAmount = amountForMonths(1)
+  const maxPaymentAmount = amountForMonths(remainingMonths)
 
   const checkForPendingInvoice = useCallback(() => {
     if (!selectedPackage) return
@@ -258,14 +281,15 @@ const ProcessPaymentModal = ({
       setError(null)
       setSuccess(false)
       setShowInvoices(false)
+      setMonthsInput('1')
       setFormData({
-        amount_paid: defaultAmount.toFixed(2),
+        amount_paid: initialAmount.toFixed(2),
         payment_method: 'cash',
         reference_number: '',
         notes: '',
       })
     }
-  }, [open, selectedPackage, defaultAmount])
+  }, [open, selectedPackage, initialAmount])
 
   // Update pending invoice when package data changes
   useEffect(() => {
@@ -283,6 +307,13 @@ const ProcessPaymentModal = ({
     const amountPaid = parseFloat(formData.amount_paid)
     if (isNaN(amountPaid) || amountPaid <= 0) {
       setError("Please enter a valid payment amount")
+      return
+    }
+
+    if (monthsToPay > remainingMonths) {
+      setError(
+        `Number of months cannot exceed the ${remainingMonths} remaining month${remainingMonths === 1 ? '' : 's'}.`
+      )
       return
     }
 
@@ -338,6 +369,7 @@ const ProcessPaymentModal = ({
 
       // Reset pending invoice after successful payment
       setPendingInvoice(null)
+      setMonthsInput('1')
       setFormData({
         amount_paid: '',
         payment_method: 'cash',
@@ -366,6 +398,30 @@ const ProcessPaymentModal = ({
     }
   }
 
+  const handleMonthsChange = (value: string) => {
+    const digits = value.replace(/[^0-9]/g, '')
+
+    // Allow an empty field while the user is replacing the default value.
+    if (digits === '') {
+      setMonthsInput('')
+      setFormData((prev) => ({ ...prev, amount_paid: initialAmount.toFixed(2) }))
+      return
+    }
+
+    const clamped = Math.min(
+      Math.max(Number.parseInt(digits, 10), 1),
+      Math.max(remainingMonths, 1)
+    )
+    setMonthsInput(String(clamped))
+    setFormData((prev) => ({
+      ...prev,
+      amount_paid: amountForMonths(clamped).toFixed(2),
+    }))
+  }
+
+  const handleMonthsBlur = () => {
+    if (monthsInput === '') setMonthsInput('1')
+  }
 
   return (
     <>
@@ -569,6 +625,44 @@ const ProcessPaymentModal = ({
 
               <div className="space-y-4">
                 <div>
+                  <Label htmlFor="months_to_pay" className="text-sm font-medium">
+                    Number of Months to Pay
+                  </Label>
+                  <Input
+                    id="months_to_pay"
+                    type="text"
+                    inputMode="numeric"
+                    pattern="[0-9]*"
+                    value={monthsInput}
+                    onChange={(e) => handleMonthsChange(e.target.value)}
+                    onBlur={handleMonthsBlur}
+                    // Select the prefilled value so typing a new month count
+                    // replaces it instead of appending (1 -> 13).
+                    onFocus={(e) => e.currentTarget.select()}
+                    onClick={(e) => e.currentTarget.select()}
+                    onKeyDown={(e) => {
+                      if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                        e.preventDefault()
+                        const step = e.key === 'ArrowUp' ? 1 : -1
+                        handleMonthsChange(String(monthsToPay + step))
+                      }
+                    }}
+                    className="mt-1.5 h-11"
+                    disabled={
+                      isLoading ||
+                      isLapsed ||
+                      (isInactive && reinstatementUsed) ||
+                      remainingMonths === 0
+                    }
+                  />
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    Paying in advance? Enter up to {remainingMonths} remaining
+                    month{remainingMonths === 1 ? '' : 's'}. Amount to Pay is
+                    computed automatically.
+                  </p>
+                </div>
+
+                <div>
                   <Label htmlFor="amount_paid" className="text-sm font-medium">
                     Amount to Pay
                   </Label>
@@ -739,7 +833,9 @@ const ProcessPaymentModal = ({
             <span className="font-semibold tabular-nums">
               ₱{parseFloat(formData.amount_paid).toFixed(2)}
             </span>{' '}
-            for <span className="font-medium">{selectedPackage?.service_package?.name}</span>.
+            for <span className="font-medium">{selectedPackage?.service_package?.name}</span>
+            {monthsToPay > 1 ? `, covering ${monthsToPay} months` : ''}
+            .
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="gap-2">
