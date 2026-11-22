@@ -24,6 +24,8 @@ import {
   Pencil,
   PhoneIcon,
   RotateCcw,
+  ShieldCheck,
+  ShieldOff,
   StickyNote,
   Truck,
   UserIcon,
@@ -96,6 +98,108 @@ function formatCurrency(value: number): string {
 function formatDateTime(value?: string | null): string {
   if (!value) return "—"
   return format(new Date(value.replace(" ", "T")), "MMM d, yyyy · h:mm a")
+}
+
+function formatDateOnly(value?: string | null): string {
+  if (!value) return "—"
+  return format(new Date(value.replace(" ", "T")), "MMM d, yyyy")
+}
+
+/** "1 year", "6 months", "30 days"… */
+function formatWarrantyPeriod(
+  warranty?: number | null,
+  unit?: string | null
+): string {
+  if (!warranty || !unit) return "—"
+  const singular = unit.replace(/s$/, "")
+  return `${warranty} ${warranty === 1 ? singular : unit}`
+}
+
+/**
+ * Client-side fallback for the expiry date, mirroring the backend's
+ * no-overflow month/year math (Jan 31 + 1 month → Feb 28).
+ */
+function computeWarrantyExpiry(
+  deliveredAt?: string | null,
+  warranty?: number | null,
+  unit?: string | null
+): Date | null {
+  if (!deliveredAt || !warranty || !unit) return null
+  const base = new Date(deliveredAt.replace(" ", "T"))
+  if (Number.isNaN(base.getTime())) return null
+
+  const expiry = new Date(base)
+  if (unit === "days") expiry.setDate(expiry.getDate() + warranty)
+  else if (unit === "weeks") expiry.setDate(expiry.getDate() + warranty * 7)
+  else if (unit === "months" || unit === "years") {
+    const months = unit === "years" ? warranty * 12 : warranty
+    const targetMonth = expiry.getMonth() + months
+    expiry.setMonth(targetMonth)
+    // Clamp the day when the target month is shorter (no-overflow).
+    const lastDayOfTarget = new Date(
+      expiry.getFullYear(),
+      expiry.getMonth() + 1,
+      0
+    ).getDate()
+    if (base.getDate() > lastDayOfTarget) expiry.setDate(lastDayOfTarget)
+  } else {
+    return null
+  }
+
+  return expiry
+}
+
+/**
+ * Pill badge showing a delivered line's warranty: the period, the expiry
+ * date, and whether it is still active.
+ */
+function WarrantyBadge({
+  item,
+  deliveredAt,
+}: {
+  item: DeliveryItem
+  deliveredAt?: string | null
+}) {
+  if (item.warranty == null || !item.warranty_unit) {
+    return <span className="text-xs text-muted-foreground">—</span>
+  }
+
+  const expiry =
+    (item.warranty_expires_at
+      ? new Date(item.warranty_expires_at.replace(" ", "T"))
+      : null) ?? computeWarrantyExpiry(deliveredAt, item.warranty, item.warranty_unit)
+
+  const expired =
+    expiry !== null &&
+    !Number.isNaN(expiry.getTime()) &&
+    expiry.getTime() < new Date().getTime()
+
+  return (
+    <div className="flex flex-col items-end gap-1">
+      <Badge
+        variant="outline"
+        className={cn(
+          "gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium",
+          expired
+            ? "border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-400"
+            : "border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+        )}
+      >
+        {expired ? (
+          <ShieldOff className="h-3 w-3" />
+        ) : (
+          <ShieldCheck className="h-3 w-3" />
+        )}
+        {formatWarrantyPeriod(item.warranty, item.warranty_unit)}
+      </Badge>
+      {expiry && !Number.isNaN(expiry.getTime()) && (
+        <span className="text-[11px] text-muted-foreground">
+          {expired ? "Expired " : "Until "}
+          {formatDateOnly(expiry.toISOString())}
+        </span>
+      )}
+    </div>
+  )
 }
 
 interface DeliveryDetailsProps {
@@ -557,12 +661,15 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                   <Table>
                     <TableHeader>
                       <TableRow className="bg-muted/50 hover:bg-muted/50">
-                        <TableHead className="w-[38%]">Item</TableHead>
-                        <TableHead className="w-[34%]">Description</TableHead>
-                        <TableHead className="w-[14%] text-right">
+                        <TableHead className="w-[28%]">Item</TableHead>
+                        <TableHead className="w-[26%]">Description</TableHead>
+                        <TableHead className="w-[22%] text-right">
+                          Warranty
+                        </TableHead>
+                        <TableHead className="w-[12%] text-right">
                           Delivered Qty
                         </TableHead>
-                        <TableHead className="w-[14%] text-right">
+                        <TableHead className="w-[12%] text-right">
                           Unit Price
                         </TableHead>
                       </TableRow>
@@ -606,6 +713,13 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                               </span>
                             </TableCell>
 
+                            <TableCell className="text-right align-top">
+                              <WarrantyBadge
+                                item={item}
+                                deliveredAt={delivery.delivered_at}
+                              />
+                            </TableCell>
+
                             <TableCell className="text-right align-top font-mono tabular-nums">
                               {formatQuantity(qty)}
                             </TableCell>
@@ -620,7 +734,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                       {items.length === 0 && (
                         <TableRow>
                           <TableCell
-                            colSpan={4}
+                            colSpan={5}
                             className="h-32 text-center text-muted-foreground"
                           >
                             <div className="flex flex-col items-center justify-center gap-2">
