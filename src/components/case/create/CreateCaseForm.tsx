@@ -157,6 +157,33 @@ const isSamePerson = (a?: NameParts | null, b?: NameParts | null): boolean => {
   return true
 }
 
+/** The identity fields a deceased profile and a client have in common. */
+const profileIdentity = (profile?: NameParts | null): NameParts | null =>
+  profile
+    ? { f_name: profile.f_name, l_name: profile.l_name, dob: profile.dob }
+    : null
+
+/** The client arranging the funeral is the informant — unless they died. */
+const clientIsTheDeceased = (
+  client: Client,
+  deceased: NameParts | null
+): boolean =>
+  isSamePerson(deceased, {
+    f_name: client.f_name,
+    l_name: client.l_name,
+    dob: client.dob,
+  })
+
+/** Informant defaults taken from the client that was just picked. */
+const informantFromClient = (
+  client: Client
+): Pick<CreateFuneralCaseRequest, "informant_name" | "phone_number"> => ({
+  informant_name:
+    [client.f_name, client.m_name, client.l_name].filter(Boolean).join(" ") ||
+    null,
+  phone_number: client.contact_number?.trim() || null,
+})
+
 /* ============================================================
  * MAIN
  * ============================================================ */
@@ -179,7 +206,18 @@ const CreateCaseForm = ({
   const [newClient, setNewClient] =
     useState<NewClientInline>(DEFAULT_NEW_CLIENT)
 
-  const [form, setForm] = useState<CreateFuneralCaseRequest>(DEFAULTS)
+  // A deep link (`?client=<id>`) locks the picker, so there is no click to
+  // seed the informant from — do it up front for that client as well.
+  const [form, setForm] = useState<CreateFuneralCaseRequest>(() => {
+    const lockedClient = clientId
+      ? clientsProp.find((c) => c.id === clientId)
+      : null
+
+    return {
+      ...DEFAULTS,
+      ...(lockedClient ? informantFromClient(lockedClient) : {}),
+    }
+  })
   const [errors, setErrors] = useState<Record<string, string>>({})
 
   const [clients, setClients] = useState<Client[]>(clientsProp)
@@ -489,9 +527,22 @@ const CreateCaseForm = ({
     setManualPlanHolder(null)
   }
 
-  const handleClientSelect = (id: string | null) => {
-    setSelectedClientId(id)
+  const handleClientSelect = (client: Client) => {
+    setSelectedClientId(client.id)
     resetPackageSelection()
+
+    // Changing clients clears any manual "deceased is the plan holder"
+    // choice, so an identity match with the retrieval's deceased is the
+    // only case where the client cannot act as their own informant.
+    if (!clientIsTheDeceased(client, recordIdentity)) {
+      setForm((prev) => ({ ...prev, ...informantFromClient(client) }))
+      setErrors((prev) => {
+        const next = { ...prev }
+        delete next.informant_name
+        delete next.phone_number
+        return next
+      })
+    }
   }
 
   const handleClientModeChange = (mode: ClientMode) => {
@@ -507,11 +558,39 @@ const CreateCaseForm = ({
     setManualPlanHolder(null)
 
     if (!record) {
-      setForm(() => ({ ...DEFAULTS }))
+      const client = clients.find((c) => c.id === selectedClientId)
+      setForm(() => ({
+        ...DEFAULTS,
+        ...(client ? informantFromClient(client) : {}),
+      }))
       return
     }
 
     const p = record.deceased_profile
+    const deceasedIsClient =
+      !!clientIdentity && isSamePerson(profileIdentity(p), clientIdentity)
+
+    let informant: Pick<
+      CreateFuneralCaseRequest,
+      "informant_name" | "phone_number"
+    > = {
+      informant_name: p?.informant_name ?? null,
+      phone_number: p?.phone_number ?? null,
+    }
+
+    if (deceasedIsClient) {
+      informant = { informant_name: null, phone_number: null }
+    } else if (activeClient) {
+      const fallback = informantFromClient(activeClient)
+      informant = {
+        informant_name: informant.informant_name?.trim()
+          ? informant.informant_name
+          : fallback.informant_name,
+        phone_number: informant.phone_number?.trim()
+          ? informant.phone_number
+          : fallback.phone_number,
+      }
+    }
 
     setForm((prev) => ({
       ...prev,
@@ -529,8 +608,8 @@ const CreateCaseForm = ({
       name_of_father: p?.name_of_father ?? "",
       mother_maid_name: p?.mother_maid_name ?? "",
       relationship: p?.relationship ?? "",
-      informant_name: p?.informant_name ?? "",
-      phone_number: p?.phone_number ?? "",
+      informant_name: informant.informant_name,
+      phone_number: informant.phone_number,
     }))
   }
 

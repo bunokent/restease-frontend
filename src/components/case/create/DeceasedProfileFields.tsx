@@ -297,11 +297,15 @@ const DeceasedProfileFields = ({
         <div className="col-span-2 space-y-2">
           <FieldLabel optional>Informant Phone Number</FieldLabel>
           <Input
+            type="tel"
             placeholder="e.g. 09123456789"
             value={values.phone_number ?? ""}
             onChange={(e) => onChange("phone_number", e.target.value)}
             disabled={locked && !isPlanHolderDeceased}
           />
+          {errors?.phone_number && (
+            <p className="text-xs text-destructive">{errors.phone_number}</p>
+          )}
         </div>
 
         <div className="col-span-2 space-y-2">

@@ -8,7 +8,7 @@ interface Props {
   lockedClientId: string | null
   clients: Client[]
   selectedClientId: string | null
-  onSelect: (id: string) => void
+  onSelect: (client: Client) => void
   loading?: boolean
   error?: string
   /** Heading shown above the search field. Defaults to "Select Client". */
@@ -120,7 +120,7 @@ const ClientPicker = ({
                 type="button"
                 key={c.id}
                 onClick={() => {
-                  onSelect(c.id)
+                  onSelect(c)
                   setSearch("")
                   onSearchChange?.("")
                 }}
