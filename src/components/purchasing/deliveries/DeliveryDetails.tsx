@@ -149,6 +149,31 @@ function computeWarrantyExpiry(
   return expiry
 }
 
+/** Resolved warranty expiry date for a delivered line (null = no expiry). */
+function warrantyExpiryOf(
+  item: DeliveryItem,
+  deliveredAt?: string | null
+): Date | null {
+  if (item.warranty == null || !item.warranty_unit) return null
+
+  const stamped = item.warranty_expires_at
+    ? new Date(item.warranty_expires_at.replace(" ", "T"))
+    : null
+
+  const expiry =
+    stamped && !Number.isNaN(stamped.getTime())
+      ? stamped
+      : computeWarrantyExpiry(deliveredAt, item.warranty, item.warranty_unit)
+
+  return expiry && !Number.isNaN(expiry.getTime()) ? expiry : null
+}
+
+/** A line without a warranty never expires; otherwise until its expiry date. */
+function isUnderWarranty(item: DeliveryItem, deliveredAt?: string | null): boolean {
+  const expiry = warrantyExpiryOf(item, deliveredAt)
+  return expiry === null || expiry.getTime() >= new Date().getTime()
+}
+
 /**
  * Pill badge showing a delivered line's warranty: the period, the expiry
  * date, and whether it is still active.
@@ -164,15 +189,10 @@ function WarrantyBadge({
     return <span className="text-xs text-muted-foreground">—</span>
   }
 
-  const expiry =
-    (item.warranty_expires_at
-      ? new Date(item.warranty_expires_at.replace(" ", "T"))
-      : null) ?? computeWarrantyExpiry(deliveredAt, item.warranty, item.warranty_unit)
+  const expiry = warrantyExpiryOf(item, deliveredAt)
 
   const expired =
-    expiry !== null &&
-    !Number.isNaN(expiry.getTime()) &&
-    expiry.getTime() < new Date().getTime()
+    expiry !== null && expiry.getTime() < new Date().getTime()
 
   return (
     <div className="flex flex-col items-end gap-1">
@@ -237,6 +257,12 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
 
   const items = delivery.delivery_items ?? []
   const returnSlips = delivery.return_slips ?? []
+
+  // Returns are only possible while at least one line is still under
+  // warranty — hide the Create Return action when every warranty has lapsed.
+  const allWarrantiesExpired =
+    items.length > 0 &&
+    items.every((item) => !isUnderWarranty(item, delivery.delivered_at))
 
   const purchaseItemMap = new Map<number, PurchaseItem>(
     (po?.purchase_items ?? []).map((pi) => [pi.id, pi])
@@ -465,7 +491,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
                 </div>
               </div>
 
-              {canManageDeliveries && (
+              {canManageDeliveries && !allWarrantiesExpired && (
                 <div className="flex gap-2">
                   <Button
                     onClick={() => setOpenReturn(true)}
@@ -611,7 +637,7 @@ export function DeliveryDetails({ delivery, onUpdated }: DeliveryDetailsProps) {
             </div>
 
             <div className="flex items-center gap-2">
-              {tab === "returned" && canManageDeliveries && (
+              {tab === "returned" && canManageDeliveries && !allWarrantiesExpired && (
                 <Button
                   size="sm"
                   variant="outline"
