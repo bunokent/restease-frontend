@@ -103,6 +103,7 @@ export interface ClientPackageDetail {
     client_package?: ClientPackage;
     beneficiary?: Beneficiary | null;
     payment_invoices?: PaymentInvoice[];
+    consolidated_payment_invoices?: ConsolidatedPaymentInvoice[];
 
     // Reinstatement / overdue tracking
     reinstatement_used?: boolean;
@@ -142,12 +143,29 @@ export interface PaymentInvoice {
     payment_method: 'gcash' | 'credit_card' | 'cash' | 'bank_transfer';
     reference_number: string | null;
     notes: string | null;
+    consolidated_payment_invoice_id?: number | null;
+    paid_at?: string | null;
     created_at?: string;
 
     // Derived attributes from backend
     due_date?: string;
     is_overdue?: boolean;
     remaining_balance?: string;
+}
+
+/** One receipt that groups the monthly invoices settled by a single payment. */
+export interface ConsolidatedPaymentInvoice {
+    id: number;
+    inv_number: string;
+    installment_count: number;
+    installment_numbers?: number[];
+    amount_paid: number | string;
+    payment_method: string | null;
+    reference_number: string | null;
+    notes: string | null;
+    paid_at: string | null;
+    created_at?: string;
+    payment_invoices?: PaymentInvoice[];
 }
 
 // ============ CLIENT REQUEST TYPES ============
@@ -258,6 +276,13 @@ export interface ProcessPaymentRequest {
     payment_method: 'gcash' | 'credit_card' | 'cash' | 'bank_transfer';
     reference_number?: string | null;
     notes?: string | null;
+}
+
+export interface ProcessPaymentResponse {
+    invoices: PaymentInvoice[];
+    remaining_unapplied: number;
+    reinstatement: boolean;
+    consolidated_invoice: ConsolidatedPaymentInvoice | null;
 }
 
 export interface InvoiceSummary {

@@ -5,9 +5,11 @@ import type {
     CreateClientRequest, 
     ServicePackage, 
     PaymentInvoice,
+    ConsolidatedPaymentInvoice,
     UpdateClientRequest, 
     CreatePaymentInvoiceRequest,
     ProcessPaymentRequest,
+    ProcessPaymentResponse,
     InvoiceSummary, 
     AddPackageRequest,
     UpdateClientPackageRequest,
@@ -203,14 +205,30 @@ export const fetchPaymentInvoices = async (clientPackageDetailId: number): Promi
 };
 
 
-export const processPayment = async (id: number, data: ProcessPaymentRequest): Promise<PaymentInvoice> => {
+export const fetchConsolidatedInvoices = async (
+    clientPackageDetailId: number
+): Promise<ConsolidatedPaymentInvoice[]> => {
     try {
-        const response = await api.post<ApiResponse<{ payment_invoice: PaymentInvoice }>>(
+        const response = await api.get<ApiResponse<ConsolidatedPaymentInvoice[]>>(
+            `/api/plan/client/consolidated-invoices/${clientPackageDetailId}`
+        );
+        if (response.status === 200) {
+            return response.data.data;
+        }
+        throw new Error("Failed to fetch consolidated invoices");
+    } catch (error) {
+        throw error as AxiosError;
+    }
+};
+
+export const processPayment = async (id: number, data: ProcessPaymentRequest): Promise<ProcessPaymentResponse> => {
+    try {
+        const response = await api.post<ApiResponse<ProcessPaymentResponse>>(
             `/api/plan/client/payment-invoices/${id}/process-payment`,
             data
         );
         if (response.status === 200) {
-            return response.data.data.payment_invoice;
+            return response.data.data;
         }
         throw new Error("Failed to process payment");
     } catch (error) {

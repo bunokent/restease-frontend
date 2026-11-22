@@ -174,8 +174,8 @@ function buildStatements(invoices: any[]): any[] {
     )
   })
 
-  // Newest month first; undated statements fall to the bottom.
-  statements.sort((a: any, b: any) => b.sortValue - a.sortValue)
+  // Oldest month first; the farthest due date falls to the bottom.
+  statements.sort((a: any, b: any) => a.sortValue - b.sortValue)
 
   return statements
 }
@@ -205,12 +205,24 @@ export default function ClientInvoices() {
       const allInvoices: any[] = []
       data.packages?.forEach((pkg: any) => {
         pkg.details?.forEach((detail: any) => {
+          // The parent receipts are loaded alongside the monthly invoices, so
+          // each child invoice can be grouped under its consolidated invoice.
+          const consolidatedById = new Map<number, any>(
+            (detail.consolidated_payment_invoices ?? []).map((ci: any) => [
+              ci.id,
+              ci,
+            ])
+          )
+
           detail.payment_invoices?.forEach((invoice: any) => {
             if (invoice && typeof invoice === "object") {
               allInvoices.push({
                 invoice,
                 packageName: pkg.service_package?.name || "Unknown Package",
                 packageId: pkg.id,
+                consolidatedInvoice: invoice.consolidated_payment_invoice_id
+                  ? consolidatedById.get(invoice.consolidated_payment_invoice_id)
+                  : undefined,
               })
             }
           })
@@ -263,6 +275,71 @@ export default function ClientInvoices() {
       : filter === "unpaid"
         ? "No unpaid statements"
         : "No invoices yet"
+
+  const renderInvoiceCard = (item: any, key: string | number) => (
+    <div
+      key={key}
+      className="rounded-xl border border-border bg-muted/40 p-4"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-sm font-semibold text-foreground">
+            {item.packageName}
+          </p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {item.invoice.inv_number || `Invoice #${item.invoice.id}`}
+          </p>
+          <p className="text-xs text-muted-foreground">
+            {item.invoice.installment_number
+              ? `Installment ${item.invoice.installment_number} • `
+              : ""}
+            {paymentMethodLabel(item.invoice.payment_method)}
+          </p>
+        </div>
+        <StatusPill
+          tone={invoiceTone(item.invoice).tone}
+          label={invoiceTone(item.invoice).label}
+          className="shrink-0"
+        />
+      </div>
+
+      <div className="mt-3 flex items-end justify-between gap-4">
+        <div>
+          <p className="text-[10px] tracking-wide text-muted-foreground uppercase">
+            Amount due
+          </p>
+          <p className="text-base font-bold text-foreground tabular-nums">
+            ₱{formatCurrency(item.invoice.amount_due)}
+          </p>
+        </div>
+        {toNumber(item.invoice.amount_paid) > 0 && (
+          <div className="text-right">
+            <p className="text-[10px] tracking-wide text-muted-foreground uppercase">
+              Paid
+            </p>
+            <p className="text-base font-bold text-emerald-600 tabular-nums dark:text-emerald-500">
+              ₱{formatCurrency(item.invoice.amount_paid)}
+            </p>
+          </div>
+        )}
+      </div>
+
+      {(item.invoice.due_date || item.invoice.reference_number) && (
+        <div className="mt-2 space-y-0.5">
+          {item.invoice.due_date && (
+            <p className="text-xs text-muted-foreground">
+              Due: {item.invoice.due_date}
+            </p>
+          )}
+          {item.invoice.reference_number && (
+            <p className="text-xs text-muted-foreground">
+              Ref: {item.invoice.reference_number}
+            </p>
+          )}
+        </div>
+      )}
+    </div>
+  )
 
   return (
     <div className="space-y-6">
@@ -482,72 +559,83 @@ export default function ClientInvoices() {
               </div>
 
               <div className="space-y-3 p-4 sm:p-5">
-                {selectedStatement.invoices.map((item: any, idx: number) => (
-                  <div
-                    key={item.invoice.id ?? idx}
-                    className="rounded-xl border border-border bg-muted/40 p-4"
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-foreground">
-                          {item.packageName}
-                        </p>
-                        <p className="mt-0.5 text-xs text-muted-foreground">
-                          {item.invoice.inv_number ||
-                            `Invoice #${item.invoice.id}`}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          {item.invoice.installment_number
-                            ? `Installment ${item.invoice.installment_number} • `
-                            : ""}
-                          {paymentMethodLabel(item.invoice.payment_method)}
-                        </p>
-                      </div>
-                      <StatusPill
-                        tone={invoiceTone(item.invoice).tone}
-                        label={invoiceTone(item.invoice).label}
-                        className="shrink-0"
-                      />
-                    </div>
+                {(() => {
+                  const groups = new Map<
+                    string,
+                    { parent: any | null; items: any[] }
+                  >()
 
-                    <div className="mt-3 flex items-end justify-between gap-4">
-                      <div>
-                        <p className="text-[10px] tracking-wide text-muted-foreground uppercase">
-                          Amount due
-                        </p>
-                        <p className="text-base font-bold text-foreground tabular-nums">
-                          ₱{formatCurrency(item.invoice.amount_due)}
-                        </p>
-                      </div>
-                      {toNumber(item.invoice.amount_paid) > 0 && (
-                        <div className="text-right">
-                          <p className="text-[10px] tracking-wide text-muted-foreground uppercase">
-                            Paid
-                          </p>
-                          <p className="text-base font-bold text-emerald-600 tabular-nums dark:text-emerald-500">
-                            ₱{formatCurrency(item.invoice.amount_paid)}
-                          </p>
+                  selectedStatement.invoices.forEach(
+                    (item: any, itemIdx: number) => {
+                      const parent = item.consolidatedInvoice
+                      const key = parent
+                        ? `consolidated-${parent.id}`
+                        : `single-${item.invoice.id ?? itemIdx}`
+
+                    if (!groups.has(key)) {
+                      groups.set(key, { parent: parent ?? null, items: [] })
+                    }
+                    groups.get(key)!.items.push(item)
+                  })
+
+                  return Array.from(groups.entries()).map(
+                    ([key, group], groupIdx) => {
+                      if (!group.parent) {
+                        return group.items.map((item, idx) =>
+                          renderInvoiceCard(item, `${key}-${groupIdx}-${idx}`)
+                        )
+                      }
+
+                      const parent = group.parent
+                      const months = parent.installment_numbers?.length
+                        ? parent.installment_numbers
+                        : undefined
+
+                      return (
+                        <div
+                          key={key}
+                          className="space-y-2 rounded-2xl border border-primary/40 bg-primary/5 p-3"
+                        >
+                          <div className="flex flex-wrap items-start justify-between gap-3 px-1">
+                            <div className="min-w-0">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="truncate text-sm font-bold text-foreground">
+                                  {parent.inv_number}
+                                </p>
+                                <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold text-primary">
+                                  Consolidated
+                                </span>
+                              </div>
+                              <p className="mt-0.5 text-xs text-muted-foreground">
+                                {months
+                                  ? `Installments ${months.join(", ")}`
+                                  : `${parent.installment_count} installment(s)`}
+                                {parent.paid_at ? ` • ${parent.paid_at}` : ""}
+                              </p>
+                            </div>
+                            <div className="text-right">
+                              <p className="text-[10px] tracking-wide text-muted-foreground uppercase">
+                                Paid
+                              </p>
+                              <p className="text-sm font-bold text-emerald-600 tabular-nums dark:text-emerald-500">
+                                ₱{formatCurrency(parent.amount_paid)}
+                              </p>
+                            </div>
+                          </div>
+
+                          <div className="space-y-2">
+                            {group.items.map((item, idx) =>
+                              renderInvoiceCard(
+                                item,
+                                `${key}-${groupIdx}-${idx}`
+                              )
+                            )}
+                          </div>
                         </div>
-                      )}
-                    </div>
-
-                    {(item.invoice.due_date ||
-                      item.invoice.reference_number) && (
-                      <div className="mt-2 space-y-0.5">
-                        {item.invoice.due_date && (
-                          <p className="text-xs text-muted-foreground">
-                            Due: {item.invoice.due_date}
-                          </p>
-                        )}
-                        {item.invoice.reference_number && (
-                          <p className="text-xs text-muted-foreground">
-                            Ref: {item.invoice.reference_number}
-                          </p>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ))}
+                      )
+                    }
+                  )
+                })()}
               </div>
             </>
           )}
