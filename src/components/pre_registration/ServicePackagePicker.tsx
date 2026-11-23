@@ -29,7 +29,16 @@ export default function ServicePackagePicker({ packages, value, onChange, error 
                 }}
             >
                 <SelectTrigger id="pre-reg-package" className="w-full">
-                    <SelectValue placeholder="Select a service package" />
+                    <SelectValue placeholder="Select a service package">
+                        {(current) => {
+                            const selected = packages.find(
+                                (p) => String(p.id) === String(current),
+                            )
+                            return selected
+                                ? `${selected.name} — ₱${Number(selected.price).toLocaleString()}`
+                                : "Select a service package"
+                        }}
+                    </SelectValue>
                 </SelectTrigger>
                 <SelectContent>
                     {packages.map((item) => (

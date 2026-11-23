@@ -155,9 +155,35 @@ const ServicePackageSection: React.FC<ServicePackageSectionProps> = ({
                         <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
                           Starting at
                         </p>
-                        <p className="text-2xl font-bold tracking-tight text-foreground">
-                          ₱{sp.price}
-                        </p>
+                        {sp.one_time_payment_discount !== null &&
+                        sp.one_time_payment_discount !== undefined &&
+                        parseFloat(sp.one_time_payment_discount) > 0 &&
+                        sp.available_payment_frequencies?.includes(
+                          "one_time_payment",
+                        ) ? (
+                          <>
+                            <p className="text-[11px] font-medium tracking-wider text-muted-foreground uppercase line-through">
+                              ₱{sp.price}
+                            </p>
+                            <p className="mt-0.5 text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
+                              ₱{(
+                                parseFloat(sp.price) *
+                                (1 -
+                                  parseFloat(
+                                    sp.one_time_payment_discount,
+                                  ) /
+                                    100)
+                              ).toFixed(2)}
+                            </p>
+                            <p className="mt-1 text-[10px] font-semibold uppercase tracking-tighter text-amber-700 dark:text-amber-400">
+                              One-Time Payment Special
+                            </p>
+                          </>
+                        ) : (
+                          <p className="text-2xl font-bold tracking-tight text-foreground">
+                            ₱{sp.price}
+                          </p>
+                        )}
                       </div>
 
                       {sp.inclusions && sp.inclusions.length > 0 && (

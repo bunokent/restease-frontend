@@ -55,6 +55,7 @@ export interface ServicePackage {
   price: string
   base_price: string
   discount: string
+  one_time_payment_discount: string | null
   created_at: string
   casket?: Casket
   inclusions?: Inclusion[]
@@ -71,6 +72,7 @@ export interface CreateServicePackageRequest {
   price: number
   base_price: number
   discount: number
+  one_time_payment_discount?: number | null
   inclusion_ids: number[]
 }
 

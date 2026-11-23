@@ -77,6 +77,8 @@ const formatDate = (date: string) => {
   })
 }
 
+const round2 = (value: number) => Math.round(value * 100) / 100
+
 /* ─────────────────────────────────────────────
    Loading skeleton
    ───────────────────────────────────────────── */
@@ -251,6 +253,16 @@ const ServicePackageShow = () => {
     basePrice > 0 ? ((basePrice - price) / basePrice) * 100 : 0
   const savings = basePrice - price
   const savingsPercent = discountPercent
+
+  // One-time payment special discount (applies only when paying in full).
+  const oneTimeDiscount = parsePrice(sp.one_time_payment_discount ?? 0)
+  const hasOneTimeDiscount =
+    !isNaN(oneTimeDiscount) &&
+    oneTimeDiscount > 0 &&
+    sp.available_payment_frequencies?.includes("one_time_payment")
+  const oneTimePrice = hasOneTimeDiscount
+    ? round2(price * (1 - oneTimeDiscount / 100))
+    : null
 
   return (
     <div className="container mx-auto p-4 sm:p-6 lg:p-8">
@@ -553,6 +565,35 @@ const ServicePackageShow = () => {
                   {discountPercent.toFixed(1)}%
                 </span>
               </div>
+              {hasOneTimeDiscount && (
+                <>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">
+                      One-Time Payment Discount
+                    </span>
+                    <span className="font-medium text-emerald-600 dark:text-emerald-400">
+                      –{oneTimeDiscount.toFixed(1)}%
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground line-through">
+                      Regular Price
+                    </span>
+                    <span className="font-medium line-through text-muted-foreground">
+                      {formatCurrency(sp.price)}
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-emerald-600 dark:text-emerald-400">
+                      One-Time Payment Price
+                    </span>
+                    <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                      {formatCurrency(oneTimePrice)}
+                    </span>
+                  </div>
+                  <Separator />
+                </>
+              )}
               <Separator />
               <div className="flex items-center justify-between">
                 <span className="font-medium">

@@ -6,9 +6,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
-import { Box, CheckCircle2, Gift } from "lucide-react"
+import { Box, CheckCircle2, Gift, Percent } from "lucide-react"
 import type { ClientPackage, ServicePackage } from "@/types/plan.type.ts"
-import { formatMoney, toNumber } from "@/lib/money"
+import { formatMoney, formatPeso, toNumber } from "@/lib/money"
 
 type PackageLike = ServicePackage | ClientPackage
 
@@ -43,6 +43,14 @@ export function PackageDetailDialog({
   const inclusions = servicePackage.inclusions ?? []
   const subtotal = toNumber(servicePackage.price) * (quantity ?? 1)
 
+  const oneTimeDiscount = toNumber(servicePackage.one_time_payment_discount)
+  const hasOneTimeDiscount =
+    oneTimeDiscount > 0 &&
+    servicePackage.available_payment_frequencies?.includes("one_time_payment")
+  const discountedPrice = hasOneTimeDiscount
+    ? toNumber(servicePackage.price) * (1 - oneTimeDiscount / 100)
+    : null
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-2xl overflow-y-auto p-0 sm:max-w-2xl">
@@ -52,8 +60,13 @@ export function PackageDetailDialog({
           </DialogTitle>
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
             <span className="text-xl font-bold text-primary sm:text-2xl">
-              ₱{formatMoney(servicePackage.price)}
+              ₱{formatMoney(discountedPrice ?? servicePackage.price)}
             </span>
+            {hasOneTimeDiscount && (
+              <span className="text-sm text-muted-foreground line-through">
+                ₱{formatMoney(servicePackage.price)}
+              </span>
+            )}
             {toNumber(servicePackage.base_price) > 0 &&
               toNumber(servicePackage.base_price) !==
                 toNumber(servicePackage.price) && (
@@ -73,6 +86,28 @@ export function PackageDetailDialog({
             </DialogDescription>
           )}
         </DialogHeader>
+
+        {hasOneTimeDiscount && (
+          <div className="px-5">
+            <section className="rounded-xl border border-primary/20 bg-primary/10 p-4">
+              <div className="flex items-start gap-3">
+                <Percent className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
+                <div className="text-sm leading-relaxed">
+                  <p className="font-semibold text-primary">
+                    One-Time Payment Special
+                  </p>
+                  <p className="mt-0.5">
+                    Pay once and save {oneTimeDiscount}% — pay only{" "}
+                    <span className="font-bold">
+                      {formatPeso(discountedPrice)}
+                    </span>{" "}
+                    instead of {formatPeso(servicePackage.price)}.
+                  </p>
+                </div>
+              </div>
+            </section>
+          </div>
+        )}
 
         <div className="space-y-5 p-5">
           {/* Casket details */}
@@ -120,14 +155,24 @@ export function PackageDetailDialog({
                 Payment options
               </h4>
               <div className="flex flex-wrap gap-2">
-                {servicePackage.available_payment_frequencies.map((freq) => (
-                  <span
-                    key={freq}
-                    className="rounded-full bg-primary/10 px-3 py-1 text-xs font-medium text-primary capitalize"
-                  >
-                    {freq.replace(/_/g, " ")}
-                  </span>
-                ))}
+                {servicePackage.available_payment_frequencies.map((freq) => {
+                  const isOneTime = freq === "one_time_payment"
+                  return (
+                    <span
+                      key={freq}
+                      className={`rounded-full px-3 py-1 text-xs font-medium capitalize ${
+                        isOneTime && hasOneTimeDiscount
+                          ? "border bg-primary/10 text-primary"
+                          : "bg-primary/10 text-primary"
+                      }`}
+                    >
+                      {freq.replace(/_/g, " ")}
+                      {isOneTime && hasOneTimeDiscount && (
+                        <span className="text-white"> (−{oneTimeDiscount}%)</span>
+                      )}
+                    </span>
+                  )
+                })}
               </div>
             </section>
           )}

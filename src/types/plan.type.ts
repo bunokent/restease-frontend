@@ -12,6 +12,7 @@ export interface ServicePackage {
     price: number;
     base_price: number;
     discount: number;
+    one_time_payment_discount: number | null;
     inclusions?: Inclusion[];
     casket: Casket;
     created_at?: string;

@@ -7,6 +7,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card"
+import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
 import { Skeleton } from "@/components/ui/skeleton"
 import { cn } from "@/lib/utils"
@@ -79,6 +80,17 @@ const ServicePackageGrid: React.FC<ServicePackageGridProps> = ({
         const inclusionCount = sp.inclusions_count ?? sp.inclusions?.length ?? 0
         const paymentCount = sp.available_payment_frequencies?.length ?? 0
         const isClickable = !!onCardClick
+
+        const oneTimeDiscount = parseFloat(
+          String(sp.one_time_payment_discount ?? ""),
+        )
+        const hasOneTimeDiscount =
+          !isNaN(oneTimeDiscount) &&
+          oneTimeDiscount > 0 &&
+          sp.available_payment_frequencies?.includes("one_time_payment")
+        const discountedPrice = hasOneTimeDiscount
+          ? parseFloat(sp.price) * (1 - oneTimeDiscount / 100)
+          : null
 
         return (
           <Card
@@ -160,12 +172,38 @@ const ServicePackageGrid: React.FC<ServicePackageGridProps> = ({
               {/* Price section */}
               <div className="flex items-baseline justify-between">
                 <div>
-                  <p className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
-                    Package Price
-                  </p>
-                  <p className="mt-0.5 text-xl font-bold tracking-tight text-foreground">
-                    ₱{sp.price}
-                  </p>
+                  {hasOneTimeDiscount ? (
+                    <>
+                      <p className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+                        Package Price
+                      </p>
+                      <p className="mt-0.5 text-xl font-bold tracking-tight text-foreground line-through">
+                        ₱{sp.price}
+                      </p>
+                      <p className="mt-1 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                        One-Time Payment Price:
+                      </p>
+                      <p className="mt-0.5 text-2xl font-bold tracking-tight text-foreground">
+                        ₱{discountedPrice!.toFixed(2)}
+                      </p>
+                      <Badge
+                        variant="default"
+                        className="mt-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 text-[10px] font-semibold uppercase tracking-tighter"
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-amber-500 dark:bg-amber-400" />
+                        One-Time Payment Special
+                      </Badge>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">
+                        Package Price
+                      </p>
+                      <p className="mt-0.5 text-xl font-bold tracking-tight text-foreground">
+                        ₱{sp.price}
+                      </p>
+                    </>
+                  )}
                 </div>
                 <div className="text-right">
                   <p className="text-[10px] font-medium tracking-wider text-muted-foreground uppercase">

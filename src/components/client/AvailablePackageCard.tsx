@@ -1,7 +1,7 @@
-import { ChevronRight, Gift } from "lucide-react"
+import { ChevronRight, Gift, Percent } from "lucide-react"
 import type { ServicePackage } from "@/types/plan.type.ts"
 import { cn } from "@/lib/utils"
-import { formatPeso } from "@/lib/money"
+import { formatPeso, toNumber } from "@/lib/money"
 import { Button } from "@/components/ui/button"
 
 interface AvailablePackageCardProps {
@@ -28,6 +28,13 @@ export function AvailablePackageCard({
     ? pkg.available_payment_frequencies
     : []
 
+  const oneTimeDiscount = toNumber(pkg.one_time_payment_discount)
+  const hasOneTimeDiscount =
+    oneTimeDiscount > 0 && frequencies.includes("one_time_payment")
+  const discountedPrice = hasOneTimeDiscount
+    ? toNumber(pkg.price) * (1 - oneTimeDiscount / 100)
+    : null
+
   return (
     <div
       role="button"
@@ -53,9 +60,27 @@ export function AvailablePackageCard({
         <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-primary" />
       </div>
 
-      <p className="mt-1.5 text-lg font-bold tracking-tight text-primary">
-        {formatPeso(pkg.price)}
+      {hasOneTimeDiscount && (
+        <div className="mt-1 flex items-center gap-2">
+          <span
+            className="inline-flex items-center justify-center rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-semibold ring-1 ring-primary/20"
+          >
+            <Percent className="mr-1.5 h-3 w-3" />
+            One-time payment special
+          </span>
+          <span className="text-[10px] font-medium text-muted-foreground">
+            Save {oneTimeDiscount}%
+          </span>
+        </div>
+      )}
+      <p className="mt-1 text-lg font-bold tracking-tight text-primary">
+        {formatPeso(discountedPrice ?? pkg.price)}
       </p>
+      {hasOneTimeDiscount && (
+        <p className="text-xs text-muted-foreground line-through">
+          {formatPeso(pkg.price)}
+        </p>
+      )}
 
       {pkg.description && (
         <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-muted-foreground">
