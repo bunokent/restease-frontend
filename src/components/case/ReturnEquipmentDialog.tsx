@@ -12,9 +12,19 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select"
 import { AlertTriangle, Loader2, PackageCheck } from "lucide-react"
-import type { FuneralCaseEquipmentDispatch } from "@/types/case.type"
-import { returnEquipment } from "@/services/case.service"
+import type {
+    DelivererOption,
+    FuneralCaseEquipmentDispatch,
+} from "@/types/case.type"
+import { returnEquipment, fetchDeliverers } from "@/services/case.service"
 import { extractApiError } from "@/lib/apiError"
 
 interface Props {
@@ -48,6 +58,10 @@ const ReturnEquipmentDialog = ({
     const [error, setError] = React.useState<string | null>(null)
     const [submitting, setSubmitting] = React.useState(false)
 
+    const [deliverers, setDeliverers] = React.useState<DelivererOption[]>([])
+    const [deliverersLoading, setDeliverersLoading] = React.useState(false)
+    const [selectedReturnerId, setSelectedReturnerId] = React.useState("")
+
     /* Default to a full good-condition return on every open. */
     React.useEffect(() => {
         if (!open) return
@@ -57,7 +71,29 @@ const ReturnEquipmentDialog = ({
         setNotes("")
         setError(null)
         setSubmitting(false)
-    }, [open, outstanding])
+        setDeliverers([])
+        setDeliverersLoading(true)
+        setSelectedReturnerId(dispatch?.dispatcher?.id ?? "")
+
+        let cancelled = false
+
+        fetchDeliverers()
+            .then((data) => {
+                if (!cancelled) setDeliverers(data)
+            })
+            .catch(() => {
+                if (!cancelled) {
+                    setDeliverers([])
+                }
+            })
+            .finally(() => {
+                if (!cancelled) setDeliverersLoading(false)
+            })
+
+        return () => {
+            cancelled = true
+        }
+    }, [open, outstanding, dispatch?.dispatcher?.id])
 
     const goodAmount = toAmount(good)
     const damagedAmount = toAmount(damaged)
@@ -90,6 +126,11 @@ const ReturnEquipmentDialog = ({
 
         setError(null)
 
+        if (!selectedReturnerId) {
+            setError("Select who returned the items.")
+            return
+        }
+
         try {
             setSubmitting(true)
             const dispatches = await returnEquipment(funeralCaseId, {
@@ -100,6 +141,7 @@ const ReturnEquipmentDialog = ({
                         quantity_damaged: damagedAmount,
                         quantity_lost: lostAmount,
                         notes: notes.trim() || null,
+                        returned_by: selectedReturnerId,
                     },
                 ],
             })
@@ -170,6 +212,52 @@ const ReturnEquipmentDialog = ({
                             highlight
                         />
                     </dl>
+
+                    {/* Returned by */}
+                    <div className="space-y-2">
+                        <Label htmlFor="return-returned-by">Returned by</Label>
+                        <Select
+                            id="return-returned-by"
+                            onValueChange={(value) => {
+                                setSelectedReturnerId(value ?? "")
+                                setError(null)
+                            }}
+                            defaultValue={selectedReturnerId || undefined}
+                            disabled={submitting || deliverersLoading}
+                        >
+                            <SelectTrigger className="w-full">
+                                <SelectValue placeholder="Select who returned the items">
+                                    {(() => {
+                                        const d = (deliverers ?? []).find(
+                                            (del) => del.id === selectedReturnerId,
+                                        )
+                                        return d
+                                            ? `${d.name}${
+                                                  d.role ? ` (${d.role})` : ""
+                                              }`
+                                            : "Select who returned the items"
+                                    })()}
+                                </SelectValue>
+                            </SelectTrigger>
+                            <SelectContent>
+                                {(deliverers ?? []).length === 0 ||
+                                deliverersLoading ? (
+                                    <SelectItem disabled>
+                                        {deliverersLoading
+                                            ? "Loading…"
+                                            : "No delivery staff available"}
+                                    </SelectItem>
+                                ) : (
+                                    (deliverers ?? []).map((d) => (
+                                        <SelectItem key={d.id} value={d.id}>
+                                            {d.name}
+                                            {d.role ? ` (${d.role})` : ""}
+                                        </SelectItem>
+                                    ))
+                                )}
+                            </SelectContent>
+                        </Select>
+                    </div>
 
                     <div className="space-y-2">
                         <div className="flex items-center justify-between">
