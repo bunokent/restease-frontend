@@ -8,6 +8,7 @@ import type {
   FuneralCaseEquipmentDispatch,
   FixedItemDetail,
   DispatchEquipmentPayload,
+  DelivererOption,
   ReturnEquipmentPayload,
   UpdateDeceasedProfilePayload,
   UpdateInternmentPayload,
@@ -204,6 +205,15 @@ export const updateInternment = async (
 export const fetchFixedItems = async (): Promise<FixedItemDetail[]> => {
   try {
     const response = await api.get(`/api/case/equipment/fixed-items`)
+    return response.data.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const fetchDeliverers = async (): Promise<DelivererOption[]> => {
+  try {
+    const response = await api.get(`/api/case/equipment/deliverers`)
     return response.data.data
   } catch (error) {
     throw error as AxiosError

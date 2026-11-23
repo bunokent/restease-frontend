@@ -260,13 +260,41 @@ export interface FuneralCaseEquipmentReturn {
   quantity_damaged: number
   quantity_lost: number
   notes: string | null
-  returned_by: string | null
+  returned_by: FuneralCaseEquipmentDispatcher | null
   returned_at: string | null
+  /** Audit trail of every return event (who, when, what condition). */
+  return_histories?: ReturnHistory[]
 }
 
 export interface FuneralCaseEquipmentDispatcher {
   id: string
   name: string
+}
+
+export interface DelivererOption {
+  id: string
+  name: string
+  contact_number: string | null
+  /** 'driver' or 'rider' — shown next to the name in the deliverer picker. */
+  role: string | null
+}
+
+export interface DispatchHistory {
+  id: string
+  quantity: number
+  dispatched_by: FuneralCaseEquipmentDispatcher | null
+  dispatched_at: string | null
+  client_request_id: string | null
+}
+
+export interface ReturnHistory {
+  id: string
+  quantity: number
+  quantity_damaged: number
+  quantity_lost: number
+  notes: string | null
+  returned_by: FuneralCaseEquipmentDispatcher | null
+  returned_at: string | null
 }
 
 export interface FuneralCaseEquipmentDispatch {
@@ -290,6 +318,8 @@ export interface FuneralCaseEquipmentDispatch {
   dispatched_at: string | null
   returned_at: string | null
   returns?: FuneralCaseEquipmentReturn[]
+  /** Audit trail of every dispatch event (who, when, how many). */
+  dispatch_histories?: DispatchHistory[]
 }
 
 /** A `fixed` (reusable) item detail that can be dispatched to a wake. */
@@ -307,6 +337,8 @@ export interface FixedItemDetail {
 export interface DispatchEquipmentPayload {
   /** Echoed back by the client so a double-submit can be ignored. */
   client_request_id?: string
+  /** Employee (driver or rider) who will physically deliver the equipment. */
+  dispatched_by: string
   items: { item_detail_id: string; quantity: number }[]
 }
 
@@ -317,6 +349,8 @@ export interface ReturnEquipmentPayload {
     quantity_damaged?: number
     quantity_lost?: number
     notes?: string | null
+    /** Employee (driver or rider) who brought the units back. */
+    returned_by?: string
   }[]
 }
 

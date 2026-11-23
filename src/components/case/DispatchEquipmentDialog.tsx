@@ -10,8 +10,16 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
 import { Separator } from "@/components/ui/separator"
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from "@/components/ui/select"
 import {
     AlertTriangle,
     Boxes,
@@ -24,10 +32,11 @@ import {
     X,
 } from "lucide-react"
 import type {
+    DelivererOption,
     FixedItemDetail,
     FuneralCaseEquipmentDispatch,
 } from "@/types/case.type"
-import { dispatchEquipment, fetchFixedItems } from "@/services/case.service"
+import { dispatchEquipment, fetchDeliverers, fetchFixedItems } from "@/services/case.service"
 import { extractApiError } from "@/lib/apiError"
 import { cn } from "@/lib/utils"
 
@@ -62,6 +71,10 @@ const DispatchEquipmentDialog = ({
     const [error, setError] = React.useState<string | null>(null)
     const [submitting, setSubmitting] = React.useState(false)
 
+    const [deliverers, setDeliverers] = React.useState<DelivererOption[]>([])
+    const [deliverersLoading, setDeliverersLoading] = React.useState(false)
+    const [selectedDelivererId, setSelectedDelivererId] = React.useState("")
+
     /*
      * Generated once per open so a retry after a network blip reuses the same
      * id and the backend can ignore a duplicate submit.
@@ -92,6 +105,9 @@ const DispatchEquipmentDialog = ({
         setSubmitting(false)
         setLoadError(null)
         setLoadingItems(true)
+        setDeliverers([])
+        setDeliverersLoading(true)
+        setSelectedDelivererId("")
         setRequestId(
             typeof crypto !== "undefined" && "randomUUID" in crypto
                 ? crypto.randomUUID()
@@ -116,6 +132,25 @@ const DispatchEquipmentDialog = ({
             })
             .finally(() => {
                 if (!cancelled) setLoadingItems(false)
+            })
+
+        fetchDeliverers()
+            .then((data) => {
+                if (!cancelled) setDeliverers(data)
+            })
+            .catch((error) => {
+                if (!cancelled) {
+                    setDeliverers([])
+                    setLoadError(
+                        extractApiError(
+                            error,
+                            "Failed to load delivery staff.",
+                        ),
+                    )
+                }
+            })
+            .finally(() => {
+                if (!cancelled) setDeliverersLoading(false)
             })
 
         return () => {
@@ -152,10 +187,16 @@ const DispatchEquipmentDialog = ({
 
         setError(null)
 
+        if (!selectedDelivererId) {
+            setError("Select who will deliver the equipment.")
+            return
+        }
+
         try {
             setSubmitting(true)
             const dispatches = await dispatchEquipment(funeralCaseId, {
                 client_request_id: requestId || undefined,
+                dispatched_by: selectedDelivererId,
                 items: cart,
             })
             toast.success(
@@ -325,6 +366,53 @@ const DispatchEquipmentDialog = ({
                     </div>
                 ) : (
                     <>
+                        {/* Delivered by */}
+                        <div className="shrink-0 border-b px-6 py-3">
+                            <Label htmlFor="dispatch-delivered-by">
+                                Delivered by
+                            </Label>
+                            <Select
+                                id="dispatch-delivered-by"
+                                onValueChange={(value) => {
+                                    setSelectedDelivererId(value ?? "")
+                                    setError(null)
+                                }}
+                                defaultValue={selectedDelivererId || undefined}
+                                disabled={submitting || deliverersLoading}
+                            >
+                                <SelectTrigger className="w-full">
+                                    <SelectValue placeholder="Select a driver or rider">
+                                        {(() => {
+                                            const d = (deliverers ?? []).find(
+                                                (del) => del.id === selectedDelivererId,
+                                            )
+                                            return d
+                                                ? `${d.name}${
+                                                          d.role ? ` (${d.role})` : ""
+                                                      }`
+                                                : "Select a driver or rider"
+                                        })()}
+                                    </SelectValue>
+                                </SelectTrigger>
+                                <SelectContent>
+                                    {(deliverers ?? []).length === 0 || deliverersLoading ? (
+                                        <SelectItem disabled>
+                                            {deliverersLoading
+                                                ? "Loading…"
+                                                : "No delivery staff available"}
+                                        </SelectItem>
+                                    ) : (
+                                        (deliverers ?? []).map((d) => (
+                                            <SelectItem key={d.id} value={d.id}>
+                                                {d.name}
+                                                {d.role ? ` (${d.role})` : ""}
+                                            </SelectItem>
+                                        ))
+                                    )}
+                                </SelectContent>
+                            </Select>
+                        </div>
+
                         {/* Search */}
                         <div className="shrink-0 border-b px-6 py-3">
                             <div className="relative">
