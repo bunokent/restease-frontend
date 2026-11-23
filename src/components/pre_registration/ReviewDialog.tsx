@@ -3,7 +3,6 @@ import {
     AlertCircle,
     CalendarClock,
     CheckCircle2,
-    ClipboardCheck,
     Loader2,
     Package,
     UserRound,
@@ -42,7 +41,6 @@ import {
     SelectValue,
 } from "@/components/ui/select"
 import { Separator } from "@/components/ui/separator"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import type {
@@ -88,6 +86,17 @@ const formatAmount = (value?: string | number | null) => {
         : "—"
 }
 
+// Strip ₱, commas, and spaces so values like "150,000.00" parse correctly
+const parsePrice = (value: string | number | null | undefined): number => {
+    if (value === null || value === undefined) return 0
+    if (typeof value === "number") return value
+    const cleaned = String(value).replace(/[₱,\s]/g, "")
+    const num = parseFloat(cleaned)
+    return isNaN(num) ? 0 : num
+}
+
+const round2 = (value: number) => Math.round(value * 100) / 100
+
 export default function ReviewDialog({
     open,
     onOpenChange,
@@ -110,6 +119,17 @@ export default function ReviewDialog({
     const isPending = preRegistration?.status === "pending"
     const payment = preRegistration?.initial_payment
     const paymentRows = paymentDetailRows(payment)
+
+    const sp = preRegistration?.service_package ?? null
+    const oneTimeDiscount = parsePrice(sp?.one_time_payment_discount ?? 0)
+    const hasOneTimeDiscount =
+      !isNaN(oneTimeDiscount) &&
+      oneTimeDiscount > 0 &&
+      sp?.available_payment_frequencies?.includes("one_time_payment") &&
+      preRegistration?.payment_frequency === "one_time_payment"
+    const packagePrice = hasOneTimeDiscount
+      ? round2(Number(sp?.price ?? 0) * (1 - oneTimeDiscount / 100))
+      : Number(sp?.price ?? 0)
 
     const handleDetailChange = (field: PaymentDetailField, value: string) => {
         setPaymentDetails((previous) => ({ ...previous, [field]: value }))
@@ -238,14 +258,29 @@ export default function ReviewDialog({
                                 <Section icon={Package} title="Package & terms">
                                     <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
                                         <Field label="Package" value={preRegistration.service_package?.name} />
-                                        <Field
-                                            label="Package price"
-                                            value={
-                                                preRegistration.service_package
-                                                    ? formatAmount(preRegistration.service_package.price)
-                                                    : null
-                                            }
-                                        />
+                                        <div className="min-w-0">
+                                            <p className="text-[11px] text-muted-foreground">Package price</p>
+                                            {hasOneTimeDiscount ? (
+                                                <div className="flex flex-col gap-1">
+                                                    <p className="text-sm font-medium">
+                                                        ₱{packagePrice.toLocaleString("en-PH", {
+                                                            minimumFractionDigits: 2,
+                                                            maximumFractionDigits: 2,
+                                                        })}
+                                                    </p>
+                                                    <p className="text-[11px] text-muted-foreground line-through">
+                                                        Original: ₱{Number(sp?.price).toLocaleString("en-PH", {
+                                                            minimumFractionDigits: 2,
+                                                            maximumFractionDigits: 2,
+                                                        })}
+                                                    </p>
+                                                </div>
+                                            ) : (
+                                                <p className="text-sm font-medium">
+                                                    {formatAmount(sp?.price)}
+                                                </p>
+                                            )}
+                                        </div>
                                         <Field
                                             label="Payment frequency"
                                             value={
@@ -363,60 +398,45 @@ export default function ReviewDialog({
 
                                 {isPending ? (
                                     <>
-                                        <Section icon={ClipboardCheck} title="Review decision">
-                                            <Tabs
-                                                value={decision}
-                                                onValueChange={(value) => {
-                                                    setDecision(value as "approve" | "reject")
-                                                    setErrors([])
-                                                }}
-                                            >
-                                                <TabsList>
-                                                    <TabsTrigger value="approve" className="gap-1.5">
-                                                        <CheckCircle2 className="h-3.5 w-3.5" />
-                                                        Approve
-                                                    </TabsTrigger>
-                                                    <TabsTrigger value="reject" className="gap-1.5">
-                                                        <XCircle className="h-3.5 w-3.5" />
-                                                        Reject
-                                                    </TabsTrigger>
-                                                </TabsList>
-                                                <TabsContent value="approve" className="pt-3">
-                                                    <div className="space-y-1.5">
-                                                        <Label htmlFor="review-remarks" className="text-xs font-medium">
-                                                            Remarks <span className="font-normal text-muted-foreground">(optional)</span>
-                                                        </Label>
-                                                        <Textarea
-                                                            id="review-remarks"
-                                                            value={remarks}
-                                                            onChange={(event) => setRemarks(event.target.value)}
-                                                            placeholder="Notes for this approval"
-                                                            rows={2}
-                                                            disabled={busy}
-                                                        />
-                                                    </div>
-                                                </TabsContent>
-                                                <TabsContent value="reject" className="pt-3">
-                                                    <div className="space-y-1.5">
-                                                        <Label htmlFor="review-rejection-reason" className="text-xs font-medium">
-                                                            Rejection reason <span className="text-destructive">*</span>
-                                                        </Label>
-                                                        <Textarea
-                                                            id="review-rejection-reason"
-                                                            value={rejectionReason}
-                                                            onChange={(event) => {
-                                                                setRejectionReason(event.target.value)
-                                                                setErrors([])
-                                                            }}
-                                                            placeholder="Explain why this request is being rejected"
-                                                            rows={2}
-                                                            disabled={busy}
-                                                            aria-invalid={errors.length > 0 && decision === "reject"}
-                                                        />
-                                                    </div>
-                                                </TabsContent>
-                                            </Tabs>
-                                        </Section>
+                                        <div className="space-y-3">
+                                            {decision === "approve" && (
+                                                <div className="space-y-1.5">
+                                                    <Label htmlFor="review-remarks" className="text-xs font-medium">
+                                                        Remarks <span className="font-normal text-muted-foreground">(optional)</span>
+                                                    </Label>
+                                                    <Textarea
+                                                        id="review-remarks"
+                                                        value={remarks}
+                                                        onChange={(event) => setRemarks(event.target.value)}
+                                                        placeholder="Notes for this approval"
+                                                        rows={2}
+                                                        disabled={busy}
+                                                    />
+                                                </div>
+                                            )}
+                                            {decision === "reject" && (
+                                                <div className="space-y-1.5">
+                                                    <Label htmlFor="review-rejection-reason" className="text-xs font-medium">
+                                                        Rejection reason <span className="text-destructive">*</span>
+                                                    </Label>
+                                                    <Textarea
+                                                        id="review-rejection-reason"
+                                                        value={rejectionReason}
+                                                        onChange={(event) => {
+                                                            setRejectionReason(event.target.value)
+                                                            setErrors([])
+                                                        }}
+                                                        placeholder="Explain why this request is being rejected"
+                                                        rows={2}
+                                                        disabled={busy}
+                                                        aria-invalid={
+                                                            errors.length > 0 && decision === "reject"
+                                                        }
+                                                    />
+                                                </div>
+                                            )}
+                                        </div>
+
 
                                         {errors.length > 0 && (
                                             <Alert variant="destructive">
@@ -452,10 +472,35 @@ export default function ReviewDialog({
                             Close
                         </Button>
                         {isPending && (
-                            <Button onClick={requestConfirm} disabled={busy || loading}>
-                                {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-                                {decision === "reject" ? "Reject request" : "Approve request"}
-                            </Button>
+                            <>
+                                <Button
+                                    onClick={() => {
+                                        setDecision("approve")
+                                        setErrors([])
+                                        requestConfirm()
+                                    }}
+                                    disabled={busy || loading}
+                                >
+                                    {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    Approve request
+                                </Button>
+                                <Button
+                                    variant="destructive"
+                                    onClick={() => {
+                                        setDecision("reject")
+                                        if (!rejectionReason.trim()) {
+                                            setErrors(["A rejection reason is required."])
+                                            return
+                                        }
+                                        setErrors([])
+                                        requestConfirm()
+                                    }}
+                                    disabled={busy || loading}
+                                >
+                                    {busy && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+                                    Reject request
+                                </Button>
+                            </>
                         )}
                     </DialogFooter>
                 </DialogContent>

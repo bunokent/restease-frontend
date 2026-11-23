@@ -117,6 +117,7 @@ const ServicePackageEdit = () => {
   const [status, setStatus] = useState<"active" | "inactive">("active")
   const [basePrice, setBasePrice] = useState("")
   const [discount, setDiscount] = useState("0")
+  const [oneTimePaymentDiscount, setOneTimePaymentDiscount] = useState("")
   const [frequencies, setFrequencies] = useState<PaymentFrequency[]>([])
   const [inclusionIds, setInclusionIds] = useState<number[]>([])
 
@@ -161,6 +162,14 @@ const ServicePackageEdit = () => {
             ? Math.max(0, (1 - storedPrice / storedBasePrice) * 100)
             : 0
         setDiscount(String(Math.round(discountPercent * 100) / 100))
+
+        // One-time payment special discount (nullable).
+        setOneTimePaymentDiscount(
+          pkg.one_time_payment_discount !== null &&
+          pkg.one_time_payment_discount !== undefined
+            ? String(pkg.one_time_payment_discount)
+            : ""
+        )
 
         // Fix: normalize one_time_payment → one_time
         setFrequencies(
@@ -220,6 +229,8 @@ const ServicePackageEdit = () => {
       price,
       base_price: storedBasePrice,
       discount: discountNum,
+      one_time_payment_discount:
+        oneTimePaymentDiscount === "" ? null : Number(oneTimePaymentDiscount),
       // Fix: convert one_time → one_time_payment before sending
       available_payment_frequencies: frequencies.map(
         denormalizeFrequency
@@ -462,6 +473,26 @@ const ServicePackageEdit = () => {
                     onChange={(e) => setDiscount(e.target.value)}
                     placeholder="0"
                     required
+                  />
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="oneTimePaymentDiscount">
+                    One-Time Payment Discount (%)
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    Extra discount applied only when the customer pays via{" "}
+                    <b>one-time payment</b>. Leave empty for none.
+                  </p>
+                  <Input
+                    id="oneTimePaymentDiscount"
+                    type="number"
+                    min="0"
+                    max="100"
+                    step="0.01"
+                    value={oneTimePaymentDiscount}
+                    onChange={(e) => setOneTimePaymentDiscount(e.target.value)}
+                    placeholder="0"
                   />
                 </div>
               </CardContent>

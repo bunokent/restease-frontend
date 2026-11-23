@@ -17,6 +17,17 @@ interface Props {
 
 const FALLBACK_FREQUENCIES: PaymentFrequency[] = ["monthly", "one_time_payment"]
 
+// Strip ₱, commas, and spaces so values like "150,000.00" parse correctly
+const parsePrice = (value: string | number | null | undefined): number => {
+    if (value === null || value === undefined) return 0
+    if (typeof value === "number") return value
+    const cleaned = String(value).replace(/[₱,\s]/g, "")
+    const num = parseFloat(cleaned)
+    return isNaN(num) ? 0 : num
+}
+
+const round2 = (value: number) => Math.round(value * 100) / 100
+
 const frequenciesFor = (servicePackage: ServicePackage): PaymentFrequency[] =>
     servicePackage.available_payment_frequencies?.length
         ? servicePackage.available_payment_frequencies
@@ -32,6 +43,16 @@ export default function ClientPreOrderForm({ servicePackage }: Props) {
     const [submitting, setSubmitting] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [submitted, setSubmitted] = useState(false)
+
+    const oneTimeDiscount = parsePrice(servicePackage.one_time_payment_discount ?? 0)
+    const hasOneTimeDiscount =
+        !isNaN(oneTimeDiscount) &&
+        oneTimeDiscount > 0 &&
+        frequency === "one_time_payment" &&
+        servicePackage.available_payment_frequencies?.includes("one_time_payment")
+    const packagePrice = hasOneTimeDiscount
+        ? round2(Number(servicePackage.price) * (1 - oneTimeDiscount / 100))
+        : Number(servicePackage.price)
 
     const handleFrequencyChange = (next: PaymentFrequency) => {
         setFrequency(next)
@@ -94,8 +115,8 @@ export default function ClientPreOrderForm({ servicePackage }: Props) {
 
     const estimate =
         frequency === "one_time_payment"
-            ? Number(servicePackage.price)
-            : Number(servicePackage.price) / ((installmentTerm ?? 1) * 12)
+            ? packagePrice
+            : packagePrice / ((installmentTerm ?? 1) * 12)
 
     return (
         <Card>
@@ -108,7 +129,20 @@ export default function ClientPreOrderForm({ servicePackage }: Props) {
                                 {servicePackage.name}
                             </p>
                             <p className="mt-0.5 text-sm font-semibold text-primary">
-                                ₱{Number(servicePackage.price).toLocaleString()}
+                                {hasOneTimeDiscount ? (
+                                    <>
+                                        <span className="line-through">
+                                            ₱{Number(servicePackage.price).toLocaleString()}
+                                        </span>{" "}
+                                        <span className="ml-1 text-emerald-600 dark:text-emerald-400">
+                                            ₱{packagePrice.toLocaleString()}
+                                        </span>
+                                    </>
+                                ) : (
+                                    <span>
+                                        ₱{Number(servicePackage.price).toLocaleString()}
+                                    </span>
+                                )}
                             </p>
                         </div>
                         <p className="text-xs text-muted-foreground">
@@ -131,7 +165,20 @@ export default function ClientPreOrderForm({ servicePackage }: Props) {
                         <div className="flex items-center justify-between">
                             <span className="text-muted-foreground">Package price</span>
                             <span className="font-medium">
-                                ₱{Number(servicePackage.price).toLocaleString()}
+                                {hasOneTimeDiscount ? (
+                                    <>
+                                        <span className="line-through">
+                                            ₱{Number(servicePackage.price).toLocaleString()}
+                                        </span>{" "}
+                                        <span className="ml-1 text-emerald-600 dark:text-emerald-400">
+                                            ₱{packagePrice.toLocaleString()}
+                                        </span>
+                                    </>
+                                ) : (
+                                    <span>
+                                        ₱{Number(servicePackage.price).toLocaleString()}
+                                    </span>
+                                )}
                             </span>
                         </div>
                         <div className="mt-1 flex items-center justify-between">
@@ -142,6 +189,11 @@ export default function ClientPreOrderForm({ servicePackage }: Props) {
                                 ₱{estimate.toLocaleString(undefined, { maximumFractionDigits: 2 })}
                             </span>
                         </div>
+                        {hasOneTimeDiscount && (
+                            <p className="mt-1 text-[10px] font-semibold uppercase text-amber-700 dark:text-amber-400">
+                                One-Time Payment Special Discount
+                            </p>
+                        )}
                     </div>
 
                     {error && (

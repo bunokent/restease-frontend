@@ -22,6 +22,17 @@ const PAYMENT_LABELS: Record<string, string> = {
   one_time_payment: "One-Time Payment",
 }
 
+// Strip ₱, commas, and spaces so values like "150,000.00" parse correctly
+const parsePrice = (value: string | number | null | undefined): number => {
+  if (value === null || value === undefined) return 0
+  if (typeof value === "number") return value
+  const cleaned = String(value).replace(/[₱,\s]/g, "")
+  const num = parseFloat(cleaned)
+  return isNaN(num) ? 0 : num
+}
+
+const round2 = (value: number) => Math.round(value * 100) / 100
+
 export default function ServicePackageDetails() {
   const { id } = useParams<{ id: string }>()
   const [servicePackage, setServicePackage] = useState<ServicePackage | null>(
@@ -56,6 +67,15 @@ export default function ServicePackageDetails() {
   const inclusions = servicePackage?.inclusions ?? []
   const frequencies = servicePackage?.available_payment_frequencies ?? []
   const isActive = servicePackage?.status === "active"
+
+  const oneTimeDiscount = parsePrice(servicePackage?.one_time_payment_discount ?? 0)
+  const hasOneTimeDiscount =
+    !isNaN(oneTimeDiscount) &&
+    oneTimeDiscount > 0 &&
+    frequencies.includes("one_time_payment")
+  const discountedPrice = hasOneTimeDiscount
+    ? round2(Number(servicePackage.price) * (1 - oneTimeDiscount / 100))
+    : null
 
   if (loading) {
     return (
@@ -192,9 +212,26 @@ export default function ServicePackageDetails() {
                     <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
                       Package Price
                     </p>
-                    <p className="text-2xl font-bold tracking-tight text-foreground">
-                      ₱{servicePackage.price}
-                    </p>
+                    {hasOneTimeDiscount ? (
+                      <>
+                        <p className="mt-0.5 text-xl font-bold tracking-tight text-foreground line-through">
+                          ₱{servicePackage.price}
+                        </p>
+                        <p className="mt-1 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                          One-Time Payment Price:
+                        </p>
+                        <p className="mt-0.5 text-2xl font-bold tracking-tight text-foreground">
+                          ₱{discountedPrice!.toFixed(2)}
+                        </p>
+                        <p className="mt-1 text-[10px] font-semibold uppercase text-amber-700 dark:text-amber-400">
+                          One-Time Payment Special Discount ({oneTimeDiscount.toFixed(1)}% off)
+                        </p>
+                      </>
+                    ) : (
+                      <p className="text-2xl font-bold tracking-tight text-foreground">
+                        ₱{servicePackage.price}
+                      </p>
+                    )}
                   </div>
                   <div className="text-right">
                     <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">

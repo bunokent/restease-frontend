@@ -38,6 +38,17 @@ const ServicePackageDetailDialog = ({
   const frequencies = servicePackage.available_payment_frequencies ?? []
   const inclusions = servicePackage.inclusions ?? []
 
+  const oneTimeDiscount = parseFloat(
+    String(servicePackage.one_time_payment_discount ?? ""),
+  )
+  const hasOneTimeDiscount =
+    !isNaN(oneTimeDiscount) &&
+    oneTimeDiscount > 0 &&
+    frequencies.includes("one_time_payment")
+  const discountedPrice = hasOneTimeDiscount
+    ? parseFloat(servicePackage.price) * (1 - oneTimeDiscount / 100)
+    : null
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
@@ -98,12 +109,31 @@ const ServicePackageDetailDialog = ({
             <div className="rounded-lg border bg-muted/30 px-4 py-3">
               <div className="flex items-baseline justify-between">
                 <div>
-                  <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                    Package Price
-                  </p>
-                  <p className="text-2xl font-bold tracking-tight text-foreground">
-                    ₱{servicePackage.price}
-                  </p>
+                  {hasOneTimeDiscount ? (
+                    <>
+                      <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                        Package Price
+                      </p>
+                      <p className="text-2xl font-bold tracking-tight text-foreground line-through">
+                        ₱{servicePackage.price}
+                      </p>
+                      <p className="mt-1 text-sm font-semibold text-emerald-600 dark:text-emerald-400">
+                        One-Time Payment Price:
+                      </p>
+                      <p className="mt-0.5 text-2xl font-bold tracking-tight text-foreground">
+                        ₱{discountedPrice!.toFixed(2)}
+                      </p>
+                    </>
+                  ) : (
+                    <>
+                      <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                        Package Price
+                      </p>
+                      <p className="text-2xl font-bold tracking-tight text-foreground">
+                        ₱{servicePackage.price}
+                      </p>
+                    </>
+                  )}
                 </div>
                 <div className="text-right">
                   <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
@@ -114,6 +144,12 @@ const ServicePackageDetailDialog = ({
                   </p>
                 </div>
               </div>
+              {hasOneTimeDiscount && (
+                <p className="mt-2 inline-flex items-center gap-1 px-2 py-1 rounded-md bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300 text-xs font-semibold uppercase tracking-tighter">
+                  <span className="h-2 w-2 rounded-full bg-amber-500 dark:bg-amber-400" />
+                  One-Time Payment Special Discount
+                </p>
+              )}
             </div>
 
             {/* Payment options */}

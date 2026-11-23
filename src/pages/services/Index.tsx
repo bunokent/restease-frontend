@@ -303,58 +303,86 @@ const ServicesPage = () => {
 
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               <AnimatePresence mode="popLayout">
-                {filtered.map((sp, index) => (
-                  <motion.div
-                    key={sp.id}
-                    layout
-                    initial={{ opacity: 0, y: 20 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, scale: 0.97 }}
-                    transition={{
-                      delay: Math.min(index * 0.04, 0.3),
-                      duration: 0.35,
-                      ease: [0.22, 1, 0.36, 1],
-                    }}
-                  >
-                    <Card
-                      onClick={() => navigate(`/services/${sp.id}`)}
-                      role="button"
-                      tabIndex={0}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter" || e.key === " ") {
-                          e.preventDefault()
-                          navigate(`/services/${sp.id}`)
-                        }
-                      }}
-                      className="group flex h-full cursor-pointer flex-col transition-all duration-300 hover:-translate-y-1 hover:border-primary/20 hover:shadow-xl focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-                    >
-                      <CardHeader>
-                        <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 transition-colors group-hover:bg-primary/20 overflow-hidden">
-                          {sp.casket?.image_path ? (
-                            <img
-                              src={getImageUrl(sp.casket.image_path)}
-                              alt={sp.casket.type}
-                              className="h-full w-full object-cover"
-                            />
-                          ) : (
-                            <Package className="h-7 w-7 text-primary" />
-                          )}
-                        </div>
-                        <CardTitle className="text-xl">{sp.name}</CardTitle>
-                        <CardDescription className="line-clamp-3">
-                          {sp.description}
-                        </CardDescription>
-                      </CardHeader>
+                {filtered.map((sp, index) => {
+                  const oneTimeDiscount = parseFloat(
+                    String(sp.one_time_payment_discount ?? ""),
+                  )
+                  const hasOneTimeDiscount =
+                    !isNaN(oneTimeDiscount) &&
+                    oneTimeDiscount > 0 &&
+                    sp.available_payment_frequencies?.includes(
+                      "one_time_payment",
+                    )
+                  const discountedPrice = hasOneTimeDiscount
+                    ? Number(sp.price) * (1 - oneTimeDiscount / 100)
+                    : null
 
-                      <CardContent className="mt-auto">
-                        <div className="mb-4">
-                          <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
-                            Starting at
-                          </p>
-                          <p className="text-2xl font-bold tracking-tight text-foreground">
-                            ₱{sp.price}
-                          </p>
-                        </div>
+                  return (
+                    <motion.div
+                      key={sp.id}
+                      layout
+                      initial={{ opacity: 0, y: 20 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.97 }}
+                      transition={{
+                        delay: Math.min(index * 0.04, 0.3),
+                        duration: 0.35,
+                        ease: [0.22, 1, 0.36, 1],
+                      }}
+                    >
+                      <Card
+                        onClick={() => navigate(`/services/${sp.id}`)}
+                        role="button"
+                        tabIndex={0}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter" || e.key === " ") {
+                            e.preventDefault()
+                            navigate(`/services/${sp.id}`)
+                          }
+                        }}
+                        className="group flex h-full cursor-pointer flex-col transition-all duration-300 hover:-translate-y-1 hover:border-primary/20 hover:shadow-xl focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                      >
+                        <CardHeader>
+                          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary/10 transition-colors group-hover:bg-primary/20 overflow-hidden">
+                            {sp.casket?.image_path ? (
+                              <img
+                                src={getImageUrl(sp.casket.image_path)}
+                                alt={sp.casket.type}
+                                className="h-full w-full object-cover"
+                              />
+                            ) : (
+                              <Package className="h-7 w-7 text-primary" />
+                            )}
+                          </div>
+                          <CardTitle className="text-xl">{sp.name}</CardTitle>
+                          <CardDescription className="line-clamp-3">
+                            {sp.description}
+                          </CardDescription>
+                        </CardHeader>
+
+                        <CardContent className="mt-auto">
+                          <div className="mb-4">
+                            <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                              Starting at
+                            </p>
+                            {hasOneTimeDiscount ? (
+                              <>
+                                <p className="mt-0.5 text-sm font-bold text-foreground line-through">
+                                  ₱{Number(sp.price).toLocaleString()}
+                                </p>
+                                <p className="mt-0.5 text-2xl font-bold tracking-tight text-emerald-600 dark:text-emerald-400">
+                                  ₱{discountedPrice!.toFixed(2)}
+                                </p>
+                                <p className="mt-1 text-[10px] font-semibold uppercase text-amber-700 dark:text-amber-400">
+                                  One-Time Payment Special
+                                </p>
+                              </>
+                            ) : (
+                              <p className="text-2xl font-bold tracking-tight text-foreground">
+                                ₱{Number(sp.price).toLocaleString()}
+                              </p>
+                            )}
+                          </div>
 
                         {sp.inclusions && sp.inclusions.length > 0 && (
                           <div className="text-xs text-muted-foreground">
@@ -365,7 +393,8 @@ const ServicesPage = () => {
                       </CardContent>
                     </Card>
                   </motion.div>
-                ))}
+                  )
+            })}
               </AnimatePresence>
             </div>
           </>

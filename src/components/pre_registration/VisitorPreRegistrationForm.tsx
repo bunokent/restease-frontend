@@ -56,6 +56,17 @@ const todayISO = () => {
     return new Date(date.getTime() - offset).toISOString().split("T")[0]
 }
 
+// Strip ₱, commas, and spaces so values like "150,000.00" parse correctly
+const parsePrice = (value: string | number | null | undefined): number => {
+    if (value === null || value === undefined) return 0
+    if (typeof value === "number") return value
+    const cleaned = String(value).replace(/[₱,\s]/g, "")
+    const num = parseFloat(cleaned)
+    return isNaN(num) ? 0 : num
+}
+
+const round2 = (value: number) => Math.round(value * 100) / 100
+
 const FieldError = ({ name, errors }: { name: string; errors: BackendErrors }) => {
     const message = errors[name]?.[0]
     if (!message) return null
@@ -93,6 +104,16 @@ export default function VisitorPreRegistrationForm({ packages, initialPackageId 
 
     const selectedPackage = packages.find((item) => item.id === form.service_package_id) ?? null
     const frequencies = frequenciesFor(selectedPackage)
+
+    const oneTimeDiscount = parsePrice(selectedPackage?.one_time_payment_discount ?? 0)
+    const hasOneTimeDiscount =
+      !isNaN(oneTimeDiscount) &&
+      oneTimeDiscount > 0 &&
+      form.payment_frequency === "one_time_payment" &&
+      selectedPackage?.available_payment_frequencies?.includes("one_time_payment")
+    const displayPrice = hasOneTimeDiscount
+      ? round2(Number(selectedPackage?.price ?? 0) * (1 - oneTimeDiscount / 100))
+      : Number(selectedPackage?.price ?? 0)
 
     const clearErrors = (keys: string[]) => {
         setErrors((previous) => {
@@ -391,9 +412,23 @@ export default function VisitorPreRegistrationForm({ packages, initialPackageId 
                     {selectedPackage && (
                         <div className="rounded-lg border bg-muted/30 p-4 text-sm">
                             <p className="text-muted-foreground">{selectedPackage.description}</p>
-                            <p className="mt-1 font-semibold">
-                                ₱{Number(selectedPackage.price).toLocaleString()}
-                            </p>
+                            {hasOneTimeDiscount ? (
+                                <>
+                                    <p className="mt-1 text-xs text-muted-foreground line-through">
+                                        ₱{Number(selectedPackage.price).toLocaleString()}
+                                    </p>
+                                    <p className="mt-0.5 font-semibold text-emerald-600 dark:text-emerald-400">
+                                        One-Time Payment Price: ₱{displayPrice.toLocaleString()}
+                                    </p>
+                                    <p className="mt-0.5 text-[10px] font-semibold uppercase text-amber-700 dark:text-amber-400">
+                                        One-Time Payment Special
+                                    </p>
+                                </>
+                            ) : (
+                                <p className="mt-1 font-semibold">
+                                    ₱{displayPrice.toLocaleString()}
+                                </p>
+                            )}
                         </div>
                     )}
                 </CardContent>

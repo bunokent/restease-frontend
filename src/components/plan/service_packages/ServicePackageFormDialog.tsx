@@ -54,6 +54,7 @@ interface FormState {
   available_payment_frequencies: PaymentFrequency[]
   base_price: string
   discount: string
+  one_time_payment_discount: string
   inclusion_ids: number[]
 }
 
@@ -66,6 +67,7 @@ const emptyForm: FormState = {
   available_payment_frequencies: [],
   base_price: "",
   discount: "0",
+  one_time_payment_discount: "",
   inclusion_ids: [],
 }
 
@@ -106,6 +108,11 @@ const ServicePackageFormDialog = ({
           storedBasePrice > 0
             ? String(Math.max(0, (1 - storedPrice / storedBasePrice) * 100))
             : "0",
+        one_time_payment_discount:
+          servicePackage.one_time_payment_discount !== null &&
+          servicePackage.one_time_payment_discount !== undefined
+            ? String(servicePackage.one_time_payment_discount)
+            : "",
         inclusion_ids: servicePackage.inclusions?.map((i) => i.id) ?? [],
       })
     } else {
@@ -151,6 +158,16 @@ const ServicePackageFormDialog = ({
       next.discount = "Valid discount (0–100%) is required"
     }
 
+    const oneTimeDiscount = parseFloat(form.one_time_payment_discount)
+
+    if (
+      form.one_time_payment_discount !== "" &&
+      (isNaN(oneTimeDiscount) || oneTimeDiscount < 0 || oneTimeDiscount > 100)
+    ) {
+      next.one_time_payment_discount =
+        "Valid one-time payment discount (0–100%) is required"
+    }
+
     setErrors(next)
     return Object.keys(next).length === 0
   }
@@ -165,6 +182,7 @@ const ServicePackageFormDialog = ({
 
     const basePrice = parsePrice(form.base_price)
     const discount = parsePrice(form.discount)
+    const oneTimeDiscount = parseFloat(form.one_time_payment_discount)
     const selectedCasket = caskets.find((c) => c.id === form.casket_id)
     const casketPrice = selectedCasket?.price ?? 0
 
@@ -183,6 +201,10 @@ const ServicePackageFormDialog = ({
       price,
       base_price: storedBasePrice,
       discount,
+      one_time_payment_discount:
+        form.one_time_payment_discount === ""
+          ? null
+          : oneTimeDiscount,
       inclusion_ids: form.inclusion_ids,
     }
     console.log(
@@ -426,6 +448,34 @@ const ServicePackageFormDialog = ({
               />
               {errors.discount && (
                 <p className="text-sm text-destructive">{errors.discount}</p>
+              )}
+            </div>
+
+            {/* One-Time Payment Discount */ }
+            <div className="space-y-2">
+              <Label htmlFor="one_time_payment_discount">
+                One-Time Payment Discount (%)
+              </Label>
+              <p className="text-xs text-muted-foreground">
+                Extra discount applied only when the customer pays via
+                <b>one-time payment</b>. Leave empty for none.
+              </p>
+              <Input
+                id="one_time_payment_discount"
+                type="number"
+                step="0.01"
+                min="0"
+                max="100"
+                value={form.one_time_payment_discount}
+                onChange={(e) =>
+                  update("one_time_payment_discount", e.target.value)
+                }
+                placeholder="0"
+              />
+              {errors.one_time_payment_discount && (
+                <p className="text-sm text-destructive">
+                  {errors.one_time_payment_discount}
+                </p>
               )}
             </div>
 
