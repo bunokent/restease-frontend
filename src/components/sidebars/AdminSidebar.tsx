@@ -100,6 +100,13 @@ const sidebarGroups: SidebarNavGroup[] = [
         data: "announcements",
         permission: AdminPermission.CAN_MANAGE_ANNOUNCEMENTS,
       },
+      {
+        name: "System Settings",
+        url: "/admin/system-settings",
+        icon: <Save />,
+        data: "system-settings",
+        permission: AdminPermission.CAN_MANAGE_CASES,
+      },
     ],
   },
   {

@@ -59,6 +59,7 @@ import ServicePackageIndex from "@/pages/roles/admin/plan/service_package/index"
 import ServicePackageShow from "@/pages/roles/admin/plan/service_package/show"
 import ServicePackageEdit from "@/pages/roles/admin/plan/service_package/edit"
 import AnnouncementsIndex from "@/pages/roles/admin/announcement/Index"
+import AdminSystemSettingsIndex from "@/pages/roles/admin/settings/Index"
 
 // ✅ EMPLOYEE & ROLES IMPORTS
 import EmpIndex, {
@@ -468,6 +469,20 @@ export const adminRoutes: RouteObject = {
             {
               index: true,
               Component: AnnouncementsIndex,
+            },
+          ],
+        },
+        {
+          path: "system-settings",
+          element: (
+            <PermissionRoute
+              permission={AdminPermission.CAN_MANAGE_CASES}
+            />
+          ),
+          children: [
+            {
+              index: true,
+              Component: AdminSystemSettingsIndex,
             },
           ],
         },

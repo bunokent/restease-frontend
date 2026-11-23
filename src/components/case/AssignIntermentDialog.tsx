@@ -10,6 +10,7 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
 import {
   Select,
   SelectContent,
@@ -17,7 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
-import { Loader2 } from "lucide-react"
+import { AlertTriangle, Loader2 } from "lucide-react"
 import type { FuneralCase, IntermentAssignment } from "@/types/case.type"
 import {
   assignInterment,
@@ -65,6 +66,22 @@ export function AssignIntermentDialog({
   const [vehicles, setVehicles] = React.useState<VehicleOption[]>([])
   const [loading, setLoading] = React.useState(false)
   const [optionsLoading, setOptionsLoading] = React.useState(false)
+
+  /* Buffer-override state — set when the backend returns a 409
+   * interment_buffer_conflict. The user must supply a reason to force the
+   * assignment. */
+  const [overridePending, setOverridePending] = React.useState<{
+    bufferMinutes: number
+    conflicts: Array<{
+      assignment_id: string
+      case_number: string
+      interment_datetime: string
+      driver: string | null
+      vehicle: string | null
+      status: string
+    }>
+  } | null>(null)
+  const [overrideReason, setOverrideReason] = React.useState("")
 
   const selectedDriver = drivers.find((d) => d.id === driverId)
   const selectedVehicle = vehicles.find((v) => v.id === vehicleId)
@@ -116,20 +133,64 @@ export function AssignIntermentDialog({
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
+
+    // If we're already in an override flow, this submit includes the reason.
+    const isOverride = Boolean(overridePending)
+    const payload: {
+      driver_id: string
+      vehicle_id: string
+      override_reason?: string
+    } = {
+      driver_id: driverId,
+      vehicle_id: vehicleId,
+    }
+    if (isOverride) {
+      payload.override_reason = overrideReason.trim() || undefined
+    }
+
     setLoading(true)
     try {
-      await assignInterment(currentCase.id, {
-        driver_id: driverId,
-        vehicle_id: vehicleId,
-      })
+      await assignInterment(currentCase.id, payload)
       toast.success(
-        isEdit
-          ? "Interment assignment updated."
-          : "Driver and vehicle assigned."
+        isOverride
+          ? "Interment assignment overridden and saved."
+          : isEdit
+            ? "Interment assignment updated."
+            : "Driver and vehicle assigned."
       )
+      setOverridePending(null)
+      setOverrideReason("")
       await onSuccess()
       onOpenChange(false)
     } catch (error: unknown) {
+      const axiosError = error as {
+        response?: {
+          status?: number
+          data?: { code?: string; message?: string; conflicts?: unknown }
+        }
+      }
+
+      // Buffer conflict — ask the user to confirm with an override reason.
+      if (
+        !isOverride &&
+        axiosError.response?.status === 409 &&
+        axiosError.response?.data?.code === 'interment_buffer_conflict'
+      ) {
+        setOverridePending({
+          bufferMinutes: 60,
+          conflicts:
+            (axiosError.response?.data?.conflicts as Array<{
+              assignment_id: string
+              case_number: string
+              interment_datetime: string
+              driver: string | null
+              vehicle: string | null
+              status: string
+            }>) ?? [],
+        })
+        return
+      }
+
       toast.error(
         extractApiError(error, "Failed to update interment assignment.")
       )
@@ -270,14 +331,83 @@ export function AssignIntermentDialog({
             </Select>
           </div>
 
-          <DialogFooter className="gap-2">
+          {/* ── Buffer-override confirmation ───────────────────────────── */}
+          {overridePending && (
+            <div className="space-y-3 rounded-lg border border-amber-200 bg-amber-50 p-4">
+              <div className="flex items-start gap-2">
+                <AlertTriangle className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                <div className="space-y-1">
+                  <h3 className="text-sm font-semibold text-amber-800">
+                    Scheduling conflict
+                  </h3>
+                  <p className="text-xs text-amber-700">
+                    The selected driver or vehicle already has an interment
+                    within {overridePending.bufferMinutes} minutes of this
+                    time.
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <p className="text-xs font-medium text-amber-800">
+                  Conflicting assignment(s):
+                </p>
+                <ul className="text-xs text-amber-700 space-y-0.5 list-disc list-inside">
+                  {overridePending.conflicts.map((c) => (
+                    <li key={c.assignment_id}>
+                      Case <strong>{c.case_number}</strong> at{" "}
+                      <strong>{c.interment_datetime}</strong>{" "}
+                      ({c.driver ?? '—'} / {c.vehicle ?? '—'} — {c.status})
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="override-reason">Reason for override</Label>
+                <Textarea
+                  id="override-reason"
+                  value={overrideReason}
+                  onChange={(e) => setOverrideReason(e.target.value)}
+                  placeholder="e.g. family requested this exact time, cemetery is ready early"
+                  rows={2}
+                  className="w-full"
+                />
+                <p className="text-xs text-amber-600">
+                  Enter a reason to force this assignment despite the conflict.
+                </p>
+              </div>
+            </div>
+          )}
+                <DialogFooter className="gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setOverridePending(null)
+              setOverrideReason("")
+              onOpenChange(false)
+            }}
+            disabled={loading}
+          >
+            Cancel
+          </Button>
+          {overridePending ? (
             <Button
-              type="button"
-              variant="outline"
-              onClick={() => onOpenChange(false)}
+              type="submit"
+              variant="destructive"
+              disabled={
+                loading ||
+                !overrideReason.trim() ||
+                overridePending.conflicts.length === 0
+              }
             >
-              Cancel
+              {loading ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : null}
+              Override &amp; Assign
             </Button>
+          ) : (
             <Button
               type="submit"
               disabled={loading || !driverId || !vehicleId || optionsLoading}
@@ -287,8 +417,9 @@ export function AssignIntermentDialog({
               ) : null}
               {isEdit ? "Update Assignment" : "Assign Driver & Vehicle"}
             </Button>
-          </DialogFooter>
-        </form>
+          )}
+        </DialogFooter>
+      </form>
       </DialogContent>
     </Dialog>
   )
