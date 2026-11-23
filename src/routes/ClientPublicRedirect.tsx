@@ -19,8 +19,10 @@ const ClientPublicRedirect = () => {
   const match = location.pathname.match(/^\/services\/([^/]+)\/pre-register\/?$/)
   const packageId = match?.[1]
   const to = packageId
-    ? `/client?preorder=${encodeURIComponent(packageId)}`
-    : "/client"
+    ? `/client/packages?preorder=${encodeURIComponent(packageId)}`
+    : location.pathname.startsWith("/pre-register")
+      ? "/client/packages"
+      : "/client"
 
   return <Navigate to={to} replace />
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { useSearchParams } from "react-router-dom"
 import { clientService, type Client } from "@/services/client.service"
 import type { ServicePackage } from "@/types/plan.type"
 import { Package } from "lucide-react"
@@ -24,6 +25,28 @@ export default function ClientPackages() {
   )
   const [preOrderOpen, setPreOrderOpen] = useState(false)
   const [preOrderPackageId, setPreOrderPackageId] = useState<number | null>(null)
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  // /services/:id/pre-register redirects clients here with the package id.
+  const preorderParam = searchParams.get("preorder")
+  const parsedQueryId = preorderParam === null ? null : Number(preorderParam)
+  const queryPackageId =
+    parsedQueryId !== null && Number.isFinite(parsedQueryId) ? parsedQueryId : null
+  const effectivePackageId =
+    preorderParam !== null ? queryPackageId : preOrderPackageId
+  const isPreOrderOpen = preOrderOpen || preorderParam !== null
+
+  const handlePreOrderOpenChange = (open: boolean) => {
+    setPreOrderOpen(open)
+    if (!open) {
+      setPreOrderPackageId(null)
+      if (preorderParam !== null) {
+        const next = new URLSearchParams(searchParams)
+        next.delete("preorder")
+        setSearchParams(next, { replace: true })
+      }
+    }
+  }
 
   const loadClientData = async (showLoading = true) => {
     try {
@@ -110,11 +133,13 @@ export default function ClientPackages() {
         pkg={selectedPackage}
       />
 
-      <ClientPreOrderDialog
-        open={preOrderOpen}
-        onOpenChange={setPreOrderOpen}
-        initialPackageId={preOrderPackageId}
-      />
+      {effectivePackageId !== null && (
+        <ClientPreOrderDialog
+          open={isPreOrderOpen}
+          onOpenChange={handlePreOrderOpenChange}
+          initialPackageId={effectivePackageId}
+        />
+      )}
     </div>
   )
 }

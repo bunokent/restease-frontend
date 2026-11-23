@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { Link, useSearchParams } from "react-router-dom"
+import { Link } from "react-router-dom"
 import { clientService, type Client } from "@/services/client.service"
 import type { ServicePackage } from "@/types/plan.type"
 import {
@@ -7,7 +7,6 @@ import {
   CheckCircle2,
   FileText,
   Package,
-  PackagePlus,
   RefreshCw,
   Wallet,
   WifiOff,
@@ -37,29 +36,10 @@ export default function ClientDashboard() {
   )
   const [preOrderOpen, setPreOrderOpen] = useState(false)
   const [preOrderPackageId, setPreOrderPackageId] = useState<number | null>(null)
-  const [searchParams, setSearchParams] = useSearchParams()
-
-  // A visitor pre-register deep link arrives as /client?preorder=<package id>.
-  const preorderParam = searchParams.get("preorder")
-  const parsedQueryId = preorderParam === null ? undefined : Number(preorderParam)
-  const queryPackageId =
-    parsedQueryId !== undefined && Number.isFinite(parsedQueryId)
-      ? parsedQueryId
-      : null
-  const isPreOrderOpen = preOrderOpen || preorderParam !== null
-  const effectivePackageId =
-    preorderParam !== null ? queryPackageId : preOrderPackageId
 
   const handlePreOrderOpenChange = (open: boolean) => {
     setPreOrderOpen(open)
-    if (!open) {
-      setPreOrderPackageId(null)
-      if (preorderParam !== null) {
-        const next = new URLSearchParams(searchParams)
-        next.delete("preorder")
-        setSearchParams(next, { replace: true })
-      }
-    }
+    if (!open) setPreOrderPackageId(null)
   }
 
   const loadClientData = async (showLoading = true) => {
@@ -237,7 +217,7 @@ export default function ClientDashboard() {
       </section>
 
       {/* Quick actions */}
-      <section className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+      <section className="grid grid-cols-2 gap-3">
         <Link
           to="/client/packages"
           className="flex items-center gap-3 rounded-2xl border border-primary/20 bg-primary/10 p-4 text-primary transition-colors hover:bg-primary/15"
@@ -262,22 +242,6 @@ export default function ClientDashboard() {
           </span>
           <ArrowRight className="h-4 w-4 shrink-0" />
         </Link>
-        <button
-          type="button"
-          onClick={() => {
-            setPreOrderPackageId(null)
-            setPreOrderOpen(true)
-          }}
-          className="flex items-center gap-3 rounded-2xl border border-primary/20 bg-primary/10 p-4 text-left text-primary transition-colors hover:bg-primary/15"
-        >
-          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-primary/15">
-            <PackagePlus className="h-4 w-4" />
-          </span>
-          <span className="min-w-0 flex-1 truncate text-sm font-semibold">
-            Pre-order a package
-          </span>
-          <ArrowRight className="h-4 w-4 shrink-0" />
-        </button>
       </section>
 
       {/* Available packages */}
@@ -311,11 +275,13 @@ export default function ClientDashboard() {
         pkg={selectedPackage}
       />
 
-      <ClientPreOrderDialog
-        open={isPreOrderOpen}
-        onOpenChange={handlePreOrderOpenChange}
-        initialPackageId={effectivePackageId}
-      />
+      {preOrderPackageId !== null && (
+        <ClientPreOrderDialog
+          open={preOrderOpen}
+          onOpenChange={handlePreOrderOpenChange}
+          initialPackageId={preOrderPackageId}
+        />
+      )}
     </div>
   )
 }

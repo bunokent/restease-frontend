@@ -9,49 +9,29 @@ import { submitClientPreOrder } from "@/services/pre-registration.service"
 import type { PaymentFrequency, PreOrderRequest } from "@/types/pre-registration.type"
 import type { ServicePackage } from "@/types/plan.type"
 import PreOrderTermsFields from "./PreOrderTermsFields"
-import ServicePackagePicker from "./ServicePackagePicker"
 
 interface Props {
-    packages: ServicePackage[]
-    initialPackageId?: string
+    /** The package is fixed by the card the client clicked — no picker. */
+    servicePackage: ServicePackage
 }
 
 const FALLBACK_FREQUENCIES: PaymentFrequency[] = ["monthly", "one_time_payment"]
 
-const frequenciesFor = (servicePackage: ServicePackage | null): PaymentFrequency[] =>
-    servicePackage?.available_payment_frequencies?.length
+const frequenciesFor = (servicePackage: ServicePackage): PaymentFrequency[] =>
+    servicePackage.available_payment_frequencies?.length
         ? servicePackage.available_payment_frequencies
         : FALLBACK_FREQUENCIES
 
-export default function ClientPreOrderForm({ packages, initialPackageId }: Props) {
-    const initialPackage = packages.find((item) => String(item.id) === initialPackageId) ?? null
-    const initialFrequencies = frequenciesFor(initialPackage)
+export default function ClientPreOrderForm({ servicePackage }: Props) {
+    const frequencies = frequenciesFor(servicePackage)
 
-    const [packageId, setPackageId] = useState<number | null>(initialPackage?.id ?? null)
-    const [frequency, setFrequency] = useState<PaymentFrequency>(initialFrequencies[0])
+    const [frequency, setFrequency] = useState<PaymentFrequency>(frequencies[0])
     const [installmentTerm, setInstallmentTerm] = useState<number | null>(
-        initialFrequencies[0] === "monthly" ? 1 : null
+        frequencies[0] === "monthly" ? 1 : null
     )
     const [submitting, setSubmitting] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [submitted, setSubmitted] = useState(false)
-
-    const selectedPackage = packages.find((item) => item.id === packageId) ?? null
-    const frequencies = frequenciesFor(selectedPackage)
-
-    const handlePackageChange = (nextPackageId: number) => {
-        const nextFrequencies = frequenciesFor(
-            packages.find((item) => item.id === nextPackageId) ?? null
-        )
-        const nextFrequency = nextFrequencies.includes(frequency)
-            ? frequency
-            : nextFrequencies[0]
-
-        setPackageId(nextPackageId)
-        setFrequency(nextFrequency)
-        setInstallmentTerm(nextFrequency === "monthly" ? (installmentTerm ?? 1) : null)
-        setError(null)
-    }
 
     const handleFrequencyChange = (next: PaymentFrequency) => {
         setFrequency(next)
@@ -63,17 +43,13 @@ export default function ClientPreOrderForm({ packages, initialPackageId }: Props
         event.preventDefault()
         setError(null)
 
-        if (!packageId) {
-            setError("Please select a service package.")
-            return
-        }
         if (frequency === "monthly" && !installmentTerm) {
             setError("Please select your payment terms.")
             return
         }
 
         const payload: PreOrderRequest = {
-            service_package_id: packageId,
+            service_package_id: servicePackage.id,
             payment_frequency: frequency,
             installment_term: frequency === "monthly" ? installmentTerm : null,
         }
@@ -99,13 +75,16 @@ export default function ClientPreOrderForm({ packages, initialPackageId }: Props
                     <CheckCircle2 className="h-12 w-12 text-emerald-600" />
                     <h2 className="text-xl font-semibold">Pre-order submitted</h2>
                     <p className="max-w-md text-sm text-muted-foreground">
-                        Your request for <strong>{selectedPackage?.name}</strong> is now pending review.
+                        Your request for <strong>{servicePackage.name}</strong> is now pending review.
                         Once approved, the package will be added to your account. No payment is due until
                         our staff contacts you.
                     </p>
                     <div className="mt-2 flex flex-wrap justify-center gap-2">
                         <Button render={<Link to="/client/pre-orders" />} variant="outline">
                             View my pre-orders
+                        </Button>
+                        <Button render={<Link to="/client/packages" />} variant="ghost">
+                            Browse other packages
                         </Button>
                     </div>
                 </CardContent>
@@ -115,26 +94,27 @@ export default function ClientPreOrderForm({ packages, initialPackageId }: Props
 
     const estimate =
         frequency === "one_time_payment"
-            ? Number(selectedPackage?.price ?? 0)
-            : Number(selectedPackage?.price ?? 0) / ((installmentTerm ?? 1) * 12)
+            ? Number(servicePackage.price)
+            : Number(servicePackage.price) / ((installmentTerm ?? 1) * 12)
 
     return (
         <Card>
-            <CardHeader>
-                <CardTitle className="text-lg">Pre-order this package</CardTitle>
-                <CardDescription>
-                    Choose a package and how you would like to pay. Your request will be reviewed by our
-                    staff — no payment is collected online.
-                </CardDescription>
-            </CardHeader>
             <CardContent>
                 <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-                    <ServicePackagePicker
-                        packages={packages}
-                        value={packageId}
-                        onChange={handlePackageChange}
-                        error={error && !packageId ? error : undefined}
-                    />
+                    <div className="space-y-1.5">
+                        <p className="text-sm font-medium">Service package</p>
+                        <div className="rounded-lg border bg-muted/30 p-3">
+                            <p className="font-medium text-card-foreground">
+                                {servicePackage.name}
+                            </p>
+                            <p className="mt-0.5 text-sm font-semibold text-primary">
+                                ₱{Number(servicePackage.price).toLocaleString()}
+                            </p>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                            Staff will review your request before the package is activated.
+                        </p>
+                    </div>
 
                     <PreOrderTermsFields
                         frequencies={frequencies}
@@ -151,7 +131,7 @@ export default function ClientPreOrderForm({ packages, initialPackageId }: Props
                         <div className="flex items-center justify-between">
                             <span className="text-muted-foreground">Package price</span>
                             <span className="font-medium">
-                                ₱{Number(selectedPackage?.price ?? 0).toLocaleString()}
+                                ₱{Number(servicePackage.price).toLocaleString()}
                             </span>
                         </div>
                         <div className="mt-1 flex items-center justify-between">
@@ -164,7 +144,7 @@ export default function ClientPreOrderForm({ packages, initialPackageId }: Props
                         </div>
                     </div>
 
-                    {error && packageId && (
+                    {error && (
                         <p className="text-sm text-destructive" role="alert">
                             {error}
                         </p>

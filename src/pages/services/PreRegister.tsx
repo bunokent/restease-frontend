@@ -3,7 +3,6 @@ import { AlertCircle, ArrowLeft, ClipboardList, Info, Loader2 } from "lucide-rea
 import { Link, useParams } from "react-router-dom"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent } from "@/components/ui/card"
-import ClientPreOrderForm from "@/components/pre_registration/ClientPreOrderForm"
 import VisitorPreRegistrationForm from "@/components/pre_registration/VisitorPreRegistrationForm"
 import { useAuth } from "@/contexts/AuthContext"
 import { extractApiError } from "@/lib/apiError"
@@ -127,8 +126,6 @@ export default function PreRegister() {
                             </Button>
                         </CardContent>
                     </Card>
-                ) : isClient ? (
-                    <ClientPreOrderForm packages={packages} initialPackageId={id} />
                 ) : (
                     <VisitorPreRegistrationForm packages={packages} initialPackageId={id} />
                 )}
