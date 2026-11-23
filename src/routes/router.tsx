@@ -24,6 +24,7 @@ import AuthLayout from "@/layouts/AuthLayout"
 import AnnouncementsPage from "@/pages/announcements/Index"
 import ServicesPage from "@/pages/services/Index"
 import ServicePackageDetails from "@/pages/services/Details"
+import PreRegister from "@/pages/services/PreRegister"
 
 export const router = createBrowserRouter([
   {
@@ -37,8 +38,18 @@ export const router = createBrowserRouter([
     hydrateFallbackElement: <LoadingAnimation />,
   },
   {
+    path: "/pre-register",
+    Component: PreRegister,
+    hydrateFallbackElement: <LoadingAnimation />,
+  },
+  {
     path: "/services/:id",
     Component: ServicePackageDetails,
+    hydrateFallbackElement: <LoadingAnimation />,
+  },
+  {
+    path: "/services/:id/pre-register",
+    Component: PreRegister,
     hydrateFallbackElement: <LoadingAnimation />,
   },
   {

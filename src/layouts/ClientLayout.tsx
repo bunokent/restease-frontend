@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate, Outlet } from "react-router-dom"
-import { FileText, Home, LogOut, Package, Settings } from "lucide-react"
+import { ClipboardList, FileText, Home, LogOut, Package, Settings } from "lucide-react"
 import { useAuth } from "@/contexts/AuthContext"
 import { Button } from "@/components/ui/button"
 import { logout } from "@/services/auth.service"
@@ -19,6 +19,12 @@ const TABS = [
     title: "Invoices",
     path: "/client/invoices",
     icon: FileText,
+  },
+  {
+    name: "pre-orders",
+    title: "Pre-orders",
+    path: "/client/pre-orders",
+    icon: ClipboardList,
   },
   {
     name: "settings",
@@ -146,7 +152,7 @@ export default function ClientLayout() {
         aria-label="Client navigation"
         className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80 md:hidden"
       >
-        <div className="mx-auto grid max-w-md grid-cols-4 px-2 pt-1.5 pb-[max(env(safe-area-inset-bottom),0.35rem)]">
+        <div className="mx-auto grid max-w-md grid-cols-5 px-1 pt-1.5 pb-[max(env(safe-area-inset-bottom),0.35rem)]">
           {TABS.map((tab) => {
             const Icon = tab.icon
             const isActive = activeTab.name === tab.name

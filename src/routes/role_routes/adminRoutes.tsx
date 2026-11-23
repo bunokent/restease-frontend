@@ -53,6 +53,7 @@ import CasketsInventoryDetails, {
 import { clientsLoader } from "@/pages/roles/admin/plan/client/Index"
 import ClientView, { clientViewLoader } from "@/pages/roles/admin/plan/client/View"
 import ClientCreate from "@/pages/roles/admin/plan/client/Create"
+import PreRegistrationReviewIndex from "@/pages/roles/admin/plan/pre_registration/Index"
 import InclusionsIndex from "@/pages/roles/admin/plan/inclusion/Index"
 import ServicePackageIndex from "@/pages/roles/admin/plan/service_package/index"
 import ServicePackageShow from "@/pages/roles/admin/plan/service_package/show"
@@ -431,6 +432,13 @@ export const adminRoutes: RouteObject = {
               loader: clientViewLoader,
             },
           ],
+        },
+        {
+          path: "pre-registrations",
+          element: (
+            <PermissionRoute permission={AdminPermission.CAN_MANAGE_CLIENTS} />
+          ),
+          children: [{ index: true, Component: PreRegistrationReviewIndex }],
         },
         {
           path: "announcements",

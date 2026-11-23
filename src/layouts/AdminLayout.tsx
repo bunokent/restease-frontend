@@ -33,6 +33,10 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     subtitle: "Monitor stock across the business",
   },
   clients: { title: "Clients", subtitle: "Manage client records" },
+  "pre-registrations": {
+    title: "Pre-registrations",
+    subtitle: "Review visitor registrations and client pre-orders",
+  },
   announcements: {
     title: "Announcements",
     subtitle: "Publish updates and notices",

@@ -138,6 +138,14 @@ export const HeroSection = ({ authLoading }: HeroSectionProps) => {
           </div>
 
           <div className="flex items-center space-x-3">
+            <Button
+              className="hidden md:inline-flex"
+              variant={isScrolled ? "outline" : "secondary"}
+              size="default"
+              render={<Link to="/pre-register" />}
+            >
+              Pre Register
+            </Button>
             {authLoading ? (
               <div className="hidden h-10 w-24 md:block" />
             ) : isClient ? (
@@ -262,6 +270,18 @@ export const HeroSection = ({ authLoading }: HeroSectionProps) => {
             </nav>
 
             <div className="border-t p-4">
+              <Button
+                className="mb-3 w-full"
+                variant="outline"
+                render={
+                  <Link
+                    to="/pre-register"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                  />
+                }
+              >
+                Pre Register
+              </Button>
               {isClient ? (
                 <div className="space-y-3">
                   <div className="flex items-center gap-3">
