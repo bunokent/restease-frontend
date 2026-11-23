@@ -14,6 +14,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import { Checkbox } from "@/components/ui/checkbox"
 import WorkerCombobox from "../workers/WorkerCombobox"
 import type { WorkerOption } from "@/services/manufacturing.service"
 import {
@@ -46,6 +47,7 @@ const emptyForm = () => ({
   carpenter_rate: undefined as number | undefined,
   painter_rate: undefined as number | undefined,
   designer_rate: undefined as number | undefined,
+  is_urgent: false,
   custom_size: "",
   custom_color: "",
   custom_price: undefined as number | undefined,
@@ -174,6 +176,7 @@ const RequestProductionDialog = ({
         carpenter_rate: form.carpenter_rate,
         painter_rate: form.painter_rate,
         designer_rate: form.designer_rate,
+        is_urgent: form.is_urgent,
         custom_size: form.custom_size || undefined,
         custom_color: form.custom_color || undefined,
         custom_price: form.custom_price,
@@ -332,6 +335,30 @@ const RequestProductionDialog = ({
                   }
                   placeholder="Any designer"
                 />
+              </div>
+            </section>
+
+            {/* Urgency flag */}
+            <section className="space-y-2">
+              <div className="flex items-center gap-3 rounded-lg bg-muted/50 border border-border p-3">
+                <Checkbox
+                  id="urgent"
+                  checked={form.is_urgent}
+                  onCheckedChange={(checked) =>
+                    setForm({ ...form, is_urgent: checked })
+                  }
+                />
+                <div>
+                  <Label
+                    htmlFor="urgent"
+                    className="text-sm font-medium cursor-pointer select-none"
+                  >
+                    Mark as urgent
+                  </Label>
+                  <p className="text-xs text-muted-foreground">
+                    Urgent jobs appear first and in red on the worker job pages.
+                  </p>
+                </div>
               </div>
             </section>
 
