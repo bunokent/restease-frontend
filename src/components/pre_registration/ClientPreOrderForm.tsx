@@ -107,9 +107,6 @@ export default function ClientPreOrderForm({ packages, initialPackageId }: Props
                         <Button render={<Link to="/client/pre-orders" />} variant="outline">
                             View my pre-orders
                         </Button>
-                        <Button render={<Link to="/services" />} variant="ghost">
-                            Browse other packages
-                        </Button>
                     </div>
                 </CardContent>
             </Card>

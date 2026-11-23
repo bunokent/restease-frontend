@@ -41,7 +41,7 @@ export default function ClientPreOrders() {
                         Track package requests you submitted for staff review.
                     </p>
                 </div>
-                <Button render={<Link to="/services" />}>
+                <Button render={<Link to="/client/packages" />}>
                     <PackagePlus className="mr-2 h-4 w-4" /> Pre-order a package
                 </Button>
             </div>

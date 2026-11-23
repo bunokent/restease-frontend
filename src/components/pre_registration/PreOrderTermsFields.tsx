@@ -32,8 +32,8 @@ export default function PreOrderTermsFields({
     onTermChange,
 }: Props) {
     return (
-        <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
+        <div className="grid-cols-2 gap-4">
+            <div className="space-y-4">
                 <Label htmlFor="pre-reg-frequency">
                     Payment frequency <span className="text-destructive">*</span>
                 </Label>

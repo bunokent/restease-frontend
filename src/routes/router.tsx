@@ -25,32 +25,42 @@ import AnnouncementsPage from "@/pages/announcements/Index"
 import ServicesPage from "@/pages/services/Index"
 import ServicePackageDetails from "@/pages/services/Details"
 import PreRegister from "@/pages/services/PreRegister"
+import ClientPublicRedirect from "@/routes/ClientPublicRedirect.tsx"
 
 export const router = createBrowserRouter([
   {
-    path: "/announcements",
-    Component: AnnouncementsPage,
-    hydrateFallbackElement: <LoadingAnimation />,
-  },
-  {
-    path: "/services",
-    Component: ServicesPage,
-    hydrateFallbackElement: <LoadingAnimation />,
-  },
-  {
-    path: "/pre-register",
-    Component: PreRegister,
-    hydrateFallbackElement: <LoadingAnimation />,
-  },
-  {
-    path: "/services/:id",
-    Component: ServicePackageDetails,
-    hydrateFallbackElement: <LoadingAnimation />,
-  },
-  {
-    path: "/services/:id/pre-register",
-    Component: PreRegister,
-    hydrateFallbackElement: <LoadingAnimation />,
+    element: <ClientPublicRedirect />,
+    children: [
+      {
+        path: "/pre-register",
+        Component: PreRegister,
+        hydrateFallbackElement: <LoadingAnimation />,
+      },
+      {
+        path: "/services/:id/pre-register",
+        Component: PreRegister,
+        hydrateFallbackElement: <LoadingAnimation />,
+      },
+      {
+        path: "/",
+        Component: Index,
+      },
+      {
+        path: "/announcements",
+        Component: AnnouncementsPage,
+        hydrateFallbackElement: <LoadingAnimation />,
+      },
+      {
+        path: "/services",
+        Component: ServicesPage,
+        hydrateFallbackElement: <LoadingAnimation />,
+      },
+      {
+        path: "/services/:id",
+        Component: ServicePackageDetails,
+        hydrateFallbackElement: <LoadingAnimation />,
+      },
+    ],
   },
   {
     element: <ProtectedRoute />,
@@ -107,10 +117,6 @@ export const router = createBrowserRouter([
     ],
   },
 
-  {
-    path: "/",
-    Component: Index,
-  },
   {
     path: "*",
     Component: NotFound,

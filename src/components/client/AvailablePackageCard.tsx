@@ -2,21 +2,26 @@ import { ChevronRight, Gift } from "lucide-react"
 import type { ServicePackage } from "@/types/plan.type.ts"
 import { cn } from "@/lib/utils"
 import { formatPeso } from "@/lib/money"
+import { Button } from "@/components/ui/button"
 
 interface AvailablePackageCardProps {
   pkg: ServicePackage
   onPress: () => void
+  onPreOrder: () => void
   className?: string
 }
 
 /**
  * Compact card for an available service package. Mirrors the mobile
  * AvailablePackageCard concept, adapted for web as a tappable card that works
- * both in a horizontal mobile carousel and a desktop grid.
+ * both in a horizontal mobile carousel and a desktop grid. Tapping the card
+ * opens the details dialog; the Pre-Order button opens the client pre-order
+ * dialog with this package preselected.
  */
 export function AvailablePackageCard({
   pkg,
   onPress,
+  onPreOrder,
   className,
 }: AvailablePackageCardProps) {
   const frequencies = Array.isArray(pkg.available_payment_frequencies)
@@ -24,11 +29,20 @@ export function AvailablePackageCard({
     : []
 
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
+      aria-label={`View details for ${pkg.name}`}
       onClick={onPress}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget) return
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault()
+          onPress()
+        }
+      }}
       className={cn(
-        "group flex h-full w-[16.5rem] shrink-0 snap-start flex-col rounded-2xl border border-border bg-card p-4 text-left shadow-sm transition-all hover:border-primary/40 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none md:w-auto md:shrink",
+        "group flex h-full w-[16.5rem] shrink-0 snap-start cursor-pointer flex-col rounded-2xl border border-border bg-card p-4 text-left shadow-sm transition-all hover:border-primary/40 hover:shadow-md focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none md:w-auto md:shrink",
         className
       )}
     >
@@ -72,7 +86,20 @@ export function AvailablePackageCard({
             )}
           </div>
         )}
+
+        <Button
+          type="button"
+          size="sm"
+          className="mt-3 w-full"
+          aria-label={`Pre-order ${pkg.name}`}
+          onClick={(e) => {
+            e.stopPropagation()
+            onPreOrder()
+          }}
+        >
+          Pre-Order
+        </Button>
       </div>
-    </button>
+    </div>
   )
 }

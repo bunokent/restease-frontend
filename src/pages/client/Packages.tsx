@@ -8,6 +8,7 @@ import { ClientPageHeader } from "@/components/client/ClientPageHeader"
 import { PackageCard } from "@/components/client/PackageCard"
 import { PackageDetailDialog } from "@/components/client/PackageDetailDialog"
 import { AvailablePackagesList } from "@/components/client/AvailablePackagesList"
+import { ClientPreOrderDialog } from "@/components/client/ClientPreOrderDialog"
 import { toast } from "sonner"
 
 /**
@@ -21,6 +22,8 @@ export default function ClientPackages() {
   const [selectedPackage, setSelectedPackage] = useState<ServicePackage | null>(
     null
   )
+  const [preOrderOpen, setPreOrderOpen] = useState(false)
+  const [preOrderPackageId, setPreOrderPackageId] = useState<number | null>(null)
 
   const loadClientData = async (showLoading = true) => {
     try {
@@ -87,11 +90,15 @@ export default function ClientPackages() {
             Available packages
           </h2>
           <p className="text-xs text-muted-foreground">
-            Tap a plan to see inclusions
+            Tap a plan for details or pre-order directly
           </p>
         </div>
         <AvailablePackagesList
           onPackagePress={(pkg) => setSelectedPackage(pkg)}
+          onPreOrder={(pkg) => {
+            setPreOrderPackageId(pkg.id)
+            setPreOrderOpen(true)
+          }}
         />
       </section>
 
@@ -101,6 +108,12 @@ export default function ClientPackages() {
           if (!open) setSelectedPackage(null)
         }}
         pkg={selectedPackage}
+      />
+
+      <ClientPreOrderDialog
+        open={preOrderOpen}
+        onOpenChange={setPreOrderOpen}
+        initialPackageId={preOrderPackageId}
       />
     </div>
   )
