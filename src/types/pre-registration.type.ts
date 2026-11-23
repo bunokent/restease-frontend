@@ -47,6 +47,8 @@ export interface PreRegistration {
     service_package?: ServicePackage
     client?: Client
     client_package?: ClientPackage
+    /** Invoice recorded when this request was approved. */
+    initial_payment?: PreRegistrationPayment | null
 }
 
 export interface PreOrderRequest {
@@ -76,10 +78,36 @@ export type ApprovalPaymentMethod =
     | "bank_transfer"
     | "check"
 
+/** Method-specific columns stored on payment_invoices. */
+export interface PreRegistrationPayment {
+    id: number
+    inv_number: string
+    installment_number: number
+    amount_due: string
+    amount_paid: string
+    remaining_balance: string
+    status: "pending" | "paid" | "overdue" | "cancelled"
+    payment_method: ApprovalPaymentMethod | null
+    account_name: string | null
+    reference_number: string | null
+    bank_name: string | null
+    card_type: string | null
+    check_number: string | null
+    check_date: string | null
+    notes: string | null
+    paid_at: string | null
+    created_at?: string
+}
+
 export interface ApprovePreRegistrationRequest {
     remarks?: string | null
     payment_method?: ApprovalPaymentMethod
+    account_name?: string | null
     reference_number?: string | null
+    bank_name?: string | null
+    card_type?: string | null
+    check_number?: string | null
+    check_date?: string | null
     notes?: string | null
 }
 
