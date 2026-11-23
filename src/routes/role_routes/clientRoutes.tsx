@@ -5,7 +5,8 @@ import ClientLayout from "@/layouts/ClientLayout.tsx";
 import ClientDashboard from "@/pages/client/Index.tsx";
 import ClientPackages from "@/pages/client/Packages.tsx";
 import ClientInvoices from "@/pages/client/Invoices.tsx";
-import ClientSettings from "@/pages/client/Settings.tsx";
+import ClientSettings from "@/pages/client/Settings.tsx"
+import ClientPreOrders from "@/pages/client/PreOrders.tsx";
 
 export const clientRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["client"]} />,
@@ -26,6 +27,10 @@ export const clientRoutes: RouteObject = {
         {
           path: "invoices",
           Component: ClientInvoices,
+        },
+        {
+          path: "pre-orders",
+          Component: ClientPreOrders,
         },
         {
           path: "settings",

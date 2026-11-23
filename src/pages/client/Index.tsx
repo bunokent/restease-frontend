@@ -16,6 +16,7 @@ import { Skeleton } from "@/components/ui/skeleton"
 import { StatCard } from "@/components/client/StatCard"
 import { AvailablePackagesList } from "@/components/client/AvailablePackagesList"
 import { PackageDetailDialog } from "@/components/client/PackageDetailDialog"
+import { ClientPreOrderDialog } from "@/components/client/ClientPreOrderDialog"
 import EmptyState from "@/components/EmptyState"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
@@ -33,6 +34,13 @@ export default function ClientDashboard() {
   const [selectedPackage, setSelectedPackage] = useState<ServicePackage | null>(
     null
   )
+  const [preOrderOpen, setPreOrderOpen] = useState(false)
+  const [preOrderPackageId, setPreOrderPackageId] = useState<number | null>(null)
+
+  const handlePreOrderOpenChange = (open: boolean) => {
+    setPreOrderOpen(open)
+    if (!open) setPreOrderPackageId(null)
+  }
 
   const loadClientData = async (showLoading = true) => {
     try {
@@ -252,6 +260,10 @@ export default function ClientDashboard() {
         </div>
         <AvailablePackagesList
           onPackagePress={(pkg) => setSelectedPackage(pkg)}
+          onPreOrder={(pkg) => {
+            setPreOrderPackageId(pkg.id)
+            setPreOrderOpen(true)
+          }}
         />
       </section>
 
@@ -262,6 +274,14 @@ export default function ClientDashboard() {
         }}
         pkg={selectedPackage}
       />
+
+      {preOrderPackageId !== null && (
+        <ClientPreOrderDialog
+          open={preOrderOpen}
+          onOpenChange={handlePreOrderOpenChange}
+          initialPackageId={preOrderPackageId}
+        />
+      )}
     </div>
   )
 }

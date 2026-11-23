@@ -44,6 +44,7 @@ import {
   RotateCcw,
   UserCheck,
   Save,
+  ClipboardCheck,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -109,6 +110,20 @@ const sidebarGroups: SidebarNavGroup[] = [
         url: "/admin/clients",
         icon: <Users />,
         data: "clients",
+        permission: AdminPermission.CAN_MANAGE_CLIENTS,
+      },
+      {
+        name: "Pre-registrations",
+        url: "/admin/pre-registrations",
+        icon: <ClipboardCheck />,
+        data: "pre-registrations",
+        permission: AdminPermission.CAN_MANAGE_CLIENTS,
+      },
+      {
+        name: "Pre-orders",
+        url: "/admin/pre-orders",
+        icon: <ShoppingCart />,
+        data: "pre-orders",
         permission: AdminPermission.CAN_MANAGE_CLIENTS,
       },
       {

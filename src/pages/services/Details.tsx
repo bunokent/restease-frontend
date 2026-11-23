@@ -306,7 +306,7 @@ export default function ServicePackageDetails() {
                 <Link to="/services">Back to services</Link>
               </Button>
               <Button className="inline-flex items-center gap-2 whitespace-nowrap">
-                <Link to="/#contact">Inquire Now</Link>
+                <Link to={`/services/${servicePackage.id}/pre-register`}>Pre-register Now</Link>
               </Button>
             </div>
           </div>

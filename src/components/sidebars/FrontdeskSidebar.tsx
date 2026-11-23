@@ -24,6 +24,8 @@ import {
   Package,
   UserCheck,
   FilePlus2,
+  ClipboardCheck,
+  ShoppingCart,
 } from "lucide-react"
 
 import { Link, useLocation } from "react-router-dom"
@@ -63,6 +65,18 @@ const sidebarNavigations: SidebarNav[] = [
     url: "/frontdesk/clients",
     icon: <Users />,
     data: "clients",
+  },
+  {
+    name: "Pre-registrations",
+    url: "/frontdesk/pre-registrations",
+    icon: <ClipboardCheck />,
+    data: "pre-registrations",
+  },
+  {
+    name: "Pre-orders",
+    url: "/frontdesk/pre-orders",
+    icon: <ShoppingCart />,
+    data: "pre-orders",
   },
   {
     name: "Service Packages",

@@ -7,6 +7,7 @@ import { PackageSearch } from "lucide-react"
 
 interface AvailablePackagesListProps {
   onPackagePress: (pkg: ServicePackage) => void
+  onPreOrder: (pkg: ServicePackage) => void
 }
 
 /**
@@ -15,6 +16,7 @@ interface AvailablePackagesListProps {
  */
 export function AvailablePackagesList({
   onPackagePress,
+  onPreOrder,
 }: AvailablePackagesListProps) {
   const [packages, setPackages] = useState<ServicePackage[]>([])
   const [loading, setLoading] = useState(true)
@@ -75,6 +77,7 @@ export function AvailablePackagesList({
           key={item.id}
           pkg={item}
           onPress={() => onPackagePress(item)}
+          onPreOrder={() => onPreOrder(item)}
         />
       ))}
     </div>

@@ -41,6 +41,14 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     title: "Register Client",
     subtitle: "Enroll a new client",
   },
+  "pre-registrations": {
+    title: "Pre-registrations",
+    subtitle: "Review visitor registrations",
+  },
+  "pre-orders": {
+    title: "Pre-orders",
+    subtitle: "Review client package pre-orders",
+  },
   cases: {
     title: "Funeral Cases",
     subtitle: "View and register funeral cases",

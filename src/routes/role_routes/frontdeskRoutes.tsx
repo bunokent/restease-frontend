@@ -14,6 +14,7 @@ import ClientView, {
   clientViewLoader,
 } from "@/pages/roles/admin/plan/client/View"
 import ClientCreate from "@/pages/roles/admin/plan/client/Create"
+import PreRegistrationReviewIndex from "@/pages/roles/admin/plan/pre_registration/Index"
 
 // Frontdesk manages the same service package catalog the admin uses
 // (shared pages, role-aware internal links).
@@ -82,6 +83,14 @@ export const frontdeskRoutes: RouteObject = {
               loader: clientViewLoader,
             },
           ],
+        },
+        {
+          path: "pre-registrations",
+          element: <PreRegistrationReviewIndex applicantType="visitor" />,
+        },
+        {
+          path: "pre-orders",
+          element: <PreRegistrationReviewIndex applicantType="client" />,
         },
         {
           path: "service-packages",
