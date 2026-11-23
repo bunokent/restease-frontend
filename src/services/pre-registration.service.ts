@@ -1,6 +1,7 @@
 import { api } from "@/lib/axios"
 import type { AxiosError } from "axios"
 import type {
+    ApplicantType,
     ApprovePreRegistrationRequest,
     CreatePreRegistrationRequest,
     PreOrderRequest,
@@ -36,12 +37,17 @@ export const fetchMyPreRegistrations = async (): Promise<PreRegistration[]> => {
     }
 }
 
+/** Admin/frontdesk review queue. Omit applicantType for the combined queue. */
 export const fetchPreRegistrations = async (
-    status: string = "pending"
+    status: string = "pending",
+    applicantType?: ApplicantType
 ): Promise<PreRegistrationListResponse["data"]> => {
     try {
+        const params: Record<string, string> = { status }
+        if (applicantType) params.applicant_type = applicantType
+
         const response = await api.get<PreRegistrationListResponse>("/api/pre-registrations", {
-            params: { status },
+            params,
         })
         return response.data.data
     } catch (error) {

@@ -120,6 +120,13 @@ const sidebarGroups: SidebarNavGroup[] = [
         permission: AdminPermission.CAN_MANAGE_CLIENTS,
       },
       {
+        name: "Pre-orders",
+        url: "/admin/pre-orders",
+        icon: <ShoppingCart />,
+        data: "pre-orders",
+        permission: AdminPermission.CAN_MANAGE_CLIENTS,
+      },
+      {
         name: "Cases",
         url: "/admin/cases",
         icon: <ShieldCheck />,

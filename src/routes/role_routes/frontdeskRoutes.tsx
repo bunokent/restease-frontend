@@ -86,7 +86,11 @@ export const frontdeskRoutes: RouteObject = {
         },
         {
           path: "pre-registrations",
-          Component: PreRegistrationReviewIndex,
+          element: <PreRegistrationReviewIndex applicantType="visitor" />,
+        },
+        {
+          path: "pre-orders",
+          element: <PreRegistrationReviewIndex applicantType="client" />,
         },
         {
           path: "service-packages",

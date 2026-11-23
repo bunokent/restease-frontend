@@ -478,9 +478,16 @@ export default function ReviewDialog({
                                     <span className="font-medium">{preRegistration?.applicant_name}</span>{" "}
                                     will be notified of the rejection. This cannot be undone.
                                 </>
+                            ) : preRegistration?.applicant_type === "client" ? (
+                                <>
+                                    The package will be added to the client's account and the{" "}
+                                    {PAYMENT_METHOD_LABELS[paymentMethod].toLowerCase()} initial payment
+                                    will be recorded for{" "}
+                                    <span className="font-medium">{preRegistration?.applicant_name}</span>.
+                                </>
                             ) : (
                                 <>
-                                    A client/package record and the{" "}
+                                    A client record, package and the{" "}
                                     {PAYMENT_METHOD_LABELS[paymentMethod].toLowerCase()} initial payment
                                     will be created for{" "}
                                     <span className="font-medium">{preRegistration?.applicant_name}</span>.

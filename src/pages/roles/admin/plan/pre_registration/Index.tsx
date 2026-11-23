@@ -3,6 +3,7 @@ import { toast } from "sonner"
 import ReviewDialog from "@/components/pre_registration/ReviewDialog"
 import ReviewHeader from "@/components/pre_registration/ReviewHeader"
 import ReviewTableList from "@/components/pre_registration/ReviewTableList"
+import { QUEUE_COPY } from "@/components/pre_registration/queueCopy"
 import { extractApiError } from "@/lib/apiError"
 import {
     approvePreRegistration,
@@ -11,12 +12,19 @@ import {
     rejectPreRegistration,
 } from "@/services/pre-registration.service"
 import type {
+    ApplicantType,
     ApprovePreRegistrationRequest,
     PreRegistration,
     PreRegistrationCounts,
 } from "@/types/pre-registration.type"
 
-export default function PreRegistrationReviewIndex() {
+interface Props {
+    /** Visitor pre-registrations or client pre-orders. */
+    applicantType: ApplicantType
+}
+
+export default function PreRegistrationReviewIndex({ applicantType }: Props) {
+    const copy = QUEUE_COPY[applicantType]
     const [status, setStatus] = useState<string>("pending")
     const [searchTerm, setSearchTerm] = useState("")
     const [items, setItems] = useState<PreRegistration[]>([])
@@ -32,15 +40,15 @@ export default function PreRegistrationReviewIndex() {
         setLoading(true)
         setError(null)
         try {
-            const response = await fetchPreRegistrations(status)
+            const response = await fetchPreRegistrations(status, applicantType)
             setItems(response.pre_registrations)
             setCounts(response.counts ?? null)
         } catch (err) {
-            setError(extractApiError(err, "Failed to load pre-registrations"))
+            setError(extractApiError(err, copy.loadErrorDetail))
         } finally {
             setLoading(false)
         }
-    }, [status])
+    }, [status, applicantType, copy.loadErrorDetail])
 
     useEffect(() => {
         // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -57,7 +65,6 @@ export default function PreRegistrationReviewIndex() {
                 item.email,
                 item.contact_number,
                 item.service_package?.name,
-                item.applicant_type,
             ]
                 .filter(Boolean)
                 .some((value) => String(value).toLowerCase().includes(query))
@@ -70,7 +77,7 @@ export default function PreRegistrationReviewIndex() {
         try {
             setSelected(await fetchPreRegistration(item.id))
         } catch (err) {
-            toast.error(extractApiError(err, "Failed to load pre-registration"))
+            toast.error(extractApiError(err, copy.loadErrorDetail))
             setSelected(null)
         } finally {
             setDetailsLoading(false)
@@ -82,11 +89,11 @@ export default function PreRegistrationReviewIndex() {
         setBusy(true)
         try {
             await approvePreRegistration(selected.id, payload)
-            toast.success("Pre-registration approved")
+            toast.success(copy.approveSuccess)
             setSelected(null)
             await load()
         } catch (err) {
-            toast.error(extractApiError(err, "Failed to approve pre-registration"))
+            toast.error(extractApiError(err, copy.approveError))
         } finally {
             setBusy(false)
         }
@@ -97,11 +104,11 @@ export default function PreRegistrationReviewIndex() {
         setBusy(true)
         try {
             await rejectPreRegistration(selected.id, { rejection_reason: reason })
-            toast.success("Pre-registration rejected")
+            toast.success(copy.rejectSuccess)
             setSelected(null)
             await load()
         } catch (err) {
-            toast.error(extractApiError(err, "Failed to reject pre-registration"))
+            toast.error(extractApiError(err, copy.rejectError))
         } finally {
             setBusy(false)
         }
@@ -115,6 +122,7 @@ export default function PreRegistrationReviewIndex() {
     return (
         <div className="h-full p-5">
             <ReviewHeader
+                applicantType={applicantType}
                 counts={counts}
                 status={status}
                 onStatusChange={setStatus}
@@ -125,6 +133,7 @@ export default function PreRegistrationReviewIndex() {
             />
 
             <ReviewTableList
+                applicantType={applicantType}
                 items={visibleItems}
                 status={status}
                 searchTerm={searchTerm}

@@ -14,9 +14,15 @@ import {
 } from "@/components/ui/table"
 import EmptyState from "@/components/EmptyState"
 import { cn } from "@/lib/utils"
-import type { PreRegistration, PreRegistrationStatus } from "@/types/pre-registration.type"
+import type {
+    ApplicantType,
+    PreRegistration,
+    PreRegistrationStatus,
+} from "@/types/pre-registration.type"
+import { QUEUE_COPY } from "./queueCopy"
 
 interface Props {
+    applicantType: ApplicantType
     items: PreRegistration[]
     status: string
     searchTerm: string
@@ -57,6 +63,7 @@ const formatTerms = (item: PreRegistration) =>
         : "One-time payment"
 
 export default function ReviewTableList({
+    applicantType,
     items,
     status,
     searchTerm,
@@ -66,13 +73,14 @@ export default function ReviewTableList({
     onClearFilters,
     onReview,
 }: Props) {
+    const copy = QUEUE_COPY[applicantType]
     const isFiltered = Boolean(searchTerm.trim()) || status !== "pending"
 
     if (error) {
         return (
             <EmptyState
                 icon={RefreshCw}
-                title="Could not load pre-registrations"
+                title={copy.loadErrorTitle}
                 description={error}
                 action={
                     <Button variant="outline" onClick={onRetry}>
@@ -88,7 +96,7 @@ export default function ReviewTableList({
             <Card className="gap-0 py-0">
                 <CardContent className="flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground">
                     <Loader2 className="h-5 w-5 animate-spin" />
-                    Loading pre-registrations…
+                    {copy.loadingText}
                 </CardContent>
             </Card>
         )
@@ -101,8 +109,8 @@ export default function ReviewTableList({
                 title={isFiltered ? "No matches found" : "Nothing to review"}
                 description={
                     isFiltered
-                        ? "No pre-registrations match the current search or filter."
-                        : "New visitor registrations and package pre-orders will appear here."
+                        ? copy.filteredEmptyDescription
+                        : copy.emptyDescription
                 }
                 action={
                     isFiltered ? (
@@ -160,9 +168,6 @@ export default function ReviewTableList({
                                     Applicant
                                 </TableHead>
                                 <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-                                    Type
-                                </TableHead>
-                                <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
                                     Package
                                 </TableHead>
                                 <TableHead className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
@@ -217,11 +222,6 @@ export default function ReviewTableList({
                                                     </p>
                                                 </div>
                                             </div>
-                                        </TableCell>
-                                        <TableCell>
-                                            <Badge variant="outline" className="capitalize">
-                                                {item.applicant_type}
-                                            </Badge>
                                         </TableCell>
                                         <TableCell>
                                             <p className="text-sm font-medium">

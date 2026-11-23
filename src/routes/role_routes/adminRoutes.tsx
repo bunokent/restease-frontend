@@ -438,7 +438,24 @@ export const adminRoutes: RouteObject = {
           element: (
             <PermissionRoute permission={AdminPermission.CAN_MANAGE_CLIENTS} />
           ),
-          children: [{ index: true, Component: PreRegistrationReviewIndex }],
+          children: [
+            {
+              index: true,
+              element: <PreRegistrationReviewIndex applicantType="visitor" />,
+            },
+          ],
+        },
+        {
+          path: "pre-orders",
+          element: (
+            <PermissionRoute permission={AdminPermission.CAN_MANAGE_CLIENTS} />
+          ),
+          children: [
+            {
+              index: true,
+              element: <PreRegistrationReviewIndex applicantType="client" />,
+            },
+          ],
         },
         {
           path: "announcements",

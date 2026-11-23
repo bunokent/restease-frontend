@@ -4,6 +4,7 @@ import {
     Clock3,
     RefreshCw,
     Search,
+    ShoppingCart,
     X,
     XCircle,
 } from "lucide-react"
@@ -18,9 +19,11 @@ import {
     SelectValue,
 } from "@/components/ui/select"
 import { cn } from "@/lib/utils"
-import type { PreRegistrationCounts } from "@/types/pre-registration.type"
+import type { ApplicantType, PreRegistrationCounts } from "@/types/pre-registration.type"
+import { QUEUE_COPY } from "./queueCopy"
 
 interface Props {
+    applicantType: ApplicantType
     counts: PreRegistrationCounts | null
     status: string
     onStatusChange: (value: string) => void
@@ -31,6 +34,7 @@ interface Props {
 }
 
 export default function ReviewHeader({
+    applicantType,
     counts,
     status,
     onStatusChange,
@@ -39,6 +43,8 @@ export default function ReviewHeader({
     isLoading,
     onRefresh,
 }: Props) {
+    const copy = QUEUE_COPY[applicantType]
+    const QueueIcon = applicantType === "client" ? ShoppingCart : ClipboardList
     const total =
         (counts?.pending ?? 0) + (counts?.approved ?? 0) + (counts?.rejected ?? 0)
 
@@ -52,15 +58,14 @@ export default function ReviewHeader({
             <div className="relative flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
                 <div className="space-y-3">
                     <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
-                        Review Queue
+                        {copy.eyebrow}
                     </p>
                     <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-                        <ClipboardList className="h-7 w-7 text-primary sm:h-8 sm:w-8" />
-                        Pre-registrations
+                        <QueueIcon className="h-7 w-7 text-primary sm:h-8 sm:w-8" />
+                        {copy.title}
                     </h1>
                     <p className="max-w-xl text-sm text-muted-foreground">
-                        Review visitor registrations and client package pre-orders,
-                        record the initial payment, and approve or reject each request.
+                        {copy.description}
                     </p>
                 </div>
 
@@ -72,8 +77,8 @@ export default function ReviewHeader({
                         <div className="relative">
                             <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
                             <Input
-                                aria-label="Search pre-registrations"
-                                placeholder="Search applicant or package…"
+                                aria-label={copy.searchLabel}
+                                placeholder={copy.searchPlaceholder}
                                 value={searchTerm}
                                 onChange={(event) => onSearchChange(event.target.value)}
                                 className="pl-8 pr-8 sm:w-[230px]"
@@ -111,7 +116,7 @@ export default function ReviewHeader({
                         size="icon"
                         onClick={onRefresh}
                         disabled={isLoading}
-                        aria-label="Refresh pre-registrations"
+                        aria-label={copy.refreshLabel}
                     >
                         <RefreshCw className={cn("h-4 w-4", isLoading && "animate-spin")} />
                     </Button>
