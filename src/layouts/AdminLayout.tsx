@@ -102,6 +102,10 @@ const PAGE_META: Record<string, { title: string; subtitle: string }> = {
     title: "Payslip History",
     subtitle: "Browse & search past payslips",
   },
+  "system-settings": {
+    title: "System Settings",
+    subtitle: "Configure system-wide parameters",
+  },
 }
 
 function resolveMeta(pathname: string) {

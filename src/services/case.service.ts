@@ -587,3 +587,46 @@ export const deleteAdditionalExpense = async (
     throw error as AxiosError
   }
 }
+
+/**
+ *  =============== SYSTEM SETTINGS =======================
+ */
+
+export interface SystemSetting {
+  key: string
+  value: string | null
+}
+
+/**
+ * GET /api/system-settings/{key} — fetch a system setting value.
+ */
+export const getSystemSetting = async (
+  key: string
+): Promise<SystemSetting> => {
+  try {
+    const response = await api.get<{ data: SystemSetting }>(
+      `/api/system-settings/${key}`
+    )
+    return response.data.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+/**
+ * PATCH /api/system-settings/{key} — update a system setting value.
+ */
+export const updateSystemSetting = async (
+  key: string,
+  value: string
+): Promise<SystemSetting> => {
+  try {
+    const response = await api.patch<{ data: SystemSetting }>(
+      `/api/system-settings/${key}`,
+      { value }
+    )
+    return response.data.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
