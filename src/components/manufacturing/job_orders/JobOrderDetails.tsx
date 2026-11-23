@@ -66,8 +66,13 @@ export default function JobOrderDetails({ jobOrder }: Props) {
     <div className="space-y-4">
       {/* General Specs */}
       <div className="flex items-center justify-between border-b pb-3">
-        <div>
+        <div className="flex items-center gap-2">
           <p className="text-sm font-semibold">{casket?.type}</p>
+          {jobOrder.is_urgent && (
+            <Badge variant="destructive" className="text-xs">URGENT</Badge>
+          )}
+        </div>
+        <div>
           <p className="text-xs text-muted-foreground">{casket?.color}</p>
         </div>
         <div className="text-right">

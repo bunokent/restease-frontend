@@ -210,6 +210,11 @@ const JobOrderTable = ({
                       <Badge variant="outline" className="capitalize">
                         {jobOrder.casket?.type ?? "—"}
                       </Badge>
+                      {jobOrder.is_urgent && (
+                        <Badge variant="destructive" className="ml-1 text-xs">
+                          URGENT
+                        </Badge>
+                      )}
                     </TableCell>
                     <TableCell className="text-sm text-muted-foreground capitalize">
                       {jobOrder.casket?.color ?? "—"}

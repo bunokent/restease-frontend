@@ -51,6 +51,8 @@ export interface RequestProductionRequest {
   carpenter_rate?: number
   painter_rate?: number
   designer_rate?: number
+  /** When true, the job is flagged urgent and shown first in red on worker pages. */
+  is_urgent?: boolean
 }
 
 export interface CarpentRequest {
@@ -91,6 +93,7 @@ export interface CasketRequest {
   custom_price: number | null
   created_at: string
   updated_at: string | null
+  is_urgent: boolean
   casket?: Casket
   manufactured_casket?: ManufacturedCasket
 }

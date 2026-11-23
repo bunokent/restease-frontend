@@ -53,9 +53,11 @@ const Jobs = () => {
 
   const employeeId = user?.employee?.id
 
-  const pendingJobs = jobs.filter(
-    (j) => j.manufactured_casket?.status === "painted"
-  )
+  const pendingJobs = jobs
+    .filter(
+      (j) => j.manufactured_casket?.status === "painted"
+    )
+    .sort((a, b) => (b.is_urgent ? 1 : 0) - (a.is_urgent ? 1 : 0))
   const inProgressJobs = jobs.filter(
     (j) => j.manufactured_casket?.status === "designer_accepted"
   )
@@ -358,9 +360,14 @@ function JobsGrid({
           <Card key={job.id} className="align-self-start min-h-auto" style={{ alignSelf: 'start' }}>
             <CardHeader className="pb-3">
               <div className="flex items-center justify-between">
-                <CardTitle className="font-mono text-base">
-                  {mc?.serial_num ?? "—"}
-                </CardTitle>
+                <div className="flex items-center gap-2">
+                  <CardTitle className="font-mono text-base">
+                    {mc?.serial_num ?? "—"}
+                  </CardTitle>
+                  {job.is_urgent && (
+                    <Badge variant="destructive" className="text-xs">URGENT</Badge>
+                  )}
+                </div>
                 <Badge variant="outline">{mc?.status}</Badge>
               </div>
             </CardHeader>
