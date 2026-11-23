@@ -531,6 +531,7 @@ export interface DamageLossEntry {
   quantity_lost: number
   notes: string | null
   reported_by: string | null
+  returned_by: string | null
   returned_at: string | null
 }
 

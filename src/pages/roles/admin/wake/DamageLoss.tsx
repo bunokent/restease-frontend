@@ -1,5 +1,5 @@
 import * as React from "react"
-import { useSearchParams } from "react-router-dom"
+import { useSearchParams, Link } from "react-router-dom"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
@@ -230,6 +230,7 @@ const DamageLossReport = () => {
                                         </TableHead>
                                         <TableHead>Notes</TableHead>
                                         <TableHead>Recorded by</TableHead>
+                                        <TableHead>Returned by</TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
@@ -241,7 +242,16 @@ const DamageLossReport = () => {
                                                 )}
                                             </TableCell>
                                             <TableCell className="font-medium">
-                                                {entry.case_number ?? "—"}
+                                                {entry.case_number ? (
+                                                    <Link
+                                                        to={`/admin/wake-schedule/${entry.funeral_case_id}`}
+                                                        className="text-primary hover:underline"
+                                                    >
+                                                        {entry.case_number}
+                                                    </Link>
+                                                ) : (
+                                                    "—"
+                                                )}
                                             </TableCell>
                                             <TableCell>
                                                 <div className="space-y-0.5">
@@ -302,6 +312,9 @@ const DamageLossReport = () => {
                                             </TableCell>
                                             <TableCell className="whitespace-nowrap text-muted-foreground">
                                                 {entry.reported_by ?? "—"}
+                                            </TableCell>
+                                            <TableCell className="whitespace-nowrap text-muted-foreground">
+                                                {entry.returned_by ?? "—"}
                                             </TableCell>
                                         </TableRow>
                                     ))}
