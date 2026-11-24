@@ -572,9 +572,6 @@ export interface DamageLossPagination extends Pagination {
 /** A dispatch request whose quantity the custodian changed during review. */
 export interface DispatchChangeEntry {
   id: string
-  funeral_case_id: string
-  case_number: string | null
-  deceased_name: string | null
   item_name: string | null
   description: string | null
   item_number: string | null
@@ -587,8 +584,18 @@ export interface DispatchChangeEntry {
   custodian_feedback: string | null
 }
 
+/** A funeral case with all its modified dispatch requests. */
+export interface DispatchChangeCase {
+  funeral_case_id: string
+  case_number: string | null
+  deceased_name: string | null
+  latest_reviewed_at: string | null
+  dispatch_count: number
+  dispatches: DispatchChangeEntry[]
+}
+
 export interface DispatchChangePagination extends Pagination {
-  data: DispatchChangeEntry[]
+  data: DispatchChangeCase[]
 }
 
 // Additional Expenses
