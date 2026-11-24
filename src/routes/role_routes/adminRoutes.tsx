@@ -111,6 +111,7 @@ import ChapelIndex from "@/pages/roles/admin/chapel/Index.tsx"
 import VehicleIndex from "@/pages/roles/admin/vehicles/Index.tsx"
 import ChapelSchedules from "@/pages/roles/admin/chapel/Schedules.tsx"
 import DamageLossReport from "@/pages/roles/admin/wake/DamageLoss.tsx"
+import DispatchRequestsIndex from "@/pages/roles/pc/dispatch-requests/Index.tsx"
 import BodyRetrievalIndex, {
   bodyRetrievalLoader,
 } from "@/pages/roles/admin/body_retrieval/Index.tsx"
@@ -630,6 +631,10 @@ export const adminRoutes: RouteObject = {
               Component: DamageLossReport,
             },
           ],
+        },
+        {
+          path: "dispatch-requests",
+          Component: DispatchRequestsIndex,
         },
         {
           path: "body-retrievals",

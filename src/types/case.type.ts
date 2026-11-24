@@ -251,6 +251,7 @@ export interface FuneralCasePagination extends Pagination {
 
 export type EquipmentDispatchStatus =
   | "dispatched"
+  | "pending"
   | "partially_returned"
   | "returned"
 
@@ -317,6 +318,14 @@ export interface FuneralCaseEquipmentDispatch {
   dispatcher?: FuneralCaseEquipmentDispatcher | null
   dispatched_at: string | null
   returned_at: string | null
+  /** Custodian feedback when requesting changes. */
+  custodian_feedback: string | null
+  /** Employee (custodian) who reviewed the request. */
+  reviewed_by?: string | null
+  /** Employee (custodian) who reviewed the request, when the relation is loaded. */
+  reviewer?: FuneralCaseEquipmentDispatcher | null
+  /** When the custodian reviewed the request. */
+  reviewed_at: string | null
   returns?: FuneralCaseEquipmentReturn[]
   /** Audit trail of every dispatch event (who, when, how many). */
   dispatch_histories?: DispatchHistory[]
@@ -340,6 +349,17 @@ export interface DispatchEquipmentPayload {
   /** Employee (driver or rider) who will physically deliver the equipment. */
   dispatched_by: string
   items: { item_detail_id: string; quantity: number }[]
+}
+
+export interface ReviewEquipmentPayload {
+  /** "approve" or "changes". */
+  action: "approve" | "changes"
+  /** Required when action is "changes". */
+  feedback: string | null
+  /** Employee (driver or rider) who will deliver all items for this case. */
+  dispatched_by: string | null
+  /** Optional quantity overrides when requesting changes. */
+  items?: { item_detail_id: string; quantity: number }[]
 }
 
 export interface ReturnEquipmentPayload {

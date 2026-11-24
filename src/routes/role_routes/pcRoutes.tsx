@@ -81,6 +81,7 @@ import TransportListPage from "@/pages/roles/pc/transports/Index"
 import TransportDetailsPage from "@/pages/roles/pc/transports/Details"
 import WakeScheduleIndex from "@/pages/roles/admin/wake/Index.tsx"
 import WakeScheduleDetail from "@/pages/roles/admin/wake/Detail.tsx"
+import DispatchRequestsIndex from "@/pages/roles/pc/dispatch-requests/Index.tsx"
 
 export const pcRoutes: RouteObject = {
   element: <RoleGuard allowedRole={["property_custodian"]} />,
@@ -300,6 +301,10 @@ export const pcRoutes: RouteObject = {
               Component: WakeScheduleDetail,
             },
           ],
+        },
+        {
+          path: "dispatch-requests",
+          Component: DispatchRequestsIndex,
         },
         {
           path: "returns",

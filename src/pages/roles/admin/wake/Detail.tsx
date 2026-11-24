@@ -232,6 +232,7 @@ const WakeScheduleDetail = () => {
     }
   }, [id])
 
+
   React.useEffect(() => {
     void load()
   }, [load])

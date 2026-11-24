@@ -186,6 +186,13 @@ const sidebarGroups: SidebarNavGroup[] = [
         data: "wake-schedule",
         permission: null,
       },
+      {
+        name: "Dispatch Requests",
+        url: "/pc/dispatch-requests",
+        icon: <Truck />,
+        data: "dispatch-requests",
+        permission: null,
+      },
     ],
   },
 ]
