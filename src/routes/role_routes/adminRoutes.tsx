@@ -110,8 +110,7 @@ import WakeScheduleDetail from "@/pages/roles/admin/wake/Detail.tsx"
 import ChapelIndex from "@/pages/roles/admin/chapel/Index.tsx"
 import VehicleIndex from "@/pages/roles/admin/vehicles/Index.tsx"
 import ChapelSchedules from "@/pages/roles/admin/chapel/Schedules.tsx"
-import DamageLossReport from "@/pages/roles/admin/wake/DamageLoss.tsx"
-import DispatchRequestsIndex from "@/pages/roles/pc/dispatch-requests/Index.tsx"
+import AdminDispatchRequests from "@/pages/roles/admin/wake/DispatchRequests.tsx"
 import BodyRetrievalIndex, {
   bodyRetrievalLoader,
 } from "@/pages/roles/admin/body_retrieval/Index.tsx"
@@ -621,20 +620,16 @@ export const adminRoutes: RouteObject = {
           ],
         },
         {
-          path: "damage-loss",
+          path: "dispatch-requests",
           element: (
             <PermissionRoute permission={AdminPermission.CAN_MANAGE_CASES} />
           ),
           children: [
             {
               index: true,
-              Component: DamageLossReport,
+              Component: AdminDispatchRequests,
             },
           ],
-        },
-        {
-          path: "dispatch-requests",
-          Component: DispatchRequestsIndex,
         },
         {
           path: "body-retrievals",

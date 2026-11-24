@@ -15,6 +15,7 @@ import type {
   UpdateInternmentPayload,
   WakeSchedulePagination,
   DamageLossPagination,
+  DispatchChangePagination,
   IntermentAssignment,
   AssignIntermentPayload,
   CompleteIntermentPayload,
@@ -318,6 +319,18 @@ export const fetchDamageLossReport = async (
 ): Promise<DamageLossPagination> => {
   try {
     const response = await api.get(`/api/case/equipment/damage-loss${params}`)
+    return response.data.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+/** Admin-only report of dispatch requests whose quantities were changed. */
+export const fetchDispatchChanges = async (
+  params = ""
+): Promise<DispatchChangePagination> => {
+  try {
+    const response = await api.get(`/api/case/equipment/dispatch-changes${params}`)
     return response.data.data
   } catch (error) {
     throw error as AxiosError

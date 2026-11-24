@@ -254,6 +254,7 @@ export type EquipmentDispatchStatus =
   | "pending"
   | "partially_returned"
   | "returned"
+  | "cancelled";
 
 export interface FuneralCaseEquipmentReturn {
   id: string
@@ -307,6 +308,10 @@ export interface FuneralCaseEquipmentDispatch {
   item_number: string | null
   unit: string | null
   quantity: number
+  /** The quantity before a custodian-requested change, if any. */
+  previous_quantity: number | null
+  /** True when the quantity differs from the original (custodian changed it). */
+  quantity_changed: boolean
   quantity_returned: number
   quantity_damaged: number
   quantity_lost: number
@@ -562,6 +567,28 @@ export interface DamageLossPagination extends Pagination {
     damaged: number
     lost: number
   }
+}
+
+/** A dispatch request whose quantity the custodian changed during review. */
+export interface DispatchChangeEntry {
+  id: string
+  funeral_case_id: string
+  case_number: string | null
+  deceased_name: string | null
+  item_name: string | null
+  description: string | null
+  item_number: string | null
+  unit: string | null
+  previous_quantity: number
+  quantity: number
+  status: EquipmentDispatchStatus
+  reviewed_by: string | null
+  reviewed_at: string | null
+  custodian_feedback: string | null
+}
+
+export interface DispatchChangePagination extends Pagination {
+  data: DispatchChangeEntry[]
 }
 
 // Additional Expenses
