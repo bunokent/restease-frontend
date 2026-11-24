@@ -251,8 +251,10 @@ export interface FuneralCasePagination extends Pagination {
 
 export type EquipmentDispatchStatus =
   | "dispatched"
+  | "pending"
   | "partially_returned"
   | "returned"
+  | "cancelled";
 
 export interface FuneralCaseEquipmentReturn {
   id: string
@@ -306,6 +308,10 @@ export interface FuneralCaseEquipmentDispatch {
   item_number: string | null
   unit: string | null
   quantity: number
+  /** The quantity before a custodian-requested change, if any. */
+  previous_quantity: number | null
+  /** True when the quantity differs from the original (custodian changed it). */
+  quantity_changed: boolean
   quantity_returned: number
   quantity_damaged: number
   quantity_lost: number
@@ -317,6 +323,14 @@ export interface FuneralCaseEquipmentDispatch {
   dispatcher?: FuneralCaseEquipmentDispatcher | null
   dispatched_at: string | null
   returned_at: string | null
+  /** Custodian feedback when requesting changes. */
+  custodian_feedback: string | null
+  /** Employee (custodian) who reviewed the request. */
+  reviewed_by?: string | null
+  /** Employee (custodian) who reviewed the request, when the relation is loaded. */
+  reviewer?: FuneralCaseEquipmentDispatcher | null
+  /** When the custodian reviewed the request. */
+  reviewed_at: string | null
   returns?: FuneralCaseEquipmentReturn[]
   /** Audit trail of every dispatch event (who, when, how many). */
   dispatch_histories?: DispatchHistory[]
@@ -340,6 +354,17 @@ export interface DispatchEquipmentPayload {
   /** Employee (driver or rider) who will physically deliver the equipment. */
   dispatched_by: string
   items: { item_detail_id: string; quantity: number }[]
+}
+
+export interface ReviewEquipmentPayload {
+  /** "approve" or "changes". */
+  action: "approve" | "changes"
+  /** Required when action is "changes". */
+  feedback: string | null
+  /** Employee (driver or rider) who will deliver all items for this case. */
+  dispatched_by: string | null
+  /** Optional quantity overrides when requesting changes. */
+  items?: { item_detail_id: string; quantity: number }[]
 }
 
 export interface ReturnEquipmentPayload {
@@ -542,6 +567,35 @@ export interface DamageLossPagination extends Pagination {
     damaged: number
     lost: number
   }
+}
+
+/** A dispatch request whose quantity the custodian changed during review. */
+export interface DispatchChangeEntry {
+  id: string
+  item_name: string | null
+  description: string | null
+  item_number: string | null
+  unit: string | null
+  previous_quantity: number
+  quantity: number
+  status: EquipmentDispatchStatus
+  reviewed_by: string | null
+  reviewed_at: string | null
+  custodian_feedback: string | null
+}
+
+/** A funeral case with all its modified dispatch requests. */
+export interface DispatchChangeCase {
+  funeral_case_id: string
+  case_number: string | null
+  deceased_name: string | null
+  latest_reviewed_at: string | null
+  dispatch_count: number
+  dispatches: DispatchChangeEntry[]
+}
+
+export interface DispatchChangePagination extends Pagination {
+  data: DispatchChangeCase[]
 }
 
 // Additional Expenses

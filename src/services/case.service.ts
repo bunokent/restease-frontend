@@ -9,11 +9,13 @@ import type {
   FixedItemDetail,
   DispatchEquipmentPayload,
   DelivererOption,
+  ReviewEquipmentPayload,
   ReturnEquipmentPayload,
   UpdateDeceasedProfilePayload,
   UpdateInternmentPayload,
   WakeSchedulePagination,
   DamageLossPagination,
+  DispatchChangePagination,
   IntermentAssignment,
   AssignIntermentPayload,
   CompleteIntermentPayload,
@@ -44,6 +46,56 @@ export const fetchCases = async (params: string) => {
     if (response.status === 200) {
       return response.data.data
     }
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+/** Fetch pending equipment dispatch requests for a case (property custodian queue). */
+export const fetchPendingEquipmentRequests = async (
+  caseId: string
+): Promise<FuneralCaseEquipmentDispatch[]> => {
+  try {
+    const response = await api.get(`/api/case/${caseId}/equipment/pending`)
+    return response.data.data.dispatches
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+/** Fetch all pending equipment dispatch requests grouped by case (custodian queue). */
+export const fetchAllPendingEquipmentRequests = async (): Promise<{
+  cases: Array<{
+    funeral_case_id: string
+    case_number: string | null
+    deceased_name: string | null
+    created_at: string | null
+    dispatches: FuneralCaseEquipmentDispatch[]
+  }>
+}> => {
+  try {
+    const response = await api.get(`/api/case/equipment/pending/all`)
+    return response.data.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+/** Review all pending dispatch requests for a case — approve or request changes. */
+export const reviewPendingCaseRequests = async (
+  caseId: string,
+  payload: ReviewEquipmentPayload
+): Promise<{
+  funeral_case_id: string
+  case_number: string | null
+  action: string
+  reviewed_dispatches: number
+}> => {
+  try {
+    const response = await api.post(`/api/case/${caseId}/equipment/pending/review`,
+      payload
+    )
+    return response.data.data
   } catch (error) {
     throw error as AxiosError
   }
@@ -273,6 +325,18 @@ export const fetchDamageLossReport = async (
   }
 }
 
+/** Admin-only report of dispatch requests whose quantities were changed. */
+export const fetchDispatchChanges = async (
+  params = ""
+): Promise<DispatchChangePagination> => {
+  try {
+    const response = await api.get(`/api/case/equipment/dispatch-changes${params}`)
+    return response.data.data
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
 /**
  *  =============== INTERMENT ASSIGNMENT — REFERENCE DATA =======================
  */
@@ -414,6 +478,33 @@ export const createAdditionalExpense = async (
   }
 }
 
+export const updateAdditionalExpense = async (
+  caseId: string,
+  expenseId: string,
+  payload: UpdateAdditionalExpenseRequest
+): Promise<AdditionalExpense> => {
+  try {
+    const response = await api.patch(
+      `/api/case/${caseId}/additional-expenses/${expenseId}`,
+      payload
+    )
+    return response.data.data.additional_expense
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
+export const deleteAdditionalExpense = async (
+  caseId: string,
+  expenseId: string
+): Promise<void> => {
+  try {
+    await api.delete(`/api/case/${caseId}/additional-expenses/${expenseId}`)
+  } catch (error) {
+    throw error as AxiosError
+  }
+}
+
 /**
  *  =============== INTERMENT ASSIGNMENT =======================
  */
@@ -465,21 +556,6 @@ export const pickUpInterment = async (
       `/api/driver/interment-assignments/${id}/pick-up`
     )
     return response.data.data
-  } catch (error) {
-    throw error as AxiosError
-  }
-}
-export const updateAdditionalExpense = async (
-  caseId: string,
-  expenseId: string,
-  payload: UpdateAdditionalExpenseRequest
-): Promise<AdditionalExpense> => {
-  try {
-    const response = await api.patch(
-      `/api/case/${caseId}/additional-expenses/${expenseId}`,
-      payload
-    )
-    return response.data.data.additional_expense
   } catch (error) {
     throw error as AxiosError
   }
@@ -582,17 +658,6 @@ export const reassignInterment = async (
       payload
     )
     return response.data.data
-  } catch (error) {
-    throw error as AxiosError
-  }
-}
-
-export const deleteAdditionalExpense = async (
-  caseId: string,
-  expenseId: string
-): Promise<void> => {
-  try {
-    await api.delete(`/api/case/${caseId}/additional-expenses/${expenseId}`)
   } catch (error) {
     throw error as AxiosError
   }

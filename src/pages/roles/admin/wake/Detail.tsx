@@ -232,6 +232,7 @@ const WakeScheduleDetail = () => {
     }
   }, [id])
 
+
   React.useEffect(() => {
     void load()
   }, [load])
@@ -912,7 +913,7 @@ const WakeScheduleDetail = () => {
                 </span>
               ) : (
                 <Link
-                  to="/admin/damage-loss"
+                  to="/admin/dispatch-requests?tab=damage-loss"
                   className="hidden text-xs font-medium text-primary underline-offset-4 hover:underline sm:inline"
                 >
                   View damage &amp; loss report

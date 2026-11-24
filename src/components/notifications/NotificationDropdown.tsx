@@ -16,6 +16,7 @@ import {
   RotateCcw,
   Percent,
   PackageX,
+  Truck,
 } from "lucide-react"
 import { Badge } from "@/components/ui/badge"
 import {
@@ -54,6 +55,7 @@ const ICONS: Record<string, React.ReactNode> = {
   request_item_declined: <XCircle className="h-4 w-4" />,
   request_item_changed: <Info className="h-4 w-4" />,
   inventory_stock_alert: <PackageX className="h-4 w-4" />,
+  equipment_dispatch_requested: <Truck className="h-4 w-4" />,
 }
 
 const COLORS: Record<string, string> = {
@@ -81,6 +83,7 @@ const COLORS: Record<string, string> = {
   request_item_declined: "bg-red-500/10 text-red-500",
   request_item_changed: "bg-amber-500/10 text-amber-500",
   inventory_stock_alert: "bg-amber-500/10 text-amber-600",
+  equipment_dispatch_requested: "bg-blue-500/10 text-blue-500",
 }
 
 function formatTimeAgo(iso: string) {
