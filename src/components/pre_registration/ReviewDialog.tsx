@@ -1,6 +1,7 @@
 import { useState } from "react"
 import {
     AlertCircle,
+    Ban,
     CalendarClock,
     CheckCircle2,
     Loader2,
@@ -202,7 +203,9 @@ export default function ReviewDialog({
                                         preRegistration.status === "approved" &&
                                             "border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-300",
                                         preRegistration.status === "rejected" &&
-                                            "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300"
+                                            "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300",
+                                        preRegistration.status === "cancelled" &&
+                                            "border-zinc-200 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800/50 dark:text-zinc-200"
                                     )}
                                 >
                                     {preRegistration.status}
@@ -214,7 +217,9 @@ export default function ReviewDialog({
                                 ? preRegistration?.applicant_type === "visitor"
                                     ? "Approving creates the client record, portal account (when an email was supplied), package and initial payment."
                                     : "Approving adds the package to the client's account and records its initial payment."
-                                : "Submitted request and its review outcome. This decision is final."}
+                                : preRegistration?.status === "cancelled"
+                                    ? "The client cancelled this pre-order before it was reviewed."
+                                    : "Submitted request and its review outcome. This decision is final."}
                         </DialogDescription>
                     </DialogHeader>
 
@@ -452,16 +457,32 @@ export default function ReviewDialog({
                                         )}
                                     </>
                                 ) : (
-                                    <Section icon={CalendarClock} title="Review outcome">
-                                        <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
-                                            <Field label="Reviewed at" value={preRegistration.reviewed_at} />
-                                            <Field label="Remarks" value={preRegistration.remarks} />
-                                            <Field
-                                                label="Rejection reason"
-                                                value={preRegistration.rejection_reason}
-                                            />
-                                        </div>
-                                    </Section>
+                                    <>
+                                        {preRegistration.status === "cancelled" && (
+                                            <Section icon={Ban} title="Client cancellation">
+                                                <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                                                    <Field
+                                                        label="Cancelled at"
+                                                        value={preRegistration.cancelled_at}
+                                                    />
+                                                    <Field
+                                                        label="Reason"
+                                                        value={preRegistration.cancellation_reason}
+                                                    />
+                                                </div>
+                                            </Section>
+                                        )}
+                                        <Section icon={CalendarClock} title="Review outcome">
+                                            <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+                                                <Field label="Reviewed at" value={preRegistration.reviewed_at} />
+                                                <Field label="Remarks" value={preRegistration.remarks} />
+                                                <Field
+                                                    label="Rejection reason"
+                                                    value={preRegistration.rejection_reason}
+                                                />
+                                            </div>
+                                        </Section>
+                                    </>
                                 )}
                             </>
                         )}

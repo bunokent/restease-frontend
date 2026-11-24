@@ -3,6 +3,7 @@ import type { AxiosError } from "axios"
 import type {
     ApplicantType,
     ApprovePreRegistrationRequest,
+    CancelPreOrderRequest,
     CreatePreRegistrationRequest,
     PreOrderRequest,
     PreRegistration,
@@ -36,6 +37,13 @@ export const fetchMyPreRegistrations = async (): Promise<PreRegistration[]> => {
         throw error as AxiosError
     }
 }
+
+/** Authenticated client: cancel a pending pre-order with a reason. */
+export const cancelClientPreOrder = async (
+    id: string,
+    data: CancelPreOrderRequest
+): Promise<PreRegistration> =>
+    submit(`/api/pre-registrations/${id}/cancel`, data)
 
 /** Admin/frontdesk review queue. Omit applicantType for the combined queue. */
 export const fetchPreRegistrations = async (

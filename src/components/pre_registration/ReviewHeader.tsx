@@ -1,4 +1,5 @@
 import {
+    Ban,
     CheckCircle2,
     ClipboardList,
     Clock3,
@@ -46,7 +47,10 @@ export default function ReviewHeader({
     const copy = QUEUE_COPY[applicantType]
     const QueueIcon = applicantType === "client" ? ShoppingCart : ClipboardList
     const total =
-        (counts?.pending ?? 0) + (counts?.approved ?? 0) + (counts?.rejected ?? 0)
+        (counts?.pending ?? 0) +
+        (counts?.approved ?? 0) +
+        (counts?.rejected ?? 0) +
+        (counts?.cancelled ?? 0)
 
     return (
         <div className="relative mb-4 overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 via-background to-background p-6 sm:p-8">
@@ -107,6 +111,7 @@ export default function ReviewHeader({
                             <SelectItem value="pending">Pending</SelectItem>
                             <SelectItem value="approved">Approved</SelectItem>
                             <SelectItem value="rejected">Rejected</SelectItem>
+                            <SelectItem value="cancelled">Cancelled</SelectItem>
                             <SelectItem value="all">All statuses</SelectItem>
                         </SelectContent>
                     </Select>
@@ -124,7 +129,7 @@ export default function ReviewHeader({
             </div>
 
             {counts && (
-                <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4">
+                <div className="relative mt-8 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-3 lg:grid-cols-5">
                     <Stat label="Total" value={total} icon={ClipboardList} />
                     <Stat
                         label="Pending"
@@ -146,6 +151,13 @@ export default function ReviewHeader({
                         icon={XCircle}
                         valueClassName="text-red-600 dark:text-red-500"
                         dot="bg-red-500"
+                    />
+                    <Stat
+                        label="Cancelled"
+                        value={counts.cancelled}
+                        icon={Ban}
+                        valueClassName="text-zinc-600 dark:text-zinc-300"
+                        dot="bg-zinc-500"
                     />
                 </div>
             )}
