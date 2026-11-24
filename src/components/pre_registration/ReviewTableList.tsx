@@ -1,4 +1,4 @@
-import { ClipboardCheck, Clock3, Eye, Loader2, RefreshCw, Search, XCircle } from "lucide-react"
+import { Ban, ClipboardCheck, Clock3, Eye, Loader2, RefreshCw, Search, XCircle } from "lucide-react"
 import type { LucideIcon } from "lucide-react"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar"
 import { Badge } from "@/components/ui/badge"
@@ -48,6 +48,10 @@ const STATUS_STYLES: Record<
     rejected: {
         className: "border-red-200 bg-red-50 text-red-700 dark:border-red-900 dark:bg-red-950/40 dark:text-red-300",
         icon: XCircle,
+    },
+    cancelled: {
+        className: "border-zinc-200 bg-zinc-100 text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800/50 dark:text-zinc-200",
+        icon: Ban,
     },
 }
 
@@ -220,6 +224,14 @@ export default function ReviewTableList({
                                                     <p className="max-w-[200px] truncate text-xs text-muted-foreground">
                                                         {item.email || item.contact_number || "—"}
                                                     </p>
+                                                    {item.status === "cancelled" && item.cancellation_reason && (
+                                                        <p
+                                                            className="max-w-[200px] truncate text-xs text-muted-foreground"
+                                                            title={item.cancellation_reason}
+                                                        >
+                                                            Cancelled: {item.cancellation_reason}
+                                                        </p>
+                                                    )}
                                                 </div>
                                             </div>
                                         </TableCell>

@@ -43,7 +43,7 @@ export const QUEUE_COPY: Record<ApplicantType, QueueCopy> = {
     eyebrow: "Review Queue",
     title: "Pre-orders",
     description:
-      "Review package pre-orders submitted by existing clients, record the initial payment, and approve or reject each request.",
+      "Review package pre-orders submitted by existing clients, record the initial payment, approve or reject each request, and see client cancellations.",
     searchLabel: "Search pre-orders",
     searchPlaceholder: "Search client or package…",
     refreshLabel: "Refresh pre-orders",

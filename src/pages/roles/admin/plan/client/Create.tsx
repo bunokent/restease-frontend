@@ -40,11 +40,14 @@ import {
   CheckCircle2,
   AlertCircle,
   Package,
+  Percent,
+  Gift,
 } from "lucide-react"
 import { createClient, fetchServicePackages } from "@/services/plan.service"
 import type { CreateClientRequest, ServicePackage } from "@/types/plan.type"
 import { useAuth } from "@/contexts/AuthContext.tsx"
 import { CasketPreview } from "@/components/plan/CasketPreview"
+import { formatPeso, toNumber } from "@/lib/money"
 
 interface BeneficiaryInput {
   name: string
@@ -295,17 +298,34 @@ const Create = () => {
     }))
   }
 
-  // Full amount for one-time plans, otherwise the first monthly installment.
+  // ---- Package pricing (mirrors ServicePackage::effectivePrice on the API) ----
+  // All prices are coerced through toNumber because the API may send either a
+  // number or a formatted money string.
+  const packagePrice = toNumber(selectedPackage?.price)
+  const basePrice = toNumber(selectedPackage?.base_price)
+  const packageDiscount = toNumber(selectedPackage?.discount)
+  const oneTimeDiscount = toNumber(selectedPackage?.one_time_payment_discount)
+  const isOneTimePayment = formData.payment_frequency === "one_time_payment"
+  // The backend applies the special discount whenever the customer pays in
+  // full and the package has one, so the amount charged matches what we show.
+  const hasOneTimeDiscount = isOneTimePayment && oneTimeDiscount > 0
+  const discountedPrice = hasOneTimeDiscount
+    ? Math.round(packagePrice * (1 - oneTimeDiscount / 100) * 100) / 100
+    : packagePrice
+  const oneTimeSavings = hasOneTimeDiscount
+    ? Math.round((packagePrice - discountedPrice) * 100) / 100
+    : 0
+  const inclusions = selectedPackage?.inclusions ?? []
+
+  // Full amount for one-time plans (after the discount), otherwise the first
+  // monthly installment of the regular package price.
   const initialPaymentAmount = useMemo(() => {
-    // Coerce price to a finite number; guard against NaN/undefined so the
-    // displayed initial payment never renders as "NaN".
-    const price = Number(selectedPackage?.price) || 0
-    if (formData.payment_frequency === "one_time_payment") {
-      return Math.round(price * 100) / 100
+    if (isOneTimePayment) {
+      return discountedPrice
     }
     const months = (formData.installment_term ?? 1) * 12
-    return Math.round((price / Math.max(1, months)) * 100) / 100
-  }, [selectedPackage, formData.payment_frequency, formData.installment_term])
+    return Math.round((packagePrice / Math.max(1, months)) * 100) / 100
+  }, [discountedPrice, packagePrice, isOneTimePayment, formData.installment_term])
 
   // ---- Beneficiary handlers (single) ----
   const handleBeneficiaryChange = (
@@ -927,6 +947,100 @@ const Create = () => {
 
             </div>
 
+            {/* Selected package summary: pricing, discounts and inclusions */}
+            {selectedPackage && (
+              <div className="space-y-3 rounded-lg border bg-muted/30 p-4">
+                <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
+                  <div>
+                    <p className="text-[11px] font-medium tracking-wide text-muted-foreground uppercase">
+                      Package Price
+                    </p>
+                    <div className="flex flex-wrap items-baseline gap-2">
+                      <p className="text-xl font-semibold tabular-nums text-foreground">
+                        {formatPeso(packagePrice)}
+                      </p>
+                      {basePrice > 0 && basePrice !== packagePrice && (
+                        <span className="text-xs text-muted-foreground line-through">
+                          {formatPeso(basePrice)}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <div className="text-right text-xs text-muted-foreground">
+                    {basePrice > 0 && packageDiscount > 0 && (
+                      <p>
+                        Base price {formatPeso(basePrice)} · Package discount{" "}
+                        {packageDiscount}%
+                      </p>
+                    )}
+                    {selectedPackage.includes_cremation && (
+                      <p className="mt-0.5">Cremation included</p>
+                    )}
+                  </div>
+                </div>
+
+                {hasOneTimeDiscount && (
+                  <div className="rounded-lg border border-emerald-500/30 bg-emerald-50/70 p-3 dark:bg-emerald-950/20">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="flex items-start gap-2">
+                        <Percent className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        <div>
+                          <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                            One-Time Payment Special — {oneTimeDiscount}% off
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-muted-foreground">
+                            Pay in full and save {formatPeso(oneTimeSavings)} on
+                            this package.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <p className="text-[11px] text-muted-foreground">
+                          Amount to pay
+                        </p>
+                        <p className="text-lg font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
+                          {formatPeso(discountedPrice)}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <h4 className="mb-2 flex items-center gap-2 text-xs font-semibold text-foreground">
+                    <Gift className="h-3.5 w-3.5 text-primary" />
+                    Inclusions ({inclusions.length})
+                  </h4>
+                  {inclusions.length > 0 ? (
+                    <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                      {inclusions.map((inclusion) => (
+                        <li
+                          key={inclusion.id}
+                          className="flex items-start gap-2 rounded-md border bg-card px-2.5 py-2"
+                        >
+                          <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-500" />
+                          <div className="min-w-0">
+                            <p className="text-xs font-medium text-card-foreground">
+                              {inclusion.name}
+                            </p>
+                            {inclusion.description && (
+                              <p className="mt-0.5 text-[11px] leading-relaxed text-muted-foreground">
+                                {inclusion.description}
+                              </p>
+                            )}
+                          </div>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <p className="text-[11px] text-muted-foreground">
+                      No inclusions listed for this package.
+                    </p>
+                  )}
+                </div>
+              </div>
+            )}
+
             {/* Initial payment — collected on enrollment */}
             <div className="space-y-3 rounded-lg border bg-muted/30 p-4">
               <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
@@ -942,10 +1056,7 @@ const Create = () => {
                   </p>
                 </div>
                 <p className="shrink-0 text-lg font-semibold tabular-nums">
-                  ₱{initialPaymentAmount.toLocaleString(undefined, {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })}
+                  {formatPeso(initialPaymentAmount, 2)}
                 </p>
               </div>
 
@@ -1228,17 +1339,18 @@ const Create = () => {
           <AlertDialogHeader>
             <AlertDialogTitle>Confirm Initial Payment</AlertDialogTitle>
             <AlertDialogDescription>
-              You are about to enroll this client with an initial payment of{' '}
+              You are about to enroll this client with an initial payment of{" "}
               <span className="font-semibold tabular-nums">
-                ₱{initialPaymentAmount.toLocaleString(undefined, {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}
+                {formatPeso(initialPaymentAmount, 2)}
               </span>{" "}
-              ({formData.payment_frequency === "one_time_payment"
-                ? "full payment"
-                : "one month — no downpayment"}). The payment start date will be
-              set to today.
+              ({isOneTimePayment ? "full payment" : "one month — no downpayment"}).
+              The payment start date will be set to today.
+              {hasOneTimeDiscount && (
+                <span className="mt-2 block text-emerald-700 dark:text-emerald-300">
+                  A {oneTimeDiscount}% one-time payment discount was applied
+                  (saved {formatPeso(oneTimeSavings, 2)}).
+                </span>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="gap-2">

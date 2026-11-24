@@ -8,7 +8,7 @@ import type {
 
 export type { PaymentFrequency }
 
-export type PreRegistrationStatus = "pending" | "approved" | "rejected"
+export type PreRegistrationStatus = "pending" | "approved" | "rejected" | "cancelled"
 export type ApplicantType = "visitor" | "client"
 
 export interface PreRegistrationBeneficiary {
@@ -29,7 +29,9 @@ export interface PreRegistration {
     status: PreRegistrationStatus
     remarks: string | null
     rejection_reason: string | null
+    cancellation_reason: string | null
     reviewed_at: string | null
+    cancelled_at: string | null
     created_at: string
 
     // Visitor details (null for client pre-orders)
@@ -115,10 +117,15 @@ export interface RejectPreRegistrationRequest {
     rejection_reason: string
 }
 
+export interface CancelPreOrderRequest {
+    cancellation_reason: string
+}
+
 export interface PreRegistrationCounts {
     pending: number
     approved: number
     rejected: number
+    cancelled: number
 }
 
 export type PreRegistrationListResponse = ApiResponse<{
