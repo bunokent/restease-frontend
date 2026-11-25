@@ -308,6 +308,8 @@ export interface FuneralCaseEquipmentDispatch {
   item_number: string | null
   unit: string | null
   quantity: number
+  /** Available stock for this item (helps the custodian decide quantities). */
+  stock: number
   /** The quantity before a custodian-requested change, if any. */
   previous_quantity: number | null
   /** True when the quantity differs from the original (custodian changed it). */
@@ -321,6 +323,8 @@ export interface FuneralCaseEquipmentDispatch {
   status: EquipmentDispatchStatus
   status_label: string
   dispatcher?: FuneralCaseEquipmentDispatcher | null
+  /** When the request was created (pending rows have no dispatched_at). */
+  created_at: string | null
   dispatched_at: string | null
   returned_at: string | null
   /** Custodian feedback when requesting changes. */
@@ -569,28 +573,43 @@ export interface DamageLossPagination extends Pagination {
   }
 }
 
-/** A dispatch request whose quantity the custodian changed during review. */
+/** A single dispatch request as seen by the admin. */
 export interface DispatchChangeEntry {
   id: string
   item_name: string | null
   description: string | null
   item_number: string | null
   unit: string | null
-  previous_quantity: number
+  /** Original requested quantity; null when the custodian never changed it. */
+  previous_quantity: number | null
   quantity: number
+  /** True when the custodian adjusted (or removed) this item. */
+  changed: boolean
   status: EquipmentDispatchStatus
+  quantity_damaged: number
+  quantity_lost: number
+  dispatcher_name: string | null
   reviewed_by: string | null
   reviewed_at: string | null
   custodian_feedback: string | null
 }
 
-/** A funeral case with all its modified dispatch requests. */
+export type DispatchReviewOutcome = "pending" | "changes_requested" | "approved"
+
+/** A funeral case with every dispatch request and its review summary. */
 export interface DispatchChangeCase {
   funeral_case_id: string
   case_number: string | null
   deceased_name: string | null
-  latest_reviewed_at: string | null
+  review_outcome: DispatchReviewOutcome
+  dispatch_status: EquipmentDispatchStatus
   dispatch_count: number
+  changed_count: number
+  /** Total damaged + lost units across this case's dispatches. */
+  damage_loss_count: number
+  latest_reviewed_at: string | null
+  reviewer_name: string | null
+  deliverer_name: string | null
   dispatches: DispatchChangeEntry[]
 }
 

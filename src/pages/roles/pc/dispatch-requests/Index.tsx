@@ -76,40 +76,44 @@ const formatDateTime = (value?: string | null) => {
   })
 }
 
+/** One consistent label for both the dropdown option and the selected value. */
+const formatDeliverer = (d: DelivererOption): string =>
+  d.role ? `${d.name} (${d.role})` : d.name
+
 const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
   pending: {
     label: "Pending Review",
     className: cn(
-      "bg-yellow-100 text-yellow-800 border-yellow-200",
-      "dark:bg-yellow-900/20 dark:text-yellow-400 dark:border-yellow-800/30"
+      "border-yellow-200 bg-yellow-100 text-yellow-800",
+      "dark:border-yellow-800/30 dark:bg-yellow-900/20 dark:text-yellow-400"
     ),
   },
   dispatched: {
     label: "Dispatched",
     className: cn(
-      "bg-blue-500/10 text-blue-700 border-blue-200",
-      "dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-800/30"
+      "border-blue-200 bg-blue-500/10 text-blue-700",
+      "dark:border-blue-800/30 dark:bg-blue-900/20 dark:text-blue-400"
     ),
   },
   partially_returned: {
     label: "Partially Returned",
     className: cn(
-      "bg-amber-500/10 text-amber-700 border-amber-200",
-      "dark:bg-amber-900/20 dark:text-amber-400 dark:border-amber-800/30"
+      "border-amber-200 bg-amber-500/10 text-amber-700",
+      "dark:border-amber-800/30 dark:bg-amber-900/20 dark:text-amber-400"
     ),
   },
   cancelled: {
     label: "Cancelled",
     className: cn(
-      "bg-slate-100 text-slate-700 border-slate-200",
-      "dark:bg-slate-900/20 dark:text-slate-400 dark:border-slate-800/30"
+      "border-slate-200 bg-slate-100 text-slate-700",
+      "dark:border-slate-800/30 dark:bg-slate-900/20 dark:text-slate-400"
     ),
   },
   returned: {
     label: "Returned",
     className: cn(
-      "bg-emerald-500/10 text-emerald-700 border-emerald-200",
-      "dark:bg-emerald-900/20 dark:text-emerald-400 dark:border-emerald-800/30"
+      "border-emerald-200 bg-emerald-500/10 text-emerald-700",
+      "dark:border-emerald-800/30 dark:bg-emerald-900/20 dark:text-emerald-400"
     ),
   },
 }
@@ -138,20 +142,19 @@ const StatusBadge = ({ status }: { status: string }) => {
   )
 }
 
-const QuantityDelta = ({ d }: { d: FuneralCaseEquipmentDispatch }) => {
-  if (!d.quantity_changed || d.previous_quantity == null) {
-    return <span className="font-medium">{d.quantity}</span>
-  }
-  return (
-    <span className="inline-flex items-center gap-1">
-      <span className="text-muted-foreground line-through">
-        {d.previous_quantity}
-      </span>
-      <ChevronRight className="h-3 w-3 text-muted-foreground" />
-      <span className="font-medium text-amber-600 dark:text-amber-400">{d.quantity}</span>
-    </span>
-  )
-}
+/** Whether this case already has custodian feedback/quantity adjustments. */
+const ReviewStateBadge = ({ sent }: { sent: boolean }) => (
+  <span
+    className={cn(
+      "inline-flex items-center rounded-full border px-2 py-0.5 text-[10px] font-medium whitespace-nowrap",
+      sent
+        ? "border-amber-200 bg-amber-500/10 text-amber-700 dark:border-amber-800/30 dark:bg-amber-900/20 dark:text-amber-400"
+        : "border-yellow-200 bg-yellow-500/10 text-yellow-700 dark:border-yellow-800/30 dark:bg-yellow-900/20 dark:text-yellow-400"
+    )}
+  >
+    {sent ? "Changes sent" : "Awaiting review"}
+  </span>
+)
 
 /* ---------- page ---------- */
 
@@ -278,6 +281,11 @@ const DispatchRequestsIndex = () => {
       .filter(({ quantity }) => Number.isFinite(quantity) && quantity >= 0)
   }, [quantityOverrides, selectedCase])
 
+  const selectedDeliverer = useMemo(
+    () => deliverers.find((d) => d.id === selectedDelivererId) ?? null,
+    [deliverers, selectedDelivererId]
+  )
+
   const handleReview = async () => {
     if (!selectedCase) return
     setReviewSubmitting(true)
@@ -291,11 +299,32 @@ const DispatchRequestsIndex = () => {
           : {}),
       }
       await reviewPendingCaseRequests(selectedCase.funeral_case_id, payload)
-      toast.success(
-        reviewAction === "approve"
-          ? "All dispatch requests approved."
-          : "Changes requested for all items."
-      )
+
+      if (reviewAction === "approve") {
+        const outOfStockItems = selectedCase.dispatches.filter((d) => {
+          const stock = d.stock ?? 0
+          const overrideRaw = quantityOverrides[d.item_detail_id] ?? ""
+          const overrideNum = overrideRaw === "" ? null : Number(overrideRaw)
+          const effectiveQty =
+            overrideNum !== null && Number.isFinite(overrideNum)
+              ? overrideNum
+              : d.quantity
+          return stock > 0 && effectiveQty > stock
+        })
+
+        if (outOfStockItems.length > 0) {
+          const itemNames = outOfStockItems
+            .map((d) => d.item_name ?? d.item_detail_id)
+            .join(", ")
+          toast.warning(
+            `Insufficient stock for: ${itemNames}. Dispatched quantity exceeds available stock.`
+          )
+        } else {
+          toast.success("All dispatch requests approved.")
+        }
+      } else {
+        toast.success("Changes requested for all items.")
+      }
       closeReview()
       await loadCases({ silent: true })
     } catch (error) {
@@ -331,20 +360,23 @@ const DispatchRequestsIndex = () => {
   return (
     <div className="container mx-auto p-6">
       {/* Hero */}
-      <div className="relative overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 via-background to-background p-6 sm:p-8">
+      <div className="relative mb-6 overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 via-background to-background p-6 sm:p-8">
         <div
           aria-hidden
           className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-primary opacity-20 blur-3xl"
         />
+
         <div className="relative flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
           <div className="space-y-3">
-            <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
-              Equipment Dispatch Requests
-            </p>
-            <h1 className="flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-4xl">
-              <Truck className="h-7 w-7 text-primary sm:h-8 sm:w-8" />
-              Dispatch Requests
-            </h1>
+            <div>
+              <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
+                Equipment Dispatch Requests
+              </p>
+              <h1 className="mt-1 flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+                <Truck className="h-7 w-7 text-primary sm:h-8 sm:w-8" />
+                Dispatch Requests
+              </h1>
+            </div>
             <p className="max-w-xl text-sm text-muted-foreground">
               Review pending wake equipment dispatch requests grouped by funeral
               case. Approve or request changes for all items in a case at once,
@@ -428,10 +460,11 @@ const DispatchRequestsIndex = () => {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead>Case No.</TableHead>
-                      <TableHead>Deceased</TableHead>
+                      <TableHead>Case / Deceased</TableHead>
+                      <TableHead>Review state</TableHead>
                       <TableHead className="text-right">Items</TableHead>
-                      <TableHead className="text-right">Created</TableHead>
+                      <TableHead className="text-right">Changed</TableHead>
+                      <TableHead>Requested</TableHead>
                       <TableHead className="text-right">Action</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -440,6 +473,15 @@ const DispatchRequestsIndex = () => {
                       const changedCount = c.dispatches.filter(
                         (d) => d.quantity_changed
                       ).length
+                      const hasFeedback = c.dispatches.some(
+                        (d) => !!d.custodian_feedback
+                      )
+                      const totalUnits = c.dispatches.reduce(
+                        (sum, d) => sum + (d.quantity || 0),
+                        0
+                      )
+                      const requestedAt =
+                        c.dispatches[0]?.created_at ?? c.created_at
                       return (
                         <TableRow
                           key={c.funeral_case_id}
@@ -455,22 +497,38 @@ const DispatchRequestsIndex = () => {
                             }
                           }}
                         >
-                          <TableCell className="font-medium whitespace-nowrap">
-                            {c.case_number ?? "—"}
+                          <TableCell className="min-w-[160px] whitespace-nowrap">
+                            <p className="font-medium">
+                              {c.case_number ?? "—"}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                              {c.deceased_name ?? "—"}
+                            </p>
                           </TableCell>
-                          <TableCell className="text-muted-foreground">
-                            {c.deceased_name ?? "—"}
+                          <TableCell>
+                            <ReviewStateBadge
+                              sent={hasFeedback || changedCount > 0}
+                            />
                           </TableCell>
-                          <TableCell className="text-right text-muted-foreground">
-                            {c.dispatches.length}
-                            {changedCount > 0 && (
-                              <span className="ml-1 text-[10px] text-amber-600">
-                                ({changedCount} changed)
+                          <TableCell className="text-right whitespace-nowrap">
+                            <span className="font-medium">
+                              {c.dispatches.length}
+                            </span>{" "}
+                            <span className="text-xs text-muted-foreground">
+                              items · {totalUnits} units
+                            </span>
+                          </TableCell>
+                          <TableCell className="text-right whitespace-nowrap">
+                            {changedCount > 0 ? (
+                              <span className="font-medium text-amber-600 dark:text-amber-400">
+                                {changedCount} of {c.dispatches.length}
                               </span>
+                            ) : (
+                              <span className="text-muted-foreground">—</span>
                             )}
                           </TableCell>
                           <TableCell className="whitespace-nowrap text-muted-foreground">
-                            {formatDateTime(c.created_at)}
+                            {formatDateTime(requestedAt)}
                           </TableCell>
                           <TableCell className="text-right">
                             <span className="inline-flex items-center gap-1 text-xs text-muted-foreground group-hover:text-foreground">
@@ -495,7 +553,7 @@ const DispatchRequestsIndex = () => {
           if (!open) closeReview()
         }}
       >
-        <DialogContent className="sm:max-w-[640px]">
+        <DialogContent className="sm:max-w-[720px]">
           <DialogHeader>
             <DialogTitle>Review Dispatch Requests</DialogTitle>
             <DialogDescription>
@@ -515,6 +573,7 @@ const DispatchRequestsIndex = () => {
               </p>
               <div className="max-h-64 space-y-2 overflow-y-auto pr-1">
                 {selectedCase?.dispatches.map((d) => {
+                  const stock = d.stock ?? 0
                   const overrideRaw = quantityOverrides[d.item_detail_id] ?? ""
                   const overrideNum =
                     overrideRaw === "" ? null : Number(overrideRaw)
@@ -527,17 +586,38 @@ const DispatchRequestsIndex = () => {
                       className="flex flex-col gap-2 border-b border-muted/20 py-2 last:border-0 sm:flex-row sm:items-center sm:justify-between"
                     >
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">
+                        <p className="truncate text-sm leading-none font-medium">
                           {d.item_name ?? "—"}
                         </p>
+                        {d.description && (
+                          <p className="max-w-[200px] truncate text-[10px] text-muted-foreground">
+                            {d.description}
+                          </p>
+                        )}
                         <p className="truncate text-xs text-muted-foreground">
                           {d.item_number ? `${d.item_number} · ` : ""}
-                          {d.unit ?? "unit"} × <QuantityDelta d={d} />
+                          {d.unit ?? "unit"} ×{" "}
+                          {d.quantity_changed && d.previous_quantity != null ? (
+                            <>
+                              <span className="text-muted-foreground line-through">
+                                {d.previous_quantity}
+                              </span>{" "}
+                              <ChevronRight className="h-3 w-3 text-muted-foreground" />
+                              <span className="font-medium text-amber-600 dark:text-amber-400">
+                                {d.quantity}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="font-medium">{d.quantity}</span>
+                          )}
                         </p>
                       </div>
 
                       {reviewAction === "changes" ? (
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center justify-end gap-2">
+                          <span className="shrink-0 text-xs text-muted-foreground">
+                            Stock: {stock}
+                          </span>
                           <Input
                             type="number"
                             min="0"
@@ -555,7 +635,7 @@ const DispatchRequestsIndex = () => {
                               })
                             }}
                             className={cn(
-                              "h-8 w-20 shrink-0",
+                              "h-8 w-20 shrink-0 text-right",
                               invalid &&
                                 "border-destructive focus-visible:ring-destructive"
                             )}
@@ -578,7 +658,12 @@ const DispatchRequestsIndex = () => {
                           </Button>
                         </div>
                       ) : (
-                        <StatusBadge status={d.status} />
+                        <div className="flex items-end gap-2">
+                          <StatusBadge status={d.status} />
+                          <span className="text-xs whitespace-nowrap text-muted-foreground">
+                            Stock: {stock}
+                          </span>
+                        </div>
                       )}
                     </div>
                   )
@@ -600,10 +685,12 @@ const DispatchRequestsIndex = () => {
                 .find((v) => !!v)
               return (
                 <div className="space-y-1 rounded border border-amber-200 bg-amber-50 p-3 dark:border-amber-900/30 dark:bg-amber-900/20">
-                  <p className="text-xs font-medium tracking-wider text-amber-800 dark:text-amber-400 uppercase">
+                  <p className="text-xs font-medium tracking-wider text-amber-800 uppercase dark:text-amber-400">
                     Custodian Feedback
                   </p>
-                  <p className="text-sm text-amber-700 dark:text-amber-300">{feedback}</p>
+                  <p className="text-sm text-amber-700 dark:text-amber-300">
+                    {feedback}
+                  </p>
                   {(reviewerName || reviewedAt) && (
                     <p className="text-xs text-amber-600 dark:text-amber-400">
                       {reviewerName && <>Reviewed by {reviewerName}</>}
@@ -674,21 +761,24 @@ const DispatchRequestsIndex = () => {
                   }
                 >
                   <SelectTrigger id="deliverer" className="w-full">
-                    <SelectValue
-                      placeholder={
-                        deliverersLoading
+                    <SelectValue>
+                      {selectedDeliverer
+                        ? formatDeliverer(selectedDeliverer)
+                        : deliverersLoading
                           ? "Loading delivery staff…"
                           : deliverers.length === 0
                             ? "No delivery staff available"
-                            : "Select a driver or rider"
-                      }
-                    />
+                            : "Select a driver or rider"}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
                     {deliverers.map((d) => (
-                      <SelectItem key={d.id} value={d.id}>
-                        {d.name}
-                        {d.role ? ` (${d.role})` : ""}
+                      <SelectItem
+                        key={d.id}
+                        value={d.id}
+                        label={formatDeliverer(d)}
+                      >
+                        {formatDeliverer(d)}
                       </SelectItem>
                     ))}
                   </SelectContent>

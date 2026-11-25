@@ -19,6 +19,7 @@ import {
   ChevronRight,
   Inbox,
   Loader2,
+  RefreshCw,
   Search,
   Truck,
   X,
@@ -27,6 +28,8 @@ import EmptyState from "@/components/EmptyState"
 import type {
   DamageLossPagination,
   DispatchChangePagination,
+  DispatchReviewOutcome,
+  EquipmentDispatchStatus,
 } from "@/types/case.type"
 import {
   fetchDamageLossReport,
@@ -35,11 +38,17 @@ import {
 import { extractApiError } from "@/lib/apiError"
 import { cn } from "@/lib/utils"
 
-const formatDateTime = (value?: string | null) => {
-  if (!value) return "—"
+/** Laravel returns "YYYY-MM-DD HH:mm:ss", which Safari won't parse as-is. */
+const parseDate = (value?: string | null): Date | null => {
+  if (!value) return null
+  const normalized = value.includes("T") ? value : value.replace(" ", "T")
+  const date = new Date(normalized)
+  return Number.isNaN(date.getTime()) ? null : date
+}
 
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return "—"
+const formatDateTime = (value?: string | null) => {
+  const date = parseDate(value)
+  if (!date) return "—"
 
   return `${date.toLocaleDateString("en-US", {
     month: "short",
@@ -49,6 +58,84 @@ const formatDateTime = (value?: string | null) => {
     hour: "numeric",
     minute: "2-digit",
   })}`
+}
+
+const OUTCOME_CONFIG: Record<
+  DispatchReviewOutcome,
+  { label: string; className: string }
+> = {
+  approved: {
+    label: "Approved",
+    className:
+      "border-emerald-200 bg-emerald-500/10 text-emerald-700 dark:border-emerald-800/30 dark:bg-emerald-900/20 dark:text-emerald-400",
+  },
+  changes_requested: {
+    label: "Changes requested",
+    className:
+      "border-amber-200 bg-amber-500/10 text-amber-700 dark:border-amber-800/30 dark:bg-amber-900/20 dark:text-amber-400",
+  },
+  pending: {
+    label: "Pending",
+    className:
+      "border-yellow-200 bg-yellow-500/10 text-yellow-700 dark:border-yellow-800/30 dark:bg-yellow-900/20 dark:text-yellow-400",
+  },
+}
+
+const STATUS_CONFIG: Record<string, { label: string; className: string }> = {
+  pending: {
+    label: "Pending",
+    className:
+      "border-yellow-200 bg-yellow-500/10 text-yellow-700 dark:border-yellow-800/30 dark:bg-yellow-900/20 dark:text-yellow-400",
+  },
+  dispatched: {
+    label: "Dispatched",
+    className:
+      "border-blue-200 bg-blue-500/10 text-blue-700 dark:border-blue-800/30 dark:bg-blue-900/20 dark:text-blue-400",
+  },
+  partially_returned: {
+    label: "Partially returned",
+    className:
+      "border-amber-200 bg-amber-500/10 text-amber-700 dark:border-amber-800/30 dark:bg-amber-900/20 dark:text-amber-400",
+  },
+  returned: {
+    label: "Returned",
+    className:
+      "border-emerald-200 bg-emerald-500/10 text-emerald-700 dark:border-emerald-800/30 dark:bg-emerald-900/20 dark:text-emerald-400",
+  },
+  cancelled: {
+    label: "Cancelled",
+    className:
+      "border-slate-200 bg-slate-500/10 text-slate-600 dark:border-slate-700 dark:bg-slate-800/40 dark:text-slate-400",
+  },
+}
+
+const OutcomeBadge = ({ outcome }: { outcome: DispatchReviewOutcome }) => {
+  const cfg = OUTCOME_CONFIG[outcome] ?? OUTCOME_CONFIG.pending
+  return (
+    <Badge variant="outline" className={cn("whitespace-nowrap", cfg.className)}>
+      {cfg.label}
+    </Badge>
+  )
+}
+
+const DispatchStatusBadge = ({
+  status,
+}: {
+  status: EquipmentDispatchStatus | string
+}) => {
+  const cfg = STATUS_CONFIG[status]
+  return (
+    <Badge
+      variant="outline"
+      className={cn(
+        "whitespace-nowrap",
+        cfg?.className ??
+          "border-border bg-muted text-muted-foreground dark:border-border"
+      )}
+    >
+      {cfg?.label ?? status}
+    </Badge>
+  )
 }
 
 const buildParams = (search: string, page: number) => {
@@ -255,27 +342,49 @@ const AdminDispatchRequests = () => {
   return (
     <div className="flex flex-col gap-6 p-6">
       {/* ---------- Header ---------- */}
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <Truck className="h-4 w-4" />
+      <div className="relative mb-6 overflow-hidden rounded-2xl border bg-gradient-to-br from-muted/60 via-background to-background p-6 sm:p-8">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -top-16 -right-16 h-48 w-48 rounded-full bg-primary opacity-20 blur-3xl"
+        />
+
+        <div className="relative flex flex-col gap-6 sm:flex-row sm:items-start sm:justify-between">
+          <div className="space-y-3">
+            <div>
+              <p className="text-xs font-medium tracking-[0.2em] text-muted-foreground uppercase">
+                Operations
+              </p>
+              <h1 className="mt-1 flex items-center gap-3 text-3xl font-semibold tracking-tight sm:text-4xl">
+                <Truck className="h-7 w-7 text-primary sm:h-8 sm:w-8" />
+                Dispatch Requests
+              </h1>
             </div>
-            <h1 className="text-xl font-semibold tracking-tight">
-              Dispatch Requests
-            </h1>
+            <p className="max-w-xl text-sm text-muted-foreground">
+              See what needs your attention at a glance — review outcomes,
+              custodian changes, damage and loss — grouped per funeral case.
+              Press a case to inspect every item request. Read-only.
+            </p>
           </div>
-          <p className="text-sm text-muted-foreground">
-            Review changes the custodian made to equipment dispatch requests,
-            grouped per funeral case. Press a case to view all modified dispatch
-            requests within it. Read-only.
-          </p>
+
+          <div className="flex shrink-0 items-center gap-2">
+            <Button
+              variant="outline"
+              size="icon"
+              onClick={() => void load()}
+              disabled={loading}
+              aria-label="Refresh dispatch requests"
+            >
+              <RefreshCw
+                className={cn("h-4 w-4", loading && "animate-spin")}
+              />
+            </Button>
+          </div>
         </div>
       </div>
 
       <Tabs value={tab} onValueChange={changeTab}>
         <TabsList>
-          <TabsTrigger value="changes">Dispatch Changes</TabsTrigger>
+          <TabsTrigger value="changes">Dispatch Requests</TabsTrigger>
           <TabsTrigger value="damage-loss">Damage &amp; Loss</TabsTrigger>
         </TabsList>
 
@@ -285,7 +394,7 @@ const AdminDispatchRequests = () => {
             <CardHeader className="gap-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <CardTitle className="text-base">
-                  Modified dispatch requests by case
+                  Dispatch requests by case
                 </CardTitle>
                 {searchForm}
               </div>
@@ -299,11 +408,11 @@ const AdminDispatchRequests = () => {
                 <div className="py-16">
                   <EmptyState
                     icon={Inbox}
-                    title="No dispatch changes"
+                    title="No dispatch requests"
                     description={
                       searchTerm
-                        ? `No dispatch changes match “${searchTerm}”.`
-                        : "The custodian has not changed or removed any dispatch quantities yet."
+                        ? `No dispatch requests match “${searchTerm}”.`
+                        : "No equipment has been requested for any funeral case yet."
                     }
                   />
                 </div>
@@ -313,10 +422,12 @@ const AdminDispatchRequests = () => {
                     <TableHeader>
                       <TableRow>
                         <TableHead className="w-8"> </TableHead>
+                        <TableHead>Case / Deceased</TableHead>
+                        <TableHead>Review outcome</TableHead>
+                        <TableHead className="text-right">Changed items</TableHead>
+                        <TableHead>Dispatch status</TableHead>
                         <TableHead>Reviewed</TableHead>
-                        <TableHead>Case No.</TableHead>
-                        <TableHead>Deceased</TableHead>
-                        <TableHead className="text-right">Items</TableHead>
+                        <TableHead>Driver / Rider</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -328,7 +439,7 @@ const AdminDispatchRequests = () => {
                             onClick={() => toggleCase(c.funeral_case_id)}
                             role="button"
                             tabIndex={0}
-                            aria-label={`View dispatch changes for case ${c.case_number ?? c.funeral_case_id}`}
+                            aria-label={`View dispatch requests for case ${c.case_number ?? c.funeral_case_id}`}
                             onKeyDown={(e) => {
                               if (e.key === "Enter" || e.key === " ") {
                                 e.preventDefault()
@@ -346,30 +457,68 @@ const AdminDispatchRequests = () => {
                                 )}
                               />
                             </TableCell>
-                            <TableCell className="whitespace-nowrap text-muted-foreground">
-                              {formatDateTime(c.latest_reviewed_at)}
-                            </TableCell>
-                            <TableCell className="font-medium">
+                            <TableCell className="min-w-[180px]">
                               <Link
                                 to={`/admin/wake-schedule/${c.funeral_case_id}`}
-                                className="text-primary hover:underline"
+                                className="font-medium text-primary hover:underline"
+                                onClick={(event) => event.stopPropagation()}
                               >
                                 {c.case_number ?? "—"}
                               </Link>
+                              <p className="text-xs text-muted-foreground">
+                                {c.deceased_name ?? "—"}
+                              </p>
                             </TableCell>
-                            <TableCell className="text-muted-foreground">
-                              {c.deceased_name ?? "—"}
+                            <TableCell>
+                              <OutcomeBadge outcome={c.review_outcome} />
                             </TableCell>
-                            <TableCell className="text-right text-muted-foreground">
-                              {c.dispatch_count}
+                            <TableCell className="text-right whitespace-nowrap">
+                              {c.changed_count > 0 ? (
+                                <span className="font-medium text-amber-600 dark:text-amber-400">
+                                  {c.changed_count} of {c.dispatch_count} changed
+                                </span>
+                              ) : (
+                                <span className="text-muted-foreground">
+                                  0 of {c.dispatch_count}
+                                </span>
+                              )}
+                            </TableCell>
+                            <TableCell>
+                              <DispatchStatusBadge status={c.dispatch_status} />
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap">
+                              <p className="text-muted-foreground">
+                                {formatDateTime(c.latest_reviewed_at)}
+                              </p>
+                              {c.reviewer_name && (
+                                <p className="text-xs text-muted-foreground">
+                                  by {c.reviewer_name}
+                                </p>
+                              )}
+                            </TableCell>
+                            <TableCell className="whitespace-nowrap text-muted-foreground">
+                              {c.deliverer_name ?? "—"}
                             </TableCell>
                           </TableRow>
 
                           {/* Expanded dispatch detail rows */}
                           {isExpanded(c.funeral_case_id) && (
                             <TableRow className="border-b border-muted/20 bg-muted/30">
-                              <TableCell colSpan={5}>
+                              <TableCell colSpan={7}>
                                 <div className="border-t border-muted/30 p-3">
+                                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                                    <p className="text-xs font-medium tracking-wider text-muted-foreground uppercase">
+                                      Items ({c.dispatches.length})
+                                    </p>
+                                    {c.changed_count > 0 && (
+                                      <Badge
+                                        variant="outline"
+                                        className="border-amber-200 bg-amber-500/10 text-amber-700 dark:border-amber-800/30 dark:bg-amber-900/20 dark:text-amber-400"
+                                      >
+                                        {c.changed_count} adjusted by custodian
+                                      </Badge>
+                                    )}
+                                  </div>
                                   <div className="overflow-x-auto">
                                     <Table>
                                       <TableHeader>
@@ -387,10 +536,10 @@ const AdminDispatchRequests = () => {
                                             Status
                                           </TableHead>
                                           <TableHead className="text-left">
-                                            Changed by
+                                            Reviewed by
                                           </TableHead>
                                           <TableHead className="text-left">
-                                            Reviewed
+                                            Driver / Rider
                                           </TableHead>
                                           <TableHead className="text-left">
                                             Feedback
@@ -399,68 +548,67 @@ const AdminDispatchRequests = () => {
                                       </TableHeader>
                                       <TableBody>
                                         {c.dispatches.map((d) => (
-                                          <TableRow
-                                            key={d.id}
-                                            className="text-sm"
-                                          >
-                                            <TableCell className="font-medium">
-                                              <p>{d.item_name ?? "Item"}</p>
-                                              {(d.description ||
-                                                d.item_number) && (
-                                                <p className="truncate text-xs font-normal text-muted-foreground">
-                                                  {[
-                                                    d.description,
-                                                    d.item_number,
-                                                  ]
-                                                    .filter(Boolean)
-                                                    .join(" · ")}
+                                            <TableRow
+                                              key={d.id}
+                                              className={cn(
+                                                "text-sm",
+                                                d.changed && "bg-amber-500/5"
+                                              )}
+                                            >
+                                              <TableCell className="font-medium">
+                                                <div className="flex items-start gap-2">
+                                                  <div className="min-w-0">
+                                                    <p>{d.item_name ?? "Item"}</p>
+                                                    {(d.description ||
+                                                      d.item_number) && (
+                                                      <p className="truncate text-xs font-normal text-muted-foreground">
+                                                        {[
+                                                          d.description,
+                                                          d.item_number,
+                                                        ]
+                                                          .filter(Boolean)
+                                                          .join(" · ")}
+                                                      </p>
+                                                    )}
+                                                  </div>
+                                                  {d.changed && (
+                                                    <Badge
+                                                      variant="outline"
+                                                      className="shrink-0 border-amber-200 bg-amber-500/10 text-amber-700 dark:border-amber-800/30 dark:bg-amber-900/20 dark:text-amber-400"
+                                                    >
+                                                      Changed
+                                                    </Badge>
+                                                  )}
+                                                </div>
+                                              </TableCell>
+                                              <TableCell className="text-right whitespace-nowrap text-muted-foreground">
+                                                {d.previous_quantity ?? "—"}
+                                              </TableCell>
+                                              <TableCell className="text-right whitespace-nowrap">
+                                                {d.quantity} {d.unit ?? ""}
+                                              </TableCell>
+                                              <TableCell className="whitespace-nowrap">
+                                                <DispatchStatusBadge
+                                                  status={d.status}
+                                                />
+                                              </TableCell>
+                                              <TableCell className="whitespace-nowrap">
+                                                <p className="text-muted-foreground">
+                                                  {d.reviewed_by ?? "—"}
                                                 </p>
-                                              )}
-                                            </TableCell>
-                                            <TableCell className="text-right whitespace-nowrap text-muted-foreground">
-                                              {d.previous_quantity}
-                                            </TableCell>
-                                            <TableCell className="text-right whitespace-nowrap">
-                                              {d.quantity === 0 ? (
-                                                <span className="font-medium text-destructive">
-                                                  0
-                                                </span>
-                                              ) : (
-                                                <>
-                                                  <span className="text-muted-foreground line-through">
-                                                    {d.previous_quantity}
-                                                  </span>{" "}
-                                                  <span className="font-medium text-amber-600 dark:text-amber-400">
-                                                    → {d.quantity}
-                                                  </span>{" "}
-                                                  {d.unit ?? ""}
-                                                </>
-                                              )}
-                                            </TableCell>
-                                            <TableCell className="whitespace-nowrap">
-                                              <Badge
-                                                variant={
-                                                  d.status === "cancelled"
-                                                    ? "secondary"
-                                                    : d.status === "pending"
-                                                      ? "default"
-                                                      : "outline"
-                                                }
-                                                className="text-xs"
-                                              >
-                                                {d.status}
-                                              </Badge>
-                                            </TableCell>
-                                            <TableCell className="whitespace-nowrap text-muted-foreground">
-                                              {d.reviewed_by ?? "—"}
-                                            </TableCell>
-                                            <TableCell className="whitespace-nowrap text-muted-foreground">
-                                              {formatDateTime(d.reviewed_at)}
-                                            </TableCell>
-                                            <TableCell className="max-w-xs text-muted-foreground">
-                                              {d.custodian_feedback ?? "—"}
-                                            </TableCell>
-                                          </TableRow>
+                                                {d.reviewed_at && (
+                                                  <p className="text-xs text-muted-foreground">
+                                                    {formatDateTime(d.reviewed_at)}
+                                                  </p>
+                                                )}
+                                              </TableCell>
+                                              <TableCell className="whitespace-nowrap text-muted-foreground">
+                                                {d.dispatcher_name ?? "—"}
+                                              </TableCell>
+                                              <TableCell className="max-w-xs text-muted-foreground">
+                                                {d.custodian_feedback ?? "—"}
+                                              </TableCell>
+                                            </TableRow>
                                         ))}
                                       </TableBody>
                                     </Table>
