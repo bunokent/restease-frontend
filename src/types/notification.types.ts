@@ -24,6 +24,7 @@ export type NotificationType =
   | "transport_dispatched"
   | "interment_refused"
   | "interment_reassignment_requested"
+  | "wake_items_overdue"
   | "announcement"
 
 export interface AppNotification {

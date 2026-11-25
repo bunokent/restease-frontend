@@ -23,6 +23,10 @@ export default function SystemSettingsPage() {
   const [bufferLoading, setBufferLoading] = useState(true)
   const [bufferSaving, setBufferSaving] = useState(false)
 
+  const [wakeMaxDays, setWakeMaxDays] = useState<string>("")
+  const [wakeMaxDaysLoading, setWakeMaxDaysLoading] = useState(true)
+  const [wakeMaxDaysSaving, setWakeMaxDaysSaving] = useState(false)
+
   const [itemsLoading, setItemsLoading] = useState(true)
   const [itemsSaving, setItemsSaving] = useState(false)
   const [itemsError, setItemsError] = useState<string | null>(null)
@@ -51,6 +55,7 @@ export default function SystemSettingsPage() {
 
   const BUFFER_KEY = "interment_buffer_minutes"
   const ITEMS_KEY = "predefined_dispatch_items"
+  const MAX_DAYS_KEY = "wake_items_max_days"
 
   // Resolve item name for display: use stored name, fallback to lookup map, fallback to ID
   const resolveItemName = (
@@ -81,13 +86,15 @@ export default function SystemSettingsPage() {
 
     const run = async () => {
       try {
-        const [buffer, itemsSetting] = await Promise.all([
+        const [buffer, itemsSetting, maxDays] = await Promise.all([
           getSystemSetting(BUFFER_KEY),
           getSystemSetting(ITEMS_KEY),
+          getSystemSetting(MAX_DAYS_KEY),
         ])
 
         if (!cancelled) {
           setBufferMinutes(buffer.value ?? "")
+          setWakeMaxDays(maxDays.value ?? "40")
 
           // Parse predefined items from JSON
           const raw = itemsSetting.value ?? ""
@@ -112,11 +119,13 @@ export default function SystemSettingsPage() {
       } catch {
         if (!cancelled) {
           setBufferMinutes("")
+          setWakeMaxDays("40")
           setSelectedItems([])
         }
       } finally {
         if (!cancelled) {
           setBufferLoading(false)
+          setWakeMaxDaysLoading(false)
         }
       }
     }
@@ -215,6 +224,25 @@ export default function SystemSettingsPage() {
       )
     } finally {
       setBufferSaving(false)
+    }
+  }
+
+  const handleSaveMaxDays = async (event: React.FormEvent) => {
+    event.preventDefault()
+    setWakeMaxDaysSaving(true)
+    try {
+      await updateSystemSetting(MAX_DAYS_KEY, wakeMaxDays)
+      toast.success("Wake item day limit updated.")
+    } catch (error: unknown) {
+      const axiosError = error as {
+        response?: { data?: { message?: string } }
+      }
+      toast.error(
+        axiosError.response?.data?.message ??
+          "Failed to update wake item day limit."
+      )
+    } finally {
+      setWakeMaxDaysSaving(false)
     }
   }
 
@@ -339,10 +367,11 @@ export default function SystemSettingsPage() {
               size="icon"
               onClick={() => {
                 setBufferMinutes("")
+                setWakeMaxDays("")
                 setSelectedItems([])
                 window.location.reload()
               }}
-              disabled={bufferLoading || itemsLoading}
+              disabled={bufferLoading || itemsLoading || wakeMaxDaysLoading}
               aria-label="Refresh settings"
             >
               <Save
@@ -396,6 +425,63 @@ export default function SystemSettingsPage() {
               type="button"
               onClick={() => setBufferMinutes("")}
               disabled={bufferSaving || bufferLoading}
+            >
+              Reset
+            </Button>
+          </div>
+        </form>
+
+        {/* Wake Item Return Limit */}
+        <form onSubmit={handleSaveMaxDays} className="space-y-6">
+          <Card className="overflow-hidden">
+            <CardHeader>
+              <CardTitle>Wake Item Return Limit</CardTitle>
+              <p className="text-sm text-muted-foreground">
+                Maximum number of days wake equipment may stay with a funeral
+                case before it is flagged. Admins and property custodians are
+                notified daily until it is returned, with a link straight to
+                the wake schedule details page.
+              </p>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-2">
+                <Label htmlFor="wake-max-days">Maximum days</Label>
+                <Input
+                  id="wake-max-days"
+                  type="number"
+                  min="1"
+                  max="3650"
+                  step="1"
+                  value={wakeMaxDays}
+                  onChange={(event) => setWakeMaxDays(event.target.value)}
+                  disabled={wakeMaxDaysLoading || wakeMaxDaysSaving}
+                  className="w-[160px]"
+                />
+                <p className="text-xs text-muted-foreground">
+                  Default: 40 days. Changing this re-checks all wake items still
+                  out in the field.
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+          <div className="flex items-center gap-3">
+            <Button
+              type="submit"
+              disabled={
+                wakeMaxDaysSaving ||
+                wakeMaxDaysLoading ||
+                !wakeMaxDays ||
+                !Number.isInteger(Number(wakeMaxDays)) ||
+                Number(wakeMaxDays) < 1
+              }
+            >
+              {wakeMaxDaysSaving ? "Saving…" : "Save Changes"}
+            </Button>
+            <Button
+              variant="outline"
+              type="button"
+              onClick={() => setWakeMaxDays("40")}
+              disabled={wakeMaxDaysSaving || wakeMaxDaysLoading}
             >
               Reset
             </Button>
