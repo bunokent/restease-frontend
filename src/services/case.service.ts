@@ -325,7 +325,7 @@ export const fetchDamageLossReport = async (
   }
 }
 
-/** Admin-only report of dispatch requests whose quantities were changed. */
+/** Admin-only overview of dispatch requests, grouped per funeral case. */
 export const fetchDispatchChanges = async (
   params = ""
 ): Promise<DispatchChangePagination> => {
