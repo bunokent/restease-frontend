@@ -413,6 +413,8 @@ export interface IntermentAssignment {
   id: string
   funeral_case_id: string
   case_number: string | null
+  /** Name of the deceased — shown prominently so the driver knows who they're transporting. */
+  deceased_name: string | null
   interment_date: string | null
   interment_time: string | null
   interment_place: string | null
