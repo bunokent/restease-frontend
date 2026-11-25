@@ -4,6 +4,7 @@ import {
   Bell,
   CheckCheck,
   CheckCircle2,
+  AlertTriangle,
   ChevronRight,
   ClipboardList,
   FileText,
@@ -39,6 +40,7 @@ const ICONS: Record<string, React.ReactNode> = {
   request_item_declined: <XCircle className="h-5 w-5" />,
   request_item_changed: <Info className="h-5 w-5" />,
   inventory_stock_alert: <PackageX className="h-5 w-5" />,
+  wake_items_overdue: <AlertTriangle className="h-5 w-5" />,
 }
 
 const COLORS: Record<string, string> = {
@@ -58,6 +60,7 @@ const COLORS: Record<string, string> = {
   request_item_declined: "bg-red-500/10 text-red-500",
   request_item_changed: "bg-amber-500/10 text-amber-500",
   inventory_stock_alert: "bg-amber-500/10 text-amber-600",
+  wake_items_overdue: "bg-red-500/10 text-red-500",
 }
 
 function formatTimeAgo(iso: string) {

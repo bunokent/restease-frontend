@@ -14,6 +14,7 @@ import {
   PackageCheck,
   Ban,
   Banknote,
+  Truck,
 } from "lucide-react"
 import { useNotificationsContext } from "@/contexts/NotificationsContext"
 import type { AppNotification, NotificationType } from "@/types/notification.types"
@@ -43,6 +44,14 @@ const ICONS: Record<NotificationType, React.ReactNode> = {
   purchase_order_pending: <FileText className="h-5 w-5" />,
   purchase_order_approved: <CheckCircle2 className="h-5 w-5" />,
   purchase_order_declined: <XCircle className="h-5 w-5" />,
+  wake_items_overdue: <Ban className="h-5 w-5" />,
+  cash_return: <Banknote className="h-5 w-5" />,
+  purchase_order_cancelled: <Ban className="h-5 w-5" />,
+  late_interest: <Info className="h-5 w-5" />,
+  transport_dispatched: <Truck className="h-5 w-5" />,
+  interment_refused: <XCircle className="h-5 w-5" />,
+  interment_reassignment_requested: <FileText className="h-5 w-5" />,
+  announcement: <Bell className="h-5 w-5" />,
 }
 
 const COLORS: Record<NotificationType, string> = {
@@ -70,6 +79,14 @@ const COLORS: Record<NotificationType, string> = {
   purchase_order_pending: "bg-amber-500/10 text-amber-500",
   purchase_order_approved: "bg-green-500/10 text-green-500",
   purchase_order_declined: "bg-red-500/10 text-red-500",
+  wake_items_overdue: "bg-red-500/10 text-red-500",
+  cash_return: "bg-teal-500/10 text-teal-500",
+  purchase_order_cancelled: "bg-zinc-500/10 text-zinc-500",
+  late_interest: "bg-orange-500/10 text-orange-500",
+  transport_dispatched: "bg-blue-500/10 text-blue-500",
+  interment_refused: "bg-red-500/10 text-red-500",
+  interment_reassignment_requested: "bg-amber-500/10 text-amber-500",
+  announcement: "bg-indigo-500/10 text-indigo-500",
 }
 
 function formatTimeAgo(iso: string) {
