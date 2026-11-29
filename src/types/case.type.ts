@@ -518,6 +518,7 @@ export interface WakeScheduleEntry {
   name: string | null
   address: string | null
   chapel: { id: string; name: string; address: string } | null
+  internment_type: "burial" | "cremation" | null
   internment_date: string | null
   internment_time: string | null
   internment_place: string | null
