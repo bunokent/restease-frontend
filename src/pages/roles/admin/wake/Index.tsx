@@ -14,11 +14,13 @@ import {
 } from "@/components/ui/table"
 import {
   ArrowUpRight,
+  Archive,
   CalendarDays,
   ChevronLeft,
   ChevronRight,
   ClipboardList,
   Clock,
+  Flame,
   Inbox,
   Loader2,
   MapPin,
@@ -562,6 +564,16 @@ const WakeScheduleIndex = () => {
                                       </span>
                                     </div>
                                   )}
+                                  {row.internment_type && (
+                                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground capitalize">
+                                      {row.internment_type === "cremation" ? (
+                                        <Flame className="h-3 w-3 shrink-0" />
+                                      ) : (
+                                        <Archive className="h-3 w-3 shrink-0" />
+                                      )}
+                                      {row.internment_type}
+                                    </div>
+                                  )}
                                 </div>
                               ) : (
                                 <span className="text-sm text-muted-foreground">
@@ -803,6 +815,16 @@ const WakeScheduleIndex = () => {
                                       <span className="line-clamp-1">
                                         {row.internment_place}
                                       </span>
+                                    </div>
+                                  )}
+                                  {row.internment_type && (
+                                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground capitalize">
+                                      {row.internment_type === "cremation" ? (
+                                        <Flame className="h-3 w-3 shrink-0" />
+                                      ) : (
+                                        <Archive className="h-3 w-3 shrink-0" />
+                                      )}
+                                      {row.internment_type}
                                     </div>
                                   )}
                                 </div>
